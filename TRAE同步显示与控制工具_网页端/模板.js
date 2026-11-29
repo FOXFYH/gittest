@@ -121,5 +121,32 @@ window.MSGTPL = {
     "fg": "bool"
    }
   }
- }
+ },
+ "会话菜单": [
+  {
+   "k": "pin",
+   "label": "📌 置顶 / 取消置顶",
+   "cmd": "conv_pin"
+  },
+  {
+   "k": "ren",
+   "label": "✎ 重命名…",
+   "cmd": "conv_rename"
+  },
+  {
+   "k": "note",
+   "label": "📝 备注…",
+   "cmd": "note_set"
+  },
+  {
+   "k": "sched",
+   "label": "⏰ 定时任务…",
+   "cmd": "sched_add"
+  },
+  {
+   "k": "del",
+   "label": "🗑 删除此会话…",
+   "cmd": "conv_del"
+  }
+ ]
 };
