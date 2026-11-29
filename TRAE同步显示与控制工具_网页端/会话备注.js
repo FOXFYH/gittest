@@ -1,9 +1,4 @@
 'use strict';
-/* 2.40：会话备注（网页端专享）——会话名后追加（备注），不改 TRAE 真名。
-   独立模块：渲染后缀钩子 备注后缀(sid) + 右键菜单项 备注菜单项(sid,title,ov)。
-   数据源：服务端快照 snap['备注'] = {"<sid>":"<文本>"}，收到快照时落到 S.备注；
-   写回命令：srvOpSend('note_set', [sid, 文本], 标签)（空文本 = 删除）。
-   依赖：S（状态与DOM.js）、sendCmd（fox协议.js）、flash（通用工具.js）。 */
 
 function 备注入快照(snap){
   /* 快照到达：把备注字典落到全局，供渲染/指纹读取。
@@ -43,6 +38,7 @@ function 备注菜单项(sid, title, ov){
      由 会话列表.js convMenuOpen 在拼好菜单后调用；缺失该钩子则整块可摘除。 */
   const sheet = ov.querySelector('.cmsheet');
   if (!sheet) return;
+  if (sheet.querySelector('button[data-act="note"]')) return;   /* 真源表已有备注项，不重复 */
   const b = document.createElement('button');
   b.dataset.act = 'note';
   b.textContent = '📝 编辑备注';
@@ -53,17 +49,15 @@ function 备注菜单项(sid, title, ov){
     ov.remove();
     if (!sid){ flash('该会话无稳定 ID，暂不支持备注', 'var(--red)'); return; }
     if (srvNeedOnline('备注')) return;
-    /* 2.128：改自绘弹层（原 prompt 在手机端内置浏览器/WebView 会被静默屏蔽）。 */
     备注DlgOpen(sid, title);
   };
 }
 
-/* ============ 2.128：备注就地弹层（替代原生 prompt） ============
-   起因（0021 报障 2026-10-23 16:37，CDP 实测：把 prompt 桩成静默 null 后点击 →
-   prompt 被调用 1 次但无弹窗、无 flash、无命令发出，菜单随即关闭）：2.87 重命名、
-   2.110 删除都已换成自绘层，唯独「📝 编辑备注」还是浏览器原生 prompt()，被漏掉。
-   现改为与 renameDlgOpen 同款：开层即有提示、输入框预填旧备注、取消/确定两键；
-   提交后仍走 srvOpSend('note_set',[sid,t],标签) 四态，空文本＝删除。 */
+/* ============ 备注就地弹层（替代原生 prompt） ============
+   移动端内置浏览器/部分 WebView 会静默屏蔽原生 prompt()（调用后无弹窗无
+   回执），故与 renameDlgOpen 同款改为自绘层：开层即有提示、输入框预填旧
+   备注、取消/确定两键；提交走 srvOpSend('note_set',[sid,t],标签) 四态，
+   空文本＝删除。 */
 function 备注DlgOpen(sid, title){
   const old = $('notemask');
   if (old) old.remove();
