@@ -1,30 +1,7 @@
 'use strict';
-/* 2.40：定时自我激活（网页端专享）——右键会话 → 填「间隔(分钟)/次数」→
-   服务端到点借输入框投递（纯本地，不 WS 广播）。任务库在服务端，网页端
-   只下发命令并渲染快照 snap['定时']（字段 {'id','sid','text','every','total',
-   'done','next','created'}，every 单位秒）。
-   命令口径（冻结协议）：sched_add [sid,text,every_min,total] /
-   sched_del [jid] / sched_ls [sid] / sched_clear [sid] /
-   sched_set [jid,text,every_min,total]（可选，本端暂不发起）。
-   2.47：新增 闹钟后缀(sid)（会话名后显示「 ⏰」，多条带条数）+ 定时指纹()
-   （任务列表稳定指纹，参与 会话列表.js 的 convs_key 去重），供会话行一眼
-   看出哪些会话设了定时提醒。
-   2.80：面板体验整改（用户 2026-10-19 口径：两个输入框含义不明、点了没反馈、
-   取消不了）——① 两框加可见标签「① 间隔 / ② 次数 / ③ 发送内容」+ 实时换算
-   说明（「＝ 每 N 分钟发一次，共 M 次」），placeholder 因有默认值不显示的问题
-   一并解决；② 面板内新增**服务器确认状态行**（比 flash 持久）：点开始/取消先落
-   「⏳ 等待服务器确认…」，随后盯服务端权威快照 S.定时 对账（新任务出现=定时生效 /
-   目标任务消失=取消成功），5 秒内无变化即提示「⚠ 未确认，请点刷新」；③ 逐条
-   「取消定时」去二次确认（旧版「取消定时→弹确定/取消」的「取消」易被误点成放弃，
-   用户直呼「取消不了」），直接下发 sched_del 并以状态行反馈。
-   依赖：S、sendCmd、flash、$，以及 任务与输入.js 的 bsOpen/bsClose/bsBtn。 */
 
 const 自激活_默认文本 = '（定时自我激活：请继续。）';
 
-/* 2.80：面板内「服务器确认」状态——点开始/取消后先在面板落一行可见状态
-   「⏳ 等待服务器确认…」，随后盯服务端权威快照 S.定时 对账：
-   新任务出现＝定时成功；目标任务消失＝取消成功；5 秒内仍无变化即提示未确认。
-   状态行常驻到下一次操作（比 flash 持久）。kind ∈ 'add'|'del'|'clear'。 */
 let 自激活_待确认 = null;
 
 function 自激活_状态行(st, msg, color){
@@ -49,25 +26,16 @@ function 定时入快照(snap){
 }
 
 function 定时取(sid){
-  /* 2026-10-16（用户口径：定时改终身号）：sid 现为稳定性键（终身号）——
-     任务库存的是「锚」（终身号/会话名），跨天 SID 变了也能匹配；同时兼容
-     按完整 sid 传参（任务字段 sid 为创建那一刻的完整 SID）。 */
   if (!sid) return [];
   return (S.定时 || []).filter(t => t && (t.sid === sid || (t['锚'] || '') === sid));
 }
 
 function 定时指纹(){
-  /* 2.47：定时任务列表的稳定指纹——参与 会话列表.js convs_key 去重，
-     任务增删与推进（done/total）都能触发重绘；顺序变化不误触发。
-     2026-10-16：键改用稳定锚（终身号），避免完整 SID 每日变导致指纹漂移。 */
   return (S.定时 || []).map(t => (t && (t['锚'] || t.sid) || '') + ':' + (t && t.id || '')
       + ':' + (t && t.done || 0) + '/' + (t && t.total || 0)).sort().join('|');
 }
 
 function 闹钟后缀(sid){
-  /* 2.47：该会话有定时自我激活任务时返回「 ⏰」（多条带条数）——供
-     会话列表.js renderConvs 在会话名后追加，一眼看出谁设了定时提醒。
-     数据源：快照 snap['定时']（全局全部会话的任务，见 定时入快照）。 */
   const n = 定时取(sid).length;
   return n ? (' ⏰' + (n > 1 ? String(n) : '')) : '';
 }
@@ -84,11 +52,11 @@ function 自激活_时刻(n){
 function 自激活_面板(sid, title){
   if (!sid){ flash('该会话无稳定 ID，暂不支持定时自我激活', 'var(--red)'); return; }
   if (typeof bsOpen !== 'function'){ flash('面板组件未就绪，请刷新后重试', 'var(--red)'); return; }
-  自激活_放弃确认();                    /* 2.80：重开面板即作废旧确认等待 */
+  自激活_放弃确认();                    /* 重开面板即作废旧确认等待 */
   const box = bsOpen('⏰ 定时自我激活 · ' + title);
 
   /* —— 新建：间隔（分钟）/ 次数 / 文本 —— */
-  const mkLabel = txt => {               /* 2.80：可见小标签（旧版占位符因有默认值
+  const mkLabel = txt => {               /* 可见小标签（旧版占位符因有默认值
                                            不显示，用户只看到裸的 5、3，含义不明） */
     const l = document.createElement('div');
     l.className = 'bs_msg';
@@ -114,7 +82,6 @@ function 自激活_面板(sid, title){
   mkLabel('② 次数：一共发几次');
   const inTotal = mkIn('number', '3', '次数（≥1）');
 
-  /* 2.80：实时换算说明——随两框改动即时更新，一眼看懂参数含义 */
   const live = document.createElement('div');
   live.className = 'bs_msg';
   live.style.cssText = 'padding:2px 18px 0;font-size:13px;color:var(--blue)';
@@ -139,15 +106,12 @@ function 自激活_面板(sid, title){
     const total = Math.max(1, parseInt(inTotal.value, 10) || 1);
     const text = (inText.value || '').trim() || 自激活_默认文本;
     const ids = new Set(定时取(sid).map(t => t && t.id));
-    /* 2.109：统一四态出口——②＋服务端 rcpt 补 ③受理/④完成（服务端 _note_sched
-       对 sched_add 就地回 running/done/fail）。面板状态行仍按快照对账双保险。 */
     srvOpSend('sched_add', [sid, text, min, total], '下发定时',
              '每 ' + min + ' 分钟 × ' + total + ' 次');
     自激活_下发确认({kind:'add', sid, ids, desc:'每 ' + min + ' 分钟 × ' + total + ' 次'});
   }));
   box.appendChild(goBtns);
 
-  /* 2.80：服务器确认状态行——比 flash 持久，常驻到下一次操作 */
   const stat = document.createElement('div');
   stat.id = 'sched_stat';
   stat.className = 'bs_msg';
@@ -170,17 +134,14 @@ function 自激活_面板(sid, title){
   tail.className = 'bs_btns';
   tail.appendChild(bsBtn('🔄 刷新', '', () => {
     if (srvNeedOnline('刷新定时')) return;
-    /* 2.109：统一四态出口——②＋rcpt ③④；面板状态行仍留一行持久提示。 */
     srvOpSend('sched_ls', sid, '刷新定时');
     自激活_状态行($('sched_stat'), srvOpText('sent', '刷新定时'),
                   SRV_PHASE.sent[1]);
   }));
   tail.appendChild(bsBtn('🗑 取消本会话全部定时', 'danger', () => {
-    /* 2.117：手机端原生 confirm 被静默屏蔽 ⇒ 自绘确认层 */
     uiConfirm('🗑 取消本会话全部定时',
       '清空本会话的全部定时自我激活任务？', '清空', () => {
         if (srvNeedOnline('取消定时')) return;
-        /* 2.109：统一四态出口——②＋rcpt ③④。 */
         srvOpSend('sched_clear', sid, '清空定时');
         自激活_下发确认({kind:'clear', sid, desc:'本会话全部定时'});
       });
@@ -189,16 +150,11 @@ function 自激活_面板(sid, title){
 }
 
 function 自激活_放弃确认(){
-  /* 2.80：撤销进行中的确认等待（清定时器），供重开面板/关闭时调用。 */
   if (自激活_待确认 && 自激活_待确认.timer) clearTimeout(自激活_待确认.timer);
   自激活_待确认 = null;
 }
 
 function 自激活_下发确认(p){
-  /* 2.80：下发后立刻在面板落「等待服务器确认」状态行，并武装 5 秒兜底；
-     真正的成功/失败由 自激活_对账（快照到达时）判定。
-     2.85：文案统一走四态——②「等待服务器回应…」（此处）；
-     ④「成功」只由对账按服务端权威快照推进，绝不本地先报。 */
   自激活_放弃确认();
   p.timer = setTimeout(() => {
     if (自激活_待确认 !== p) return;
@@ -215,9 +171,6 @@ function 自激活_下发确认(p){
 }
 
 function 自激活_对账(){
-  /* 2.80：快照到达时对账「服务器确认」——以服务端权威列表 S.定时 为准。
-     成功＝新任务出现 / 目标任务消失；仍在等则原样保留、不误判。
-     2.85：④「成功」信号只此来自服务端快照（真实信号），绝不本地乐观宣告。 */
   const p = 自激活_待确认;
   if (!p) return;
   const rows = 定时取(p.sid);
@@ -265,9 +218,6 @@ function 自激活_渲染列表(list, sid){
     del.onclick = e => {
       e.stopPropagation();
       if (srvNeedOnline('取消定时')) return;
-      /* 2.80：去二次确认——旧版「取消定时→弹确定/取消」的「取消」按钮易被误点成
-         放弃，用户直呼「取消不了」；现直接下发 sched_del，成败看面板状态行。
-         2.109：统一四态出口——②＋rcpt ③④。 */
       srvOpSend('sched_del', t.id, '取消定时');
       自激活_下发确认({kind:'del', sid, jid: t.id});
     };
@@ -291,6 +241,7 @@ function 自我激活菜单项(sid, title, ov){
      文案带本会话现有任务数。由 会话列表.js convMenuOpen 调用。 */
   const sheet = ov.querySelector('.cmsheet');
   if (!sheet) return;
+  if (sheet.querySelector('button[data-act="sched"]')) return;   /* 真源表已有定时项，不重复 */
   const n = 定时取(sid).length;
   const b = document.createElement('button');
   b.dataset.act = 'sched';
