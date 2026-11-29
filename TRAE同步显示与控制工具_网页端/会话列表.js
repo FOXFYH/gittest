@@ -360,7 +360,7 @@ function convMenuOpen(title, sid, sKey){
   try {
     const _items = (window.MSGTPL && MSGTPL['会话菜单']) || [];
     _items.forEach(it => {
-      if (!it || (it.k !== 'pin' && it.k !== 'ren' && it.k !== 'del')) return;
+      if (!it || !it.k) return;   /* 菜单项全由电脑版真源/模板决定，网页不再挑挑拣拣 */
       const _red = (it.k === 'del') ? ' style="color:var(--red)"' : '';
       _base += '<button data-act="' + it.k + '"' + _red + '>' + esc(it.label) + '</button>';
     });
@@ -381,6 +381,8 @@ function convMenuOpen(title, sid, sKey){
       e.stopPropagation();
       const act = b.dataset.act;
       if (act === 'cancel'){ ov.remove(); return; }
+      if (act === 'note'){ ov.remove(); try { 备注DlgOpen(sKey, title); } catch(e){} return; }
+      if (act === 'sched'){ ov.remove(); try { 自激活_面板(sKey, title); } catch(e){} return; }
       if (act === 'pin'){
         ov.remove();
         srvOpSend('conv_pin', sid ? [sid, title] : title, '置顶/取消置顶');
