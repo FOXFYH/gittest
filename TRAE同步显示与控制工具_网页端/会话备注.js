@@ -58,10 +58,23 @@ function 备注菜单项(sid, title, ov){
    回执），故与 renameDlgOpen 同款改为自绘层：开层即有提示、输入框预填旧
    备注、取消/确定两键；提交走 srvOpSend('note_set',[sid,t],标签) 四态，
    空文本＝删除。 */
+/* 备注现值：与列表 _cvNoteTexts 同口径（终身号/前4位/稳定键/完整sid/标题逐个命中，
+   旧完整 sid 键按前 4 位归并），保证「列表看得见的备注」一定进得了输入框。 */
+function _备注现值(sid, title){
+  try{
+    if (typeof _cvAliasKeys === 'function' && typeof _cvNoteTexts === 'function'){
+      const uid = (typeof _cvUidOf === 'function') ? _cvUidOf(sid, title, null) : '';
+      const ts = _cvNoteTexts(_cvAliasKeys(sid, sid, title, uid), uid,
+                             (typeof _cvSid4 === 'function') ? _cvSid4(sid) : '');
+      if (ts.length) return ts[0];
+    }
+  }catch(e){}
+  return 备注取(sid);
+}
 function 备注DlgOpen(sid, title){
   const old = $('notemask');
   if (old) old.remove();
-  const cur = 备注取(sid);
+  const cur = _备注现值(sid, title);
   const ov = document.createElement('div');
   ov.id = 'notemask';
   ov.style.cssText = 'position:fixed;inset:0;z-index:9999;'
