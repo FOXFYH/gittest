@@ -4027,6 +4027,15 @@ function renderConvs(rows, conv_unread){
      整帧渲染中断、列表停在上一帧甚至被前一帧清空后的空白状态。这是"白屏"
      的第二条来路（第一条是 innerHTML='' 的中间帧）。 */
   rows = (Array.isArray(rows) ? rows : []).filter(r => Array.isArray(r));
+  /* 置顶：服务端快照 pin={sid:1}；无文件夹行时把置顶会话稳定排到最前 */
+  const pins = (S.snap && S.snap.pin && typeof S.snap.pin === 'object') ? S.snap.pin : {};
+  try{
+    if (Object.keys(pins).length && !rows.some(r => r && r[0] === 'f')){
+      const _p = [], _o = [];
+      rows.forEach(r => { if (r && r[0] === 'c' && pins[String(r[1])]) _p.push(r); else _o.push(r); });
+      rows = _p.concat(_o);
+    }
+  }catch(e){}
   /* 2.40：空帧不清列表——老板「切换会话后会话列表都是白屏」。服务端任何一拍
      没带上会话表（骨架快照/切会话瞬间/上游异常），都不许把已经画好的列表抹掉：
      有旧内容就保留上一帧直接返回，等下一拍带表再来。 */
@@ -4050,6 +4059,7 @@ function renderConvs(rows, conv_unread){
     + '#ur:' + Array.from(ur).sort().join('|')
     + '#sc:' + Array.from(schedSids).sort().join('|')
     + '#nt:' + noteKey
+    + '#pin:' + Object.keys(pins).sort().join(',')
     + '#an:' + (function(){ const a = anchorGet(); return a ? String(a.sid || '') : ''; })();
   /* 2026-11-13 老板「优先显示会话名」：随手把 sid→显示名 增量记进 LS_NAMES。
      换服务器 / 断网 / 骨架缓存被清掉时，轮播账查看器仍能显示会话名而不是一串 sid。 */
@@ -4148,7 +4158,7 @@ function renderConvs(rows, conv_unread){
       const tspan = document.createElement('span');
       /* 2.12：会话备注——会话名后追加「（备注）」，仅网页展示，不改真名 */
       const noteTxt = notes[title] || '';
-      tspan.textContent = (disp || title) + (noteTxt ? '（' + noteTxt + '）' : '');
+      tspan.textContent = (pins[title] ? '📌 ' : '') + (disp || title) + (noteTxt ? '（' + noteTxt + '）' : '');
       d.appendChild(tspan);
       const i = idx;
       /* 1.25：长按会话行（550ms）出菜单——重命名等会话操作 */
@@ -4231,6 +4241,8 @@ function convMenuOpen(title, disp){
      界面上一点反应都没有（老板 2026-11-16 复报）。这里按快照重新取一次。 */
   const notes = (S.snap && S.snap['备注'] && typeof S.snap['备注'] === 'object')
                 ? S.snap['备注'] : {};
+  const _pins = (S.snap && S.snap.pin && typeof S.snap.pin === 'object') ? S.snap.pin : {};
+  const _pinned = !!_pins[title];
   const old = $('convmenu');
   if (old) old.remove();
   const ov = document.createElement('div');
@@ -4238,6 +4250,7 @@ function convMenuOpen(title, disp){
   ov.innerHTML = '<div class="cmsheet">'
     + '<div class="cmtitle">' + esc(view) + '</div>'
     /* 2.78（老板 2026-11-21 10:47）：长按菜单按常用度重排——①设置备注 ②重命名 ③定时。 */
+    + '<button data-act="pin">' + (_pinned ? '📌 取消置顶' : '📌 置顶') + '</button>'
     + '<button data-act="note">📝 备注</button>'
     + '<button data-act="ren">✎ 重命名</button>'
     + '<button data-act="sched">⏰ 定时自我激活'
@@ -4283,6 +4296,11 @@ function convMenuOpen(title, disp){
     b.onclick = e => {
       e.stopPropagation();
       ov.remove();
+      if (b.dataset.act === 'pin'){
+        if (srvNeedOnline('置顶')) return;
+        srvOpSend('conv_pin', [title, _pinned ? 0 : 1], '置顶/取消置顶');
+        return;
+      }
       if (b.dataset.act === 'sched'){ schedDlgOpen(title, view); return; }
       if (b.dataset.act === 'note'){
         /* 2.12：预填旧备注，留空=清除；写后服务端 refresh_snap 即时推回 */
@@ -6445,7 +6463,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.80';
+const VER = '2.81';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
