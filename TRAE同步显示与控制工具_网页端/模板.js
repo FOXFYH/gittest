@@ -125,28 +125,23 @@ window.MSGTPL = {
  "会话菜单": [
   {
    "k": "pin",
-   "label": "📌 置顶 / 取消置顶",
-   "cmd": "conv_pin"
+   "label": "📌 置顶 / 取消置顶"
   },
   {
-   "k": "ren",
-   "label": "✎ 重命名…",
-   "cmd": "conv_rename"
+   "k": "rename",
+   "label": "✎ 重命名…"
   },
   {
    "k": "note",
-   "label": "📝 备注…",
-   "cmd": "note_set"
+   "label": "📝 备注…"
   },
   {
    "k": "sched",
-   "label": "⏰ 定时任务…",
-   "cmd": "sched_add"
+   "label": "⏰ 定时任务…"
   },
   {
    "k": "del",
-   "label": "🗑 删除此会话…",
-   "cmd": "conv_del"
+   "label": "🗑 删除此会话…"
   }
  ]
 };
