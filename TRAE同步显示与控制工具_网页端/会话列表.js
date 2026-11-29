@@ -381,8 +381,8 @@ function convMenuOpen(title, sid, sKey){
       e.stopPropagation();
       const act = b.dataset.act;
       if (act === 'cancel'){ ov.remove(); return; }
-      if (act === 'note'){ ov.remove(); try { 备注DlgOpen(sKey, title); } catch(e){} return; }
-      if (act === 'sched'){ ov.remove(); try { 自激活_面板(sKey, title); } catch(e){} return; }
+      if (act === 'note'){ ov.remove(); try { 备注DlgOpen(sid || sKey, title); } catch(e){} return; }
+      if (act === 'sched'){ ov.remove(); try { 自激活_面板(sid || sKey, title); } catch(e){} return; }
       if (act === 'pin'){
         ov.remove();
         srvOpSend('conv_pin', sid ? [sid, title] : title, '置顶/取消置顶');
