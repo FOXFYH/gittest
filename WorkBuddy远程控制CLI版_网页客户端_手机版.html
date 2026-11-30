@@ -2558,6 +2558,11 @@ function tsParse(v){
   }
   return isNaN(d.getTime()) ? null : d;
 }
+/* 2.85：时间统一转毫秒（秒级自动×1000），供「只认本轮思维」过滤用 */
+function _tsMsOf(v){
+  const d = tsParse(v);
+  return d ? d.getTime() : 0;
+}
 function bjParts(d){                       // UTC+8 平移后取 UTC 各值=北京时区值
   const b = new Date(d.getTime() + 8 * 3600 * 1000);
   return {y:b.getUTCFullYear(), mo:b.getUTCMonth(), dd:b.getUTCDate(),
@@ -5467,7 +5472,7 @@ function renderMsgs(msgs, finish, opts, ask){
   for (let i = msgs.length - 1; i >= 0; i--)
     if (msgs[i][0] === 'u' || msgs[i][0] === 'user'){ lastUserI = i; break; }
   /* 2.83：按轮算「终极回复 / 兜底占位」——每组最后一条 AI＝该轮终极回复；
-     没有任何 AI 的已结束组，补一张「人类连续发言未产生回复」。 */
+     没有任何 AI 的已结束组，补一张「本轮没有 AI 文字回复」。 */
   const _userIdx = [];
   msgs.forEach((m, i) => {
     if (m[0] === 'u' || m[0] === 'user') _userIdx.push(i);
@@ -5650,13 +5655,17 @@ function renderMsgs(msgs, finish, opts, ask){
       ph.className = 'msg agent';
       ph.innerHTML = '<div class="who"><span class="bdg p">终极回复·兜底</span>'
         + 'WorkBuddy</div><div class="body"><span class="empty">'
-        + '人类连续发言未产生回复</span></div>';
+        + '本轮没有 AI 文字回复</span></div>';
       el.msgs.appendChild(ph);
     }
   });
   /* 2.83：本轮思维流单独一框（气泡最底下），只显示最新一段；终极回复出现后关闭。 */
   if (genOn && lastUserI >= 0){
-    const _arr = mergeThinkSources();
+    /* 2.85：只认「本轮提问时刻之后」的思考段——否则新一轮刚发问、新思考还没落盘时，
+       会把上一轮（甚至上一个会话）的最后一段顶上来，造成「这句提问下面全是旧思考」。 */
+    const _uTs = _tsMsOf(msgs[lastUserI] ? msgs[lastUserI][2] : 0);
+    let _arr = mergeThinkSources();
+    if (_uTs > 0) _arr = _arr.filter(p => p && _tsMsOf(p.t) >= _uTs);
     const _seg = _arr.length ? _arr[_arr.length - 1] : null;
     const tw = document.createElement('div');
     tw.className = 'msg agent thkbox';
@@ -5665,7 +5674,7 @@ function renderMsgs(msgs, finish, opts, ask){
       + (_seg && _seg.t ? ' · ' + fmtTime(_seg.t).slice(11) : '')
       + '</span></div><div class="body"><span'
       + (_seg ? '>' : ' class="empty">')
-      + (_seg ? esc(_seg.x) : '（暂无思维流；自研记录请切「官方」）') + '</span></div>';
+      + (_seg ? esc(_seg.x) : '（暂无本轮思维流）') + '</span></div>';
     el.msgs.appendChild(tw);
   }
   if (!genOn && lastUserI >= 0 && lastAgent > lastUserI){
@@ -6518,7 +6527,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.84';
+const VER = '2.85';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
