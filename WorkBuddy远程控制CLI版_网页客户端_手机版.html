@@ -111,6 +111,20 @@ body.fmsg #fexit{display:block;}
   padding:2px 0 2px 8px; max-height:45vh; overflow-y:auto;}
 .foldbub{font-size:12px; color:#9a9a9a; white-space:pre-wrap;
   word-break:break-word; line-height:1.55; margin-bottom:6px;}
+/* 2.83：四类身份徽章 + 最新一段思维流单框 + 终止标记 */
+.bdg{display:inline-block; font-size:11px; line-height:16px; padding:0 5px;
+  border-radius:3px; margin-right:5px; color:#fff; background:#8a8a8a;
+  vertical-align:1px; font-weight:600;}
+.bdg.q{background:#1565c0;}
+.bdg.b{background:#8a8a8a;}
+.bdg.f{background:#0a7d32;}
+.bdg.t{background:#6a1b9a;}
+.bdg.p{background:#b26a00;}
+.msg.agent.thkbox{border-left:3px solid #7e57c2; background:#f7f1fb;
+  border-radius:0 6px 6px 0; padding:3px 6px; margin:4px 2px 8px;}
+.msg.agent.thkbox .body{color:#4a148c; font-size:12px; white-space:pre-wrap;
+  word-break:break-word; line-height:1.55; max-height:45vh; overflow-y:auto;}
+.thkend{font-size:11px; color:#9a9a9a; margin:2px 2px 8px;}
 /* 2.09：历史轮思维卡片里每张的小标题（时刻） */
 .thbn{font-size:11px; color:#8a8a8a; font-style:italic; margin-bottom:2px;
   white-space:normal;}
@@ -5452,6 +5466,22 @@ function renderMsgs(msgs, finish, opts, ask){
   let lastUserI = -1;
   for (let i = msgs.length - 1; i >= 0; i--)
     if (msgs[i][0] === 'u' || msgs[i][0] === 'user'){ lastUserI = i; break; }
+  /* 2.83：按轮算「终极回复 / 兜底占位」——每组最后一条 AI＝该轮终极回复；
+     没有任何 AI 的已结束组，补一张「人类连续发言未产生回复」。 */
+  const _userIdx = [];
+  msgs.forEach((m, i) => {
+    if (m[0] === 'u' || m[0] === 'user') _userIdx.push(i);
+  });
+  const _grpLastA = {}, _phUsers = new Set();
+  for (let _k = 0; _k < _userIdx.length; _k++){
+    const _st = _userIdx[_k];
+    const _en = (_k + 1 < _userIdx.length) ? _userIdx[_k + 1] : msgs.length;
+    let _la = -1;
+    for (let _j = _st + 1; _j < _en; _j++)
+      if (msgs[_j][0] !== 'u' && msgs[_j][0] !== 'user') _la = _j;
+    if (_la >= 0) _grpLastA[_la] = 1;
+    else if (_k < _userIdx.length - 1 || !genOn) _phUsers.add(_st);
+  }
   /* 分页窗口：窗口之前还有 winUserOff 条「我」的提问；已翻出的老历史里的
      提问也要减掉，剩下的才是当前显示区首条「我」在全量会话里的真实下标
      （rewind/del_msg 的 mi 要的是全局下标）。 */
@@ -5492,16 +5522,18 @@ function renderMsgs(msgs, finish, opts, ask){
          「💭 思维卡片 ×N（点开看全文）」折叠条。
        ★2.34 及以前这里的条件是 lastAgent>lastUserI，可它「一问一答收尾后」照样成立，
          于是最新那一轮永远铺开——这就是老板看到的「折叠怎么没了」。 */
-    if (!user && i === lastAgent && lastAgent > lastUserI
-        && genOn) think = thinkBlocksHtml();
-    /* 2.09：其余轮（往上翻看到的历史轮）只挂一颗「💭 思维卡片 ×N」按钮，
-       点开才向服务端现取全文——老板要的「往上一翻，一问一答中间夹个按钮」。 */
-    else if (!user) think = histThinkHtml(m, i, msgs);
+    /* 2.83：本轮进行中不挂逐段思考块——思维流统一放在气泡最底下的单独一框；
+       已结束的轮只留「思维卡片 ×N」按钮（点开才取，不自动铺开）。 */
+    if (!user && !(genOn && i > lastUserI)) think = histThinkHtml(m, i, msgs);
     /* 1.69：AI 消息正文识别 (@fox-play1)…(@fox-play2) 包夹段 → 渲染成语音
        小卡片（占位符先过 mdHtml，再替换成卡片 HTML）。「我」的消息不处理。 */
     let bodyHtml;
     bodyHtml = msgBodyHtml(m[1]);
-    let h = '<div class="who">' + (user ? '我' : 'WorkBuddy')
+    const _fin = (!user && !(genOn && i > lastUserI) && _grpLastA[i]);
+    const _bd = user ? '<span class="bdg q">提问</span>'
+               : (_fin ? '<span class="bdg f">终极回复</span>'
+                       : '<span class="bdg b">气泡</span>');
+    let h = '<div class="who">' + _bd + (user ? '我' : 'WorkBuddy')
           + (times[i] ? '<span class="tm">' + esc(times[i]) + '</span>' : '')
           + (acts ? '<span class="mract">' + acts + '</span>' : '')
           + '</div>' + think + '<div class="body">'
@@ -5608,21 +5640,34 @@ function renderMsgs(msgs, finish, opts, ask){
       el.msgs.appendChild(fb);
     }
     el.msgs.appendChild(d);
-  });
-  /* 2.86：本轮还没有 AI 气泡（刚提问 / 正在想）→ 思考块单独成一块挂在末尾。
-     实测踩过：本轮只落了 reasoning、还没落 assistant 时，lastAgent 指向上一轮或 -1，
-     整批思考在手机上直接看不见。 */
-  if (lastAgent <= lastUserI){
-    const th = thinkBlocksHtml();
-    if (th){
-      const tw = document.createElement('div');
-      tw.className = 'msg agent';
-      tw.innerHTML = '<div class="who">WorkBuddy'
-                   + '<span class="tm">思考中…</span></div>'
-                   + th + '<div class="body"></div>';
-      el.msgs.appendChild(tw);
-      bindThinkBlocks(tw);
+    if (_phUsers.has(i)){
+      const ph = document.createElement('div');
+      ph.className = 'msg agent';
+      ph.innerHTML = '<div class="who"><span class="bdg p">终极回复·兜底</span>'
+        + 'WorkBuddy</div><div class="body"><span class="empty">'
+        + '人类连续发言未产生回复</span></div>';
+      el.msgs.appendChild(ph);
     }
+  });
+  /* 2.83：本轮思维流单独一框（气泡最底下），只显示最新一段；终极回复出现后关闭。 */
+  if (genOn && lastUserI >= 0){
+    const _arr = mergeThinkSources();
+    const _seg = _arr.length ? _arr[_arr.length - 1] : null;
+    const tw = document.createElement('div');
+    tw.className = 'msg agent thkbox';
+    tw.innerHTML = '<div class="who"><span class="bdg t">思维流</span>WorkBuddy'
+      + '<span class="tm">最新一段'
+      + (_seg && _seg.t ? ' · ' + fmtTime(_seg.t).slice(11) : '')
+      + '</span></div><div class="body"><span'
+      + (_seg ? '>' : ' class="empty">')
+      + (_seg ? esc(_seg.x) : '（暂无思维流；自研记录请切「官方」）') + '</span></div>';
+    el.msgs.appendChild(tw);
+  }
+  if (!genOn && lastUserI >= 0 && lastAgent > lastUserI){
+    const te = document.createElement('div');
+    te.className = 'thkend';
+    te.textContent = '· 思维流已终止';
+    el.msgs.appendChild(te);
   }
   /* 1.40：结构化 AI 提问卡（快照 ask，CDP 实测 WorkBuddy
      AskUserQuestion 组件：选项=optionItem div + 「其他」textarea +
@@ -6468,7 +6513,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.82';
+const VER = '2.83';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
