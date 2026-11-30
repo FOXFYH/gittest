@@ -401,6 +401,7 @@ fieldset{border:1px solid var(--bd); border-radius:8px;
 legend{color:var(--blue); font-weight:bold; padding:0 6px;}
 .row{display:flex; align-items:center; gap:6px; margin:4px 0;
   flex-wrap:wrap;}
+.row2{display:grid; grid-template-columns:1fr 1fr; gap:2px 10px;}  /* 2.94：两列并排省高度 */
 .row .hint{color:var(--gray); font-size:11px;}
 #in_wsurl{flex:1; min-width:0; font-size:13px;}
 #lbl_today{font-size:16px; font-weight:bold; color:var(--blue);}
@@ -734,15 +735,16 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
       <div class="row"><span>本机软件号</span><b id="lbl_my_id" class="diagv">—</b></div>
       <div class="row"><label>昵称</label>
         <input id="in_nick" maxlength="24" placeholder="留空=用电脑名称"></div>
-      <div class="row"><span class="hint">软件号随本机固定、不可更改；昵称仅作显示，随登录/心跳上报给电脑端。</span></div>
     </fieldset>
     <fieldset data-page-node-id="diag_fs">
       <legend>连接诊断</legend>
+      <div class="row2">
       <div class="row"><span>频道（前缀+密钥）</span><b id="diag_chan" class="diagv">—</b></div>
       <div class="row"><span>本端连上中转</span><b id="diag_ws" class="diagv">—</b></div>
       <div class="row"><span>收到电脑端回应</span><b id="diag_srv" class="diagv">—</b></div>
       <div class="row"><span>最近回应时间</span><b id="diag_last" class="diagv">—</b></div>
       <div class="row"><span>断线重连 / 出错次数</span><b id="diag_cnt" class="diagv">—</b></div>
+      </div>
       <div class="row" style="justify-content:space-between;">
         <span class="hint">事件日志（最近 25 条；点「📋 复制诊断信息」可取全量）</span>
         <button id="btn_netclear" style="font-size:12px; padding:2px 8px;">清空</button>
@@ -767,14 +769,23 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
           <option value="main">主A（free.blr2 · 开销看这里）</option>
           <option value="backup">副B（s20307.nyc1 · 备用）</option>
         </select></div>
-      <div class="row" data-page-node-id="CGhjxPSEEc6lJ4hqa3vBzl"><span class="hint" data-page-node-id="dGv9CAGnYAKtjfi3LltDNH">
-        密钥相当于连接密码，由服务端提供（本端只填密钥，前缀自动拼接成
-        完整频道名）。修改后保存并重连生效。账号通道切换会立即重连。</span></div>
+    </fieldset>
+    <!-- 2.94：思维流范围——**源头推送策略**：发给服务端改它的 WS 发送策略
+         （proc_scope={think,call,ret}），不是网页本地筛选；say 恒推不在范围。 -->
+    <fieldset id="fs_procscope">
+      <legend>思维流范围</legend>
+      <div class="row" style="gap:14px; flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:4px;"><input type="checkbox" id="ck_sc_think">思考</label>
+        <label style="display:flex; align-items:center; gap:4px;"><input type="checkbox" id="ck_sc_call">工具</label>
+        <label style="display:flex; align-items:center; gap:4px;"><input type="checkbox" id="ck_sc_ret">结果</label>
+        <span id="lbl_sc_flash" class="hint"></span>
+      </div>
     </fieldset>
     <!-- 1.69：语音播报（TTS）——1:1 移植自 TRAE 网页版。改动立即生效并落盘，
          不脏化下面「保存」大按钮（那只管频道名与保留天数）。 -->
     <fieldset>
       <legend>语音播报（TTS）</legend>
+      <div class="row2">
       <div class="row"><label>音色</label>
         <select id="sel_tts_voice" style="flex:1; max-width:210px;">
           <optgroup label="女声">
@@ -802,13 +813,11 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
           <option value="+50%">很快（+50%）</option>
         </select>
       </div>
+      </div>
       <div class="row" style="gap:8px;">
         <button id="btn_tts_preview" style="flex:1;">🔈 试听当前音色</button>
         <span id="lbl_tts_flash" class="hint"></span>
       </div>
-      <div class="row"><span class="hint">
-        音色与语速随每次播报一起发给电脑端；本页改动立即生效并保存。
-        试听需电脑端 TTS 服务在运行，且已连上电脑端。</span></div>
     </fieldset>
     <fieldset data-page-node-id="8SKaqjuDG4j8saN4BtSqaW">
       <legend data-page-node-id="bcrQE6cC0XiryhicJJtmZn">流量统计（WebSocket）</legend>
@@ -1358,6 +1367,9 @@ const el = {
   wsurl: $('in_wsurl'), keep: $('in_keep'), nsave: $('btn_netsave'),
   nflash: $('lbl_netflash'), sel_chan: $('sel_chan'),
   my_id: $('lbl_my_id'), in_nick: $('in_nick'),
+  /* 2.94：思维流范围三勾选 + 保存提示条 */
+  ck_sc_think: $('ck_sc_think'), ck_sc_call: $('ck_sc_call'),
+  ck_sc_ret: $('ck_sc_ret'), lbl_sc_flash: $('lbl_sc_flash'),
   sel_tts_voice: $('sel_tts_voice'), sel_tts_rate: $('sel_tts_rate'),
   btn_tts_preview: $('btn_tts_preview'), lbl_tts_flash: $('lbl_tts_flash'),
   diag_chan: $('diag_chan'), diag_ws: $('diag_ws'), diag_srv: $('diag_srv'),
@@ -5729,7 +5741,9 @@ function renderMsgs(msgs, finish, opts, ask){
         }
       }
     }
-    if (!_fr){
+    /* 2.94：Scope 闸——源头没勾「思考」时服务端主链路已过滤，这里堵住
+       兜底旁路：不再从 mergeThinkSources() 回落出思考帧。 */
+    if (!_fr && !(S.snap && S.snap.proc_scope && S.snap.proc_scope.think === false)){
       const _uTs = _tsMsOf(msgs[lastUserI] ? msgs[lastUserI][2] : 0);
       let _arr = mergeThinkSources();
       if (_uTs > 0) _arr = _arr.filter(p => p && (p.cur || _tsMsOf(p.t) >= _uTs));
@@ -5753,12 +5767,10 @@ function renderMsgs(msgs, finish, opts, ask){
       + (_fr ? (_nm + esc(String(_fr.x || ''))) : '（暂无本轮思维流）') + '</span></div>';
     el.msgs.appendChild(tw);
   }
-  if (!genOn && lastUserI >= 0 && lastAgent > lastUserI){
-    const te = document.createElement('div');
-    te.className = 'thkend';
-    te.textContent = '· 思维流已终止';
-    el.msgs.appendChild(te);
-  }
+  /* 2.94（老板 2026-11-30 令）：删「· 思维流已终止」自判行——思维流是否终止
+     **由 Py 版（服务端）说了算**，网页不发表任何自主判断；放映框显隐本就
+     跟着 genOn（服务端 sendIdle + 2.91 稳灯闸）走，轮的终结＝下一条人类
+     发言到来才成立。 */
   /* 1.40：结构化 AI 提问卡（快照 ask，CDP 实测 WorkBuddy
      AskUserQuestion 组件：选项=optionItem div + 「其他」textarea +
      底部 主按钮(下一步/确认)/取消）。可点选项、可填其他、可提交。 */
@@ -6612,7 +6624,14 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.93';
+/* 2.94（2026-11-30 老板令）：① 设置页新增「思维流范围」fieldset——三个勾选
+   （思考/工具/结果）发 sendCmd('procscope') 给服务端改它的 WS 发送策略
+   （proc_scope，缺省全开；say 恒推不在范围）；勾选态按快照 snap.proc_scope
+   回填，成功回 procscope_ok 广播、失败走 cmderr；放映框兜底分支加闸（未勾
+   思考就不从 mergeThinkSources 回落出思考帧）。
+   ② 设置页排版整理：删三条长解释 hint 行；CSS 加 .row2 两列工具类；
+   连接诊断前五条状态行、TTS 音色/语速并排两列省高度。 */
+const VER = '2.94';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7795,6 +7814,7 @@ function onEv(kind, v){
       /* 3.95：本轮过程流同样按 指纹/增量 拼回，再去落 S.snap */
       try { _procsMerge(v); } catch(e){}
       S.snap = v;
+      try { scopeFill(); } catch(e){}   /* 2.94：每拍按 snap.proc_scope 回填勾选态 */
       /* 2.91：稳灯闸续期——思维/过程/正文/尾部任一指纹变了＝真有进展，
          _genMark 刷新（_genEff 靠它在 sendIdle 闪 true 时稳住灯和放映框）。 */
       try {
@@ -8326,6 +8346,17 @@ function onEv(kind, v){
       S.alive = new Set(v || []);
       renderPorts();
       break;
+    case 'procscope_ok': {              /* 2.94：思维流范围保存成功（源头生效） */
+      if (v && v.scope && v.scope.think !== undefined && el.ck_sc_think){
+        el.ck_sc_think.checked = !!v.scope.think;
+        el.ck_sc_call.checked  = !!v.scope.call;
+        el.ck_sc_ret.checked   = !!v.scope.ret;
+        if (S.snap) S.snap.proc_scope = {think: !!v.scope.think,
+                                         call: !!v.scope.call, ret: !!v.scope.ret};
+      }
+      scopeFlash('已保存（源头生效）', 'var(--green)');
+      break;
+    }
     case 'cmderr': {
       /* 2.14：失败【单独】提示（红字、明确「失败」），与成功区分。
          带 id 时精确对号在途动作；旧服务端无 id 则清掉全部在途，防永远干等。 */
@@ -9184,12 +9215,41 @@ function openDiagPage(){
   renderToday(); renderNetHist();
   if (el.my_id) el.my_id.textContent = MY_ID;
   if (el.in_nick) el.in_nick.value = MY_NICK;
+  try { scopeFill(); } catch(e){}          /* 2.94：思维流范围勾选态回填 */
   el.netpage.classList.add('on');
 }
 el.net.onclick = openDiagPage;
 /* 1.25：点顶栏状态文字 → 直接进诊断页（看不懂那几个字时就点它） */
 el.rlink.onclick = openDiagPage;
 el.netback.onclick = () => el.netpage.classList.remove('on');
+
+/* 2.94：思维流范围（源头推送策略）——三个勾选发给服务端改它的 WS 发送
+   策略（proc_scope={think,call,ret}，缺省全开）；say 恒推不在范围。
+   勾选态真源＝快照 snap.proc_scope（服务端 _attach_procs 挂），每拍回填；
+   改动即刻 sendCmd('procscope')，成功回 procscope_ok 广播、失败走 cmderr。 */
+function _scopeObj(){
+  return {
+    think: !!(el.ck_sc_think && el.ck_sc_think.checked),
+    call:  !!(el.ck_sc_call  && el.ck_sc_call.checked),
+    ret:   !!(el.ck_sc_ret   && el.ck_sc_ret.checked)
+  };
+}
+function scopeFill(){
+  if (!el.ck_sc_think) return;
+  const sc = (S.snap && S.snap.proc_scope) || null;
+  el.ck_sc_think.checked = sc ? !!sc.think : true;   /* 缺省全开 */
+  el.ck_sc_call.checked  = sc ? !!sc.call  : true;
+  el.ck_sc_ret.checked   = sc ? !!sc.ret   : true;
+}
+function scopeFlash(t, c){
+  if (!el.lbl_sc_flash) return;
+  el.lbl_sc_flash.textContent = t;
+  el.lbl_sc_flash.style.color = c || 'var(--gray)';
+}
+el.ck_sc_think.onchange = el.ck_sc_call.onchange = el.ck_sc_ret.onchange = () => {
+  scopeFlash('保存中…', 'var(--blue)');
+  sendCmd('procscope', _scopeObj());
+};
 
 /* 1.xx：连接诊断按钮 */
 el.netreconn.onclick = () => {
