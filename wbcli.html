@@ -739,25 +739,19 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
     </fieldset>
     <fieldset data-page-node-id="diag_fs">
       <legend>连接诊断</legend>
-      <div class="row2">
-      <div class="row"><span>频道（前缀+密钥）</span><b id="diag_chan" class="diagv">—</b></div>
-      <div class="row"><span>本端连上中转</span><b id="diag_ws" class="diagv">—</b></div>
-      <div class="row"><span>收到电脑端回应</span><b id="diag_srv" class="diagv">—</b></div>
-      <div class="row"><span>最近回应时间</span><b id="diag_last" class="diagv">—</b></div>
-      <div class="row"><span>断线重连 / 出错次数</span><b id="diag_cnt" class="diagv">—</b></div>
+      <div class="row" style="gap:12px; flex-wrap:wrap;">
+        <span>中转 <b id="diag_ws" class="diagv">—</b></span>
+        <span>回应 <b id="diag_srv" class="diagv">—</b></span>
+        <span>最近 <b id="diag_last" class="diagv">—</b></span>
+        <span>断/错 <b id="diag_cnt" class="diagv">—</b></span>
       </div>
-      <div class="row" style="justify-content:space-between;">
-        <span class="hint">事件日志（最近 25 条；点「📋 复制诊断信息」可取全量）</span>
-        <button id="btn_netclear" style="font-size:12px; padding:2px 8px;">清空</button>
+      <div class="row" style="gap:6px; margin-top:6px;">
+        <button id="btn_netreconn" style="flex:1;">重连</button>
+        <button id="btn_nettest" style="flex:1;">测回应（5s）</button>
+        <button id="btn_diagcopy" style="flex:1;">📋 复制</button>
+        <button id="btn_netclear" style="flex:1;">清空</button>
       </div>
-      <div id="diag_log" class="diaglog"></div>
-      <div class="row" style="gap:8px; margin-top:8px;">
-        <button id="btn_netreconn" style="flex:1;">立即重连</button>
-        <button id="btn_nettest" style="flex:1;">测电脑端回应（5s）</button>
-      </div>
-      <div class="row" style="gap:8px; margin-top:8px;">
-        <button id="btn_diagcopy" style="flex:1;">📋 复制诊断信息</button>
-      </div>
+      <div id="diag_log" class="diaglog" style="margin-top:6px;"></div>
     </fieldset>
     <fieldset data-page-node-id="FFEkTqPDyCvWYOBJYHsezc">
       <legend data-page-node-id="TggOcbniPrNp9E6939AGye">远程连接</legend>
@@ -1373,7 +1367,7 @@ const el = {
   ck_sc_ret: $('ck_sc_ret'), lbl_sc_flash: $('lbl_sc_flash'),
   sel_tts_voice: $('sel_tts_voice'), sel_tts_rate: $('sel_tts_rate'),
   btn_tts_preview: $('btn_tts_preview'), lbl_tts_flash: $('lbl_tts_flash'),
-  diag_chan: $('diag_chan'), diag_ws: $('diag_ws'), diag_srv: $('diag_srv'),
+  diag_ws: $('diag_ws'), diag_srv: $('diag_srv'),
   diag_last: $('diag_last'), diag_cnt: $('diag_cnt'), diag_log: $('diag_log'),
   netreconn: $('btn_netreconn'), nettest: $('btn_nettest'),
   diagcopy: $('btn_diagcopy'),
@@ -6440,39 +6434,35 @@ function diagTest(){                        // 测电脑端回应：发 hello，
    技术词——用户看不懂。 */
 function diagRender(){
   if (!el.diag_ws) return;
-  /* 频道 */
-  el.diag_chan.textContent = (CFG && CFG.channel
-    ? (CH_PFX || '') + '•••' + String(CFG.channel).slice(-2) : '未设置')
-    + ' · ' + (CFG && CFG.chan === 'backup' ? '副B' : '主A');
-  /* 本端连上中转 */
-  if (S.onLine){ el.diag_ws.textContent = '✅ 已连上中转';
+  /* 本端连上中转（频道不在诊断区显示，下方「远程连接」可看） */
+  if (S.onLine){ el.diag_ws.textContent = '✅ 已连上';
     el.diag_ws.style.color = '#1a7f37'; }
   else if (S.failStreak >= FAIL_ALERT){
-    el.diag_ws.textContent = '❌ 连不上中转（已连续 ' + S.failStreak + ' 次）';
+    el.diag_ws.textContent = '❌ 连不上(' + S.failStreak + '次)';
     el.diag_ws.style.color = '#c62828'; }
-  else if (S.wsOpenAt){ el.diag_ws.textContent = '❌ 已断开 · 重连中';
+  else if (S.wsOpenAt){ el.diag_ws.textContent = '❌ 断开·重连中';
     el.diag_ws.style.color = '#c62828'; }
-  else { el.diag_ws.textContent = '⏳ 连接中…';
+  else { el.diag_ws.textContent = '⏳ 连接中';
     el.diag_ws.style.color = '#b26a00'; }
   /* 电脑端回应（1.25：两级阈值，别把网络抖动当故障） */
   if (S.lastSrv && Date.now() - S.lastSrv < SRV_IDLE_MS){
-    el.diag_srv.textContent = '✅ 正常（' + (SRV_IDLE_MS / 1000) + 's 内收到）';
+    el.diag_srv.textContent = '✅ 正常';
     el.diag_srv.style.color = '#1a7f37';
     el.diag_last.textContent = new Date(S.lastSrv).toLocaleTimeString();
   } else if (S.lastSrv && Date.now() - S.lastSrv < SRV_DEAD_MS){
-    el.diag_srv.textContent = '⏳ 暂时没动静（后台被冻 / 中继抖了一下）';
+    el.diag_srv.textContent = '⏳ 没动静';
     el.diag_srv.style.color = '#b26a00';
     el.diag_last.textContent = new Date(S.lastSrv).toLocaleTimeString();
   } else if (S.lastSrv){
-    el.diag_srv.textContent = '❌ 超时（最后回应后无消息）';
+    el.diag_srv.textContent = '❌ 超时';
     el.diag_srv.style.color = '#c62828';
     el.diag_last.textContent = new Date(S.lastSrv).toLocaleTimeString();
   } else {
-    el.diag_srv.textContent = '⏳ 尚未收到';
+    el.diag_srv.textContent = '⏳ 未收到';
     el.diag_srv.style.color = '#888';
     el.diag_last.textContent = '—';
   }
-  el.diag_cnt.textContent = DIAG.reconn + ' 次 / ' + DIAG.err + ' 次';
+  el.diag_cnt.textContent = DIAG.reconn + '/' + DIAG.err;
   /* 日志：数据留 60 条（复制可取全量），面板只铺最近 25 条免得滚动太长 */
   const _seen = DIAG.log.slice(-25);
   el.diag_log.innerHTML =
@@ -6622,7 +6612,7 @@ const APP_NAME = 'wb远程';
    （取 snap 顶层；IDB_VER 不升，旧记录读取缺省）；④ 名册接 snap 顶层 nick（抽屉
    显示昵称）、srv 存 s.isrv 参考（不动 sid/isid 防 IDB 键漂移）；⑤ 小账本查看器：
    kindOf 兼容三态（index8 已是 mid）、详情页每行带五字段、meta 显示昵称。 */
-const VER = '2.96';
+const VER = '2.97';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -9270,7 +9260,9 @@ el.diagcopy.onclick = () => {
   const T = v => (v == null ? '—' : String(v));
   const out = [
     '【' + APP_NAME + ' 诊断 v' + VER + '】' + new Date().toLocaleString(),
-    '频道：' + T(el.diag_chan && el.diag_chan.textContent),
+    '频道：' + ((CFG && CFG.channel) ? (CH_PFX || '') + '•••'
+      + String(CFG.channel).slice(-2) + ' · '
+      + (CFG.chan === 'backup' ? '副B' : '主A') : '未设置'),
     '本端连上中转：' + T(el.diag_ws && el.diag_ws.textContent),
     '收到电脑端回应：' + T(el.diag_srv && el.diag_srv.textContent),
     '最近回应：' + T(el.diag_last && el.diag_last.textContent),
