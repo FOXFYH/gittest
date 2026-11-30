@@ -1,5 +1,5 @@
 'use strict';
- /* 账本核对.js（网页端）  版本 1.078  日期 2026-11-26 */
+ /* 账本核对.js（网页端）  版本 1.079  日期 2026-11-30 */
 const LS_LBVER = 'trae_webm_lbver';          /* 版本底账落盘（按服务端隔离） */
 let LB = {reqSeq: 0, timerAt: 0, push: 0, checking: false, mods: {},
           lastTimerSig: '',
@@ -2245,10 +2245,12 @@ function lbFillFinalsAsync(sid, title){
 }
 function _lbLedgerTop(loc, target){
   try{
+    /* 身份键＝mid＋角色：人类行与 AI 行同 mid（生成中继承人类 mid）不算重复 */
+    const _rk = m => _msgKey(m) + '\u0002' + String((m && m[0]) || '');
     const out = [], seen = {};
     loc.forEach(m => {
       if (!Array.isArray(m)) return;
-      const k = _msgKey(m);
+      const k = _rk(m);
       if (seen[k]) return;
       seen[k] = 1; out.push(m);
     });
@@ -2259,9 +2261,9 @@ function _lbLedgerTop(loc, target){
     });
     target.forEach(m => {
       if (!Array.isArray(m)) return;
-      const k = _msgKey(m);
+      const k = _rk(m);
       let at = -1;
-      for (let i = 0; i < out.length; i++){ if (_msgKey(out[i]) === k){ at = i; break; } }
+      for (let i = 0; i < out.length; i++){ if (_rk(out[i]) === k){ at = i; break; } }
       if (at >= 0){
         const ot = String(out[at][1] || ''), nt = String(m[1] || '');
         const _ok = String((out[at].length > 8 && out[at][8]) || '').toLowerCase();
@@ -2278,6 +2280,22 @@ function _lbLedgerTop(loc, target){
       const d = String((m && m[6]) || '');
       if (_midIsFormal(d) && d > maxMid) out.push(m);
     });
+    /* 屏幕帧里有、账本里缺的【终答行】按同一人类轮回填：账本漏落 AI 行时，
+       不再因「比账本末条旧」被拒收（手机倒数第二条人类底下无回复的根因）。 */
+    try{
+      const _tf = [];
+      (Array.isArray(target) ? target : []).forEach(m => {
+        if (!Array.isArray(m)) return;
+        if (String(m[0]) === 'u'){ _tf.push(m); return; }
+        if (String(m[0]) !== 'a') return;
+        if (typeof lbIsFinalRow === 'function' && !lbIsFinalRow(m)) return;
+        _tf.push(m);
+      });
+      if (_tf.length && typeof _lbMergeFinals === 'function'){
+        const _o2 = _lbMergeFinals(_tf, out);
+        if (Array.isArray(_o2)) return _o2;
+      }
+    }catch(e){}
     return out;
   }catch(e){ return loc; }
 }
