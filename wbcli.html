@@ -5284,6 +5284,22 @@ function msgKey(m){
     + ':' + ((m[6] && (m[6].f || m[6].r))
         ? ((m[6].f || 0) + ',' + (m[6].r || 0)) : '');
 }
+/* 2.91（老板 2026-11-30：「思维流放映区只要灯亮着它就亮，永远没有关的时候，没来新的就一直显示旧的」）：
+   稳灯闸——CLI 驱动的长思考段（>8 秒不写台账）会让服务端 sendIdle 翻回 true，
+   灯（状态条「输出中」）和放映框跟着一起闪灭。判据改为：sendIdle 明确 false＝生成中；
+   sendIdle 翻 true 后 60 秒内只要「真有内容进展」（思维/过程/正文/尾部指纹变化，
+   见 case 'snap' 里的 _genMark 续期）就仍算生成中。换会话即刻失效（按会话名锚定）。
+   ★只管状态条与放映框的显隐；发送/停止按钮与托管队列走严格 sendIdle（不误入队列）；
+   终极回复判据与此无关（2.90：只认「人类下一条到来」）。 */
+function _genEff(){
+  const ck = (S.snap && S.snap.title) || '';
+  if (S.snap && S.snap.sendIdle === false){
+    S._genMark = Date.now(); S._genMarkKey = ck;
+    return true;
+  }
+  return ck !== '' && ck === (S._genMarkKey || '')
+      && (Date.now() - (S._genMark || 0)) < 60000;
+}
 function renderMsgs(msgs, finish, opts, ask){
   opts = opts || [];
   /* 2.37：预备帧判定——目标会话的真快照还没到，就先拿本地账顶上。
@@ -5334,9 +5350,12 @@ function renderMsgs(msgs, finish, opts, ask){
   } else if (_liveOn && S.prepMsgs){
     S.prepMsgs = null; S.prepSid = '';        /* 预备帧功成身退（DOM 已经一模一样） */
   }
-  /* 生成中标记：预备帧按它记账时的状态（已结束的会话就是 true） */
-  const genOn = prepOn ? (S.prepIdle === false)
-                       : !!(S.snap && S.snap.sendIdle === false);
+  /* 生成中标记：预备帧按它记账时的状态（已结束的会话就是 true）
+     2.91：非预备帧改用稳灯闸 _genEff()——灯亮框就亮，长思考段不再闪灭；
+     灯从灭转亮的瞬间清掉上一轮的粘滞帧（S.thinkLast），别串轮。 */
+  const genOn = prepOn ? (S.prepIdle === false) : _genEff();
+  if (genOn && !S._genPrev) S.thinkLast = null;
+  S._genPrev = genOn;
   /* 这一帧是不是在画轮播账（只有画账时才需要账的指纹） */
   const ledgerMode = !prepOn && (!msgs.length || S.switch_pend || S.loadingConv)
                      && !S.pending.length;
@@ -5711,6 +5730,11 @@ function renderMsgs(msgs, finish, opts, ask){
       const _seg = _arr.length ? _arr[_arr.length - 1] : null;
       if (_seg) _fr = {k: 'think', t: _seg.t, x: _seg.x, n: ''};
     }
+    /* 2.91（老板：没来新的就一直显示它）：帧粘滞——本帧没取到新帧就沿用上一帧；
+       按会话名锚定，换会话不串；新一轮开始时由 renderMsgs 顶部的 _genPrev 边沿清空。 */
+    if (_fr){ S.thinkLast = _fr; S.thinkLastKey = (S.snap && S.snap.title) || ''; }
+    else if (S.thinkLast && S.thinkLastKey === ((S.snap && S.snap.title) || ''))
+      _fr = S.thinkLast;
     const tw = document.createElement('div');
     tw.className = 'msg agent thkbox';
     const _KT = {think: '💭 思', call: '🛠 工具', ret: '↩ 结果', say: '✍️ 发言'};
@@ -6137,6 +6161,15 @@ function renderState(snap){
     el.state.textContent = g + (ct3 ? ' · ' + ct3 : '');
     el.state.style.color = 'var(--orange)';
     refreshSendBtn();                        // 有本地字→插话，无→停止
+  } else if (_genEff()){                     /* 2.91：稳灯闸续期——sendIdle 闪 true 但
+       60 秒内真有内容进展（长思考段），显示仍算生成中；S.gen 保持 false，
+       发送按钮/托管队列走严格判据，老板此时发言仍直发不误排队。 */
+    S.gen = false;
+    const ct4 = (curTitle() || '').trim();
+    el.state.textContent = '✏️ ' + (tail ? '规划中' : '输出中')
+      + (ct4 ? ' · ' + ct4 : '');
+    el.state.style.color = 'var(--orange)';
+    refreshSendBtn();
   } else if (inp){                           // 空闲 + 远端残留
     S.gen = false;
     el.state.textContent = '输入框待发' + (inp.length > 20 ? '（有残留）'
@@ -6573,7 +6606,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.90';
+const VER = '2.91';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7756,6 +7789,13 @@ function onEv(kind, v){
       /* 3.95：本轮过程流同样按 指纹/增量 拼回，再去落 S.snap */
       try { _procsMerge(v); } catch(e){}
       S.snap = v;
+      /* 2.91：稳灯闸续期——思维/过程/正文/尾部任一指纹变了＝真有进展，
+         _genMark 刷新（_genEff 靠它在 sendIdle 闪 true 时稳住灯和放映框）。 */
+      try {
+        const _pf = (v.procs_fp || '') + '|' + (v.plans_fp || '') + '|'
+          + (Array.isArray(v.msgs) ? v.msgs.length : -1) + '|' + (v.tail || '');
+        if (_pf !== S._progFp){ S._progFp = _pf; S._genMark = Date.now(); }
+      } catch(e){}
       /* 3.26（老板 2026-11-20）：「选中的对话是谁，这个信息平时都要落盘」——
          用户没点过任何会话行时，把服务端当前会话也写进锚定；
          下次打开/重启手机先按它铺小账本，第一屏就有内容。 */
