@@ -5502,7 +5502,11 @@ function renderMsgs(msgs, finish, opts, ask){
     let _la = -1;
     for (let _j = _st + 1; _j < _en; _j++)
       if (msgs[_j][0] !== 'u' && msgs[_j][0] !== 'user') _la = _j;
-    if (_la >= 0) _grpLastA[_la] = 1;
+    /* 2.90（老板 2026-11-30 定稿）：终极回复＝**下一条人类发言到来时**，上一轮的
+       最后一条 AI 发言才被宣布为「终」；当前轮（后面还没人来话）哪怕已经答完，
+       也全部是「泡」，等下一问来才转正。三笔账＝问（人类）/ 泡（中间 AI 发言，
+       折叠）/ 终（旧轮末条 AI）。 */
+    if (_la >= 0 && _k < _userIdx.length - 1) _grpLastA[_la] = 1;
     else if (_k < _userIdx.length - 1) _phUsers.add(_st);
     /* 2.89（老板 2026-11-30 定稿）：最新一轮**永不盖兜底**——只有「后面还有人类
        发言」的旧轮（连续人类发言＝不可能再有人回它了）才补「本轮没有 AI 文字
@@ -5552,7 +5556,10 @@ function renderMsgs(msgs, finish, opts, ask){
          于是最新那一轮永远铺开——这就是老板看到的「折叠怎么没了」。 */
     /* 2.83：本轮进行中不挂逐段思考块——思维流统一放在气泡最底下的单独一框；
        已结束的轮只留「思维气泡 ×N」按钮（点开才取，不自动铺开）。 */
-    if (!user && !(genOn && i > lastUserI)) think = histThinkHtml(m, i, msgs);
+    /* 2.90（老板 2026-11-30 定稿）：历史轮的「💭 思维气泡 ×N」按钮**退场**——
+       思维流不落盘、不上对话流，只在底部放映框一次放一帧；历史轮的折叠位
+       让给「AI 发言（气泡）」折叠条（foldbar，下面 m[6].f 那套）。
+       histThinkHtml 不再被调用（函数保留作回滚参考）。 */
     /* 1.69：AI 消息正文识别 (@fox-play1)…(@fox-play2) 包夹段 → 渲染成语音
        小卡片（占位符先过 mdHtml，再替换成卡片 HTML）。「我」的消息不处理。 */
     let bodyHtml;
@@ -5631,7 +5638,8 @@ function renderMsgs(msgs, finish, opts, ask){
        2.86：本轮多块（每段思考一块）——点任意表头＝「全部展开 ⇄ 只留最新」，
        最新那段永远展开（它就是「正在长的」）。 */
     bindThinkBlocks(d);
-    /* 2.09：历史轮「💭 思维气泡 ×N」按钮（点开现取全文 / 收起） */
+    /* 2.09：历史轮「💭 思维气泡 ×N」按钮 —— 2.90 已停用（思维流不落盘），
+       histbtn 不再渲染，绑定自然空转；bindHistThink 保留作回滚参考。 */
     bindHistThink(d);
     /* 1.57：该轮被折叠的中间过程气泡——在总结气泡前渲染「展开气泡」条。
        默认只显示最后一条（=总结），点展开才 req/bubbles 按需取回中间气泡；
@@ -5641,6 +5649,8 @@ function renderMsgs(msgs, finish, opts, ask){
       const seqAttr = m[5] | 0;
       const fb = document.createElement('div');
       fb.className = 'foldbar';
+      /* 2.90（老板定稿）：折叠条改名「AI 发言（气泡）」——折叠的就是本轮中间的
+         AI 发言（气泡）；最后一条等下一问来才宣布为终极回复。 */
       if (S.foldOpen[sk]){
         const arr = S.foldData[sk] || [];
         let bh = '<div class="foldbody">';
@@ -5648,12 +5658,13 @@ function renderMsgs(msgs, finish, opts, ask){
            不再把 (@fox- 原文直接摊在 DOM 里（否则长按全选＝把提示词复制走） */
         arr.forEach(t => { bh += '<div class="foldbub">' + msgBodyHtml(t) + '</div>'; });
         bh += '</div>';
-        fb.innerHTML = '<div class="foldhd"><span>🗂 中间气泡 ' + m[6].f
+        fb.innerHTML = '<div class="foldhd"><span>🗂 AI 发言（气泡）' + m[6].f
           + ' 条</span><button class="foldbtn" data-sk="' + sk
           + '" data-seq="' + seqAttr + '">收起 ▴</button></div>' + bh;
       } else {
         fb.innerHTML = '<button class="foldbtn" data-sk="' + sk
-          + '" data-seq="' + seqAttr + '">🗂 展开气泡（' + m[6].f + '）</button>';
+          + '" data-seq="' + seqAttr + '">🗂 AI 发言（气泡）×' + m[6].f
+          + '（点开看全文）</button>';
       }
       const fbBtn = fb.querySelector('.foldbtn');
       if (fbBtn) fbBtn.onclick = e => {
@@ -5685,8 +5696,12 @@ function renderMsgs(msgs, finish, opts, ask){
     let _fr = null;
     const _prs = (S.snap && Array.isArray(S.snap.procs)) ? S.snap.procs : null;
     if (_prs && _prs.length){
+      /* 2.90（老板定稿）：say（AI 发言）＝气泡，要上聊天主界面，**不进放映**；
+         放映框只放思维流（think）与工具过程（call/ret），一次一帧、不落盘。 */
       for (let _i = _prs.length - 1; _i >= 0; _i--){
-        if (_prs[_i] && _prs[_i].k && _prs[_i].k !== 'more'){ _fr = _prs[_i]; break; }
+        if (_prs[_i] && _prs[_i].k && _prs[_i].k !== 'more' && _prs[_i].k !== 'say'){
+          _fr = _prs[_i]; break;
+        }
       }
     }
     if (!_fr){
@@ -6558,7 +6573,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.89';
+const VER = '2.90';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
