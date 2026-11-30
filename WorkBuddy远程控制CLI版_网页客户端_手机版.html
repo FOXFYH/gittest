@@ -2589,7 +2589,7 @@ function mergeThinkSources(){
   let arr = Array.isArray(sn.plans) ? sn.plans.slice() : [];
   if (!Array.isArray(sn.plans)){
     const one = (sn.plan == null ? '' : String(sn.plan));
-    if (one.trim()) arr = [{t: 0, x: one}];
+    if (one.trim()) arr = [{t: 0, x: one, cur: 1}];
   }
   const cur = (S.curTurn && S.curTurn.thinks) || [];
   const seen = new Set();
@@ -5665,7 +5665,7 @@ function renderMsgs(msgs, finish, opts, ask){
        会把上一轮（甚至上一个会话）的最后一段顶上来，造成「这句提问下面全是旧思考」。 */
     const _uTs = _tsMsOf(msgs[lastUserI] ? msgs[lastUserI][2] : 0);
     let _arr = mergeThinkSources();
-    if (_uTs > 0) _arr = _arr.filter(p => p && _tsMsOf(p.t) >= _uTs);
+    if (_uTs > 0) _arr = _arr.filter(p => p && (p.cur || _tsMsOf(p.t) >= _uTs));
     const _seg = _arr.length ? _arr[_arr.length - 1] : null;
     const tw = document.createElement('div');
     tw.className = 'msg agent thkbox';
@@ -6527,7 +6527,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.85';
+const VER = '2.86';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
