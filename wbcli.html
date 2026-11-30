@@ -5480,7 +5480,12 @@ function renderMsgs(msgs, finish, opts, ask){
     for (let _j = _st + 1; _j < _en; _j++)
       if (msgs[_j][0] !== 'u' && msgs[_j][0] !== 'user') _la = _j;
     if (_la >= 0) _grpLastA[_la] = 1;
-    else if (_k < _userIdx.length - 1 || !genOn) _phUsers.add(_st);
+    else if (_k < _userIdx.length - 1) _phUsers.add(_st);
+    else if (!genOn){
+      const _t0 = Number(msgs[_st][2]) || 0;
+      const _ms = _t0 > 1e11 ? _t0 : _t0 * 1000;
+      if (_ms && Date.now() - _ms > 30000) _phUsers.add(_st);
+    }
   }
   /* 分页窗口：窗口之前还有 winUserOff 条「我」的提问；已翻出的老历史里的
      提问也要减掉，剩下的才是当前显示区首条「我」在全量会话里的真实下标
@@ -6513,7 +6518,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.83';
+const VER = '2.84';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
