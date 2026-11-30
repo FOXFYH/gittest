@@ -4147,7 +4147,12 @@ function renderConvs(rows, conv_unread){
         dot.className = 'stdot ' + (uread ? 'stdot-uread' : 'stdot-' + st);
         d.appendChild(dot);
       }
-      /* 1.72：该会话有定时自我激活任务 → 行首闹钟角标（身份 key=sid） */
+      const tspan = document.createElement('span');
+      /* 2.12：会话备注——会话名后追加「（备注）」，仅网页展示，不改真名 */
+      const noteTxt = notes[title] || '';
+      tspan.textContent = (pins[title] ? '📌 ' : '') + (disp || title);
+      d.appendChild(tspan);
+      /* 2.82：定时闹钟不再占行首（会话名才能左对齐），改挂在名称之后、备注之前 */
       if (schedSids.has(title)){
         const ck = document.createElement('span');
         ck.className = 'std-sched';
@@ -4155,11 +4160,11 @@ function renderConvs(rows, conv_unread){
         ck.title = '已设置定时自我激活';
         d.appendChild(ck);
       }
-      const tspan = document.createElement('span');
-      /* 2.12：会话备注——会话名后追加「（备注）」，仅网页展示，不改真名 */
-      const noteTxt = notes[title] || '';
-      tspan.textContent = (pins[title] ? '📌 ' : '') + (disp || title) + (noteTxt ? '（' + noteTxt + '）' : '');
-      d.appendChild(tspan);
+      if (noteTxt){
+        const nspan = document.createElement('span');
+        nspan.textContent = '（' + noteTxt + '）';
+        d.appendChild(nspan);
+      }
       const i = idx;
       /* 1.25：长按会话行（550ms）出菜单——重命名等会话操作 */
       let lpTimer = null, lpFired = false;
@@ -6463,7 +6468,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.81';
+const VER = '2.82';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
