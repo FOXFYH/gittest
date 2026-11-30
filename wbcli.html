@@ -1274,6 +1274,8 @@ const S = {
      对不上（刚刷新/落后太多）走 c=='plans_cur' 现取一次补齐。 */
   plansCache: null,
   plansWaitAt: 0,                    /* 3.20：plans_cur 现取的 10 秒节流 */
+  procsCache: null,                  /* 3.95：本轮过程流本地那份（省流对齐用） */
+  procsWaitAt: 0,                    /* 3.95：procs_cur 现取的 10 秒节流 */
   qopen: {},                         /* 1.67：托管排队条「展开全文」态（键=条目 id） */
   pend_head: 100,                    /* 1.23 遗留：确认匹配字数（1.63 起已不再用于比对，
                                        仅保留字段兼容 hello/pendcfg 握手） */
@@ -3060,6 +3062,17 @@ function onRes(id, k, v){
     if (S.snap && String(S.snap.title || '') === sid){
       S.snap.plans = segs;
       S.plansWaitAt = 0;
+      renderAll();
+    }
+    return;
+  }
+  else if (k === 'procs_cur'){                   /* 3.95：本轮过程流现取（省流补齐） */
+    const sid = String(v.sid || (rq && rq.conv) || '');
+    const items = Array.isArray(v.procs) ? v.procs : [];
+    if (sid) S.procsCache = {sid: sid, fp: String(v.fp || ''), items: items};
+    if (S.snap && String(S.snap.title || '') === sid){
+      S.snap.procs = items;
+      S.procsWaitAt = 0;
       renderAll();
     }
     return;
@@ -5350,6 +5363,11 @@ function renderMsgs(msgs, finish, opts, ask){
         + '#pl:' + ((S.snap && Array.isArray(S.snap.plans)) ? S.snap.plans
             .map(p => { const x = (p && p.x) || '';
                         return x.length + ':' + x.slice(-12); }).join('|') : '')))
+       /* 3.95：过程流也要进重画指纹——否则「只有工具调用、正文一个字没变」的那
+          几拍会被下面的 key 早退吃掉，手机停在旧内容上（老板要看的正是这些）。 */
+       + (prepOn ? '' : ('#pc:' + ((S.snap && Array.isArray(S.snap.procs))
+           ? S.snap.procs.map(p => { const x = (p && p.x) || '';
+               return x.length + ':' + x.slice(-12); }).join('|') : '')))
        /* 2.35：生成中 ⇄ 已定稿 必须进指纹——否则这一轮刚答完时 key 没变、
           被早退吃掉，屏幕上那堆思维卡片停在全展开状态，永远折不回去。 */
        + '#il:' + (genOn ? 1 : 0)
@@ -5659,8 +5677,39 @@ function renderMsgs(msgs, finish, opts, ask){
       el.msgs.appendChild(ph);
     }
   });
+  /* 3.95（老板 2026-11-30：「一条中间过程都没传到网页版啊」）：本轮「过程流」一框——
+     思考段 / 工具调用 / 工具结果 / AI 发言，按时间顺序逐条列出（服务端 procs 下发，
+     只含本轮＝最后一条人类发言之后）。procs 为空时下面老的「思维流·最新一段」照旧。 */
+  if (genOn && lastUserI >= 0 && S.snap && Array.isArray(S.snap.procs)
+      && S.snap.procs.length){
+    const _C = {think: ['💭 思考', 'var(--purple,#7a5af8)'],
+                call:  ['🛠 工具', 'var(--blue,#2f7de1)'],
+                ret:   ['↩ 结果', 'var(--green,#2a9d5c)'],
+                say:   ['✍️ 发言', 'var(--fg,#333)'],
+                more:  ['…', 'var(--gray,#999)']};
+    const tw = document.createElement('div');
+    tw.className = 'msg agent thkbox';
+    let h = '<div class="who"><span class="bdg t">过程流</span>WorkBuddy'
+          + '<span class="tm">' + S.snap.procs.length + ' 条 · 生成中实时刷新</span></div>'
+          + '<div class="body">';
+    S.snap.procs.forEach(p => {
+      const k = String((p && p.k) || 'think');
+      const c = _C[k] || _C.think;
+      const nm = (p && p.n) ? '<b>' + esc(String(p.n)) + '</b> ' : '';
+      const st = (k === 'ret' && p && p.st) ? ' <i>[' + esc(String(p.st)) + ']</i>' : '';
+      h += '<div style="margin:3px 0;padding:3px 6px;border-left:3px solid ' + c[1]
+         + ';background:rgba(127,127,127,.07);border-radius:4px;font-size:12px;'
+         + 'line-height:1.45;white-space:pre-wrap;word-break:break-word">'
+         + '<span style="opacity:.7;font-size:11px">' + c[0] + '</span> '
+         + nm + esc(String((p && p.x) || '')) + st + '</div>';
+    });
+    h += '</div>';
+    tw.innerHTML = h;
+    el.msgs.appendChild(tw);
+  }
   /* 2.83：本轮思维流单独一框（气泡最底下），只显示最新一段；终极回复出现后关闭。 */
-  if (genOn && lastUserI >= 0){
+  if (genOn && lastUserI >= 0
+      && !(S.snap && Array.isArray(S.snap.procs) && S.snap.procs.length)){
     /* 2.85：只认「本轮提问时刻之后」的思考段——否则新一轮刚发问、新思考还没落盘时，
        会把上一轮（甚至上一个会话）的最后一段顶上来，造成「这句提问下面全是旧思考」。 */
     const _uTs = _tsMsOf(msgs[lastUserI] ? msgs[lastUserI][2] : 0);
@@ -6527,7 +6576,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.86';
+const VER = '2.87';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7216,6 +7265,52 @@ function _plansMerge(v){
   }
 }
 
+/* 3.95（老板 2026-11-30：「一条中间过程都没传到网页版啊」）：本轮过程流合并。
+   服务端与 plans 同一套省流：恒带 procs_fp；末条只是同前缀变长时只带 procs_tail；
+   结构变化/换会话才带全量。这里把它拼回 v.procs：
+     ① 带 procs 全文 → 直接记账；
+     ② 带 procs_tail 且本地同会话 → 按 base 截齐再拼尾巴；
+     ③ 指纹与本地那份相同 → 沿用本地全文；
+     ④ 都对不上（刚刷新/落后太多）→ 走 c=='procs_cur' 现取（10 秒节流）。 */
+function _procsMerge(v){
+  if (!v || typeof v !== 'object') return;
+  const sid = String(v.title || '');
+  const fp = String(v.procs_fp || '');
+  if (Array.isArray(v.procs)){
+    S.procsCache = {sid: sid, fp: fp, items: v.procs};
+    return;
+  }
+  if (!fp) return;                       /* 老服务端：没有 procs，走老路径 */
+  const pc = S.procsCache;
+  if (v.procs_tail && pc && pc.items && pc.sid === sid && pc.fp !== fp){
+    const items = pc.items.slice();
+    const last = items.length ? items[items.length - 1] : null;
+    const base = Number((v.procs_tail || {}).base) || 0;
+    const tail = String((v.procs_tail || {}).x || '');
+    if (last){
+      const lx = String(last.x || '');
+      last.x = (lx.length >= base ? lx.slice(0, base) : lx) + tail;
+    } else {
+      items.push({k: 'think', n: '', t: 0, x: tail, st: ''});
+    }
+    v.procs = items;
+    S.procsCache = {sid: sid, fp: fp, items: items};
+    return;
+  }
+  if (pc && pc.items && pc.sid === sid && pc.fp === fp){
+    v.procs = pc.items;
+    return;
+  }
+  const now = Date.now();
+  if (sid && sid === String(S.histConv || curConvId() || '')
+      && now - (S.procsWaitAt || 0) > 10000){
+    S.procsWaitAt = now;
+    const id = srvOpNewId();
+    S_reqs[id] = {conv: sid, sk: 'procs_cur'};
+    sendCmd('procs_cur', sid, {id: id});
+  }
+}
+
 function onMsg(msg){
   statsAdd(msg.length, 0, 1, 0);
   /* 2.69：挂起期（已 logout）只记账，不处理任何来帧——snap 继续广播过来也不
@@ -7661,6 +7756,8 @@ function onEv(kind, v){
       /* 3.20（省流配套）：服务端 plans 全文只在变化时下发——先把缺的正文按
          指纹/增量拼回 v.plans，再落 S.snap（保证这一拍渲染用的就是完整思维流） */
       try { _plansMerge(v); } catch(e){}
+      /* 3.95：本轮过程流同样按 指纹/增量 拼回，再去落 S.snap */
+      try { _procsMerge(v); } catch(e){}
       S.snap = v;
       /* 3.26（老板 2026-11-20）：「选中的对话是谁，这个信息平时都要落盘」——
          用户没点过任何会话行时，把服务端当前会话也写进锚定；
