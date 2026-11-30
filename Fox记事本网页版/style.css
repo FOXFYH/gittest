@@ -398,6 +398,23 @@ body{
 .op-cell .btn{ height: 22px; padding: 0 8px; font-size: 12px; }
 .empty{ padding: 28px 16px; color: var(--c-sub); font-size: 13px; text-align: center; }
 
+/* v1.77 文件列表分页条：上一页/页码/下一页；页码多时用省略号 */
+.pager{
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  border-top: 1px solid var(--c-line);
+  background: #fbfcfe;
+}
+.pager[hidden]{ display: none; }
+.pager-info{ font-size: 12px; color: var(--c-sub); white-space: nowrap; }
+.pager-spacer{ flex: 1 1 auto; }
+.pager-btn{ height: 24px; min-width: 28px; padding: 0 8px; font-size: 12px; }
+.pager-ellipsis{ color: #9aa1ab; font-size: 12px; padding: 0 3px; }
+
 /* ===== 设置页 ===== */
 .settings-body{
   flex: 1 1 auto;
