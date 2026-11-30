@@ -3201,10 +3201,13 @@ function purgeConvStore(){
    现在每会话只有 N 条，总量 = 会话数 × N，本来就不大，不需要再按会话数裁。 */
 /* 2.72（老板 2026-11-20）：「调控的轮数……这边有两个参数，一个按条数、一个按轮数，
    合并成一个就好，该删除的就删除。就按照轮数吧，5 轮，也就是大概 10 条。」
-   口径：**只留一个参数「保留轮数」**（1 轮 = 1 条人类发言 + 其后若干 AI 回复），
-   旧的「保留条数」wb_snap_n 及其全部引用删除；旧键在首次读取时顺手清掉。 */
+   ★2.92（老板 2026-11-30 纠正「轮」的定义）：「一个人类的提问到一个 AI 的终极回复
+   之间的全部气泡，这样叫做一轮」——WorkBuddy 一轮天然是多气泡（中间 AI 发言＋
+   终极回复），**不是两条**；1 轮 = 1 条人类提问 → 该问的终极回复（含其间全部气泡）。
+   裁剪按「轮」切（倒数第 R 条人类提问处），轮内有多少气泡就留多少；
+   「≈10 条」只是 2.92 以前骨架帧的巧合，不再是计数口径。 */
 const SNAP_ROUNDS_KEY = 'wb_snap_rounds';  /* localStorage 键：每个会话保留多少轮 */
-const SNAP_ROUNDS_DEF = 5;                 /* 老板定的默认值：5 轮 ≈ 10 条 */
+const SNAP_ROUNDS_DEF = 5;                 /* 老板定的默认值：5 轮（按新轮定义，非 10 条） */
 const SNAP_ROUNDS_MAX = 50;                /* 2.77：与服务端一致（cfg ledger_rounds 钳 1~50） */
 let _snapNKeyPurged = false;
 function _snapRounds(){
@@ -3218,14 +3221,16 @@ function _snapRounds(){
   }catch(e){}
   return SNAP_ROUNDS_DEF;
 }
-/* 按「轮」裁：从倒数第 R 条人类发言处截断；一条人类发言都没有时按 1 轮≈2 条兜底 */
+/* 2.92 按「轮」裁（轮的定义见上）：从倒数第 R 条人类提问处截断——提问 → 该问终极回复
+   之间的全部气泡（含折叠标记）整轮保留。整段没有人类提问＝不成轮的退化帧，
+   只按尾部 40 条封顶防膨胀（不再是「1 轮≈2 条」的旧算法）。 */
 function _snapSlice(msgs){
   const arr = Array.isArray(msgs) ? msgs : [];
   if (!arr.length) return arr;
   const r = _snapRounds();
   const u = [];
   for (let i = 0; i < arr.length; i++){ if (arr[i] && arr[i][0] === 'u') u.push(i); }
-  if (!u.length) return arr.slice(-(r * 2));
+  if (!u.length) return arr.slice(-40);
   const from = u.length <= r ? 0 : u[u.length - r];
   return arr.slice(from);
 }
@@ -3523,7 +3528,8 @@ function snapCacheTouch(snap){
   const sid = String(snap.title || '');
   if (!sid) return;
   const prev = S.snapCache[sid];
-  /* 2.72：只留最新 R 轮（默认 5 轮≈10 条）——超出的自动删最旧的。会话本身不限量。 */
+  /* 2.92：只留最新 R 轮（默认 5 轮；轮＝人类提问→终极回复之间的全部气泡）——
+     超出的自动删最旧的。会话本身不限量。 */
   const msgs = _snapSlice(snap.msgs);
   const idle = (snap.sendIdle !== false);
   const rec = {msgs: msgs, idle: idle, finish: snap.finish || null, ts: Date.now()};
@@ -6599,14 +6605,14 @@ const APP_NAME = 'wb远程';
    ④ 查看器里那个说明块改回可改参数：新增「每个会话保留最新 N 条」输入框（默认 5），
       改后下一拍生效。
    ★2.72（2026-11-20）口径更新：条数/轮数两个参数合并成一个「保留轮数」
-      （`wb_snap_rounds`，默认 5 轮≈10 条），上面②里的条数参数与查看器里的「保留条数」
+      （`wb_snap_rounds`，默认 5 轮，2.92 起轮＝人类提问→终极回复之间的全部气泡），上面②里的条数参数与查看器里的「保留条数」
       输入框已删除，_snapN() 整块删除，改由 _snapSlice() 按轮裁。
    ★2.77（2026-11-21 老板）：调控页「离线倒计时/离线倒计时启用/切后台自动下线」三项合并成
       「自动下线」（默认 120 秒，0＝不下线）；「主动核对周期」（即强制核对）默认 90 秒。 */
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.91';
+const VER = '2.92';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
