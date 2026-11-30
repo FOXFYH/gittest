@@ -120,6 +120,8 @@ body.fmsg #fexit{display:block;}
 .bdg.f{background:#0a7d32;}
 .bdg.t{background:#6a1b9a;}
 .bdg.p{background:#b26a00;}
+/* 2.95：气泡角落昵称小字（小账本四处统一：每条带 nick 就亮出来） */
+.mnick{font-size:10px; color:#9a9a9a; margin-left:6px; vertical-align:1px;}
 .msg.agent.thkbox{border:1.5px dashed #9575cd; background:rgba(126,87,194,.05);
   border-radius:6px; padding:3px 8px; margin:4px 2px 8px; box-shadow:none;}
 .msg.agent.thkbox .body{color:#5e548e; font-size:12px; white-space:pre-wrap;
@@ -3255,7 +3257,8 @@ async function idbSaveSnap(sid, rec){
   try{
     const tx = db.transaction('snaps', 'readwrite');
     tx.objectStore('snaps').put({msgs: rec.msgs, idle: rec.idle !== false,
-                                 finish: rec.finish || null, ts: rec.ts || Date.now()}, idbKey(sid));
+                                 finish: rec.finish || null, ts: rec.ts || Date.now(),
+                                 srv: rec.srv || '', nick: rec.nick || ''}, idbKey(sid));
     /* 2.50：不再按会话数裁盘——每个会话都保留，只限每会话条数（在写入时就已裁好） */
   }catch(e){}
 }
@@ -3392,7 +3395,8 @@ function reconApply(sid, v){
   const all = Object.keys(map).map(k => map[k]).sort((a, b) => (a[5] | 0) - (b[5] | 0));
   const keep = _snapSlice(all);
   const rec2 = {msgs: keep, idle: rec ? (rec.idle !== false) : true,
-                finish: rec ? (rec.finish || null) : null, ts: Date.now()};
+                finish: rec ? (rec.finish || null) : null, ts: Date.now(),
+                srv: rec ? (rec.srv || '') : '', nick: rec ? (rec.nick || '') : ''};
   if (!S.snapCache) S.snapCache = {};
   S.snapCache[sid] = rec2;
   idbSaveSnap(sid, rec2);
@@ -3544,7 +3548,10 @@ function snapCacheTouch(snap){
      超出的自动删最旧的。会话本身不限量。 */
   const msgs = _snapSlice(snap.msgs);
   const idle = (snap.sendIdle !== false);
-  const rec = {msgs: msgs, idle: idle, finish: snap.finish || null, ts: Date.now()};
+  /* 2.95（小账本四处统一）：记录级 srv/nick 取 snap 顶层；每条消息的
+     mid/srv/nick 已在 msgs 行内（11 元行），原数组直接存即带。 */
+  const rec = {msgs: msgs, idle: idle, finish: snap.finish || null, ts: Date.now(),
+               srv: String(snap.srv || ''), nick: String(snap.nick || '')};
   S.snapCache[sid] = rec;
   const k = idbKey(sid);
   if (_snapSaveT[k]){ clearTimeout(_snapSaveT[k]); _snapSaveT[k] = 0; }
@@ -5602,15 +5609,30 @@ function renderMsgs(msgs, finish, opts, ask){
     let bodyHtml;
     bodyHtml = msgBodyHtml(m[1]);
     const _fin = (!user && !(genOn && i > lastUserI) && _grpLastA[i]);
+    /* 2.95（小账本四处统一）：服务端 11 元行 [role,text,ts,can_rev,can_del,
+       seq,meta,cls,mid,srv,nick]——cls 三态 u/b/f **以服务端为准**
+       （m[0]==='f' 即终极回复，网页不再自己推算）；旧 8 元行缺省
+       mid/srv/nick=''，终极仍按旧折叠推算兜底。 */
+    const _row11 = m.length >= 11;
+    const _mmid = _row11 ? String(m[8] || '') : '';
+    const _msrv = _row11 ? String(m[9] || '') : '';
+    const _mnick = _row11 ? String(m[10] || '') : '';
     const _bd = user ? '<span class="bdg q">问</span>'
-               : (_fin ? '<span class="bdg f">终</span>'
-                       : '<span class="bdg b">泡</span>');
+               : (m[0] === 'f' ? '<span class="bdg f">终</span>'
+                  : (!_row11 && _fin ? '<span class="bdg f">终</span>'
+                     : '<span class="bdg b">泡</span>'));
     let h = '<div class="who">' + _bd + (user ? '我' : 'WorkBuddy')
           + (times[i] ? '<span class="tm">' + esc(times[i]) + '</span>' : '')
+          + (_mnick ? '<span class="mnick">' + esc(_mnick) + '</span>' : '')
           + (acts ? '<span class="mract">' + acts + '</span>' : '')
           + '</div>' + think + '<div class="body">'
           + bodyHtml + '</div>';
     d.innerHTML = h;
+    /* 2.95：悬停详情＝五必填（mid / srv / nick / cls / ts） */
+    try{
+      d.title = 'mid:' + _mmid + ' | srv:' + _msrv + ' | nick:' + _mnick
+              + ' | cls:' + (m[0] || '') + ' | ts:' + (times[i] || String(m[2] || ''));
+    }catch(e2){}
     /* 1.69：语音卡片 ▶ 播放绑定——必须用 closest('.foxplay') 取段文本
        （▶ 的父节点是 .fprow、不是卡片本身，取 parentElement 会拿到 null）。 */
     d.querySelectorAll('.foxplay .fpbtn').forEach(b => {
@@ -6631,7 +6653,16 @@ const APP_NAME = 'wb远程';
    思考就不从 mergeThinkSources 回落出思考帧）。
    ② 设置页排版整理：删三条长解释 hint 行；CSS 加 .row2 两列工具类；
    连接诊断前五条状态行、TTS 音色/语速并排两列省高度。 */
-const VER = '2.94';
+/* 2.95（2026-11-30 老板令：小账本四处统一——Py主界面/Py账本/网页主界面/网页账本
+   数据一模一样，每条五必填 srv/nick/mid/cls/ts）：① snap 解析兼容 11 元行
+   [role,text,ts,can_rev,can_del,seq,meta,cls,mid,srv,nick]——cls 三态 u/b/f
+   **以服务端为准**（m[0]==='f' 即终极，网页不再自己推算；旧 8 元行缺省
+   mid/srv/nick=''，终极仍按旧折叠推算兜底）；② 气泡时间戳旁亮 .mnick 昵称小字；
+   悬停详情 title 带五必填（mid/srv/nick/cls/ts）；③ IDB snaps 记录级加 srv/nick
+   （取 snap 顶层；IDB_VER 不升，旧记录读取缺省）；④ 名册接 snap 顶层 nick（抽屉
+   显示昵称）、srv 存 s.isrv 参考（不动 sid/isid 防 IDB 键漂移）；⑤ 小账本查看器：
+   kindOf 兼容三态（index8 已是 mid）、详情页每行带五字段、meta 显示昵称。 */
+const VER = '2.95';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7777,6 +7808,15 @@ function onEv(kind, v){
       const hasMsgsKey = ('msgs' in v);
       const hasMsgs = Array.isArray(v.msgs) && v.msgs.length > 0;
       v._hasMsgs = hasMsgs;        /* 2.37：骨架/空帧都不算真正文 */
+      /* 2.95（小账本四处统一）：snap 顶层 srv（实例标识）/nick（昵称）→ 落名册，
+         名册抽屉显示昵称；srv 只存 s.isrv 作参考，不动 s.isid/sid（防 IDB 键漂移）。 */
+      try{
+        const _rs = S.servers[S.cur];
+        if (_rs){
+          if (v.nick) _rs.nick = v.nick;
+          if (v.srv) _rs.isrv = String(v.srv);
+        }
+      }catch(e3){}
       const _prevSnap = S.snap;
       /* 1.xx：骨架快照（登录连上先发框架、无 msgs 键）→ 用旧正文兜底，
          不闪空；带 msgs 的下一拍正常快照到达后自然补齐。
@@ -9613,7 +9653,9 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
               sid: (i > 0 ? k.slice(i + 1) : k),
               msgs: v.msgs || [],
               idle: !(v.idle === false),
-              ts: v.ts || 0
+              ts: v.ts || 0,
+              nick: v.nick || '',          /* 2.95：记录级昵称（旧记录缺省空） */
+              rsrv: v.srv || ''            /* 2.95：记录级实例标识 */
             });
             c.continue();
           };
@@ -9672,13 +9714,16 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
   }
   /* 每条记录的类型（服务端下发为准）：u=人类发言 / a=AI 终极回复 / th=思维流 / 其它=类型未知 */
   function kindOf(m){
-    /* 3.24（V1.0 §五）：服务端行级类型优先（行数组 index8），缺失才按角色推导 */
+    /* 3.24（V1.0 §五）：服务端行级类型优先（行数组 index8），缺失才按角色推导。
+       ★2.95：11 元行里 index8 已改放 mid（不再是类型）——mid 不会命中 u/a/th，
+       自然落回 m[0] 角色列；m[0] 三态 u/b/f，b/f 都算 AI。 */
     var t8 = String((m && m[8]) || '');
     if (t8 === 'u' || t8 === 'a' || t8 === 'th') return t8;
     var k = String((m && m[0]) || '');
     if (k === 'u' || k === 'user' || k === 'human') return 'u';
     if (k === 'th' || k === 'think') return 'th';
-    if (k === 'a' || k === 'ai' || k === 'assistant' || k === 'final') return 'a';
+    if (k === 'a' || k === 'ai' || k === 'assistant' || k === 'final'
+        || k === 'b' || k === 'f') return 'a';
     return 'q';
   }
   var KD_TXT = {u: '人类发言', a: 'AI 终极回复', th: '思维流', q: '类型未知'};
@@ -9785,6 +9830,7 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
     var meta = document.createElement('div'); meta.className = 'tv_hint';
     meta.style.cssText = 'background:#fff;border:1px solid #e6ebf0;border-radius:10px;margin:0 0 10px;color:#4a5a6a';
     meta.textContent = '服务器：' + srvName(normSrv(cur.srv || '')) + ' · 终身号：' + (ln || '⏳ 待补号')
+      + (cur.nick ? ' · 昵称：' + cur.nick : '')
       + ' · ' + (cur.msgs.length || 0) + ' 条' + (cur.ts ? ' · 更新于 ' + tsTxt(cur.ts) : '');
     host.appendChild(meta);
     var sec = document.createElement('div'); sec.className = 'tv_sec';
@@ -9796,7 +9842,11 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
       d.innerHTML = '<div><span class="kd ' + kd + '">' + KD_TXT[kd] + '</span>' +
         '<span class="m" style="display:inline;margin:0">第 ' + (i + 1) + ' 条</span></div>' +
         '<div class="bd">' + esc(String((m && m[1]) || '')) + '</div>' +
-        '<div class="m">' + esc('序号 ' + (m && typeof m[5] === 'number' ? m[5] : '—')) + '</div>';
+        '<div class="m">' + esc('序号 ' + (m && typeof m[5] === 'number' ? m[5] : '—')
+          + (m && m.length >= 11
+             ? ' · mid ' + (m[8] || '') + ' · srv ' + (m[9] || '') + ' · nick ' + (m[10] || '')
+               + ' · cls ' + (m[0] || '') + ' · ts ' + (m[2] || '')
+             : '')) + '</div>';
       box.appendChild(d);
     });
     sec.appendChild(box); host.appendChild(sec);
