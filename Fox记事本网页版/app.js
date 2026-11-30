@@ -6,11 +6,12 @@
   'use strict';
 
   // ===================== 常量与默认值 =====================
-  const APP_VERSION = 'v1.76';
+  const APP_VERSION = 'v1.77';
   const PRE = 'foxpad_';                       // 本地缓存键名前缀
   const CLOUD_PROXY = 'https://1408347752-dxgsap4qrj.ap-guangzhou.tencentscf.com';
   const CLOUD_WEBHOOK = 'https://www.kdocs.cn/api/v3/ide/file/cbDG0BYEda3W/script/V2-6JlKZr50nGpgw7u2HJEIFy/sync_task';
   const MAX_CLOUD_CHARS = 30000;               // 整 JSON 单格拆分阈值（与 6.0 内核一致）
+  const FILE_PAGE_SIZE = 20;                 // 文件列表默认每页 20 项
 
   // 版本不符清缓存时保留的白名单（规范 3.3：只留登录信息与显示偏好）
   const WHITELIST = ['foxpad_ver', 'foxpad_settings', 'foxpad_device'];
@@ -1058,6 +1059,8 @@
   let settingsReturnPage = 'edit';
 
   let cloudIndex = [];
+  let filePage = 1;
+  let filePageSig = '';
   let currentFolder = '';
   let selectedIds = new Set();
   let syncBusy = false;
@@ -2602,13 +2605,23 @@
     });
     sortRows(rows);
 
+    // 分页：默认 20 项/页；排序、搜索、进夹后回到第 1 页
+    const eff = 当前生效排序();
+    const sig = [currentFolder, q, eff.key, eff.dir].join('|');
+    if (sig !== filePageSig) { filePageSig = sig; filePage = 1; }
+    const total = rows.length;
+    const pages = Math.max(1, Math.ceil(total / FILE_PAGE_SIZE));
+    if (filePage > pages) filePage = pages;
+    if (filePage < 1) filePage = 1;
+    const pageRows = rows.slice((filePage - 1) * FILE_PAGE_SIZE, filePage * FILE_PAGE_SIZE);
+
     // 选中项只保留当前可见行，避免对隐藏条目误操作
     const visibleIds = Object.create(null);
-    rows.forEach(function (f) { visibleIds[String(f['ID'] || '')] = 1; });
+    pageRows.forEach(function (f) { visibleIds[String(f['ID'] || '')] = 1; });
     selectedIds.forEach(function (id) { if (!visibleIds[id]) selectedIds.delete(id); });
 
     tbody.innerHTML = '';
-    rows.forEach(function (f) {
+    pageRows.forEach(function (f) {
       const id = String(f['ID'] || '');
       const isFolder = isFolderId(id);
       const tr = document.createElement('tr');
@@ -2710,7 +2723,8 @@
       tbody.appendChild(tr);
     });
 
-    $('fileEmpty').hidden = rows.length > 0;
+    $('fileEmpty').hidden = total > 0;
+    renderPager(total, pages);
     $('crumb').textContent = currentFolder ? ('根目录 / ' + folderPathText(currentFolder)) : '根目录';
     $('crumb').classList.toggle('clickable', !!currentFolder);
     const upBtn = $('btnUpFolder');
@@ -2718,7 +2732,77 @@
     renderSortMarks();
     updateSelectionUI();
     // v1.70 后台补齐本文件夹文件的类型（判过的不再拉），完成后自动重渲染，题库显示 0 也有的次数格
-    补全文件夹类型(rows);
+    补全文件夹类型(pageRows);
+  }
+
+  // v1.77 分页：只列首、尾、当前及左右各 2 页，其余用省略号
+  function pageItems(total, current) {
+    if (total <= 7) {
+      const all = [];
+      for (let i = 1; i <= total; i++) all.push(i);
+      return all;
+    }
+    const show = { 1: 1, [total]: 1 };
+    for (let d = -2; d <= 2; d++) {
+      const p = current + d;
+      if (p >= 1 && p <= total) show[p] = 1;
+    }
+    const ps = Object.keys(show).map(Number).sort(function (a, b) { return a - b; });
+    const out = [];
+    let prev = 0;
+    ps.forEach(function (p) {
+      if (prev && p - prev > 1) out.push(null);
+      out.push(p);
+      prev = p;
+    });
+    return out;
+  }
+
+  function renderPager(total, pages) {
+    const el = $('filePager');
+    if (!el) return;
+    if (total <= FILE_PAGE_SIZE) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML = '';
+    const info = document.createElement('span');
+    info.className = 'pager-info';
+    info.textContent = '共 ' + total + ' 项 · 第 ' + filePage + '/' + pages + ' 页';
+    el.appendChild(info);
+    const spacer = document.createElement('span');
+    spacer.className = 'pager-spacer';
+    el.appendChild(spacer);
+
+    function addBtn(text, target, disabled, current) {
+      const b = document.createElement('button');
+      b.className = 'btn tiny pager-btn' + (current ? ' primary' : '');
+      b.textContent = text;
+      b.disabled = !!disabled;
+      if (!disabled && !current) {
+        b.addEventListener('click', function () {
+          filePage = target;
+          renderFiles();
+          const wrap = document.querySelector('.table-wrap');
+          if (wrap) wrap.scrollTop = 0;
+        });
+      }
+      el.appendChild(b);
+    }
+    addBtn('上一页', filePage - 1, filePage <= 1, false);
+    pageItems(pages, filePage).forEach(function (p) {
+      if (p === null) {
+        const dot = document.createElement('span');
+        dot.className = 'pager-ellipsis';
+        dot.textContent = '…';
+        el.appendChild(dot);
+      } else {
+        addBtn(String(p), p, false, p === filePage);
+      }
+    });
+    addBtn('下一页', filePage + 1, filePage >= pages, false);
   }
 
   function 记住当前文件夹() {
