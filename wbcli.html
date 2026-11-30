@@ -120,9 +120,9 @@ body.fmsg #fexit{display:block;}
 .bdg.f{background:#0a7d32;}
 .bdg.t{background:#6a1b9a;}
 .bdg.p{background:#b26a00;}
-.msg.agent.thkbox{border-left:3px solid #7e57c2; background:#f7f1fb;
-  border-radius:0 6px 6px 0; padding:3px 6px; margin:4px 2px 8px;}
-.msg.agent.thkbox .body{color:#4a148c; font-size:12px; white-space:pre-wrap;
+.msg.agent.thkbox{border:1.5px dashed #9575cd; background:rgba(126,87,194,.05);
+  border-radius:6px; padding:3px 8px; margin:4px 2px 8px; box-shadow:none;}
+.msg.agent.thkbox .body{color:#5e548e; font-size:12px; white-space:pre-wrap;
   word-break:break-word; line-height:1.55; max-height:45vh; overflow-y:auto;}
 .thkend{font-size:11px; color:#9a9a9a; margin:2px 2px 8px;}
 /* 2.09：历史轮思维气泡里每张的小标题（时刻） */
@@ -6612,7 +6612,7 @@ const APP_NAME = 'wb远程';
 /* 2.80（2026-11-26 老板令）：操作菜单「🗂 小账本」与「✍ 批量签到」两个按钮互换位置
    ——小账本提到第 4 格（右上），批量签到落到第 6 格（右下）；「⚙️ 设置页」原位不动。 */
 /* 2.79（2026-11-25 老板令）：批量签到间隔可调（默认 5 秒）、批量刷新积分独立参数（1 秒）。 */
-const VER = '2.92';
+const VER = '2.93';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
