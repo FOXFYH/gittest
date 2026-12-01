@@ -126,6 +126,13 @@ body.fmsg #fexit{display:block;}
   border-radius:6px; padding:3px 8px; margin:4px 2px 8px; box-shadow:none;}
 .msg.agent.thkbox .body{color:#5e548e; font-size:12px; white-space:pre-wrap;
   word-break:break-word; line-height:1.55; max-height:45vh; overflow-y:auto;}
+/* 2.98：子 Agent 工作面板——完全模仿放映框虚线框，配色改青绿；
+   服务端只带「正在工作的子 Agent」，没有就不画、不占位（老板令）。 */
+.msg.agent.subsbox{border:1.5px dashed #4db6ac; background:rgba(0,121,107,.05);
+  border-radius:6px; padding:3px 8px; margin:4px 2px 8px; box-shadow:none;}
+.msg.agent.subsbox .body{color:#00695c; font-size:12px; white-space:pre-wrap;
+  word-break:break-word; line-height:1.55; max-height:45vh; overflow-y:auto;}
+.bdg.s{background:#00695c;}
 .thkend{font-size:11px; color:#9a9a9a; margin:2px 2px 8px;}
 /* 2.09：历史轮思维气泡里每张的小标题（时刻） */
 .thbn{font-size:11px; color:#8a8a8a; font-style:italic; margin-bottom:2px;
@@ -5705,6 +5712,21 @@ function renderMsgs(msgs, finish, opts, ask){
      像放电影，一次只展示一帧（最新一条过程：💭思 / 🛠工具 / ↩结果 / ✍️发言），
      不落盘、纯粹是中间过程来闹动静用的；终极回复出现后收框。
      procs（服务端 3.95 下发）取最后一帧；旧服务端/无 procs 回落本轮最后一段思考。 */
+  /* 2.98（老板令）：子 Agent 工作面板——位置＝放映框上方（放映框不在时
+     单独显示）；服务端只带「正在工作的子 Agent」，没有就不带 subs 键，
+     这里不画、不占位；风格仿放映框虚线框，配色青绿。 */
+  if (S.snap && Array.isArray(S.snap.subs) && S.snap.subs.length){
+    const sb = document.createElement('div');
+    sb.className = 'msg agent subsbox';
+    let _sh = '<div class="who"><span class="bdg s">子</span>子 Agent'
+      + '<span class="tm">工作中 ' + S.snap.subs.length + '</span></div><div class="body">';
+    S.snap.subs.forEach(function(_sv, _si){
+      _sh += (_si ? '\n' : '') + '● ' + esc(String(_sv.name || '?'))
+           + '（' + esc(String(_sv.status || '')) + '）';
+    });
+    sb.innerHTML = _sh + '</div>';
+    el.msgs.appendChild(sb);
+  }
   if (genOn && lastUserI >= 0){
     let _fr = null;
     const _prs = (S.snap && Array.isArray(S.snap.procs)) ? S.snap.procs : null;
@@ -6612,7 +6634,7 @@ const APP_NAME = 'wb远程';
    （取 snap 顶层；IDB_VER 不升，旧记录读取缺省）；④ 名册接 snap 顶层 nick（抽屉
    显示昵称）、srv 存 s.isrv 参考（不动 sid/isid 防 IDB 键漂移）；⑤ 小账本查看器：
    kindOf 兼容三态（index8 已是 mid）、详情页每行带五字段、meta 显示昵称。 */
-const VER = '2.97';
+const VER = '2.98';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
