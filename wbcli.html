@@ -6634,7 +6634,13 @@ const APP_NAME = 'wb远程';
    （取 snap 顶层；IDB_VER 不升，旧记录读取缺省）；④ 名册接 snap 顶层 nick（抽屉
    显示昵称）、srv 存 s.isrv 参考（不动 sid/isid 防 IDB 键漂移）；⑤ 小账本查看器：
    kindOf 兼容三态（index8 已是 mid）、详情页每行带五字段、meta 显示昵称。 */
-const VER = '2.98';
+/* 2.99（2026-12-01 老板：网页老弹「命令失败：未知命令: plans_cur」红条）：
+   治本——`plans_cur` / `procs_cur` 本是 **req 请求**（服务端 host.on_req 里
+   c=='plans_cur' / 'procs_cur' 分支接），旧码误用 sendCmd 发成 t:'cmd'，
+   cmd_router 找不到 cmd_plans_cur → 回「未知命令」→ 网页端统一弹「命令失败」。
+   改为 sendJson({t:'req',...})，id 与其它 req 同源（reqSeq）、回包走 onRes
+   同一套分支。修后思维流/过程流补齐按原设计生效，红条不再出现。 */
+const VER = '2.99';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7317,9 +7323,14 @@ function _plansMerge(v){
   if (sid && sid === String(S.histConv || curConvId() || '')
       && now - (S.plansWaitAt || 0) > 10000){
     S.plansWaitAt = now;
-    const id = srvOpNewId();
-    S_reqs[id] = {conv: sid, sk: 'plans_cur'};
-    sendCmd('plans_cur', sid, {id: id});
+    /* 2.99（2026-12-01 老板：网页老弹「命令失败 未知命令 plans…」）：
+       这本是一条 **req 请求**——服务端在 host.on_req 的 c=='plans_cur'
+       分支里接，cmd_router 里没有 cmd_plans_cur。原先误用 sendCmd 发成
+       t:'cmd'，服务端走到「未知命令: plans_cur」，网页端统一弹红条
+       「命令失败」。改走 req 通道；id 与其它 req 同源（reqSeq），回包走 onRes。 */
+    const id = ++reqSeq;
+    S_reqs[id] = {conv: sid, ts: Date.now(), sk: 'plans_cur'};
+    sendJson({t: 'req', id: id, c: 'plans_cur', conv: sid});
   }
 }
 
@@ -7363,9 +7374,11 @@ function _procsMerge(v){
   if (sid && sid === String(S.histConv || curConvId() || '')
       && now - (S.procsWaitAt || 0) > 10000){
     S.procsWaitAt = now;
-    const id = srvOpNewId();
-    S_reqs[id] = {conv: sid, sk: 'procs_cur'};
-    sendCmd('procs_cur', sid, {id: id});
+    /* 2.99：同 plans_cur——服务端只认 on_req 的 c=='procs_cur'，
+       原先 sendCmd 发成 cmd → 回「未知命令: procs_cur」、弹红条。改走 req。 */
+    const id = ++reqSeq;
+    S_reqs[id] = {conv: sid, ts: Date.now(), sk: 'procs_cur'};
+    sendJson({t: 'req', id: id, c: 'procs_cur', conv: sid});
   }
 }
 
