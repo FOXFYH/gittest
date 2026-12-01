@@ -2995,27 +2995,67 @@ function reqHistPrev(conv, from_seq, groups){
    （网络差/中继抖/服务端断）就把横幅改口成「掉线，请刷新网络」。此前
    撞顶分支卡着 S.onLine——网络一断连横幅都不亮，用户看着像撞墙无反应，
    误以为「功能没做」。现在离线也照样亮，只是等了 30s 后如实报掉线。 */
-const LOADMORE_TIMEOUT = 30000;
+const LOADMORE_TIMEOUT = 30000;   /* 到点如实报错（不无限转） */
+const LOADMORE_RETRY = 12000;     /* 3.01：12s 没回音自动再要一次（老板 12-01 实报「一直转没东西」） */
 const LOADMORE_FAIL_TXT = '网络掉线，无法拉取历史记录，请刷新网络';
+var loadMoreTick = null, loadMoreAt = 0, loadMoreTry = 0;
+/* 3.01（2026-12-01 老板实报「抓到头顶、一直显示在抓、可什么也没抓来」）：
+   横幅不再是一句死文案——每秒刷新「第几组 · 游标 · 已等几秒」；
+   12 秒没回音自动重发一次；30 秒如实报错（并说明是本端没等到回包）。
+   任何结局都必须有字：成功报条数、失败报原因、到底报没有更早。 */
+function _lmText(){
+  const sec = Math.max(0, Math.round((Date.now() - loadMoreAt) / 1000));
+  return '正在加载更早的消息…（第 ' + (S.pageGroups | 0) + ' 组 · 游标 '
+       + (S.winHeadSeq | 0) + ' · 已等 ' + sec + ' 秒'
+       + (loadMoreTry > 1 ? ' · 第 ' + loadMoreTry + ' 次' : '') + '）';
+}
+function _lmSay(t){
+  S.loadMoreMsg = String(t || '');
+  const div = el.msgs.querySelector('.loadmore');
+  if (div){
+    div.textContent = t;
+    div.classList.toggle('fail', !!S.loadMoreFail);
+    div.classList.toggle('end', !!S.loadMoreEnd);
+  } else {
+    renderAll();
+  }
+}
+function _lmStopTick(){
+  if (loadMoreTick){ clearInterval(loadMoreTick); loadMoreTick = null; }
+}
+function _lmStep(){
+  if (!S.loadingMore){ _lmStopTick(); return; }
+  const ms = Date.now() - loadMoreAt;
+  if (ms >= LOADMORE_TIMEOUT){
+    _lmStopTick();
+    S.loadMoreFail = true; S.loadMoreEnd = false;
+    S.prevBusy = false;                /* 放开防重入，可再滑重试 */
+    _lmSay(LOADMORE_FAIL_TXT + '（本端等了 ' + Math.round(ms / 1000)
+           + ' 秒没等到回包；下滑可再试，仍不行就刷新页面）');
+    return;
+  }
+  if (ms >= LOADMORE_RETRY && loadMoreTry < 2 && S.onLine && S.more
+      && S.winHeadSeq && S.histConv && S.histConv === curConvId()){
+    loadMoreTry++;
+    loadMoreAt = Date.now();
+    reqHistPrev(S.histConv, S.winHeadSeq, S.pageGroups);
+    _lmSay('服务端没回音，已自动再要一次…（第 ' + (S.pageGroups | 0) + ' 组）');
+    return;
+  }
+  _lmSay(_lmText());
+}
 function startLoadMoreWatch(){
-  if (loadMoreTimer) clearTimeout(loadMoreTimer);
-  loadMoreTimer = setTimeout(() => {
-    loadMoreTimer = null;
-    if (!S.loadingMore) return;        /* 已回包/已撤下：无事发生 */
-    S.loadMoreFail = true;
-    S.prevBusy = false;                /* 放开防重入，网络恢复后可再滑重试 */
-    const div = el.msgs.querySelector('.loadmore');
-    if (div){                          /* 原位改口，不整屏重画（免得拽动滚动位置） */
-      div.classList.add('fail');
-      div.textContent = LOADMORE_FAIL_TXT;
-    } else {
-      renderAll();
-    }
-  }, LOADMORE_TIMEOUT);
+  loadMoreAt = Date.now(); loadMoreTry = 1;
+  S.loadMoreMsg = '';
+  _lmStopTick();
+  loadMoreTick = setInterval(_lmStep, 1000);
 }
 function clearLoadMoreWatch(){
   if (loadMoreTimer){ clearTimeout(loadMoreTimer); loadMoreTimer = null; }
+  _lmStopTick();
+  loadMoreTry = 0;
   S.loadMoreFail = false;
+  S.loadMoreMsg = '';
 }
 /* 1.57：点「展开气泡」→ 按需去账本取该轮被折叠的中间气泡（省广播字节） */
 function reqBubbles(sk, seq){
@@ -3047,7 +3087,17 @@ function onRes(id, k, v){
   if (rq) delete S_reqs[id];
   /* 2.10：轮播补发——无论成败先摘防重牌（失败也允许之后自查再补一次） */
   if (rq && rq.sk && rq.sk.indexOf('turn_') === 0) delete S.turnWait[rq.sk];
-  if (!v || !v.ok) return;                     /* 账本不可用/未知 c：静默 */
+  if (!v || !v.ok){
+    /* 3.01：翻历史这条不许静默——服务端明确回错时，横幅会永远转、
+       而且 30 秒后还被误报成「网络掉线」（老板 12-01 实报）。这里如实收口。 */
+    if (k === 'hist_prev' || k === 'hist_probe'){
+      clearLoadMoreWatch();
+      S.prevBusy = false; S.loadingMore = true; S.loadMoreFail = true;
+      S.loadMoreEnd = false;
+      _lmSay('拉历史失败：' + ((v && v.err) || '服务端没给原因') + '（下滑可再试）');
+    }
+    return;                                    /* 其它请求（账本不可用/未知 c）：仍静默 */
+  }
   if (k === 'hist_prev') applyPrev(rq ? rq.conv : '', v.msgs || [], !!v.more);
   else if (k === 'hist_probe') applyProbeEnd(rq ? rq.conv : '', !!v.has);   /* 1.96 */
   else if (k === 'bubbles'){
@@ -3675,6 +3725,8 @@ function applyPrev(conv, older, more){
   renderAll();
   /* 新内容插在上方：按「增高量」下移视口，原来读的那一条留在原地 */
   el.msgs.scrollTop = t0 + (el.msgs.scrollHeight - h0);
+  /* 3.01（触发必回音）：补到东西必须给一句，别让人以为没动 */
+  flash('已补 ' + older.length + ' 条更早消息（再往上滑继续）', 'var(--gray)');
 }
 /* —— 1.96：撞顶必回音（管理员口径：触发就显示，失败也另有说法，
    绝不顶到头啥反应都没有）——游标丢失时走「探针」问账本还有没有货，
@@ -3702,6 +3754,7 @@ function applyProbeEnd(conv, has){
   if (conv !== S.histConv) return;             /* 过期回包（已切会话） */
   if (has){   /* 账本有货但游标对不上：如实报错，别装死（服务端 2.41 已治根，此况罕见） */
     S.loadingMore = true; S.loadMoreFail = true;
+    S.loadMoreMsg = '历史记录暂不可用（数据错位），请刷新页面后再试';
     const div = el.msgs.querySelector('.loadmore');
     if (div){ div.classList.add('fail');
       div.textContent = '历史记录暂不可用（数据错位），请稍后再试'; }
@@ -5521,8 +5574,9 @@ function renderMsgs(msgs, finish, opts, ask){
     const lmdiv = document.createElement('div');
     lmdiv.className = 'loadmore' + (S.loadMoreFail ? ' fail' : (S.loadMoreEnd ? ' end' : ''));
     lmdiv.textContent = S.loadMoreFail
-      ? LOADMORE_FAIL_TXT
-      : (S.loadMoreEnd ? '没有更早的历史了' : '正在加载更早的消息…');   /* 1.96：到底如实收口 */
+      ? (S.loadMoreMsg || LOADMORE_FAIL_TXT)
+      : (S.loadMoreEnd ? '没有更早的历史了'
+                       : (S.loadMoreMsg || _lmText()));   /* 1.96：到底如实收口；3.01 带进度 */
     el.msgs.appendChild(lmdiv);
   }
   if (empty){ renderPending(); return; }
@@ -6650,7 +6704,14 @@ const APP_NAME = 'wb远程';
    ② 仍按老板要求把「发言」升成**第 4 个勾选项**、默认勾上：设置页四勾
       （思考/工具/结果/发言），四项各自独立开关；procscope 报文带 say，
       勾选态按快照 proc_scope.say 回显（老服务端无该键 → 按开显示）。 */
-const VER = '3.00';
+/* 3.01（2026-12-01 老板实报：「抓到头顶了，一直显示正在抓历史，可什么也没抓来」）：
+   查出服务端这条路是通的——用只读请求在频道里实测 hist_prev，回 5 条 more=true；
+   13 个会话逐个按同口径体检，全部能翻（0 个异常）。真凶在**前端把失败吞了**：
+   `onRes` 里 `!v.ok` 一律静默 return → 横幅永远停在「正在加载」；30 秒后
+   看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
+   本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
+   ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
+const VER = '3.01';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
