@@ -2,27 +2,23 @@
 function openDiagPage(){
   drawerClose();
   renderToday(); renderNetHist();
+  try { renderIdCard(); } catch(e){}     /* 1.16：本机身份五行回填 */
   el.netpage.classList.add('on');
 }
 el.net.onclick = openDiagPage;
-/* 1.61：点顶栏状态文字 → 直接进诊断页（看不懂那几个字时就点它） */
 el.rlink.onclick = openDiagPage;
 el.netback.onclick = () => el.netpage.classList.remove('on');
 
 /* 1.xx：连接诊断按钮 */
 el.netreconn.onclick = () => {
-  /* 1.60：连接本来好好的时候点这个按钮 = 自己把好连接掐断
-     （用户误点 → 「一切回来就断线」观感的元凶）→ 先判新鲜度：
-     已在线、且 SRV_IDLE_MS 内还听得到服务端动静，就别重连。 */
   const fresh = S.onLine && S.lastSrv && (Date.now() - S.lastSrv < SRV_IDLE_MS);
   if (fresh){ diagLog('连接正常，已跳过重连（免得自断）', 'ok'); return; }
-  S.failStreak = 0;                 /* 13.3：手动重连＝用户显式动作，重连计数归零 */
+  S.failStreak = 0;                 /* 手动重连＝用户显式动作，重连计数归零 */
   diagLog('手动重连', 'warn');
   connect();
 };
 el.nettest.onclick = diagTest;
 el.netclear.onclick = () => { DIAG.log.length = 0; diagRender(); };
-/* 1.58：一键复制诊断信息（直接粘给 AI 排查，省得截图） */
 el.diagcopy.onclick = () => {
   const T = v => (v == null ? '—' : String(v));
   const lines = [
@@ -54,9 +50,6 @@ el.net.onclick = (ev) => {
   diagRender();
 };
 
-/* 2.285（老板 2026-11-25 11:54 令）：原「分身状态」整块作废，按钮位改「读取小账本」。
-   lbPullToScreen＝把小账本（IndexedDB 唯一账 snap_conv）里当前会话的正文强制读回
-   内存并重画主界面；只读不写账本、不造 mid、不改任何消息。 */
 function lbPullToScreen(){
   drawerClose();
   const sid = (typeof curSid === 'function') ? String(curSid() || '') : '';
@@ -67,9 +60,6 @@ function lbPullToScreen(){
       if (b) b.scrollTop = b.scrollHeight;
     } catch(e){}
   };
-  /* 2.310（老板 2026-11-25 21:25 令）：按钮必须一下生效，且失败要明说。
-     走 lbForceReload 整体覆盖（不合并、不拒覆盖、IDB 卡住重试 3 次），
-     画完再清点主界面条数——没画出来就报红，绝不再静默报「已读取」。 */
   if (typeof lbForceReload === 'function'){
     flash('正在读取小账本…', 'var(--blue)', 8000);
     Promise.resolve(lbForceReload(sid, title)).then(r => {
@@ -125,11 +115,8 @@ function lbPullToScreen(){
 }
 el.prof.onclick = lbPullToScreen;
 
-/* 2.285（老板 2026-11-25 11:54 令）：原「一键换号迁移」网页入口随分身页一并拆除；
-   电脑版主页仍有独立入口（分页_主页·换号迁移按钮），迁移模块与 switch_migrate 命令保留。 */
 
-
-el.wsurl.value = chanGet();          /* v1.27：网络页改存频道名 */
+el.wsurl.value = chanGet();          /* 网络页改存频道名 */
 el.keep.value = CFG.stats_keep;
 
 function netDirty(){ el.nsave.disabled = false; }
@@ -176,9 +163,6 @@ if (el.sel_tts_rate) el.sel_tts_rate.onchange = () => {
 };
 const TTS_PREVIEW_TXT = '你好，这是当前音色的试听。如果音色和语速听着合适，就这样用。';
 function ttsPreview(){
-  /* 2.69：试听同走「直连为默认 + 服务端兜底」路由（与语音卡片同一链路），
-     用一个无对应卡片的假 seg（ttsStage 对它自然 no-op），音频回来经
-     ttsDeliver → fpPlay 播放。 */
   foxUnlock();                       // 借「试听」这次点击的手势解锁音频通道
   const id = newDid(), seg = '__tts_preview__';
   _tts_pend[id] = {ts: Date.now(), seg: seg};
@@ -197,7 +181,6 @@ function chanRender(){
   if (!el.lbl_chan_q) return;
   const s = curSel();
   const ch = chanGet(s) || '未设置';
-  /* 2.260：切换集群即回填频道名输入框，保存时不会把旧集群的名字写进新集群的键。 */
   if (el.wsurl) el.wsurl.value = chanGet(s) || '';
   el.lbl_chan_q.textContent = (s === 'backup' ? '副' : '主') + ' • ' + ch;
   el.lbl_chan_q.style.color = (s === 'backup') ? '#b26a00' : 'var(--green)';
@@ -215,13 +198,8 @@ function setSel(sel){
   try { localStorage.setItem(LS_SEL, sel); } catch(e){}
   chanRender();
 }
-/* 2.184（老板 2026-11-19 令：一次只在一个频道在线）：原「副集群每 15 分钟
-   new WebSocket 探测主集群、恢复即自动切回」整段删除——它本质是第二个频道
-   短暂在线，且不 login 不心跳，纯浪费帧。现改为纯手动：点「主集群」按钮才切回；
-   相关定时器与清理函数一并删，不留任何探测定时器或临时连接。 */
 function switchChan(sel){
   if (sel === curSel()){
-    /* 2.260：已选中本集群但链路未连通（断线/半开/CONNECTING）＝当重连处理，不再只闪文案。 */
     if (!(ws && ws.readyState === 1)){
       flash('本集群连接未就绪，正在重连…', 'var(--blue)');
       connect();
@@ -233,7 +211,6 @@ function switchChan(sel){
   const ch = chanGet(sel);
   if (!ch){ flash('⚠ 未设置频道名'); return; }
   setSel(sel);
-  /* 2.260：若切换会话在途，记下本轮要补发——新连接 open 后由 setOnLine 强制发一次 switch。 */
   if (S.switch_pend && S.switch_pend.phase !== 'ok') S.switch_pend.phase = 'connecting';
   flash((sel === 'backup' ? '已切副集群，重连中…' : '已切回主集群，重连中…'), 'var(--blue)');
   connect();                            // 重连到所选频道（connect 内部先 teardownWs 拆旧，绝不两条并存）
@@ -242,8 +219,28 @@ if (el.btn_chan_main) el.btn_chan_main.onclick = () => switchChan('main');
 if (el.btn_chan_back) el.btn_chan_back.onclick = () => switchChan('backup');
 chanRender();
 
-/* 13.1：本机身份卡（软件号【只读】显示 + 昵称输入口）——动态注入设置页顶部，
-   不改 HTML。软件号随机生成并随本机持久保存，无任何重置入口。 */
+/* 1.16（老板 2026-12-01）：本机身份——「我是谁」必须自己认得。
+   数据只从电脑端来（hello 的 app/prod/pc/inst/ident，见 下级模块\WS桥.py），
+   网页端不手填、不另存第二份；电脑端改完，下次 hello 这里自动跟着变。
+   TRAE 侧「实例号」就是喊话用的软件号（TRAE@实例号）。 */
+function renderIdCard(){
+  const s = (typeof S !== 'undefined' && S.cur && S.servers[S.cur]) || null;
+  const live = !!(s && s.ident !== undefined);
+  /* 没连上 vs 连上了但电脑端是老版本（还没带身份字段）——两种文案分开 */
+  const miss = s ? '—（电脑端未上报）' : '—（未连上电脑端）';
+  const put = (id, v) => {
+    const e = document.getElementById(id);
+    if (e) e.textContent = (v === undefined || v === null || v === '') ? '—' : v;
+  };
+  put('idc_pc',      live ? (s.pc || '（电脑端未配置）') : miss);
+  put('idc_srvname', live ? (s.srvname || s.name || '') : '');
+  put('idc_app',     live ? ((s.app || '') + (s.prod ? '（' + s.prod + '）' : '')) : '');
+  put('idc_inst',    live ? (s.inst || '（电脑端未配置）') : '');
+  put('idc_ident',   live ? (s.ident || '') : '');
+  const lbl = document.getElementById('lbl_myid');
+  if (lbl) lbl.textContent = (typeof MY_ID !== 'undefined' && MY_ID) ? MY_ID : '—';
+}
+
 function buildIdCard(){
   if (!el.netpage || document.getElementById('idcard_fs')) return;
   const body = el.netpage.querySelector('.nbody') || el.netpage;
@@ -251,15 +248,20 @@ function buildIdCard(){
   fs.id = 'idcard_fs';
   fs.innerHTML =
     '<legend>本机身份</legend>'
+    + '<div class="row"><span>电脑号</span><b id="idc_pc" class="diagv">—</b></div>'
+    + '<div class="row"><span>电脑名</span><b id="idc_srvname" class="diagv">—</b></div>'
+    + '<div class="row"><span>软件</span><b id="idc_app" class="diagv">—</b></div>'
+    + '<div class="row"><span>实例号（软件号）</span><b id="idc_inst" class="diagv">—</b></div>'
+    + '<div class="row"><span>点名身份</span><b id="idc_ident" class="diagv">—</b></div>'
+    + '<div class="row"><span>本网页 ID</span><b id="lbl_myid" class="diagv"></b></div>'
     + '<div class="row" style="gap:6px; align-items:center;">'
-    + '<span>软件号</span><b id="lbl_myid" class="diagv"></b>'
-    + '<label style="margin-left:8px;">昵称</label>'
+    + '<label>昵称</label>'
     + '<input id="in_nick" maxlength="40" placeholder="选填，如：手机" style="flex:1; min-width:0;">'
     + '<button id="btn_nicksave" style="flex:0 0 auto;">保存</button>'
-    + '<span id="nick_flash" class="hint"></span></div>';
+    + '<span id="nick_flash" class="hint"></span></div>'
+    + '<div class="hint" style="margin:4px 0 0;">前五行来自电脑端设置（设置→本机身份），改那边这里跟着变；「点名身份」就是别人喊你时写的地址。「本网页 ID」只代表这个浏览器页面，与点名无关。</div>';
   body.insertBefore(fs, body.firstChild);
-  const lbl = document.getElementById('lbl_myid');
-  if (lbl) lbl.textContent = MY_ID || '—';
+  renderIdCard();
   const inp = document.getElementById('in_nick');
   if (inp) inp.value = nickGet();
   const btn = document.getElementById('btn_nicksave');
@@ -270,7 +272,6 @@ function buildIdCard(){
       setTimeout(() => { if (f.textContent === '已保存') f.textContent = ''; }, 2500); }
     try { if (S.onLine && typeof cliLogin === 'function') cliLogin('改昵称'); } catch(e){}
   };
-  /* 2026-11-24（老板令）：缓存管理移出身份卡，固定放设置页最底部；顶部只留一行紧凑身份。 */
   const fs2 = document.createElement('fieldset');
   fs2.id = 'cache_fs';
   fs2.innerHTML = '<legend>缓存</legend>'
@@ -286,10 +287,6 @@ function buildIdCard(){
   };
 }
 buildIdCard();
-/* 2.186（2026-11-19 老板令·V1.0 §十-0）：设置页「小账本」按钮整块撤除——
-   左上角 ☰ 抽屉（会话与操作）已有一级入口（比它高一级的地方已经有了，不再往深处放重复入口）。
-   原 buildLedgerEntry（fieldset + btn_lbopen + 说明行）连同调用一并删除，
-   不许留空分组、不许留空标题。 */
 /* 打开小账本查看器公共出口——唯一调用方＝抽屉一级入口（btn_lb_drawer）。 */
 function lbOpenViewer(){
   try {
@@ -298,9 +295,6 @@ function lbOpenViewer(){
     el.netpage.classList.remove('on');
   } catch(e){}
 }
-/* 2.183 修3（2026-11-19 老板修订·V1.0 §十-0）：抽屉一级「📒 小账本」入口——
-   2.186 起它是唯一入口（设置页副入口已删）：
-   点按＝关抽屉＋开缓存查看器（公共出口 lbOpenViewer）。 */
 (function(){
   const d = document.getElementById('btn_lb_drawer');
   if (d) d.onclick = () => { drawerClose(); lbOpenViewer(); };
@@ -333,4 +327,3 @@ window.addEventListener('beforeunload', () => { statsFlush(); saveSrvs(); });
 /* ================= 启动 ================= */
 
 renderVer();                     /* 1.xx：统一版本号（三处同步） */
-/* 2.20 新架构：骨架秒出——本地缓存的会话列表直接渲染，不用等连上 */
