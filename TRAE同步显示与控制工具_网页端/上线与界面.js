@@ -2,6 +2,9 @@
 function onHello(d){
   gotHello = true;                     // 应答到达即停握手重试
   diagLog('收到服务器 hello 回应 ✓', 'ok');
+  /* 1.16：身份已由 regSrv 记进名册，设置页开着就即时刷一遍 */
+  try { if (el.netpage && el.netpage.classList.contains('on')
+             && typeof renderIdCard === 'function') renderIdCard(); } catch(e){}
   const _myTag = String(d.srv_sid || d.sid || '').trim();
   if (_myTag && S.curSid !== _myTag){
     S.curSid = _myTag;
