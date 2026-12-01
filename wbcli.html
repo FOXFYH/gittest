@@ -773,13 +773,15 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
         </select></div>
     </fieldset>
     <!-- 2.94：思维流范围——**源头推送策略**：发给服务端改它的 WS 发送策略
-         （proc_scope={think,call,ret}），不是网页本地筛选；say 恒推不在范围。 -->
+         （proc_scope={think,call,ret,say}），不是网页本地筛选。
+         3.00：第 4 项「发言」也纳入范围、默认勾上（老板：四项各自可勾可关）。 -->
     <fieldset id="fs_procscope">
       <legend>思维流范围</legend>
       <div class="row" style="gap:14px; flex-wrap:wrap;">
         <label style="display:flex; align-items:center; gap:4px;"><input type="checkbox" id="ck_sc_think">思考</label>
         <label style="display:flex; align-items:center; gap:4px;"><input type="checkbox" id="ck_sc_call">工具</label>
         <label style="display:flex; align-items:center; gap:4px;"><input type="checkbox" id="ck_sc_ret">结果</label>
+        <label style="display:flex; align-items:center; gap:4px;"><input type="checkbox" id="ck_sc_say">发言</label>
         <span id="lbl_sc_flash" class="hint"></span>
       </div>
     </fieldset>
@@ -1371,7 +1373,8 @@ const el = {
   my_id: $('lbl_my_id'), in_nick: $('in_nick'),
   /* 2.94：思维流范围三勾选 + 保存提示条 */
   ck_sc_think: $('ck_sc_think'), ck_sc_call: $('ck_sc_call'),
-  ck_sc_ret: $('ck_sc_ret'), lbl_sc_flash: $('lbl_sc_flash'),
+  ck_sc_ret: $('ck_sc_ret'), ck_sc_say: $('ck_sc_say'),
+  lbl_sc_flash: $('lbl_sc_flash'),
   sel_tts_voice: $('sel_tts_voice'), sel_tts_rate: $('sel_tts_rate'),
   btn_tts_preview: $('btn_tts_preview'), lbl_tts_flash: $('lbl_tts_flash'),
   diag_ws: $('diag_ws'), diag_srv: $('diag_srv'),
@@ -6640,7 +6643,14 @@ const APP_NAME = 'wb远程';
    cmd_router 找不到 cmd_plans_cur → 回「未知命令」→ 网页端统一弹「命令失败」。
    改为 sendJson({t:'req',...})，id 与其它 req 同源（reqSeq）、回包走 onRes
    同一套分支。修后思维流/过程流补齐按原设计生效，红条不再出现。 */
-const VER = '2.99';
+/* 3.00（2026-12-01 老板：只勾思考后感觉「AI 发言很久没看到」）：
+   ① 先查实：`say` 旧版写死「恒推、不受三勾影响」，实测 13 个会话里 12 个本轮
+      含发言，只勾思考后发言一条没少 —— 不是被禁，是本轮还没落盘／被长思考
+      推到过程流底部。
+   ② 仍按老板要求把「发言」升成**第 4 个勾选项**、默认勾上：设置页四勾
+      （思考/工具/结果/发言），四项各自独立开关；procscope 报文带 say，
+      勾选态按快照 proc_scope.say 回显（老服务端无该键 → 按开显示）。 */
+const VER = '3.00';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8376,8 +8386,11 @@ function onEv(kind, v){
         el.ck_sc_think.checked = !!v.scope.think;
         el.ck_sc_call.checked  = !!v.scope.call;
         el.ck_sc_ret.checked   = !!v.scope.ret;
+        /* 3.00：发言也回显；老服务端不带 say → 保持勾上（旧行为=恒推） */
+        if (el.ck_sc_say) el.ck_sc_say.checked = (v.scope.say === undefined ? true : !!v.scope.say);
         if (S.snap) S.snap.proc_scope = {think: !!v.scope.think,
-                                         call: !!v.scope.call, ret: !!v.scope.ret};
+                                         call: !!v.scope.call, ret: !!v.scope.ret,
+                                         say: (v.scope.say === undefined ? true : !!v.scope.say)};
       }
       scopeFlash('已保存（源头生效）', 'var(--green)');
       break;
@@ -9248,15 +9261,18 @@ el.net.onclick = openDiagPage;
 el.rlink.onclick = openDiagPage;
 el.netback.onclick = () => el.netpage.classList.remove('on');
 
-/* 2.94：思维流范围（源头推送策略）——三个勾选发给服务端改它的 WS 发送
-   策略（proc_scope={think,call,ret}，缺省全开）；say 恒推不在范围。
+/* 2.94：思维流范围（源头推送策略）——勾选发给服务端改它的 WS 发送策略
+   （proc_scope={think,call,ret,say}，缺省全开）。
+   3.00（2026-12-01 老板）：第 4 项「发言(say)」也纳入范围、默认勾上
+   ——四项各自独立，老板要的是「思考+发言」＝只勾这两项、关掉工具/结果。
    勾选态真源＝快照 snap.proc_scope（服务端 _attach_procs 挂），每拍回填；
    改动即刻 sendCmd('procscope')，成功回 procscope_ok 广播、失败走 cmderr。 */
 function _scopeObj(){
   return {
     think: !!(el.ck_sc_think && el.ck_sc_think.checked),
     call:  !!(el.ck_sc_call  && el.ck_sc_call.checked),
-    ret:   !!(el.ck_sc_ret   && el.ck_sc_ret.checked)
+    ret:   !!(el.ck_sc_ret   && el.ck_sc_ret.checked),
+    say:   !!(el.ck_sc_say   && el.ck_sc_say.checked)
   };
 }
 function scopeFill(){
@@ -9265,13 +9281,16 @@ function scopeFill(){
   el.ck_sc_think.checked = sc ? !!sc.think : true;   /* 缺省全开 */
   el.ck_sc_call.checked  = sc ? !!sc.call  : true;
   el.ck_sc_ret.checked   = sc ? !!sc.ret   : true;
+  /* 老服务端没有 say 键 → 发言按「开」显示（与旧行为一致） */
+  if (el.ck_sc_say) el.ck_sc_say.checked = sc ? (sc.say === undefined ? true : !!sc.say) : true;
 }
 function scopeFlash(t, c){
   if (!el.lbl_sc_flash) return;
   el.lbl_sc_flash.textContent = t;
   el.lbl_sc_flash.style.color = c || 'var(--gray)';
 }
-el.ck_sc_think.onchange = el.ck_sc_call.onchange = el.ck_sc_ret.onchange = () => {
+el.ck_sc_think.onchange = el.ck_sc_call.onchange = el.ck_sc_ret.onchange
+  = el.ck_sc_say.onchange = () => {
   scopeFlash('保存中…', 'var(--blue)');
   sendCmd('procscope', _scopeObj());
 };
