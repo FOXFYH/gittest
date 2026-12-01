@@ -738,9 +738,21 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
     <b data-page-node-id="sqtAJ2SqjLlJyH6aFUI87l">设置</b>
   </div>
   <div class="nbody" data-page-node-id="OhCDb1ITEEDcDXbAOV076M">
+    <!-- 3.02（老板 2026-12-01）：本机身份——WS 必须知道自己是谁（电脑号/软件/
+         实例号），否则别人喊话时判断不了是不是喊自己。**全部直取电脑端现有配置**
+         （bridge hello 的 app/prod/pc/inst/cliid/ident），网页端不另存第二份。
+         旧「本机软件号」实为**本网页**的随机 ID（4 开头、清缓存就变），与点名身份
+         无关，故改名「本网页 ID」并挪到末尾加说明。 -->
     <fieldset data-page-node-id="selfid_fs">
       <legend>本机身份</legend>
-      <div class="row"><span>本机软件号</span><b id="lbl_my_id" class="diagv">—</b></div>
+      <div class="row"><span>电脑号</span><b id="lbl_id_pc" class="diagv">—</b></div>
+      <div class="row"><span>电脑名</span><b id="lbl_id_srvname" class="diagv">—</b></div>
+      <div class="row"><span>软件</span><b id="lbl_id_app" class="diagv">—</b></div>
+      <div class="row"><span>实例号</span><b id="lbl_id_inst" class="diagv">—</b></div>
+      <div class="row"><span>软件号</span><b id="lbl_id_cliid" class="diagv">—</b></div>
+      <div class="row"><span>点名身份</span><b id="lbl_id_ident" class="diagv">—</b></div>
+      <div class="row"><span>本网页 ID</span><b id="lbl_my_id" class="diagv">—</b></div>
+      <div class="hint" id="lbl_id_hint" style="margin:2px 0 4px;">前六行来自电脑端设置（设置→本机身份），改那边这里跟着变；「点名身份」就是别人喊你时写的地址。「本网页 ID」只代表这个浏览器页面，与点名无关。</div>
       <div class="row"><label>昵称</label>
         <input id="in_nick" maxlength="24" placeholder="留空=用电脑名称"></div>
     </fieldset>
@@ -1371,6 +1383,9 @@ const el = {
   wsurl: $('in_wsurl'), keep: $('in_keep'), nsave: $('btn_netsave'),
   nflash: $('lbl_netflash'), sel_chan: $('sel_chan'),
   my_id: $('lbl_my_id'), in_nick: $('in_nick'),
+  /* 3.02：本机身份六行（电脑号/电脑名/软件/实例号/软件号/点名身份） */
+  id_pc: $('lbl_id_pc'), id_srvname: $('lbl_id_srvname'), id_app: $('lbl_id_app'),
+  id_inst: $('lbl_id_inst'), id_cliid: $('lbl_id_cliid'), id_ident: $('lbl_id_ident'),
   /* 2.94：思维流范围三勾选 + 保存提示条 */
   ck_sc_think: $('ck_sc_think'), ck_sc_call: $('ck_sc_call'),
   ck_sc_ret: $('ck_sc_ret'), ck_sc_say: $('ck_sc_say'),
@@ -6711,7 +6726,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.01';
+const VER = '3.02';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7577,6 +7592,15 @@ function regSrv(nm, d){
     /* 1.13：操控占用状态（正被谁锁着；mine===false=别人） */
     if (d.lock !== undefined) s.lock = d.lock;
     else if (d.t === 'hello' && !d.lock) s.lock = null;
+    /* 3.02（老板 2026-12-01）：本机身份随 hello 下发，记在名册条目上——
+       设置页按当前服务端读；多服务端时各自一份，不串台。 */
+    if (d.app    !== undefined) s.app    = String(d.app    || '');
+    if (d.prod   !== undefined) s.prod   = String(d.prod   || '');
+    if (d.pc     !== undefined) s.pc     = String(d.pc     || '');
+    if (d.inst   !== undefined) s.inst   = String(d.inst   || '');
+    if (d.cliid  !== undefined) s.cliid  = String(d.cliid  || '');
+    if (d.ident  !== undefined) s.ident  = String(d.ident  || '');
+    if (d.srvname !== undefined) s.srvname = String(d.srvname || '');
   }
   pickCur();
   renderTop();
@@ -8519,6 +8543,8 @@ function onEv(kind, v){
 function onHello(d){
   gotHello = true;                     // 1.01：应答到达即停握手重试
   diagLog('收到服务器 hello 回应 ✓', 'ok');
+  /* 3.02：身份已由 regSrv 记进名册，设置页开着就即时刷一遍（不用关掉重开） */
+  try { if (el.netpage && el.netpage.classList.contains('on')) renderIdent(); } catch(e){}
   /* 1.63：账号通道——本地没选过（新装/清缓存）时采纳电脑端下发的默认通道，
      与电脑端保持一致（电脑端默认主A，各项目流量归拢到同一账号看日开销）。
      采纳副B需重连一次才真正切过去；采纳主A则当前就是，无需重连。 */
@@ -9314,8 +9340,27 @@ function openDiagPage(){
   renderToday(); renderNetHist();
   if (el.my_id) el.my_id.textContent = MY_ID;
   if (el.in_nick) el.in_nick.value = MY_NICK;
+  try { renderIdent(); } catch(e){}        /* 3.02：本机身份六行回填 */
   try { scopeFill(); } catch(e){}          /* 2.94：思维流范围勾选态回填 */
   el.netpage.classList.add('on');
+}
+
+/* 3.02（老板 2026-12-01）：本机身份——「我是谁」必须自己认得。
+   数据**只从电脑端来**（hello 的 app/prod/pc/inst/cliid/ident，见 bridge.py），
+   网页端不手填、不另存第二份；电脑端改完，下次 hello 这里自动跟着变。
+   当前没连上时显示「—（未连上电脑端）」，不显示上一次的旧身份冒充现值。 */
+function renderIdent(){
+  const s = (S.cur && S.servers[S.cur]) || null;
+  const set = (e, v) => { if (e) e.textContent = (v === undefined || v === null || v === '') ? '—' : v; };
+  const live = !!(s && s.ident !== undefined);
+  /* 没连上 vs 连上了但电脑端是老版本（还没带身份字段）——两种文案分开，别让人误判 */
+  const miss = s ? '—（电脑端未上报）' : '—（未连上电脑端）';
+  set(el.id_pc,      live ? (s.pc || '（电脑端未配置）') : miss);
+  set(el.id_srvname, live ? (s.srvname || s.name || '') : '');
+  set(el.id_app,     live ? ((s.app || '') + (s.prod ? '（' + s.prod + '）' : '')) : '');
+  set(el.id_inst,    live ? (s.inst || '（电脑端未配置）') : '');
+  set(el.id_cliid,   live ? (s.cliid || '') : '');
+  set(el.id_ident,   live ? (s.ident || '') : '');
 }
 el.net.onclick = openDiagPage;
 /* 1.25：点顶栏状态文字 → 直接进诊断页（看不懂那几个字时就点它） */
