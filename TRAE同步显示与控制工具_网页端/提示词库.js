@@ -261,6 +261,27 @@
     build();
   window.plibSync = () => sync(true);
 
+  /* 自动补仓（平时按缺额补仓）：登录后首轮 3 秒内对账一次，
+     之后每 4 分钟一次；未连上/页面隐藏时静默跳过（sync 内还有
+     srvNeedOnline 护栏），帧型复用 plib_idx/plib_text，不新增协议。 */
+  (function plibAuto(){
+    let _首轮 = false, _plibIv = null, _试 = 0;
+    function _tick(){
+      if (typeof gotHello === 'undefined' || !gotHello){
+        if (++_试 > 30 && !_首轮){ clearInterval(_plibIv); _plibIv = setInterval(_tick, 240000); }
+        return;
+      }
+      if (!_首轮){
+        _首轮 = true;
+        clearInterval(_plibIv);
+        _plibIv = setInterval(_tick, 240000);
+      }
+      if (document.hidden) return;
+      try { sync(false); } catch(e){}
+    }
+    _plibIv = setInterval(_tick, 3000);
+  })();
+
   window.plibHintSegs = function(sid, title){
     try{
       const conv = L.conv || [];
