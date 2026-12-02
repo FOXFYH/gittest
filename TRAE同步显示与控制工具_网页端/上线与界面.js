@@ -305,11 +305,13 @@ el.new.onclick = () => {         // 统一弹窗流程（原两入口并入）
   taskDlgOpen();
   srvOpSend('new_task_dlg', null, '新建任务');   // ②＋rcpt ③④
 };
-el.launch.onclick = () => {       // 拉起/重启当前目标（远程 boot
+el.launch.onclick = () => {       // 拉起/重启当前目标（远程 boot）
   drawerClose();
   if (srvNeedOnline('重启/拉起')) return;   // TRAE 卡死救不了
   S.busy = true;
-  srvOpSendJson({t: 'boot', box: S.box}, '拉起 ' + S.box);
+  /* 2.356：不带 box——服务端按自身当前盒执行（＝桌面主界面「拉起」
+     同一函数同一参数），杜绝页面陈旧目标触发宿主级杀进程 */
+  srvOpSendJson({t: 'boot'}, '拉起');
 };
 el.box.onchange = () => {                 // 切换目标：在线直接切/离线确认拉起
   const box = el.box.value;
