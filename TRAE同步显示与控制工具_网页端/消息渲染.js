@@ -277,7 +277,8 @@ function renderMsgs(msgs, finish, opts, ask, pend){
           const _inline0 = /\(@fox-sys1|\(@fox-usr1|\(@fox-co1|\(@fox-ai1|\(@fox-lib1/.test(_raw0);
           if (_mine0 && !_inline0 && typeof window.plibHintSegs === 'function'){
             const _hz0 = window.plibHintSegs(
-              (typeof curSid === 'function' ? curSid() : ''), '');
+              (typeof curSid === 'function' ? curSid() : ''),
+              (typeof curTitle === 'function' ? curTitle() : ''));
             if (_hz0) bodyHtml += foxHintHtml(_hz0);
           }
         }catch(e){}
