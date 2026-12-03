@@ -310,7 +310,7 @@ body.fmsg #fexit{display:block;}
   padding:6px 8px;
   background:#fff; border-top:1px solid var(--bd); flex:none;}
 /* 1.39：输入行小按钮统一正方形 36×36 */
-#btn_fvwr,#btn_copy{width:36px; min-width:36px;
+#btn_fvwr,#btn_copy,#btn_ding{width:36px; min-width:36px;
   height:36px; min-height:36px; padding:0; flex:none; font-size:15px;
   display:inline-flex; align-items:center; justify-content:center;}
 /* 1.40：📋 复制 只在输入框放大态出现，小态隐藏（省地方）。
@@ -327,6 +327,11 @@ body.fmsg #fexit{display:block;}
   align-items:center; justify-content:center;}
 #input_row.grow #btn_urgent{display:inline-flex; order:1;}
 #btn_urgent.on{color:#fff; background:var(--red); border-color:var(--red);}
+/* 3.03：「钉」——一次性尾巴开关（放大态顶行最右）；未选白底，点亮钉钉蓝 */
+#btn_ding{font-size:14px; font-weight:bold; color:#333;
+  background:#fff; border:1px solid var(--bd); display:none;}
+#input_row.grow #btn_ding{display:inline-flex; order:1;}
+#btn_ding.on{color:#fff; background:#1a9bff; border-color:#1a9bff;}
 #ent{flex:1; min-width:0; font-size:16px; height:34px; max-height:390px;
   line-height:22px; border:none; outline:none; resize:none;
   overflow-y:auto; box-sizing:border-box; font-family:inherit;}
@@ -621,6 +626,7 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
   <button id="btn_urgent" title="加急插入对话流（勾上后本次发送若进托管队列则立即插队发送、不干等队尾；默认不记忆）" data-page-node-id="WBurgentT63Btn20261019">急</button>
   <textarea id="ent" placeholder="输入消息…" rows="1" enterkeyhint="enter"></textarea>
   <button id="btn_send" disabled data-page-node-id="gdIgB3SP1yAwwpnUE2Tfr8">发送</button>
+  <button id="btn_ding" title="钉：本条发送时末尾加一句「这条对话要到钉钉上回复」（一次性，发完自动熄灭）" data-page-node-id="DingTailBtn20261204">钉</button>
 </div>
 
 <button id="fexit" title="退出历史全屏">↓ 回到最新</button>
@@ -1239,6 +1245,9 @@ const S = {
      则立即插队发送（发 queue_sendnow 立刻放行、不干等队尾）。**只活在本会话
      内存里、不落任何持久配置**：每次打开/刷新页面都回到 false（未选中）。 */
   urgent: false, urgentRid: '',
+  /* 3.03：钉——本次发送在正文末尾补一句「这条对话要到钉钉上回复」。
+     纯内存、不落持久配置；发出后立即回 false、按钮熄灯（一次性）。 */
+  ding: false,
   model_map: {}, model_busy: false,
   /* 1.50 模型校验：
      verify={sel, n, t}——发消息时记下「所选模型 + 当时回复序号」，回复到达
@@ -1375,6 +1384,7 @@ const el = {
   ent: $('ent'), send: $('btn_send'),
   copy: $('btn_copy'),                       /* 1.40：复制输入框内容（放大态） */
   urgent: $('btn_urgent'),                   /* 2.03：加急插入勾选（放大态「急」） */
+  ding: $('btn_ding'),                       /* 3.03：钉——一次性尾巴开关 */
   input_row: $('input_row'),
   drawer: $('drawer'), mask: $('mask'),
   dclose: $('btn_dclose'), convs: $('convs'), new: $('btn_new'),
@@ -6726,7 +6736,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.02';
+const VER = '3.03';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8760,12 +8770,23 @@ function renderPorts(){
 
 /* ================= 命令 ================= */
 
+/* 3.03：钉尾巴——点了「钉」才拼，发出即一次性作废 */
+const DING_TAIL = '\n\n（这条对话要到钉钉上回复）';
+
 function cmd(c, a, lockConv){
   /* 2.52：出站载荷净化（最后一道闸）——send / interject / queue_restore / sched_* 的
      文本参数一律先剥小尾巴：不管上层是从队列取回的、旧卡恢复的、还是别端广播来的，
      都不许把这个尾巴再发回服务端、更不许落进 outbox 等刷新后补发（WB-12 那条路）。 */
   if (typeof a === 'string') a = foxStripTail(a);
   else if (Array.isArray(a)) a = a.map(x => (typeof x === 'string' ? foxStripTail(x) : x));
+  /* 3.03：钉——一次性尾巴（发出即作废）。放在净化之后，避免被当小尾巴剥掉。 */
+  if (S.ding && (c === 'send' || c === 'interject')
+      && typeof a === 'string' && a.trim()){
+    a = a.replace(/\s+$/, '') + DING_TAIL;
+    S.ding = false;
+    if (el.ding) el.ding.classList.remove('on');
+    flash('钉：本条已带上「到钉钉上回复」尾巴', '#1a9bff', 1500);
+  }
   /* 1.63：WS 不可用——发消息不再直接拒发（此前只提示「文字已保留」）：
      挂占位卡并每 10 秒重试一次（共 6 次），卡面显示「WS 失联重试中」；
      非消息命令（切换/停止等）仍如实告知未发出。
@@ -9009,6 +9030,16 @@ bindGrowBtn(el.urgent, () => {
   flash(S.urgent ? '急：本次发送若排队将立即插队发送（不等队尾）'
                  : '急：已取消加急（本次按常规排队发送）',
         S.urgent ? 'var(--red)' : 'var(--gray)', 1500);
+});
+/* 3.03：「钉」——一次性尾巴。点亮后本条发送/插话在正文末尾补一句
+   「这条对话要到钉钉上回复」，发出即自动熄灭；要再次生效须再点一次。
+   用 bindGrowBtn：按下即切换且挡住输入框失焦（否则 grow 被摘、按钮消失）。 */
+bindGrowBtn(el.ding, () => {
+  S.ding = !S.ding;
+  el.ding.classList.toggle('on', S.ding);
+  flash(S.ding ? '钉：本条发送将带上「这条对话要到钉钉上回复」（仅此一次）'
+               : '钉：已取消（本条按原样发送）',
+        S.ding ? '#1a9bff' : 'var(--gray)', 1500);
 });
 el.new.onclick = () => {         // 1.68：CLI 无目录可选、无输入区要「展开」——
   drawerClose();                 // 直接建新会话，不再绕「新建任务」弹窗页（少一页）
