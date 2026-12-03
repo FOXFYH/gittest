@@ -321,18 +321,22 @@ body.fmsg #msgs{padding-top:22px;}
 #input_row{display:flex; gap:6px; align-items:center;
   padding:6px 8px;
   background:#fff; border-top:1px solid var(--bd); flex:none;}
-#btn_bench,#btn_take,#btn_copy,#btn_urgent{width:36px;
+#btn_bench,#btn_take,#btn_copy,#btn_urgent,#btn_ding{width:36px;
   min-width:36px; height:36px; min-height:36px; padding:0; flex:none;
   font-size:15px; display:inline-flex; align-items:center;
   justify-content:center;}
-#btn_take,#btn_copy,#btn_urgent{display:none;}
+#btn_take,#btn_copy,#btn_urgent,#btn_ding{display:none;}
 #input_row.grow #btn_take,#input_row.grow #btn_copy,
-#input_row.grow #btn_urgent{display:inline-flex; order:1;}
+#input_row.grow #btn_urgent,#input_row.grow #btn_ding{display:inline-flex; order:1;}
 /* T63：加急插入勾选——默认未选＝白底常态；选中＝红底白字（醒目、可辨）。
    纯按钮切换（非原生 checkbox），不落任何持久配置（每次打开回到未选）。 */
 #btn_urgent{font-weight:bold; font-size:14px; color:#333;
   background:#fff; border:1px solid var(--bd);}
 #btn_urgent.on{color:#fff; background:var(--red); border-color:var(--red);}
+/* 2.357：「钉」——一次性尾巴开关；未选白底，点亮钉钉蓝 */
+#btn_ding{font-weight:bold; font-size:14px; color:#333;
+  background:#fff; border:1px solid var(--bd);}
+#btn_ding.on{color:#fff; background:#1a9bff; border-color:#1a9bff;}
 #ent{flex:1; min-width:0; font-size:16px; height:34px; max-height:390px;
   line-height:22px; border:none; outline:none; resize:none;
   overflow-y:auto; box-sizing:border-box; font-family:inherit;}
