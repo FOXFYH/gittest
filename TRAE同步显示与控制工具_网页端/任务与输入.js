@@ -3,37 +3,25 @@
    bench 无关的共享代码：新建任务弹窗、放大态取回/复制小工具、
    积分刷新；并把「📂 选路径 / 选工作目录」改为引用公共独立服务
    「网页版本地文件查看器」（GitHub Pages fileview/index.html）。
-   2.72：📂 输入行按钮与「新建任务」选文件夹，改为 window.open 打开公共
-   查看器（?h=trae&pick=1&mode=ins|newdir），经
+   📂 输入行按钮与「新建任务」选文件夹：window.open 打开公共查看器
+   （?h=trae&pick=1&mode=ins|newdir），经
    window.opener.postMessage({type:'fvwr_pick',path,mode,h:'trae'}) 回传后
    插入聊天输入框 / 回填工作目录（参照原 benchIns / benchPick 的等价写法）。
-   2.111（老板 2026-10-20 20:44「现在我要新建的话也没效果」）：新建面板加
-   「首条消息」框（#td_msg），「创建」除了开草稿还按序发 new_task_send——
-   TRAE 的会话行只在首条消息发出后才出现，只开草稿＝列表零变化（真因）；
-   不填首条消息则如实提示，不再假装「就绪」。 */
+   新建面板带「首条消息」框（#td_msg）：「创建」除了开草稿还按序发
+   new_task_send——TRAE 的会话行只在首条消息发出后才出现，只开草稿＝
+   列表零变化；不填首条消息则如实提示，不再假装「就绪」。 */
 
 /* 公共独立服务「网页版本地文件查看器」网页地址（与 WorkBuddy 等宿主共用同一份） */
 const FVWR_URL = 'https://foxfyh.github.io/gittest/fileview/index.html';
 
-/* 2.115（老板 2026-10-21 08:18「我现在手机网页版不行」）：
-   移动端真机复现后，病根不在 window.open（真触摸实测返回正常、并非被拦），
-   而在查看器页在手机上没记住「频道公共段」——它直接盖一层全屏「连接设置」，
-   列表为空 ⇒ 行尾 ➕ 根本无从点起，看着就是"点了没反应"。
-   改法：① 开查看器前，把宿主自己的频道名补进同源 localStorage.fvwr_channel
-   （与查看器手工填的是同一把钥匙；公开页仍不写死任何频道号）；
-   ② 改用同页全屏 iframe 内嵌查看器（不再依赖 window.open，手机浏览器
-   也拦不住），回传走「同源直连 + 频道」双保险，✕ 关闭即回原页；
-   ③ iframe 建不起来才退回原 window.open。 */
 const FVWR_MASK_ID = 'fvwr_mask';
 function fvwrBaseChan(){
-  /* 2.260：公共段一律取「当前选中集群」的频道名，切集群即跟随，绝不沿用旧线。 */
   let b = '';
   try { b = (chanGet(curSel()) || '').trim(); } catch(e){ b = ''; }
   if (!b){ try { b = (localStorage.getItem('fvwr_channel') || '').trim(); } catch(e){ b = ''; } }
   return b;
 }
 function fvwrEnsureChannel(){
-  /* 2.260：把当前集群的频道名同步给查看器（同源 localStorage），避免切集群后串键。 */
   let b = '';
   try { b = (chanGet(curSel()) || '').trim(); } catch(e){ b = ''; }
   if (!b){ try { b = (localStorage.getItem('fvwr_channel') || '').trim(); } catch(e){ b = ''; } }
@@ -96,9 +84,9 @@ function fvwrIframeOpen(mode){
 /* 打开公共查看器选路径：mode='ins' 选中即插入聊天输入框；
    mode='newdir' 选中即回填「新建任务」工作目录。 */
 function fvwrOpen(mode){
-  fvwrEnsureChannel();              // 2.115：先补齐公共段，查看器不再弹「连接设置」
-  fvwrPickChanListen();             // 2.108：开查看器前(重)连选路径收帧频道
-  if (fvwrIframeOpen(mode)) return; // 2.115：优先同页内嵌
+  fvwrEnsureChannel();              // 先补齐公共段，查看器不再弹「连接设置」
+  fvwrPickChanListen();             // 开查看器前(重)连选路径收帧频道
+  if (fvwrIframeOpen(mode)) return; // 优先同页内嵌
   try {
     window.open(FVWR_URL + '?h=trae&pick=1&mode=' + encodeURIComponent(mode),
                 'fvwrPick');        // 兜底：内嵌不可用才开新窗口
@@ -127,7 +115,7 @@ function fvwrPickApply(d){
     el.ent.value = (cur ? cur + ' ' : '') + d.path;
     flash('已插入路径', 'var(--green)');
   }
-  fvwrClosePick();       // 2.115：内嵌查看器选中后自动收起，回到原页
+  fvwrClosePick();       // 内嵌查看器选中后自动收起，回到原页
 }
 window.addEventListener('message', e => { fvwrPickApply(e && e.data); });   // 路① postMessage
 
@@ -143,8 +131,8 @@ function fvwrPickFrameBody(raw){
   try { return JSON.parse(body); } catch(e){ return null; }
 }
 function fvwrPickChanListen(){
-  const sel = curSel();                  // 2.260：INS 线跟随当前集群
-  const base = fvwrBaseChan();           // 2.115：记忆缺失时用宿主自家频道名兜底
+  const sel = curSel();                  // INS 线跟随当前集群
+  const base = fvwrBaseChan();           // 记忆缺失时用宿主自家频道名兜底
   if (_fvwrInsWs){                       // 切集群先彻底关旧线（摘回调，避免旧线触发重连）
     try { _fvwrInsWs.onmessage = _fvwrInsWs.onclose = null; _fvwrInsWs.close(); } catch(e){}
     _fvwrInsWs = null;
@@ -161,14 +149,6 @@ window.addEventListener('storage', e => {                    // 查看器另一�
   if (e.key === 'fvwr_channel') fvwrPickChanListen();
 });
 
-/* 2.10：放大态小工具（⇩ 取回 / 📋 复制）「点了没反应」根治。
-   病根：这两个按钮只在 #input_row.grow 时显示，而 grow 由输入框
-   焦点维持（blur 处理器会立刻摘掉）。真实点击的时序是
-   按下(pointerdown/mousedown) → 输入框失焦 → grow 被摘 → 按钮
-   变 display:none → 抬起时按钮已不存在 → click 事件根本不触发。
-   对策：① 动作从 click 挪到「按下」这一拍（pointerdown/touchstart/
-   mousedown，谁先到谁执行，400ms 内只认第一次防双跑）；
-   ② 按下即 preventDefault，尽力挡住失焦；click 仅作兜底。 */
 function bindTapNoBlur(btn, fn){
   let last = 0;
   const fire = () => {
@@ -195,11 +175,11 @@ function bindTapNoBlur(btn, fn){
   }, {passive: false});
   btn.addEventListener('click', fire);
 }
-bindTapNoBlur(el.take, () => {    // 1.53：取回残留——TRAE 输入框文本取回本端+清空
+bindTapNoBlur(el.take, () => {    // 取回残留——TRAE 输入框文本取回本端+清空
   if (srvNeedOnline('取回残留')) return;
-  srvOpSend('input_take', null, '取回残留');    // 2.109：②＋rcpt ③④（input_take_out 另回填）
+  srvOpSend('input_take', null, '取回残留');    // ②＋rcpt ③④（input_take_out 另回填）
 });
-bindTapNoBlur(el.copy, () => {    // 1.76：一键复制输入框内容（放大态小工具）
+bindTapNoBlur(el.copy, () => {    // 一键复制输入框内容（放大态小工具）
   const t = el.ent.value;
   if (!t){ flash('输入框是空的，没东西可复制'); return; }
   copyText(t);
@@ -219,20 +199,29 @@ bindTapNoBlur(el.urgent, () => {
         S.urgent ? 'var(--red)' : 'var(--gray)', 1500);
 });
 
-/* 2.72：📂 输入行按钮——打开公共查看器选路径（mode=ins）插入输入框
-   2.115：改走 bindTapNoBlur（按下即响应），手机 tap 不再依赖 click 时序 */
+/* 2.357：「钉」——一次性尾巴。点亮后本条发送/插话会在正文末尾补一句
+   「这条对话要到钉钉上回复」，发出即自动熄灭；要再次生效须再点一次。
+   用 bindTapNoBlur：按下即切换且挡住输入框失焦（否则 grow 被摘、按钮消失）。 */
+bindTapNoBlur(el.ding, () => {
+  S.ding = !S.ding;
+  el.ding.classList.toggle('on', S.ding);
+  flash(S.ding ? '钉：本条发送将带上「这条对话要到钉钉上回复」（仅此一次）'
+               : '钉：已取消（本条按原样发送）',
+        S.ding ? '#1a9bff' : 'var(--gray)', 1500);
+});
+
 bindTapNoBlur(el.bench, () => fvwrOpen('ins'));
 
 /* —— 1.08：新建任务弹窗（对齐服务端 v1.10 TaskDlg 两态渲染；
    原入口并入——new_task_dir 链路服务端保留但本端不再发送） —— */
 
-function taskDlgOpen(lock){         /* 1.11：lock=文件夹组名 → 锁定模式
+function taskDlgOpen(lock){         /* lock=文件夹组名 → 锁定模式
   （组头 ➕ 入口）——不预开 TRAE 输入区、无目录选择，创建=new_task_in */
   S.task_open = true;
   S.task_lock = lock || null;
   S.task_mem = '';
   S.task_cur = '';
-  const m = $('td_msg'); if (m) m.value = '';    /* 2.111：首条消息每开即空 */
+  const m = $('td_msg'); if (m) m.value = '';    /* 首条消息每开即空 */
   taskDlgRender();
   el.td_stat.textContent = S.task_lock
     ? '点「创建」在文件夹内新建对话' : '正在展开新建任务…';
@@ -281,21 +270,20 @@ el.td_ok.onclick = () => {         /* 创建：锁定=组内新建；普通=目�
   const first = msg ? (didNow() + '\n' + msg) : '';   /* 与正常发送同口径：首行 DID */
   if (S.task_lock){
     taskDlgClose();
-    srvOpSend('new_task_in', S.task_lock, '新建对话', '「' + S.task_lock + '」');   // 2.109：②＋rcpt ③④
+    srvOpSend('new_task_in', S.task_lock, '新建对话', '「' + S.task_lock + '」');   // ②＋rcpt ③④
     if (first) srvOpSend('new_task_send', first, '新建任务', '首条消息');
     return;
   }
   const dirChanged = !!(S.task_cur && S.task_cur !== S.task_mem);
   if (dirChanged){
     el.td_stat.textContent = srvOpText('sent', '设置工作目录');
-    srvOpSend('task_dir_set', S.task_cur, '设置工作目录');                        // 2.109：②＋rcpt ③④
+    srvOpSend('task_dir_set', S.task_cur, '设置工作目录');                        // ②＋rcpt ③④
   } else {
     taskDlgClose();
   }
   if (first){
     srvOpSend('new_task_send', first, '新建任务', '首条消息');
   } else if (!dirChanged){
-    /* 2.111：不再假装「✅ 就绪」——如实说清为什么列表还没多一条 */
     flash('已展开 TRAE 新任务：在输入框写内容并发送，才会在会话列表生成新会话',
           'var(--blue)', 6000);
   }
@@ -304,7 +292,7 @@ el.td_cancel.onclick = () => {     /* 取消：锁定模式没开 TRAE 输入区
   直接关；普通模式 Esc×2 关 TRAE 输入区 */
   const wasLock = S.task_lock;
   taskDlgClose();
-  if (!wasLock) srvOpSend('task_dlg_cancel', null, '取消新建任务');   // 2.109：②＋rcpt ③④
+  if (!wasLock) srvOpSend('task_dlg_cancel', null, '取消新建任务');   // ②＋rcpt ③④
 };
 
 /* —— 1.07：导出功能整体移除（用户要求网页版不要导出）：
@@ -315,10 +303,9 @@ el.td_cancel.onclick = () => {     /* 取消：锁定模式没开 TRAE 输入区
 
 el.refresh_pts.onclick = () => {         /* 刷新积分：委托服务端立刻查一次 */
   if (srvNeedOnline('刷新积分')) return;
-  srvOpSend('points', null, '刷新积分');  // 2.109：②＋rcpt ③④（points 事件另回填）
+  srvOpSend('points', null, '刷新积分');  // ②＋rcpt ③④（points 事件另回填）
 };
 
-/* 1.61：抽成函数——顶栏状态文字与抽屉里「设置页」都可进入诊断页 */
 
 /* ================= 通用底部操作面板（bs*） =================
    2.38 原为浏览页「文件操作」面板；浏览页删除后，面板本身与 bench 无关，
