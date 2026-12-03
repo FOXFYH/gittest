@@ -186,6 +186,9 @@ setInterval(renderLink, 3000);         // 静默→离线的过渡由定时器�
 
 /* ================= 命令 ================= */
 
+/* 2.357：钉尾巴——点了「钉」才拼，发出即一次性作废 */
+const DING_TAIL = '\n\n（这条对话要到钉钉上回复）';
+
 function cmd(c, a, convSid){
   if (srvNeedOnline('命令')) return;
   let did = '';
@@ -197,6 +200,12 @@ function cmd(c, a, convSid){
       flash('⚠ 内容只剩旧号码、无正文 → 未发送', 'var(--orange)');
       refreshSendBtn();
       return;
+    }
+    if (S.ding){                    /* 2.357：一次性钉尾巴 */
+      a = a.replace(/\s+$/, '') + DING_TAIL;
+      S.ding = false;
+      if (el.ding) el.ding.classList.remove('on');
+      flash('钉：本条已带上「到钉钉上回复」尾巴', '#1a9bff', 1500);
     }
     did = didNow();
     a = did + '\n' + a;              /* 唯一首行 DID ＋ 原正文 */
