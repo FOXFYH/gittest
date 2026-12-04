@@ -6736,7 +6736,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.05';
+const VER = '3.06';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8896,6 +8896,9 @@ el.send.addEventListener('touchstart', e => {
   if (e.cancelable) e.preventDefault();
   el.send.click();
 }, {passive: false});
+/* 2.360：一次点击＝发出去＋收起。上面已保住焦点让 click 成立，这里
+   再主动失焦，把原来「缩回单行」那一步补上（效果与手点两次完全一致）。*/
+el.send.addEventListener('click', () => { try { el.ent.blur(); } catch(e){} });
 /* 1.53：取回修改横幅的「取消修改」——该条在取回时已从队列撤下，取消即丢弃。 */
 if (el.edit_row){
   el.edit_row.querySelector('.ecancel').onclick = () => {
