@@ -146,6 +146,7 @@
 
   /* ---- 渲染：通道 / 登录 ---- */
   function renderWs(){
+    if(asleep){ return; }   /* 休眠时保持“已休眠”文案，不被覆盖 */
     var ch=(localStorage.getItem(LS_CH)||'').trim(), k=(localStorage.getItem(LS_K)||'').trim();
     chInfo.textContent = ch ? (CH_PFX+mask(ch)) : '未配置';
     var loginOk = !!(ch && k);
@@ -157,7 +158,55 @@
     else if(ws.readyState===2){ wsInfo.textContent='断开中…'; dot(wsDot,'wait'); }
     else { wsInfo.textContent='已断开 · 累计重连 '+reconnects+' 次'; dot(wsDot,'off'); }
   }
-  setInterval(renderWs, 1000);
+  /* ===== 省资源：无操作 5 分钟自动下线（断 WS、停所有定时器），一碰屏幕自动恢复 =====
+     本页没有任何业务心跳/轮询：WS 连上后不主动发心跳；界面“已连时长”只是本地每 2 秒重绘文字，
+     页面切后台或休眠即停止。生成中/播放中不算空闲，不会被打断。 */
+  var IDLE_MS = 5 * 60 * 1000;
+  var lastAct = Date.now(), idleTick = null, asleep = false, manualClose = false;
+
+  function 活跃(){ lastAct = Date.now(); if(asleep){ 唤醒(); } }
+  ['touchstart','mousedown','keydown','input','scroll','click'].forEach(function(ev){
+    document.addEventListener(ev, 活跃, {passive:true});
+  });
+
+  function startTick(){
+    if(idleTick) return;
+    idleTick = setInterval(function(){
+      renderWs();
+      if(genState || playing){ lastAct = Date.now(); return; }
+      if(Date.now() - lastAct >= IDLE_MS){ 休眠(); }
+    }, 2000);
+  }
+  function stopTick(){ if(idleTick){ clearInterval(idleTick); idleTick = null; } }
+
+  function 休眠(){
+    if(asleep) return;
+    asleep = true; stopTick();
+    if(probeTimer){ clearTimeout(probeTimer); probeTimer = null; }
+    if(ttsTimer){ clearTimeout(ttsTimer); ttsTimer = null; }
+    if(resendTimer){ clearTimeout(resendTimer); resendTimer = null; }
+    genState = false; resetBtn(); setBar(0);
+    if(ws){ manualClose = true; try{ ws.close(); }catch(e){} ws = null; }
+    dot(wsDot,'off'); wsInfo.textContent = '已休眠（5 分钟无操作）';
+    dot(srvDot,''); srvInfo.textContent = '已休眠';
+    setState('已休眠','#888');
+    setStage('5 分钟无操作，已下线省资源');
+    seginfo.textContent = '点一下屏幕即可自动恢复';
+  }
+  function 唤醒(){
+    asleep = false;
+    setState('恢复中…','#f59e0b'); setStage('正在恢复连接…');
+    var ch = localStorage.getItem(LS_CH), k = localStorage.getItem(LS_K);
+    if(ch && k){ connect({ch:ch,k:k}); } else { showCfg(true); }
+    startTick(); lastAct = Date.now();
+  }
+
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){ stopTick(); }
+    else { lastAct = Date.now(); renderWs(); if(!asleep) startTick(); }
+  });
+
+  startTick();
 
   /* ---- 渲染：服务器 ---- */
   function srv(txt, cls){ srvInfo.textContent=txt; dot(srvDot, cls); }
@@ -185,6 +234,7 @@
       setStage('通道已连，可以发送'); setBar(0);
     };
     ws.onclose=function(){
+      if(manualClose){ manualClose=false; return; }   /* 主动休眠关闭：不自动重连 */
       reconnects++;
       setState('已断开','#888'); renderWs();
       setStage('通道断开（服务器状态未知）');
