@@ -252,6 +252,19 @@ el.send.onclick = () => {        // 单按钮三态：插话 ⇄ 停止 ⇄ 发�
   }
   if (t) cmd('send', t);
 };
+/* 2.359：点「发送」不许先失焦。展开态发送键在顶行，按下瞬间若输入框失焦，
+   整排会缩回单行、按钮被挪走，抬手时已不在按钮上 → 第一次点击只收起不发送。
+   桌面：挡住 mousedown 默认动作（焦点留在输入框）；触屏：挡 touchstart
+   并手动补一次 click（挡住后不会再派发合成点击）。 */
+el.send.addEventListener('mousedown', e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  if (e.cancelable) e.preventDefault();
+});
+el.send.addEventListener('touchstart', e => {
+  if (el.send.disabled) return;
+  if (e.cancelable) e.preventDefault();
+  el.send.click();
+}, {passive: false});
 /* 聚焦增高输入框（255px，按钮跳顶行），失焦缩回单行，随内容自动扩展 */
 const ENT_GROW = 255, ENT_MAX = 390;
 function entFit(){
