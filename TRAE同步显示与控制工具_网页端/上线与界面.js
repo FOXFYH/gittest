@@ -265,6 +265,9 @@ el.send.addEventListener('touchstart', e => {
   if (e.cancelable) e.preventDefault();
   el.send.click();
 }, {passive: false});
+/* 2.360：一次点击＝发出去＋收起。上面已保住焦点让 click 成立，这里
+   再主动失焦，把原来「缩回单行」那一步补上（效果与手点两次完全一致）。*/
+el.send.addEventListener('click', () => { try { el.ent.blur(); } catch(e){} });
 /* 聚焦增高输入框（255px，按钮跳顶行），失焦缩回单行，随内容自动扩展 */
 const ENT_GROW = 255, ENT_MAX = 390;
 function entFit(){
