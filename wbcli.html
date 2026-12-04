@@ -6736,7 +6736,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.04';
+const VER = '3.05';
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8883,6 +8883,19 @@ el.send.onclick = () => {   // 1.30/1.52/1.53：有字=发送（忙=排队/取�
     cmd('stop_gen', null);
   }
 };
+/* 2.359：点「发送」不许先失焦。展开态发送键在顶行，按下瞬间若输入框失焦，
+   整排会缩回单行、按钮被挪走，抬手时已不在按钮上 → 第一次点击只收起不发送。
+   桌面：挡住 mousedown 默认动作（焦点留在输入框）；触屏：挡 touchstart
+   并手动补一次 click（挡住后不会再派发合成点击）。 */
+el.send.addEventListener('mousedown', e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  if (e.cancelable) e.preventDefault();
+});
+el.send.addEventListener('touchstart', e => {
+  if (el.send.disabled) return;
+  if (e.cancelable) e.preventDefault();
+  el.send.click();
+}, {passive: false});
 /* 1.53：取回修改横幅的「取消修改」——该条在取回时已从队列撤下，取消即丢弃。 */
 if (el.edit_row){
   el.edit_row.querySelector('.ecancel').onclick = () => {
