@@ -28,6 +28,28 @@
   #cfg input:focus{border-color:#2d7ff9}
   #cfg .hint{font-size:11px;color:#999;line-height:1.5}
   footer{text-align:center;padding:12px;font-size:11px;color:#aaa}
+
+  /* ===== 状态面板（WS / 登录 / 服务器）===== */
+  #panel{background:#fff;border:1px solid #e5e6e8;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  .prow{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.5}
+  .pk{color:#8a8f99;flex:0 0 42px}
+  .pv{color:#333;flex:1;word-break:break-all}
+  .dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:#c9ccd1}
+  .dot.on{background:#16a34a;box-shadow:0 0 0 3px #16a34a22}
+  .dot.off{background:#e5484d;box-shadow:0 0 0 3px #e5484d22}
+  .dot.wait{background:#f59e0b;box-shadow:0 0 0 3px #f59e0b22}
+  .pbtns{display:flex;gap:8px;margin-top:2px}
+  .mini{flex:1;border:none;border-radius:9px;padding:9px;font-size:13px;font-weight:600;background:#2d7ff9;color:#fff}
+  .mini.ghost{background:#f0f1f3;color:#444}
+  .mini:disabled{opacity:.5}
+
+  /* ===== 处理进度（阶段 / 分片）===== */
+  #prog{background:#fff;border:1px solid #e5e6e8;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+  #stage{font-size:13px;font-weight:600;color:#2d7ff9}
+  .bar{height:7px;border-radius:4px;background:#eef0f3;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2d7ff9,#5aa0ff);transition:width .18s}
+  #seginfo{font-size:11px;color:#8a8f99}
+  #seglist{font-size:11px;color:#8a8f99;word-break:break-all;display:none}
 </style>
 </head>
 <body>
@@ -41,6 +63,19 @@
       <div class="hint">两项只保存在本机浏览器（localStorage），网页源码里不含任何密码；填一次长期有效。</div>
       <button class="btn play" id="saveCfg">保存并连接</button>
     </div>
+
+    <!-- 状态面板：通道 / 频道 / 登录 / 服务器 -->
+    <div id="panel">
+      <div class="prow"><span class="pk">通道</span><span class="pv" id="wsInfo">未连接</span><span class="dot" id="wsDot"></span></div>
+      <div class="prow"><span class="pk">频道</span><span class="pv" id="chInfo">—</span></div>
+      <div class="prow"><span class="pk">登录</span><span class="pv" id="loginInfo">未配置</span><span class="dot" id="loginDot"></span></div>
+      <div class="prow"><span class="pk">服务器</span><span class="pv" id="srvInfo">未检测</span><span class="dot" id="srvDot"></span></div>
+      <div class="pbtns">
+        <button class="mini" id="probeBtn">一键检测服务器</button>
+        <button class="mini ghost" id="reconnBtn">重连</button>
+      </div>
+    </div>
+
     <textarea id="txt" placeholder="输入文字，发送到电脑转成语音…"></textarea>
     <select id="voice">
       <option value="zh-CN-YunxiNeural">中文·云希(男)</option>
@@ -53,16 +88,25 @@
       <button class="btn play" id="play">▶ 播放</button>
       <button class="btn clear" id="clear">清空</button>
     </div>
+
+    <!-- 处理进度：阶段 + 分片 -->
+    <div id="prog">
+      <div id="stage">就绪</div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div id="seginfo">等待任务</div>
+      <div id="seglist"></div>
+    </div>
+
     <div id="log"></div>
   </main>
   <footer>手机 → PieSocket WS → 电脑 edge-tts → 分片回传 → 手机播放</footer>
 
 <script>
   /* ===== 频道装配规则（本文件不含任何密钥，一律手填）===== */
-  var CH_PFX  = 'TTS';                       /* 频道名前缀：程序自动添加，使用者只填密钥 */
-  var CH_HOST = 'free.blr2.piesocket.com';   /* PieSocket 集群 */
-  var LS_CH   = 'fyh_tts_ch';                /* 本机保存：频道密钥 */
-  var LS_K    = 'fyh_tts_k';                 /* 本机保存：账号 api_key */
+  var CH_PFX  = 'TTS';
+  var CH_HOST = 'free.blr2.piesocket.com';
+  var LS_CH   = 'fyh_tts_ch';
+  var LS_K    = 'fyh_tts_k';
 
   var txt=document.getElementById('txt'), play=document.getElementById('play'),
         clear=document.getElementById('clear'), log=document.getElementById('log'),
@@ -72,16 +116,53 @@
         saveCfg=document.getElementById('saveCfg');
 
   var ws=null, audio=null, pieces={}, pendingTotal=0;
-  var genState=false;   /* 生成中 */
-  var playing=false;    /* 播放中 */
-  var going=false;      /* 已有可播音频 */
+  var genState=false, playing=false, going=false;
+
+  /* 状态面板节点 */
+  var wsInfo=document.getElementById('wsInfo'), wsDot=document.getElementById('wsDot'),
+        chInfo=document.getElementById('chInfo'),
+        loginInfo=document.getElementById('loginInfo'), loginDot=document.getElementById('loginDot'),
+        srvInfo=document.getElementById('srvInfo'), srvDot=document.getElementById('srvDot'),
+        stage=document.getElementById('stage'), barFill=document.getElementById('barFill'),
+        seginfo=document.getElementById('seginfo'), seglist=document.getElementById('seglist'),
+        probeBtn=document.getElementById('probeBtn'), reconnBtn=document.getElementById('reconnBtn');
+
+  var connAt=0, reconnects=0, probeId=null, probeTimer=null, ttsTimer=null;
+  var curId='', resendTries={}, resendTimer=null;
 
   function logm(m){ log.textContent=m; }
   function setState(s, cls){ state.textContent=s; state.style.color=cls||'#2d7ff9'; }
   function resetBtn(){ play.textContent='▶ 播放'; play.classList.remove('stop'); }
   function showCfg(show){ if(show){cfg.classList.add('show');}else{cfg.classList.remove('show');} }
   function wsUrl(ch,k){ return 'wss://'+CH_HOST+'/v3/'+CH_PFX+ch+'?api_key='+encodeURIComponent(k); }
+  function mask(s){ if(!s) return '—'; if(s.length<=4) return '****'; return s.slice(0,2)+'****'+s.slice(-2); }
+  function dot(el, cls){ el.className='dot'+(cls?' '+cls:''); }
+  function fmtDur(ms){
+    var s=Math.max(0,Math.floor(ms/1000)), h=Math.floor(s/3600), m=Math.floor(s%3600/60), r=s%60;
+    if(h>0) return h+'时'+m+'分'; if(m>0) return m+'分'+r+'秒'; return r+'秒';
+  }
+  function setStage(t){ stage.textContent=t; }
+  function setBar(pct){ barFill.style.width=Math.max(0,Math.min(100,pct))+'%'; }
 
+  /* ---- 渲染：通道 / 登录 ---- */
+  function renderWs(){
+    var ch=(localStorage.getItem(LS_CH)||'').trim(), k=(localStorage.getItem(LS_K)||'').trim();
+    chInfo.textContent = ch ? (CH_PFX+mask(ch)) : '未配置';
+    var loginOk = !!(ch && k);
+    loginInfo.textContent = loginOk ? ('已配置（频道 '+ch.length+' 位 / 账号 Key 已存）') : '未配置，点右上「设置」';
+    dot(loginDot, loginOk?'on':'off');
+    if(!ws){ wsInfo.textContent='未连接'; dot(wsDot,'off'); return; }
+    if(ws.readyState===0){ wsInfo.textContent='连接中…'; dot(wsDot,'wait'); }
+    else if(ws.readyState===1){ wsInfo.textContent='已连接 '+CH_HOST+' · 已连 '+fmtDur(Date.now()-connAt)+' · 重连 '+reconnects+' 次'; dot(wsDot,'on'); }
+    else if(ws.readyState===2){ wsInfo.textContent='断开中…'; dot(wsDot,'wait'); }
+    else { wsInfo.textContent='已断开 · 累计重连 '+reconnects+' 次'; dot(wsDot,'off'); }
+  }
+  setInterval(renderWs, 1000);
+
+  /* ---- 渲染：服务器 ---- */
+  function srv(txt, cls){ srvInfo.textContent=txt; dot(srvDot, cls); }
+
+  /* ---- 连 WS ---- */
   function buildCfg(){
     var ch=(chKey.value||'').trim(), k=(apiKey.value||'').trim();
     if(!ch || !k){ setState('未配置','#f59e0b'); logm('请填写「频道密钥」和「账号 Key」后保存'); showCfg(true); return null; }
@@ -89,31 +170,124 @@
     return {ch:ch,k:k};
   }
 
-  /* ---- 连接 WS ---- */
   function connect(c){
     showCfg(false);
     var ch=c?c.ch:(localStorage.getItem(LS_CH)||''),
         k =c?c.k :(localStorage.getItem(LS_K)||'');
+    renderWs();
     if(!ch || !k){ setState('未配置','#f59e0b'); logm('未配置频道，请点右上「设置」填写'); showCfg(true); return; }
     if(ws){ try{ws.close();}catch(e){} ws=null; }
-    try { ws=new WebSocket(wsUrl(ch,k)); } catch(e){ setState('连接失败','#e5484d'); return; }
-    ws.onopen=function(){ setState('已连接·可发送','#16a34a'); };
-    ws.onclose=function(){ setState('已断开','#888'); };
-    ws.onerror=function(){ setState('连接错误','#e5484d'); };
-    ws.onmessage=function(ev){
-      var d; try{d=JSON.parse(ev.data);}catch(e){return;}
-      if(d.t==='tts_error'){ genState=false; resetBtn(); logm('电脑端错误:'+(d.error||'')); return; }
-      if(d.t==='tts_audio'){
-        pieces[d.idx]=Uint8Array.from(atob(d.b64),function(c){return c.charCodeAt(0);});
-        pendingTotal=d.total;
-        var got=Object.keys(pieces).length;
-        logm('接收音频分片 '+got+'/'+d.total+'…');
-        if(got>=d.total){ assembleAndPlay(); }
-      }
+    try { ws=new WebSocket(wsUrl(ch,k)); } catch(e){ setState('连接失败','#e5484d'); renderWs(); return; }
+    renderWs();
+    ws.onopen=function(){
+      connAt=Date.now();
+      setState('已连接·可发送','#16a34a'); renderWs();
+      setStage('通道已连，可以发送'); setBar(0);
     };
+    ws.onclose=function(){
+      reconnects++;
+      setState('已断开','#888'); renderWs();
+      setStage('通道断开（服务器状态未知）');
+      dot(srvDot,'');
+      /* 3 秒后自动重连，与电脑端一致的退避节奏 */
+      setTimeout(function(){ var cc=localStorage.getItem(LS_CH),kk=localStorage.getItem(LS_K); if(cc&&kk) connect({ch:cc,k:kk}); }, 3000);
+    };
+    ws.onerror=function(){ setState('连接错误','#e5484d'); renderWs(); };
+    ws.onmessage=onMsg;
+  }
+
+  /* ---- 收消息：五拍回执 + 分片 ---- */
+  function onMsg(ev){
+    var d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
+
+    /* 一键检测的回执 */
+    if(d.t==='tts_ack' && d.st==='alive'){
+      if(probeTimer){ clearTimeout(probeTimer); probeTimer=null; }
+      probeId=null;
+      var up=(d.在线秒!=null)?(' · 已运行 '+fmtDur(d['在线秒']*1000)):'';
+      srv('在线 v'+(d.版本||'?')+' · PID '+(d.PID||'?')+up,'on');
+      setStage('服务器在线，通道正常');
+      logm('检测通过：电脑端在线');
+      return;
+    }
+
+    if(d.t==='tts_error'){ genState=false; resetBtn(); setStage('合成失败'); setBar(100);
+      logm('电脑端错误:'+(d.error||'')); srv('在线（合成失败）','on'); return; }
+
+    if(d.t==='tts_ack'){
+      switch(d.st){
+        case 'recv':
+          srv('在线·已接单','on');
+          setStage('① 已送达电脑（'+d.chars+' 字）');
+          setBar(10); seginfo.textContent='等待电脑端合成…';
+          if(ttsTimer){ clearTimeout(ttsTimer); ttsTimer=null; }
+          break;
+        case 'cache':
+          setStage('② 命中缓存，跳过合成（'+Math.round((d.bytes||0)/1024)+' KB）');
+          setBar(55); break;
+        case 'conv':
+          setStage('② 电脑正在合成…'); setBar(35);
+          seginfo.textContent='服务器已回应，正在加工'; break;
+        case 'ready':
+          setStage('③ 合成完成（'+Math.round((d.bytes||0)/1024)+' KB，用时 '+(d.ms||0)+' ms）');
+          setBar(65); break;
+        case 'send':
+          pendingTotal=d.total||0;
+          setStage('④ 开始传输，共 '+pendingTotal+' 片');
+          setBar(70); seginfo.textContent='分片 0/'+pendingTotal; break;
+        case 'done':
+          setStage('⑤ 传输完成'); setBar(100); break;
+      }
+      return;
+    }
+
+    if(d.t==='tts_audio'){
+      pieces[d.idx]=Uint8Array.from(atob(d.b64),function(c){return c.charCodeAt(0);});
+      pendingTotal=d.total;
+      var got=Object.keys(pieces).length;
+      /* 分片顺序：列出已收到的序号，缺哪片一目了然 */
+      var seq=[], miss=[];
+      for(var i=1;i<=d.total;i++){ if(pieces[i]) seq.push(i); else miss.push(i); }
+      setBar(70 + 30*got/d.total);
+      seginfo.textContent='分片 '+got+'/'+d.total+'（已收 '+seq.join(',')+(miss.length?('；缺 '+miss.join(',')):'')+'）';
+      seglist.style.display='block'; seglist.textContent='按序拼装：'+(miss.length?'等待第 '+miss[0]+' 片':'齐全');
+      if(got>=d.total){ assembleAndPlay(); } else { scheduleResend(); }
+    }
+  }
+
+  /* ---- 缺片自动点名补发（实测免费频道偶发丢片）---- */
+  function scheduleResend(){
+    if(resendTimer){ clearTimeout(resendTimer); }
+    resendTimer=setTimeout(checkMissing, 6000);
+  }
+  function checkMissing(){
+    if(genState===false){ return; }
+    if(!pendingTotal){ return; }
+    if(!ws || ws.readyState!==1){ scheduleResend(); return; }
+    var miss=[];
+    for(var i=1;i<=pendingTotal;i++){ if(!pieces[i]) miss.push(i); }
+    if(!miss.length){ return; }
+    var sent=[];
+    miss.forEach(function(i){
+      resendTries[i]=(resendTries[i]||0);
+      if(resendTries[i]<3){ resendTries[i]++; sent.push(i);
+        try{ ws.send(JSON.stringify({t:'resend',id:curId,idx:i})); }catch(e){}
+      }
+    });
+    var giveup=miss.filter(function(i){return (resendTries[i]||0)>=3;});
+    if(sent.length){
+      seginfo.textContent='缺 '+miss.join(',')+' → 已请求补发第 '+sent.join(',')+' 片';
+      logm('分片没到齐，正在向电脑端点名补发…');
+      scheduleResend();
+    } else if(giveup.length){
+      setStage('有分片多次补发仍失败');
+      seginfo.textContent='缺 '+giveup.join(',')+'（已重试3次）';
+      logm('分片补发失败：可点「重连」后重新播放。');
+    }
   }
 
   function assembleAndPlay(){
+    if(resendTimer){ clearTimeout(resendTimer); resendTimer=null; }
     var blob=new Uint8Array(0);
     for(var i=1;i<=pendingTotal;i++){
       if(!pieces[i]) return;
@@ -121,38 +295,75 @@
       merged.set(blob,0); merged.set(pieces[i],blob.length);
       blob=merged;
     }
+    setStage('⑥ 完整音频 '+Math.round(blob.length/1024)+' KB，开始播放');
+    setBar(100); seginfo.textContent='分片全部到齐（'+pendingTotal+'/'+pendingTotal+'）';
     logm('你收到完整音频 '+Math.round(blob.length/1024)+'KB，正在播放');
-    if(audio){audio.pause();}
+    if(audio){ audio.pause(); }
     audio=new Audio(URL.createObjectURL(new Blob([blob],{type:'audio/mpeg'})));
     genState=false; going=true; playing=true;
     play.textContent='⏸ 暂停'; play.classList.add('stop');
-    audio.onended=function(){ going=false; playing=false; resetBtn(); logm('播放完毕'); };
-    audio.onerror=function(){ going=true; playing=false; play.textContent='▶ 播放'; play.classList.remove('stop'); logm('播放失败'); };
+    audio.onended=function(){ going=false; playing=false; resetBtn(); logm('播放完毕'); setStage('播放完毕'); };
+    audio.onerror=function(){ going=true; playing=false; play.textContent='▶ 播放'; play.classList.remove('stop'); logm('播放失败'); setStage('播放失败'); };
     audio.play().catch(function(){ playing=true; });
   }
 
-  /* 播放/暂停切换（仅当已拿到可播音频） */
   function togglePlay(){
     if(playing){ audio.pause(); playing=false; play.textContent='▶ 播放'; play.classList.remove('stop'); logm('已暂停'); return; }
     if(audio){ playing=true; play.textContent='⏸ 暂停'; play.classList.add('stop'); audio.play(); logm('继续播放'); }
   }
 
+  /* ---- 一键检测服务器（含补开提示）---- */
+  function probe(){
+    if(!ws || ws.readyState!==1){
+      srv('通道未连接，无法检测','off');
+      logm('请先连上通道（检查设置）');
+      return;
+    }
+    probeId='p'+Date.now();
+    srv('检测中…','wait'); setStage('正在询问电脑端是否在线…');
+    try{ ws.send(JSON.stringify({t:'probe',id:probeId})); }catch(e){}
+    if(probeTimer){ clearTimeout(probeTimer); }
+    probeTimer=setTimeout(function(){
+      if(probeId){
+        srv('未响应（电脑端可能离线）','off');
+        setStage('电脑端 10 秒未回应');
+        logm('电脑端没回应：若电脑上开着「TTS看门狗」，最多 2 分钟会自动补开；否则请在电脑双击【一键启动语音服务】，然后点「重连」「检测」。');
+        probeId=null;
+      }
+    }, 10000);
+  }
+
   play.onclick=function(){
-    if(genState){ logm('正在生成中，请稍候…'); return; }      /* 生成中不可点 */
-    if(going){ togglePlay(); return; }                          /* 已有音频 → 播放/暂停 */
+    if(genState){ logm('正在生成中，请稍候…'); return; }
+    if(going){ togglePlay(); return; }
     var text=(txt.value||'').trim(); if(!text){logm('请先输入文字');return;}
     if(!ws||ws.readyState!==1){ logm('WS 未连接，重连中…'); setState('重连…','#f59e0b'); connect(); return; }
-    pieces={}; genState=true; play.classList.add('stop'); play.textContent='⏳ 生成中…'; logm('已发送到电脑，等待转语音…');
-    ws.send(JSON.stringify({t:'tts',text:text,voice:voiceSel.value}));
+    pieces={}; pendingTotal=0; genState=true;
+    curId='r'+Date.now(); resendTries={};
+    if(resendTimer){ clearTimeout(resendTimer); resendTimer=null; }
+    play.classList.add('stop'); play.textContent='⏳ 生成中…';
+    setStage('已发送，等待电脑端接单…'); setBar(5);
+    seginfo.textContent='分片 0/0'; seglist.style.display='none';
+    logm('已发送到电脑，等待转语音…');
+    ws.send(JSON.stringify({t:'tts',id:curId,text:text,voice:voiceSel.value}));
+    if(ttsTimer){ clearTimeout(ttsTimer); }
+    ttsTimer=setTimeout(function(){
+      if(genState){ setStage('电脑端 12 秒未接单，可能离线'); srv('未响应（可能离线）','off');
+        logm('12 秒没等到电脑端接单：可点「一键检测服务器」确认。'); }
+    }, 12000);
   };
   clear.onclick=function(){txt.value='';logm('已清空');};
   cfgBtn.onclick=function(){ showCfg(!cfg.classList.contains('show')); };
   saveCfg.onclick=function(){ var c=buildCfg(); if(c){ logm('已保存，正在连接…'); connect(c); } };
+  probeBtn.onclick=probe;
+  reconnBtn.onclick=function(){ var ch=localStorage.getItem(LS_CH),k=localStorage.getItem(LS_K);
+    if(ch&&k){ logm('正在重连…'); connect({ch:ch,k:k}); } else { showCfg(true); } };
 
-  /* ---- 启动：有配置就自动连；没有则展开设置 ---- */
+  /* ---- 启动 ---- */
   (function(){
     var ch=localStorage.getItem(LS_CH)||'', k=localStorage.getItem(LS_K)||'';
     chKey.value=ch; apiKey.value=k;
+    renderWs();
     if(ch && k){ connect({ch:ch,k:k}); }
     else { setState('未配置','#f59e0b'); logm('首次使用：请填写「频道密钥」与「账号 Key」'); showCfg(true); }
   })();
