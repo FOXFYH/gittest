@@ -12,9 +12,13 @@ let LB = {reqSeq: 0, timerAt: 0, push: 0, checking: false, mods: {},
                                                 键＝服务器|终身号（名称作兜底别名），值＝账本 rounds */
           chkUntil: 0};                      /* 圆球指示窗截止时刻（四契机通用，10s） */
 function _lbRowsKey(uid, title){
-  /* 只用「终身号｜会话名」做键（不带服务器标签）：开机时服务器名可能还没到，
-     带标签会导致账本装进去却查不到。单服务器日常使用下不存在串服问题。 */
-  return '|' + (String(uid || '').trim() || String(title || '').trim());
+  /* 2.361（老板 2026-12-04 17:06）：**先按服务器、再按终身号**。
+     旧版刻意不带服务器标签（'单服务器不存在串服'），多服务器下同一终身号(0001…)
+     或同名会话会落进同一个桶、互相覆盖 —— 这就是手机上看到的「串台」。
+     服务器标签取 lbSrvTag()：软件号优先、其次服务器名、再退最近一次软件号。 */
+  let _tag = '默认';
+  try { if (typeof lbSrvTag === 'function') _tag = String(lbSrvTag() || '默认') || '默认'; } catch(e){}
+  return _tag + '|' + (String(uid || '').trim() || String(title || '').trim());
 }
 let _lbRepaintT = null, _lbRepaintAt = 0;
 function lbRepaint(delay){
