@@ -1612,7 +1612,10 @@ function thinkCardSet(body, sidHint){
     txt = String(m[1]); textMid = _id; break;
   }
   if (!txt) txt = String(f.tail || '');
-  const tm = (typeof timeFromMid === 'function') ? timeFromMid(anchor) : '';
+  /* 2.362（老板 2026-12-05）：优先用「思考行自己的 mid」时刻（精确到秒）；
+     没有思考 mid 才退回锚点人类消息。 */
+  const tm = (typeof timeFromMid === 'function')
+    ? timeFromMid(textMid || anchor) : '';
   if (old && old.thinkId === tid && old.text === txt
       && old.textMid === textMid) return false;   /* 同版重发 */
   THINK_CARDS[key] = {
@@ -1639,7 +1642,8 @@ function thinkCardThinSet(body, sidHint){
             : (old && old.text != null ? String(old.text) : '');
   if (old && old.thinkId === tid && old.thinkVer === ver
       && old.anchorMid === anchor && old.text === txt) return false;  /* 同版重发 */
-  const tm = (typeof timeFromMid === 'function') ? timeFromMid(anchor) : '';
+  const tm = (typeof timeFromMid === 'function')
+    ? timeFromMid((old && old.textMid) || anchor) : '';
   THINK_CARDS[key] = {
     srv: (typeof lbSrvKey === 'function' ? lbSrvKey() : ''),
     sid: sid, title: String(b.title || ''), uid: String(b.uid || ''),
