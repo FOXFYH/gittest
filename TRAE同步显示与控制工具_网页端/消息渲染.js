@@ -115,8 +115,9 @@ function _pendOwnerOk(pend){
 
 function _thinkCardHtml(c){
   const _ph = !!c.placeholder;
-  const _m = String(c.time || '').match(/(\d{1,2}):(\d{2})/);
-  const hm = _m ? (('0' + _m[1]).slice(-2) + ':' + _m[2]) : '';
+  const _m = String(c.time || '').match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  const hm = _m ? (('0' + _m[1]).slice(-2) + ':' + _m[2]
+                   + (_m[3] ? ':' + _m[3] : '')) : '';
   const tm = hm ? '<span class="tm" style="flex-shrink:0;white-space:nowrap;margin-left:6px">' + hm + '</span>' : '';
   const ver = _ph ? '' : ('<span class="tm" style="flex-shrink:0;white-space:nowrap;margin-left:6px">v'
        + (parseInt(c.thinkVer, 10) || 1) + '</span>');
