@@ -3425,7 +3425,7 @@ function reconSeqs(sid){
     if (!Array.isArray(arr)) return;
     arr.forEach(m => { const q = m && m[5]; if (typeof q === 'number') out.push(q); });
   };
-  const rec = S.snapCache && S.snapCache[sid];
+  const rec = S.snapCache && S.snapCache[idbKey(sid)];   /* 3.07：键=实例号|sid */
   if (rec) push(rec.msgs);
   if (S.prepMsgs && String(S.prepSid || '') === String(sid)) push(S.prepMsgs);
   if (S.snap && S.snap._hasMsgs && String(S.snap.title || '') === String(sid))
@@ -3458,7 +3458,7 @@ function reconApply(sid, v){
   delete _reconIn[sid];
   const add = v.msgs || [];
   if (!add.length) return;                 /* 序号全对上了：屏幕零动作 */
-  const rec = (S.snapCache && S.snapCache[sid]) || null;
+  const rec = (S.snapCache && S.snapCache[idbKey(sid)]) || null;   /* 3.07：键=实例号|sid */
   const map = {};
   ((rec && rec.msgs) || []).forEach(m => {
     const q = m && m[5]; if (typeof q === 'number') map[q] = m;
@@ -3476,7 +3476,7 @@ function reconApply(sid, v){
                 finish: rec ? (rec.finish || null) : null, ts: Date.now(),
                 srv: rec ? (rec.srv || '') : '', nick: rec ? (rec.nick || '') : ''};
   if (!S.snapCache) S.snapCache = {};
-  S.snapCache[sid] = rec2;
+  S.snapCache[idbKey(sid)] = rec2;   /* 3.07：键=实例号|sid，与盘上键同款 */
   idbSaveSnap(sid, rec2);
   /* 当前会话、且直播正文还没到 → 把补好的账铺上屏；真帧已到就别抢 */
   if (sid === reconSid() && !(S.snap && S.snap._hasMsgs)){
@@ -3621,7 +3621,11 @@ function snapCacheTouch(snap){
   if (!snap || !Array.isArray(snap.msgs) || !snap.msgs.length) return;
   const sid = String(snap.title || '');
   if (!sid) return;
-  const prev = S.snapCache[sid];
+  /* 3.07【编号焊死】：内存账键与 IDB 同款＝「服务器实例号|会话sid」——
+     旧键裸 sid 不分服务器，同频道两台服务端（家里/宿舍）各自广播时
+     会把同一会话的账互相顶掉（串台）。srvKey()=当前操控服务端实例号。 */
+  const _ck = idbKey(sid);
+  const prev = S.snapCache[_ck];
   /* 2.92：只留最新 R 轮（默认 5 轮；轮＝人类提问→终极回复之间的全部气泡）——
      超出的自动删最旧的。会话本身不限量。 */
   const msgs = _snapSlice(snap.msgs);
@@ -3630,8 +3634,8 @@ function snapCacheTouch(snap){
      mid/srv/nick 已在 msgs 行内（11 元行），原数组直接存即带。 */
   const rec = {msgs: msgs, idle: idle, finish: snap.finish || null, ts: Date.now(),
                srv: String(snap.srv || ''), nick: String(snap.nick || '')};
-  S.snapCache[sid] = rec;
-  const k = idbKey(sid);
+  S.snapCache[_ck] = rec;
+  const k = _ck;
   if (_snapSaveT[k]){ clearTimeout(_snapSaveT[k]); _snapSaveT[k] = 0; }
   const justDone = prev && prev.idle === false && idle === true;   /* 本轮刚答完：赶紧记录 */
   if (justDone){ idbSaveSnap(sid, rec); return; }
@@ -5196,7 +5200,7 @@ function turnsSwitchTo(sid){
   stickBegin(sid, 25000);
   /* 2.37：先看有没有这个会话的真快照账——有就立刻铺它（和直播同一套渲染，零抖动）；
      没有才退回轮播账兜底。内存没有就问 IndexedDB，回来时若目标还没等到直播才补上。 */
-  const _sc = (S.snapCache && S.snapCache[sid]) ? S.snapCache[sid] : null;
+  const _sc = (S.snapCache && S.snapCache[idbKey(sid)]) ? S.snapCache[idbKey(sid)] : null;   /* 3.07：键=实例号|sid */
   if (_sc && Array.isArray(_sc.msgs) && _sc.msgs.length){
     S.prepMsgs = _sc.msgs; S.prepSid = sid;
     S.prepIdle = (_sc.idle !== false); S.prepFinish = _sc.finish || null;
@@ -5441,8 +5445,8 @@ function renderMsgs(msgs, finish, opts, ask){
      就是小账本」——这一拍直播帧没带正文，但本会话的小账本里有，
      就直接把小账本当预备帧铺上屏。不再出现「主界面白、小账本里有内容」两套账。 */
   if (!(S.prepMsgs && S.prepMsgs.length) && _sidNow && !S.switch_pend
-      && S.snapCache && S.snapCache[_sidNow]){
-    const _cr = S.snapCache[_sidNow];
+      && S.snapCache && S.snapCache[idbKey(_sidNow)]){   /* 3.07：键=实例号|sid */
+    const _cr = S.snapCache[idbKey(_sidNow)];
     if (Array.isArray(_cr.msgs) && _cr.msgs.length){
       S.prepMsgs = _cr.msgs;
       S.prepSid = _sidNow;
@@ -6736,7 +6740,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.06';
+const VER = '3.07';   /* 3.07 编号焊死：收帧归属按实例号(srid)+snapCache键带实例号+查看器同sid去重 */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7518,7 +7522,24 @@ function handleBody(body){
     renderSrvList();
     return;
   }
-  if (nm !== S.cur) return;                   // 非当前操控对象：忽略
+  /* 3.07【编号焊死】收帧归属：优先级＝帧外层 srid（新）→ hello/srv 的 sid →
+     ev 载荷顶层 srv（实例号，snap 顶层由服务端焊 _sid）；绝不按名称归属。
+     名称匹配保留做旧服务端（未重启、无 srid）兼容；两侧都有实例号时以号为准——
+     服务端改名中途换名，旧名名册条目没换新，靠号仍能认出同一台（不丢帧）。 */
+  if (nm !== S.cur){
+    const _fid = (function(dd){
+      try{
+        var v = String(dd.srid || '');
+        if (/^\d{6,}$/.test(v)) return v;
+        if (dd.t === 'hello' || dd.t === 'srv') v = String(dd.sid || '');
+        else if (dd.t === 'ev' && dd.v && dd.v.srv) v = String(dd.v.srv);
+        return /^\d{6,}$/.test(v) ? v : '';
+      }catch(e){ return ''; }
+    })(d);
+    const _cs = S.cur && S.servers && S.servers[S.cur];
+    const _cid = String((_cs && (_cs.srid || _cs.sid || _cs.isid)) || '');
+    if (!(_fid && /^\d{6,}$/.test(_cid) && _fid === _cid)) return;   // 非当前操控对象：忽略
+  }
   /* 1.13：操控互斥——目标拒绝（正被其他客户端占用） */
   if (d.t === 'deny'){
     if (d.target === MY_ID)
@@ -7589,6 +7610,10 @@ function regSrv(nm, d){
      此后每一帧的 to 都指向一个不存在的服务端，服务端静默丢弃 → 永远卡在
      「等待服务器回应…」。 */
   const _srvFrame = (d.t === 'hello' || d.t === 'srv');
+  /* 3.07【编号焊死】：名册条目记实例号——每帧外层 srid（服务端 4.18 起
+     send_json 单点注入）优先；hello/srv 的 sid 本就是实例号，同拍记录。
+     收帧归属按实例号认人（见 handleBody 闸门），名称只做展示。 */
+  if (d.srid && /^\d{6,}$/.test(String(d.srid))) s.srid = String(d.srid);
   if (_srvFrame && d.sid) s.sid = d.sid;
   if (_srvFrame && d.sid) followRename(nm, d.sid);   /* 1.86：改名跟随（按稳定 sid 认人） */
   if (d.v) s.v = d.v;
@@ -7899,7 +7924,10 @@ function onEv(kind, v){
       const hasMsgs = Array.isArray(v.msgs) && v.msgs.length > 0;
       v._hasMsgs = hasMsgs;        /* 2.37：骨架/空帧都不算真正文 */
       /* 2.95（小账本四处统一）：snap 顶层 srv（实例标识）/nick（昵称）→ 落名册，
-         名册抽屉显示昵称；srv 只存 s.isrv 作参考，不动 s.isid/sid（防 IDB 键漂移）。 */
+         名册抽屉显示昵称；srv 只存 s.isrv 作参考，不动 s.isid/sid（防 IDB 键漂移）。
+         3.07【编号焊死】：snap 顶层 srv 由服务端焊的是**实例号**（host.py
+         s['srv']=_sid，4.18 口径确认），不是名称——isrv 记的就是实例号，
+         绝不按名称归属；帧外层 srid（同为实例号）在 handleBody 闸门先行使用。 */
       try{
         const _rs = S.servers[S.cur];
         if (_rs){
@@ -9947,6 +9975,22 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
       /* 3.28：按**实例号**归组；旧账里被会话号污染的 srv 一并归回当前实例，不再一台会话分一堆 */
       var mine = list.filter(function(it){ return normSrv(it.srv) === ck; });
       var others = list.filter(function(it){ return normSrv(it.srv) !== ck; });
+      /* 3.07【编号焊死】：同组内同 sid 去重只留最新一份（按 ts 大者留）——
+         旧键前缀（'local|…'／历史实例号）经 normSrv 归并进当前组后，同一会话
+         会并排出「双胞胎卡」；按（归组实例号, sid）收敛成一张。被淘汰的旧键
+         记录仍留在盘上（可经 🗑 或 14 天自动清理清走），本页只是不再并排显示。 */
+      function _dedup(arr){
+        var seen = {}, out = [];
+        arr.sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); });
+        arr.forEach(function(it){
+          var gk = normSrv(it.srv) + '|' + String(it.sid || '');
+          if (seen[gk]) return;
+          seen[gk] = 1; out.push(it);
+        });
+        return out;
+      }
+      mine = _dedup(mine);
+      others = _dedup(others);
       mine.sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); });
       others.sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); });
       sec.querySelector('.n').textContent = mine.length + ' 个当前 · ' + others.length +
