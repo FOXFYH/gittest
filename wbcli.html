@@ -3478,8 +3478,18 @@ function reconApply(sid, v){
   if (!S.snapCache) S.snapCache = {};
   S.snapCache[idbKey(sid)] = rec2;   /* 3.07：键=实例号|sid，与盘上键同款 */
   idbSaveSnap(sid, rec2);
-  /* 当前会话、且直播正文还没到 → 把补好的账铺上屏；真帧已到就别抢 */
-  if (sid === reconSid() && !(S.snap && S.snap._hasMsgs)){
+  /* 3.09（B3 账新屏旧）：补了缺且**新于快照** → 当前会话也铺上屏（不再只判
+     「直播未判真」——老板多次报「最新回复落账但主界面看不到要手动刷」）。
+     铺屏走预备帧通道；指纹 '#led:' 兜住频率（账追平后 key 不变零重画）；
+     快照 seq 追平/反超后 prepOn 自然交回直播，零抖动。 */
+  let _reconNewer = false;
+  try{
+    if (S.snap && String(S.snap.title || '') === String(sid)
+        && Array.isArray(S.snap.msgs) && S.snap.msgs.length){
+      _reconNewer = _ledLastSeq(rec2) > _snapLastSeq();
+    }
+  }catch(e){ _reconNewer = false; }
+  if (sid === reconSid() && (!(S.snap && S.snap._hasMsgs) || _reconNewer)){
     S.prepMsgs = keep; S.prepSid = sid;
     S.prepIdle = rec2.idle; S.prepFinish = rec2.finish;
     renderAll();
@@ -5410,6 +5420,28 @@ function _genEff(){
   return ck !== '' && ck === (S._genMarkKey || '')
       && (Date.now() - (S._genMark || 0)) < 60000;
 }
+/* 3.09 账新屏旧：行绝对下标（m[5]）取尾——比较「内存账 vs 直播快照」谁更新。
+   从尾往回找第一个数字 seq；取不到回 -1（旧 5 元行无 seq 位时视为不新）。 */
+function _ledLastSeq(rec){
+  try{
+    const a = (rec && rec.msgs) || [];
+    for (let i = a.length - 1; i >= 0; i--){
+      const q = a[i] && a[i][5];
+      if (typeof q === 'number') return q;
+    }
+  }catch(e){}
+  return -1;
+}
+function _snapLastSeq(){
+  try{
+    const a = (S.snap && Array.isArray(S.snap.msgs)) ? S.snap.msgs : [];
+    for (let i = a.length - 1; i >= 0; i--){
+      const q = a[i] && a[i][5];
+      if (typeof q === 'number') return q;
+    }
+  }catch(e){}
+  return -1;
+}
 function renderMsgs(msgs, finish, opts, ask){
   opts = opts || [];
   /* 2.37：预备帧判定——目标会话的真快照还没到，就先拿本地账顶上。
@@ -5429,8 +5461,10 @@ function renderMsgs(msgs, finish, opts, ask){
     S.pinSid = _sidNow;
     stickBegin(_sidNow, _first ? 45000 : 25000);
   }
-  const _liveOn = !!(S.snap && S.snap._hasMsgs && S.prepSid
-                     && _sidNow === String(S.prepSid));
+  /* 3.09：_liveOn 挪到 3.26 兜底/账新判据**之后**计算——旧序在兜底重铺
+     prepSid 之前取值，功成身退后下一帧误判「直播未就位」重铺账本，
+     账与直播内容不一致时来回摆（B0 自检抓出）。语义不变：直播带真正文
+     且预备帧指向同一会话。 */
   /* 2.53：目标会话的直播帧确实来了、但正文是空的（真·空会话 / 消息被清空）——
      预备帧（小账本）不许永远顶着：连等 20 秒仍无正文就交出去，露出空态。
      20 秒外的正常情况一律让预备帧顶住（老板：「有小账本优先拿小账本顶上」）。 */
@@ -5454,7 +5488,35 @@ function renderMsgs(msgs, finish, opts, ask){
       S.prepFinish = _cr.finish || null;
     }
   }
-  const prepOn = !!(S.prepMsgs && S.prepSid && !_liveOn);
+  /* 3.09 账新屏旧（老板多次报「最新回复落账但主界面看不到要手动刷」）：
+     同会话同服务器键（idbKey 同款）的内存账最后 seq **大于**当前直播快照
+     最后 seq ＝账新为准，以账本渲染（预备帧同通道）；快照 seq 追平/反超后
+     自然回到直播。两源整屏二选一（不做行级合并）→ 天然无重复行、无重排抖动。
+     _liveOn 不再压死这条；空帧抄旧正文（skeleton 帧复制的旧文）同样被此
+     判据压住——账更新就画账，不画抄来的旧文。 */
+  let _ledNewer = false, _ledRec = null;
+  try{
+    if (_sidNow && S.snapCache && S.snap
+        && String(S.snap.title || '') === _sidNow
+        && Array.isArray(S.snap.msgs) && S.snap.msgs.length){
+      _ledRec = S.snapCache[idbKey(_sidNow)] || null;
+      if (_ledRec && Array.isArray(_ledRec.msgs) && _ledRec.msgs.length){
+        _ledNewer = _ledLastSeq(_ledRec) > _snapLastSeq();
+      }
+    }
+  }catch(e){ _ledNewer = false; _ledRec = null; }
+  if (_ledNewer && S.prepMsgs && String(S.prepSid || '') === _sidNow
+      && _ledRec && S.prepMsgs !== _ledRec.msgs){
+    S.prepMsgs = _ledRec.msgs;                 /* 账新：预备帧源换成最新账 */
+    S.prepIdle = (_ledRec.idle !== false);
+    S.prepFinish = _ledRec.finish || null;
+  }
+  /* 3.09：_liveOn 在兜底/账新判据之后计算（见上方说明） */
+  const _liveOn = !!(S.snap && S.snap._hasMsgs && S.prepSid
+                     && _sidNow === String(S.prepSid));
+  const prepOn = !!((S.prepMsgs && S.prepSid && !_liveOn)
+                 || (_ledNewer && S.prepMsgs
+                     && String(S.prepSid || '') === _sidNow));
   if (prepOn){
     msgs = S.prepMsgs; finish = S.prepFinish; opts = []; ask = null;
   } else if (_liveOn && S.prepMsgs){
@@ -5469,6 +5531,14 @@ function renderMsgs(msgs, finish, opts, ask){
   /* 这一帧是不是在画轮播账（只有画账时才需要账的指纹） */
   const ledgerMode = !prepOn && (!msgs.length || S.switch_pend || S.loadingConv)
                      && !S.pending.length;
+  /* 3.09 切换在途判据：目标（switch_pend/loadingConv）≠当前快照会话＝S.snap 还是
+     旧会话的图，curMsgs 传进来的 msgs 全是上一会话的——绝不上屏（见下方空态分支）。
+     _swTs 备用于加载文案升级；阶段桶（12s 一档）进指纹让「仍在下载」真正落到屏。 */
+  const _swT = (S.switch_pend && S.switch_pend.title)
+            || (S.loadingConv && S.loadingConv.title) || '';
+  const _swTs = (S.switch_pend && S.switch_pend.ts)
+             || (S.loadingConv && S.loadingConv.ts) || 0;
+  const _swPend = !!(_swT && _sidNow && _swT !== _sidNow);
   /* 1.06：key 纳入 [rev,del] 标志（空闲/生成切换时按钮随之出没）
      与 opts（选项卡答完即销毁）；F1：消息文本指纹哈希化 */
   let key = 'n' + msgs.length + '#'              // F1：条数显式进 key（增删必重画）
@@ -5515,7 +5585,20 @@ function renderMsgs(msgs, finish, opts, ask){
            .join(',') : '')))
        /* 2026-11-13 老板「账先上」：本地轮播账的内容也要进指纹——账变了但 snap
           正文没变时，不加这段就会被上面的早退吃掉、屏幕一直停在旧账上。 */
-       + (ledgerMode ? ('#tm:' + S.turns.length + ':' + (S.curTurn ? (S.curTurn.uid + ':' + S.curTurn.thinks.length) : '')) : '');
+       + (ledgerMode ? ('#tm:' + S.turns.length + ':' + (S.curTurn ? (S.curTurn.uid + ':' + S.curTurn.thinks.length) : '')) : '')
+       /* 3.09（B1 账新屏旧）：内存账（当前会话、同服务器键）的最后条数/seq
+          纳入重画指纹——账变了但 snap 正文没变时不再被早退吃掉（reconApply
+          补账后 renderAll 由此真正重画）。 */
+       + '#led:' + (function(){
+           try{
+             if (!_sidNow || !S.snapCache) return '';
+             const _lr = S.snapCache[idbKey(_sidNow)];
+             if (!_lr || !Array.isArray(_lr.msgs)) return '';
+             return _lr.msgs.length + ':' + _ledLastSeq(_lr);
+           }catch(e){ return ''; } })()
+       /* 3.09（A 空态）：切换在途阶段桶（12s 一档）进指纹——
+          「小账本加载中…」→「仍在下载…」的文案升级能真正落到屏上。 */
+       + '#swp:' + (_swPend ? Math.floor((Date.now() - (_swTs || Date.now())) / 12000) : -1);
   if (key === S.msgs_key){
     /* 2.38：指纹一致＝零重画，但「吸底」不能跟着跳过——预备帧与直播帧内容
        完全一样时，这里以前把吸底标记直接吃掉却**没有滚动**，屏幕就停在上面。 */
@@ -5535,39 +5618,41 @@ function renderMsgs(msgs, finish, opts, ask){
   const savedTop = el.msgs.scrollTop;
   const nearBottom = el.msgs.scrollHeight - savedTop
       - el.msgs.clientHeight < 200;
-  /* 2.43（老板 2026-11-14：「切换一个会话，显示切换成功以后，会话列表就变成纯白色，
-     一个都看不到，只显示正在加载」）——切换在途、目标会话的真内容还没到、本地也没有
-     它的账时，**绝不清屏**：上一屏原样留着，末尾挂一条加载提示，等目标的第一帧内容
-     到达再整屏换掉。CDP 实测旧版这段空白持续约 1.6 秒（慢网更久），用户看到的就是
-     「你把我的东西丢了」。超 12 秒仍无内容才让空态出现（防服务端不回时永远停在旧屏）。 */
-  const _holdOld = !prepOn && !msgs.length && !S.pending.length
-      && (S.switch_pend || S.loadingConv)
-      && el.msgs.childElementCount > 0
-      /* 2.49：这里原来还有一条「S.turns 非空就不留旧屏」——那时轮播账会把账铺上屏，
-         不留也对。轮播账退役后账不再铺屏，再留这条就成了「目标内容没到、旧屏也清掉、
-         只剩一条加载条」。现在只要旧屏还在就一直留着，12 秒兜底不变。 */
-      ;
-  if (_holdOld){
-    if (!S.holdFrom) S.holdFrom = Date.now();
-    /* 2.56：兜底 12s → 60s（老板 2026-11-17：「任何情况都不应该出现白色」）。
-       慢网/服务端采集让路时，12 秒一到就清屏＝白；宁可多留一会儿旧屏。 */
-    if (Date.now() - S.holdFrom < 60000){
-      let bar = document.getElementById('swhold');
-      if (!bar){
-        bar = document.createElement('div');
-        bar.id = 'swhold';
-        bar.className = 'switching';
-        bar.style.position = 'sticky';
-        bar.style.bottom = '0';
-        el.msgs.appendChild(bar);
-      }
-      const _t2 = '正在加载「' + ((S.switch_pend && S.switch_pend.disp)
-                    || (S.loadingConv && S.loadingConv.disp) || '新会话')
-                    + '」…（先保留上一个会话的画面）';
-      if (bar.textContent !== _t2) bar.textContent = _t2;
-      if (pinOn() || stickOn()) fprog(el.msgs.scrollHeight);
-      return;
+  /* 3.09（老板 2026-12-06 口径变更，推翻 2.43）：
+     「我一已经切换会话了，别给我显示上一个会话；切换了就可以把目标会话的
+     小账本亮出来，哪怕账本是空的，也亮出那个空，并提醒正在下载/加载中。」
+     ——切换在途（switch_pend）／已确认未到图（loadingConv）且目标≠当前
+     快照会话时，传进来的 msgs 全是**上一会话**的（S.snap 还是旧图），
+     整屏丢弃：清掉上一会话画面，铺目标专属空态＋sticky 加载条；
+     **绝不回退显示上一会话内容**。内存/IDB 有账的会话走上方 prepOn 预铺
+     （切换即亮目标账本），不进这里。2.43「保旧屏 60 秒」口径废止
+     （当时怕白屏像丢数据；本次老板明确＝宁可空白＋加载提示）。
+     12 秒后文案升级「仍在下载」（阶段桶 '#swp:' 已进指纹，升级必重画）；
+     账本/快照到了指纹换挡自然填充。 */
+  if (_swPend && !prepOn){
+    S.holdFrom = 0;
+    el.msgs.innerHTML = '';
+    const _swDisp = (S.switch_pend && S.switch_pend.disp)
+                 || (S.loadingConv && S.loadingConv.disp) || '新会话';
+    const empty0 = document.createElement('div');
+    empty0.className = 'empty';
+    empty0.textContent = '（「' + _swDisp + '」的小账本加载中）';
+    el.msgs.appendChild(empty0);
+    let bar = document.getElementById('swhold');
+    if (!bar){
+      bar = document.createElement('div');
+      bar.id = 'swhold';
+      bar.className = 'switching';
+      bar.style.position = 'sticky';
+      bar.style.bottom = '0';
+      el.msgs.appendChild(bar);
     }
+    const _t2 = (Date.now() - (_swTs || Date.now()) > 12000)
+        ? '仍在下载「' + _swDisp + '」的小账本…（服务器未回，可回列表再点一次）'
+        : '小账本加载中…正在从服务器下载「' + _swDisp + '」';
+    if (bar.textContent !== _t2) bar.textContent = _t2;
+    if (pinOn() || stickOn()) fprog(el.msgs.scrollHeight);
+    return;
   }
   S.holdFrom = 0;
   el.msgs.innerHTML = '';
@@ -6742,7 +6827,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.08';   /* 3.08 消息类型焊死：徽章认行级cls(idx7)+查看器所见即所记(u/b/f同款徽章) */
+const VER = '3.09';   /* 3.09 切换即亮目标账本（空态+加载中，废止保旧屏）+账新屏旧（账新于快照即以账渲染） */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
