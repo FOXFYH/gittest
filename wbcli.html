@@ -1301,7 +1301,7 @@ const S = {
      按会话缓存「最新真快照的 msgs」——切会话先把这份账铺出来，它和直播走同一个
      renderMsgs，指纹一致时连重画都不会发生 ⇒ 零抖动。
      prep*=正在显示的预备帧（prepSid=它属于哪个会话）；snapCache=内存快照账。 */
-  prepMsgs: null, prepSid: '', prepIdle: true, prepFinish: null,
+  prepMsgs: null, prepSid: '', prepFinish: null,
   snapCache: {},
   /* 3.20（网页 2.66）：快照省流配套——plans 全文只在变化时下发，平时只带
      plans_fp；这里记着「最近一份全文」{sid, fp, segs}，指纹对上就沿用，
@@ -2774,7 +2774,7 @@ function localTurnHtml(t, isCur){
         + '<div class="body">' + mdHtml(t.utext || '') + '</div></div>';
   const nn = (t.thinks || []).length;
   let ai = '<div class="msg agent"><div class="who">WorkBuddy'
-         + '<span class="tm">' + (isCur && !t.done ? '思考中…' : '（本地记录）')
+         + '<span class="tm">' + (isCur && !t.done ? '思维流' : '（本地记录）')
          + '</span></div>';
   if (nn){
     let blocks = '';
@@ -3396,7 +3396,6 @@ async function prepaintFromIDB(){
     S.prepMsgs = rec.msgs;
     S.prepSid = (an && an.sid) ? String(an.sid) : String(rec.sid || '');
     if (an && an.sid) S.anchor_hold = true;   /* 锚定会话的预备帧，等首帧快照对锚 */
-    S.prepIdle = (rec.idle !== false);
     S.prepFinish = rec.finish || null;
     renderAll();
   }catch(e){}
@@ -3491,7 +3490,7 @@ function reconApply(sid, v){
   }catch(e){ _reconNewer = false; }
   if (sid === reconSid() && (!(S.snap && S.snap._hasMsgs) || _reconNewer)){
     S.prepMsgs = keep; S.prepSid = sid;
-    S.prepIdle = rec2.idle; S.prepFinish = rec2.finish;
+    S.prepFinish = rec2.finish;
     renderAll();
   }
   diagLog('账本对账：补了 ' + got + ' 条', 'ok');
@@ -5243,15 +5242,15 @@ function turnsSwitchTo(sid){
   const _sc = (S.snapCache && S.snapCache[idbKey(sid)]) ? S.snapCache[idbKey(sid)] : null;   /* 3.07：键=实例号|sid */
   if (_sc && Array.isArray(_sc.msgs) && _sc.msgs.length){
     S.prepMsgs = _sc.msgs; S.prepSid = sid;
-    S.prepIdle = (_sc.idle !== false); S.prepFinish = _sc.finish || null;
+    S.prepFinish = _sc.finish || null;
   } else {
-    S.prepMsgs = null; S.prepSid = ''; S.prepIdle = true; S.prepFinish = null;
+    S.prepMsgs = null; S.prepSid = ''; S.prepFinish = null;
     idbLoadSnap(sid).then(rec => {
       if (S.histConv !== sid || !rec || !Array.isArray(rec.msgs) || !rec.msgs.length) return;
       const sn = S.snap || {};
       if (sn._hasMsgs && String(sn.title || '') === String(sid)) return;   /* 直播已到 */
       S.prepMsgs = rec.msgs; S.prepSid = sid;
-      S.prepIdle = (rec.idle !== false); S.prepFinish = rec.finish || null;
+      S.prepFinish = rec.finish || null;
       renderAll();
     });
   }
@@ -5434,22 +5433,12 @@ function msgKey(m){
     + ':' + ((m[6] && (m[6].f || m[6].r))
         ? ((m[6].f || 0) + ',' + (m[6].r || 0)) : '');
 }
-/* 2.91（老板 2026-11-30：「思维流放映区只要灯亮着它就亮，永远没有关的时候，没来新的就一直显示旧的」）：
-   稳灯闸——CLI 驱动的长思考段（>8 秒不写台账）会让服务端 sendIdle 翻回 true，
-   灯（状态条「输出中」）和放映框跟着一起闪灭。判据改为：sendIdle 明确 false＝生成中；
-   sendIdle 翻 true 后 60 秒内只要「真有内容进展」（思维/过程/正文/尾部指纹变化，
-   见 case 'snap' 里的 _genMark 续期）就仍算生成中。换会话即刻失效（按会话名锚定）。
-   ★只管状态条与放映框的显隐；发送/停止按钮与托管队列走严格 sendIdle（不误入队列）；
+/* 3.11（老板 2026-12-06「思维灯短路」）：2.91 稳灯闸 _genEff() 整套停用删除——
+   灯（S.snap.sendIdle 严格 ===false）是唯一真源，灯亮即显示「输出中」/开放映框，
+   灯灭即「闲置」/关放映框，不再靠 _progFp/_genMark 60 秒续亮（CLI 驱动的长思考段
+   也不再掩盖灯灭——那属于服务端判活节奏，灯灭滞后最多约 8-60 秒）。
+   ★发送/停止按钮与托管队列本就走严格 sendIdle（S.gen 判据不变，不误入队列）；
    终极回复判据与此无关（2.90：只认「人类下一条到来」）。 */
-function _genEff(){
-  const ck = (S.snap && S.snap.title) || '';
-  if (S.snap && S.snap.sendIdle === false){
-    S._genMark = Date.now(); S._genMarkKey = ck;
-    return true;
-  }
-  return ck !== '' && ck === (S._genMarkKey || '')
-      && (Date.now() - (S._genMark || 0)) < 60000;
-}
 /* 3.09 账新屏旧：行绝对下标（m[5]）取尾——比较「内存账 vs 直播快照」谁更新。
    从尾往回找第一个数字 seq；取不到回 -1（旧 5 元行无 seq 位时视为不新）。 */
 function _ledLastSeq(rec){
@@ -5514,7 +5503,6 @@ function renderMsgs(msgs, finish, opts, ask){
     if (Array.isArray(_cr.msgs) && _cr.msgs.length){
       S.prepMsgs = _cr.msgs;
       S.prepSid = _sidNow;
-      S.prepIdle = (_cr.idle !== false);
       S.prepFinish = _cr.finish || null;
     }
   }
@@ -5538,7 +5526,6 @@ function renderMsgs(msgs, finish, opts, ask){
   if (_ledNewer && S.prepMsgs && String(S.prepSid || '') === _sidNow
       && _ledRec && S.prepMsgs !== _ledRec.msgs){
     S.prepMsgs = _ledRec.msgs;                 /* 账新：预备帧源换成最新账 */
-    S.prepIdle = (_ledRec.idle !== false);
     S.prepFinish = _ledRec.finish || null;
   }
   /* 3.09：_liveOn 在兜底/账新判据之后计算（见上方说明） */
@@ -5552,10 +5539,10 @@ function renderMsgs(msgs, finish, opts, ask){
   } else if (_liveOn && S.prepMsgs){
     S.prepMsgs = null; S.prepSid = '';        /* 预备帧功成身退（DOM 已经一模一样） */
   }
-  /* 生成中标记：预备帧按它记账时的状态（已结束的会话就是 true）
-     2.91：非预备帧改用稳灯闸 _genEff()——灯亮框就亮，长思考段不再闪灭；
+  /* 3.11（思维灯短路）：放映框纯灯开关——genOn＝实时灯 S.snap.sendIdle 严格
+     ===false；预备帧不再供灯（S.prepIdle 已废），状态条与放映框一律跟实时灯。
      灯从灭转亮的瞬间清掉上一轮的粘滞帧（S.thinkLast），别串轮。 */
-  const genOn = prepOn ? (S.prepIdle === false) : _genEff();
+  const genOn = !!(S.snap && S.snap.sendIdle === false);
   if (genOn && !S._genPrev) S.thinkLast = null;
   S._genPrev = genOn;
   /* 这一帧是不是在画轮播账（只有画账时才需要账的指纹） */
@@ -5930,7 +5917,9 @@ function renderMsgs(msgs, finish, opts, ask){
     sb.innerHTML = _sh + '</div>';
     el.msgs.appendChild(sb);
   }
-  if (genOn && lastUserI >= 0){
+  /* 3.11（思维灯短路）：灯亮即开放映框——lastUserI>=0 门槛废除
+     （找不到人类发言/没有 procs 帧也开，空态显示「正在获得」）。 */
+  if (genOn){
     let _fr = null;
     const _prs = (S.snap && Array.isArray(S.snap.procs)) ? S.snap.procs : null;
     if (_prs && _prs.length){
@@ -5965,12 +5954,12 @@ function renderMsgs(msgs, finish, opts, ask){
       + '<span class="tm">' + (_fr ? (_kd + (_fr.t ? ' · ' + fmtTime(_fr.t).slice(11) : '')) : '最新一段')
       + '</span></div><div class="body"><span'
       + (_fr ? '>' : ' class="empty">')
-      + (_fr ? (_nm + esc(String(_fr.x || ''))) : '（暂无本轮思维流）') + '</span></div>';
+      + (_fr ? (_nm + esc(String(_fr.x || ''))) : '正在获得') + '</span></div>';
     el.msgs.appendChild(tw);
   }
   /* 2.94（老板 2026-11-30 令）：删「· 思维流已终止」自判行——思维流是否终止
-     **由 Py 版（服务端）说了算**，网页不发表任何自主判断；放映框显隐本就
-     跟着 genOn（服务端 sendIdle + 2.91 稳灯闸）走，轮的终结＝下一条人类
+     **由 Py 版（服务端）说了算**，网页不发表任何自主判断；3.11：放映框显隐
+     纯跟实时灯（S.snap.sendIdle 严格 ===false），轮的终结＝下一条人类
      发言到来才成立。 */
   /* 1.40：结构化 AI 提问卡（快照 ask，CDP 实测 WorkBuddy
      AskUserQuestion 组件：选项=optionItem div + 「其他」textarea +
@@ -6368,37 +6357,28 @@ function renderState(snap){
      S.snap 会被清成 {}（applySwitch keepSnap=false），空对象里没有 sendIdle，
      旧写法 undefined 会被当成「生成中」，状态条错闪「输出中」还锁了发送键。
      只有服务端明确说 false 才算生成中。 */
-  const idle = snap.sendIdle !== false, inp = snap.inputText || '',
-        tail = snap.tail;
-  if (!idle){                                // 生成中（含远端残留）→ 停止/插话
+  /* 3.11（老板 2026-12-06「思维灯短路」）：灯是唯一真源——灯亮（sendIdle
+     严格 ===false）一律「✏️ 输出中」，灯灭一律「闲置」；废 tail「规划中/输出中」
+     二分（思维流展示由放映框承担）、废 2.91 稳灯闸续亮（_genEff 整套停用）、
+     「输入框待发」残留档并入闲置主文案只作次要缀。已知口径：灯灭滞后最多
+     约 8-60 秒（服务端 ps 缓存 TTL 60s＋mtime 8s 判活），属服务端判活节奏。 */
+  const idle = snap.sendIdle !== false, inp = snap.inputText || '';
+  if (!idle){                                // 灯亮 → 停止/插话
     S.gen = true;
-    /* 状态条 = 「规划中/输出中」+ 当前会话名。思维过程(reasoning/tail)
-       不再挤进状态条，而是实时展示在其 AI 回答消息内部的「💭 思考」
-       折叠块里（见 renderMsgs）——生成中随 snap.plan 实时更新，完成后保留。 */
     const ct3 = (curTitle() || '').trim();
-    let g = '✏️ ' + (tail ? '规划中' : '输出中');
-    el.state.textContent = g + (ct3 ? ' · ' + ct3 : '');
+    el.state.textContent = '✏️ 输出中' + (ct3 ? ' · ' + ct3 : '');
     el.state.style.color = 'var(--orange)';
     refreshSendBtn();                        // 有本地字→插话，无→停止
-  } else if (_genEff()){                     /* 2.91：稳灯闸续期——sendIdle 闪 true 但
-       60 秒内真有内容进展（长思考段），显示仍算生成中；S.gen 保持 false，
-       发送按钮/托管队列走严格判据，老板此时发言仍直发不误排队。 */
+  } else if (inp){                           // 灯灭 + 远端残留 → 闲置（次要缀）
     S.gen = false;
-    const ct4 = (curTitle() || '').trim();
-    el.state.textContent = '✏️ ' + (tail ? '规划中' : '输出中')
-      + (ct4 ? ' · ' + ct4 : '');
-    el.state.style.color = 'var(--orange)';
-    refreshSendBtn();
-  } else if (inp){                           // 空闲 + 远端残留
-    S.gen = false;
-    el.state.textContent = '输入框待发' + (inp.length > 20 ? '（有残留）'
-      : ': ' + inp.slice(0, 18));
-    el.state.style.color = 'var(--blue)';
+    el.state.textContent = '闲置'
+      + (inp.length > 20 ? '（输入框有残留）' : '（残留: ' + inp.slice(0, 18) + '）');
+    el.state.style.color = 'var(--green)';
     refreshSendBtn();                  // 1.46：灰态跟随本地文字，不被快照覆盖
-  } else {                                   // 空闲
-    /* 1.24：空闲时顺带显示当前会话名——整行只写「空闲」太浪费 */
+  } else {                                   // 灯灭 → 闲置
+    /* 1.24：闲置时顺带显示当前会话名——整行只写「闲置」太浪费 */
     const ct = (curTitle() || '').trim();
-    el.state.textContent = '空闲'
+    el.state.textContent = '闲置'
       + (ct ? ' · ' + (ct.length > 14 ? ct.slice(0, 14) + '…' : ct) : '');
     el.state.style.color = 'var(--green)';
     refreshSendBtn();                  // 1.46：空闲灰=本地无文字；填完激活
@@ -6857,7 +6837,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.10';   /* 3.10 占位卡/排队条 ID 锚定焊死：srv|sid|rid 三段键＋废全部非 ID 匹配（2026-12-06 老板令） */
+const VER = '3.11';   /* 3.11 思维灯短路：sendIdle 唯一真源（恒「输出中/闲置」）＋放映框纯灯开关＋废稳灯闸/tail 二分/prepIdle 时点灯（2026-12-06 老板令） */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8090,13 +8070,9 @@ function onEv(kind, v){
       try { _procsMerge(v); } catch(e){}
       S.snap = v;
       try { scopeFill(); } catch(e){}   /* 2.94：每拍按 snap.proc_scope 回填勾选态 */
-      /* 2.91：稳灯闸续期——思维/过程/正文/尾部任一指纹变了＝真有进展，
-         _genMark 刷新（_genEff 靠它在 sendIdle 闪 true 时稳住灯和放映框）。 */
-      try {
-        const _pf = (v.procs_fp || '') + '|' + (v.plans_fp || '') + '|'
-          + (Array.isArray(v.msgs) ? v.msgs.length : -1) + '|' + (v.tail || '');
-        if (_pf !== S._progFp){ S._progFp = _pf; S._genMark = Date.now(); }
-      } catch(e){}
+      /* 3.11（思维灯短路）：2.91 稳灯闸续期点（_progFp/_genMark 刷新）已删——
+         灯只认 sendIdle，内容进展不再续亮显示；tail 字段不再参与任何客户端
+         文案/指纹消费（字段本身保留，服务端照发）。 */
       /* 3.26（老板 2026-11-20）：「选中的对话是谁，这个信息平时都要落盘」——
          用户没点过任何会话行时，把服务端当前会话也写进锚定；
          下次打开/重启手机先按它铺小账本，第一屏就有内容。 */
@@ -10075,7 +10051,7 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
       '<div class="tv_r"><div class="tv_no' + (ln ? '' : ' na') + '">'
         + (ln ? esc(ln) : '⏳ 待补号') + '</div>' +
       '<div class="tv_ts">' + esc(String(it.msgs.length || 0) + ' 条'
-        + (it.ts ? ' · 更新于 ' + tsTxt(it.ts) : '') + (it.idle ? '' : ' · 生成中')) + '</div>' +
+        + (it.ts ? ' · 更新于 ' + tsTxt(it.ts) : '')) + '</div>' +
       (withDel ? '<button class="tv_del" title="删除本机缓存">🗑</button>' : '') + '</div>';
     card.onclick = function(){ cur = it; render(host); host.scrollTop = 0; };
     if (withDel){
