@@ -5698,7 +5698,8 @@ function renderMsgs(msgs, finish, opts, ask){
     const _msrv = _row11 ? String(m[9] || '') : '';
     const _mnick = _row11 ? String(m[10] || '') : '';
     const _bd = user ? '<span class="bdg q">问</span>'
-               : (m[0] === 'f' ? '<span class="bdg f">终</span>'
+               : (((_row11 && m[7] === 'f') || m[0] === 'f')
+                  ? '<span class="bdg f">终</span>'
                   : (!_row11 && _fin ? '<span class="bdg f">终</span>'
                      : '<span class="bdg b">泡</span>'));
     let h = '<div class="who">' + _bd + (user ? '我' : 'WorkBuddy')
@@ -5711,7 +5712,8 @@ function renderMsgs(msgs, finish, opts, ask){
     /* 2.95：悬停详情＝五必填（mid / srv / nick / cls / ts） */
     try{
       d.title = 'mid:' + _mmid + ' | srv:' + _msrv + ' | nick:' + _mnick
-              + ' | cls:' + (m[0] || '') + ' | ts:' + (times[i] || String(m[2] || ''));
+              + ' | cls:' + (_row11 ? String(m[7] || '') : String(m[0] || ''))
+              + ' | ts:' + (times[i] || String(m[2] || ''));
     }catch(e2){}
     /* 1.69：语音卡片 ▶ 播放绑定——必须用 closest('.foxplay') 取段文本
        （▶ 的父节点是 .fprow、不是卡片本身，取 parentElement 会拿到 null）。 */
@@ -6740,7 +6742,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.07';   /* 3.07 编号焊死：收帧归属按实例号(srid)+snapCache键带实例号+查看器同sid去重 */
+const VER = '3.08';   /* 3.08 消息类型焊死：徽章认行级cls(idx7)+查看器所见即所记(u/b/f同款徽章) */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -9899,21 +9901,25 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
     }catch(e){}
     return '';
   }
-  /* 每条记录的类型（服务端下发为准）：u=人类发言 / a=AI 终极回复 / th=思维流 / 其它=类型未知 */
+  /* 每条记录的类型：u=问 / b=泡 / f=终 / th=思维流（所见即所记，与主界面同源）
+     3.08（老板报「查看器一堆条目全标 AI 终极回复」）：旧口径 t8=m[8] 是 mid 位
+     （永不命中）、m[0] 是 role（assistant 全落 'a'＝整批标成终极回复——烂账根子）。
+     现以服务端行级 cls（idx7 三态 u/b/f）为准；旧行没有 idx7 才按 role 折算
+     （user→问、assistant→泡），绝不整批标终。 */
   function kindOf(m){
-    /* 3.24（V1.0 §五）：服务端行级类型优先（行数组 index8），缺失才按角色推导。
-       ★2.95：11 元行里 index8 已改放 mid（不再是类型）——mid 不会命中 u/a/th，
-       自然落回 m[0] 角色列；m[0] 三态 u/b/f，b/f 都算 AI。 */
-    var t8 = String((m && m[8]) || '');
-    if (t8 === 'u' || t8 === 'a' || t8 === 'th') return t8;
+    var c7 = String((m && m[7]) || '');
+    if (c7 === 'u' || c7 === 'b' || c7 === 'f') return c7;
     var k = String((m && m[0]) || '');
     if (k === 'u' || k === 'user' || k === 'human') return 'u';
     if (k === 'th' || k === 'think') return 'th';
     if (k === 'a' || k === 'ai' || k === 'assistant' || k === 'final'
-        || k === 'b' || k === 'f') return 'a';
+        || k === 'b' || k === 'f') return 'b';
     return 'q';
   }
-  var KD_TXT = {u: '人类发言', a: 'AI 终极回复', th: '思维流', q: '类型未知'};
+  /* 3.08：问/泡/终徽章与主界面同款（.bdg q/b/f）；th/q 保留旧 .kd 文本样式 */
+  var KD_BDG = {u: ['q', '问'], b: ['b', '泡'], f: ['f', '终']};
+  var KD_TXT = {u: '人类发言', b: 'AI 气泡', a: 'AI 终极回复',
+                f: 'AI 终极回复', th: '思维流', q: '类型未知'};
   function cardOf(it, mp, withDel, host){
     var nm = nmOf(it.sid, mp), ln = lnOf(it.sid, mp);
     var card = document.createElement('div'); card.className = 'tv_card';
@@ -10038,17 +10044,22 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
     host.appendChild(meta);
     var sec = document.createElement('div'); sec.className = 'tv_sec';
     sec.innerHTML = '<h3>快照账 · ' + esc(String(cur.msgs.length || 0)) +
-      ' 条 <span class="n">每条都带类型：人类发言／AI 终极回复／思维流</span></h3>';
+      ' 条 <span class="n">每条都带类型徽章：问／泡／终（与主界面同源同款）</span></h3>';
     var box = document.createElement('div'); box.style.padding = '6px 10px 12px';
     cur.msgs.forEach(function(m, i){
       var kd = kindOf(m), d = document.createElement('div'); d.className = 'tv_turn';
-      d.innerHTML = '<div><span class="kd ' + kd + '">' + KD_TXT[kd] + '</span>' +
+      /* 3.08（所见即所记）：问/泡/终复用主界面同款 .bdg 徽章；思维流/未知仍用 .kd 文本 */
+      var _bdg = KD_BDG[kd];
+      var _tag = _bdg ? ('<span class="bdg ' + _bdg[0] + '">' + _bdg[1] + '</span>'
+                        + '<span class="m" style="display:inline;margin:0"> ' + esc(KD_TXT[kd] || '') + '</span>')
+                      : ('<span class="kd ' + kd + '">' + (KD_TXT[kd] || '类型未知') + '</span>');
+      d.innerHTML = '<div>' + _tag +
         '<span class="m" style="display:inline;margin:0">第 ' + (i + 1) + ' 条</span></div>' +
         '<div class="bd">' + esc(String((m && m[1]) || '')) + '</div>' +
         '<div class="m">' + esc('序号 ' + (m && typeof m[5] === 'number' ? m[5] : '—')
           + (m && m.length >= 11
              ? ' · mid ' + (m[8] || '') + ' · srv ' + (m[9] || '') + ' · nick ' + (m[10] || '')
-               + ' · cls ' + (m[0] || '') + ' · ts ' + (m[2] || '')
+               + ' · cls ' + (m[7] || '') + ' · ts ' + (m[2] || '')
              : '')) + '</div>';
       box.appendChild(d);
     });
