@@ -3999,27 +3999,19 @@ function ckPickKeys(){
      · 只对「点过 ⚡」的条目（S.qchk 有记号）：最近 6 条「我」的发言里，有一条与
        本条正文归一后前 30 字相同（用户肉眼已看见）。没点过 ⚡ 的不按正文判，
        否则同文两条会误撤后一条。 */
-function qLandKey(id){ return (curConvId() || '') + '|' + String(id || ''); }
-function qNormText(s){
-  return String(s || '').replace(/\s+/g, '').replace(/@@FHC\d+@@/g, '');
+/* 3.10（2026-12-06 老板令）：排队条三件 ID 键——「srv|sid|id」三段复合键，
+   sid 取条目自带 it.sid（=快照 title）、srv 取快照 srv（=srvKey()），
+   curConvId 推断废除。qdone/qfail/qchk/qopen 四组状态全部用三段键。 */
+function qLandKey(srv, sid, id){
+  return String(srv || '') + '|' + String(sid || '') + '|' + String(id || '');
 }
-function qLanded(id, text){
-  if (!id) return false;
-  if (S.qdone && S.qdone[qLandKey(id)]) return true;
+/* 3.10：落地判据只认 acks（rid 精确命中本拍快照）——⚡「正文前 30 字匹配」
+   废除（拒绝正文猜，2026-12-06 老板令）。调用方保证 srv/sid 与快照对准。 */
+function qLanded(srv, sid, id){
+  if (!id || !srv || !sid) return false;
+  if (S.qdone && S.qdone[qLandKey(srv, sid, id)]) return true;
   const acks = (S.snap && Array.isArray(S.snap.acks)) ? S.snap.acks : [];
-  if (acks.some(x => String(x) === String(id))) return true;
-  if (!S.qchk || !S.qchk[id]) return false;      /* 没点过 ⚡：不按正文判 */
-  const pre = qNormText(text).slice(0, 30);
-  if (pre.length < 6) return false;
-  const rows = (S.snap && Array.isArray(S.snap.msgs)) ? S.snap.msgs : [];
-  let seen = 0;
-  for (let i = rows.length - 1; i >= 0 && seen < 6; i--){
-    const m = rows[i];
-    if (!m || !(m[0] === 'u' || m[0] === 'user')) continue;
-    seen++;
-    if (qNormText(m[1] || '').indexOf(pre) === 0) return true;
-  }
-  return false;
+  return acks.some(x => String(x) === String(id));
 }
 /* 2.19：一进来就核一遍——已落地的条目记进 S.qdone 并从排队条拿掉 */
 function qReconcile(rawq){
@@ -4029,23 +4021,26 @@ function qReconcile(rawq){
      抛 TypeError: Cannot convert undefined or null to object —— CDP 实测抓到
      （切会话时 qReconcile 先跑）。初始化补齐，删除才安全。 */
   S.qchk = S.qchk || {};
+  /* 3.10：快照归属——条目必须自带 sid 且快照 srv/title 在册，缺一不认领
+     （拒绝 curConvId 推断，2026-12-06 老板令）。 */
+  const _srv = String((S.snap && S.snap.srv) || '');
+  const _sid = String((S.snap && S.snap.title) || '');
   const live = new Set();
   (rawq || []).forEach(it => {
     const o = (it && typeof it === 'object') ? it : {};
     const id = String(o.id || '');
-    if (!id) return;
-    const k = qLandKey(id);
+    const isid = String(o.sid || o.conv || '');
+    if (!id || !_srv || !_sid || !isid) return;
+    const k = qLandKey(_srv, _sid, id);
     live.add(k);
-    if (!S.qdone[k] && qLanded(id, o.text || '')){
+    if (!S.qdone[k] && qLanded(_srv, _sid, id)){
       S.qdone[k] = 1;
-      delete S.qchk[id];
-      delete S.qfail[id];
+      delete S.qchk[k];
+      delete S.qfail[k];
     }
   });
   Object.keys(S.qdone).forEach(k => { if (!live.has(k)) delete S.qdone[k]; });
-  Object.keys(S.qfail).forEach(id => {
-    if (!live.has(qLandKey(id))) delete S.qfail[id];
-  });
+  Object.keys(S.qfail).forEach(k => { if (!live.has(k)) delete S.qfail[k]; });
 }
 function renderQueue(){
   const rawq = (S.snap && Array.isArray(S.snap.queue)) ? S.snap.queue : [];
@@ -4054,10 +4049,18 @@ function renderQueue(){
      也防他对着同一 id 连点 ⚡ 造成并发。真条目在核到落地前一直留在队列里，条不消失。 */
   const _seen = new Set();
   qReconcile(rawq);                  /* 2.19：已进对话流的条目先撤（看得见就撤） */
+  /* 3.10（2026-12-06 老板令）：显式判等——条目 sid 必须等于快照 title、快照 srv
+     必须等于当前实例号（=srvKey()），三件 ID 缺一或不对一律不显示。
+     拒绝按当前屏推断/按顺序匹配；条目无 id/无 sid 的旧格式也不显。 */
+  const _qsrv = String((S.snap && S.snap.srv) || '');
+  const _qsid = String((S.snap && S.snap.title) || '');
   const q = rawq.filter(it => {
-    const _id = String(((it && typeof it === 'object') ? it.id : '') || '');
-    if (!_id) return true;
-    if (S.qdone && S.qdone[qLandKey(_id)]) return false;   /* 2.19：已落地 → 不显示 */
+    const o = (it && typeof it === 'object') ? it : {};
+    const _id = String(o.id || '');
+    const _isid = String(o.sid || o.conv || '');
+    if (!_id || !_isid || !_qsrv || !_qsid) return false;   /* 3.10：缺 ID 不显 */
+    if (_isid !== _qsid || _qsrv !== srvKey()) return false; /* 3.10：sid/srv 不对不显 */
+    if (S.qdone && S.qdone[qLandKey(_qsrv, _qsid, _id)]) return false; /* 2.19：已落地 → 不显示 */
     if (_seen.has(_id)) return false;
     _seen.add(_id);
     return true;
@@ -4066,7 +4069,7 @@ function renderQueue(){
   const qp = document.createElement('div');
   qp.className = 'qpanel';
   let qh = '<div class="qhead">⏳ 托管排队条</div>';
-  qopenPrune(q);                     /* 清掉已不在队列里的「展开」标记 */
+  qopenPrune(q, _qsrv, _qsid);       /* 清掉已不在队列里的「展开」标记（3.10：三段键） */
   /* P29：点了 ⚡ 之后到服务端回 done/fail 之间的 9 秒内，该条显示「核对中…」，
      按钮全禁用（服务端最长核 5 秒，留余量；超时自动恢复可再点，不会卡死） */
   S.qchk = S.qchk || {};
@@ -4085,11 +4088,12 @@ function renderQueue(){
     const _head = foxHintCards(o.text || '', _hz);
     const _hasH = _hz.length > 0;
     const _txt = _hasH ? _head.replace(/\s*@@FHC\d+@@\s*$/, '') : (o.text || '');
-    const _chk = !!S.qchk[id];
-    const _fail = (S.qfail && S.qfail[id]) || '';   /* 2.19：这条没送达（标红重试） */
+    const _k3 = qLandKey(_qsrv, _qsid, id);   /* 3.10：三段键（srv|sid|id） */
+    const _chk = !!S.qchk[_k3];
+    const _fail = (S.qfail && S.qfail[_k3]) || '';   /* 2.19：这条没送达（标红重试） */
     qh += '<div class="qitem">'
        + '<div class="qcol">'
-       + '<div class="qtxt' + (S.qopen[id] ? ' open' : '') + '"'
+       + '<div class="qtxt' + (S.qopen[_k3] ? ' open' : '') + '"'
        + ' data-qt="' + i + '" title="点一下展开/收起全文">'
        + esc(_txt) + '</div>'
        + (_hasH ? '<div class="qfh">' + foxHintHtml(_hz[0]) + '</div>' : '')
@@ -4111,12 +4115,13 @@ function renderQueue(){
   qp.innerHTML = qh;
   /* 2.05：排队条里的专属提示词折叠卡——与正文同一套点开/收起绑定 */
   foxHintBind(qp);
-  /* 点左侧文字区＝展开/收起全文（标记记在 S.qopen，快照重绘后保持） */
+  /* 点左侧文字区＝展开/收起全文（标记记在 S.qopen，快照重绘后保持；3.10：三段键） */
   qp.querySelectorAll('.qtxt').forEach(t2 => {
     t2.onclick = () => {
       const one = q[parseInt(t2.dataset.qt)];
       const id = one ? String(one.id || '') : '';
-      if (id) S.qopen[id] = !S.qopen[id];
+      const _k3 = id ? qLandKey(_qsrv, _qsid, id) : '';
+      if (_k3) S.qopen[_k3] = !S.qopen[_k3];
       t2.classList.toggle('open');
     };
   });
@@ -4139,11 +4144,13 @@ function renderQueue(){
       } else {
         b.disabled = true;
         /* P29：立刻切「⏳核对中…」——条不消失，等 server 核到真进对话流回 done 才撤。
-           就地改本行按钮，不调 renderQueue()（append 型渲染，整页重绘会多插一条面板）。 */
+           就地改本行按钮，不调 renderQueue()（append 型渲染，整页重绘会多插一条面板）。
+           3.10：核对/失败标记全走三段键（srv|sid|id）。 */
+        const _k3 = qLandKey(_qsrv, _qsid, id);
         S.qchk = S.qchk || {};
-        S.qchk[id] = Date.now();
+        S.qchk[_k3] = Date.now();
         S.qfail = S.qfail || {};
-        delete S.qfail[id];            /* 2.19：重试即清失败标 */
+        delete S.qfail[_k3];           /* 2.19：重试即清失败标 */
         b.textContent = '⏳核对中…';
         const _bb = b.parentNode ? b.parentNode.querySelectorAll('button') : [];
         _bb.forEach(x2 => { if (x2 !== b) x2.disabled = true; });
@@ -4155,10 +4162,15 @@ function renderQueue(){
   el.msgs.appendChild(qp);
 }
 
-/* 1.67：清掉 S.qopen 里已不在队列（已放行/删除）的「展开」标记，防越攒越多。 */
-function qopenPrune(q){
-  const live = new Set(q.map(it => String(((it && typeof it === 'object')
-    ? it.id : '') || '')));
+/* 1.67：清掉 S.qopen 里已不在队列（已放行/删除）的「展开」标记，防越攒越多。
+   3.10：三段键（srv|sid|id），调用方传快照 srv/sid。 */
+function qopenPrune(q, srv, sid){
+  const live = new Set();
+  (q || []).forEach(it => {
+    const o = (it && typeof it === 'object') ? it : {};
+    const id = String(o.id || '');
+    if (id) live.add(qLandKey(srv, sid, id));
+  });
   Object.keys(S.qopen).forEach(k => { if (!live.has(k)) delete S.qopen[k]; });
 }
 
@@ -4625,41 +4637,35 @@ function punchPend(){
 const LS_PEND_GONE = 'wb_cli_pend_gone';
 const LS_PEND_Q = 'wb_cli_pend_q';
 const PEND_GONE_TTL = 2 * 3600 * 1000;
-/* P29-3：墓碑键改为 (会话 sid + rid) 复合键——同一 rid 在不同会话互不影响；
-   旧格式（纯 rid）一律读不到（加载时顺手清掉），绝不跨会话误撤。 */
+/* 3.10：墓碑键改三段「srv␟sid␟rid」——服务器实例号＋会话 sid＋条目 rid 三件 ID
+   全对上才命中（2026-12-06 老板令：只按 ID）。旧两段键不迁移，读时顺手清掉，
+   TTL 2 小时自然过期。 */
 const PEND_KEY_SEP = '\x1f';
-function pendKeyOf(sid, rid){
-  return String(sid || '') + PEND_KEY_SEP + String(rid || '');
+function pendKeyOf(srv, sid, rid){
+  return String(srv || '') + PEND_KEY_SEP + String(sid || '')
+       + PEND_KEY_SEP + String(rid || '');
 }
 /* P29-3：占位卡的会话维度（新卡用 sid；兼容 P26 卡片的 convSid） */
 function pendCardSid(p){
   return String((p && (p.sid || p.convSid)) || '');
 }
-function pendSidHit(p, sid){
-  const cs = pendCardSid(p);
-  return !!cs && !!sid && cs === String(sid);
-}
-/* P29-3：事件/快照里的会话 sid——新服务端带 conv/sid；旧服务端没有时按
-   「当前会话」兜底（降级路径：只影响当前会话的卡，绝不跨会话撤别人的卡）。 */
+/* P29-3：事件/快照里的会话 sid——只认事件自带 conv/sid。
+   3.10：curConvId 推断兜底废除（2026-12-06 老板令：事件无 sid 一律丢弃不认领）。 */
 function evSid(v){
-  const s = (v && typeof v === 'object') ? String(v.conv || v.sid || '') : '';
-  return s || curConvId() || '';
+  return (v && typeof v === 'object') ? String(v.conv || v.sid || '') : '';
 }
-/* P29-3：撤卡前校验会话一致——rid 命中但会话不一致一律不撤；
-   旧卡无会话维度（P26 遗留空值）时维持原行为。 */
-function pendSidOk(p, sid){
+/* 3.10：卡归属硬校验（替代旧 pendSidOk）——两件 ID 全对上才认领：
+   ① 会话 sid：卡必带 sid 且与事件 sid 相等（卡缺 sid / 事件缺 sid → false）；
+   ② 服务器实例号：卡必带 srv 且与当前快照 srv 相等（S.snap.srv 在册才判）。
+   缺一或不相等一律 false，拒绝一切兜底推断（2026-12-06 老板令）。 */
+function pendHitOk(p, sid){
+  if (!p) return false;
   const cs = pendCardSid(p);
-  if (!cs) return true;
-  return !sid || cs === String(sid);
-}
-/* P29-3：按 rid 反查墓碑里的会话 sid（放行重建/失败兜底时，要删的正是
-   当初写下的那条复合键，不能拿「当前会话」去瞎删）。 */
-function pendMarkSid(key, rid){
-  if (!rid) return '';
-  const o = pendMarkLoad(key);
-  const suf = PEND_KEY_SEP + String(rid);
-  const hit = Object.keys(o).find(k => k.slice(-suf.length) === suf);
-  return hit ? hit.slice(0, hit.length - suf.length) : '';
+  const es = String(sid || '');
+  if (!cs || !es || cs !== es) return false;
+  const ps = String((p && p.srv) || '');
+  const ss = String((S.snap && S.snap.srv) || '');
+  return !!ps && !!ss && ps === ss;
 }
 function pendMarkLoad(key){
   try {
@@ -4668,7 +4674,8 @@ function pendMarkLoad(key){
     const keep = {};
     let dirty = false;
     Object.keys(o).forEach(k => {
-      if (k.indexOf(PEND_KEY_SEP) < 0){ dirty = true; return; }  /* P29-3：旧键作废 */
+      /* 3.10：键必须是三段（srv|sid|rid）——旧两段键/纯 rid 键一律作废清掉 */
+      if (k.split(PEND_KEY_SEP).length !== 3){ dirty = true; return; }
       const ts = Number(o[k]) || 0;
       if (ts && now - ts < PEND_GONE_TTL) keep[k] = ts;
       else dirty = true;
@@ -4677,30 +4684,30 @@ function pendMarkLoad(key){
     return keep;
   } catch(e){ return {}; }
 }
-function pendMarkHas(key, sid, rid){
-  if (!sid || !rid) return false;
-  return !!pendMarkLoad(key)[pendKeyOf(sid, rid)];
+function pendMarkHas(key, srv, sid, rid){
+  if (!srv || !sid || !rid) return false;
+  return !!pendMarkLoad(key)[pendKeyOf(srv, sid, rid)];
 }
-function pendMarkAdd(key, sid, rid){
-  if (!sid || !rid) return;
+function pendMarkAdd(key, srv, sid, rid){
+  if (!srv || !sid || !rid) return;
   try {
     const o = pendMarkLoad(key);
-    o[pendKeyOf(sid, rid)] = Date.now();
+    o[pendKeyOf(srv, sid, rid)] = Date.now();
     localStorage.setItem(key, JSON.stringify(o));
   } catch(e){}
 }
-function pendMarkDel(key, sid, rid){
-  if (!sid || !rid) return;
+function pendMarkDel(key, srv, sid, rid){
+  if (!srv || !sid || !rid) return;
   try {
     const o = pendMarkLoad(key);
-    const k = pendKeyOf(sid, rid);
+    const k = pendKeyOf(srv, sid, rid);
     if (!(k in o)) return;
     delete o[k];
     localStorage.setItem(key, JSON.stringify(o));
   } catch(e){}
 }
-function pendGoneHas(sid, rid){ return pendMarkHas(LS_PEND_GONE, sid, rid); }
-function pendQHas(sid, rid){ return pendMarkHas(LS_PEND_Q, sid, rid); }
+function pendGoneHas(srv, sid, rid){ return pendMarkHas(LS_PEND_GONE, srv, sid, rid); }
+function pendQHas(srv, sid, rid){ return pendMarkHas(LS_PEND_Q, srv, sid, rid); }
 function pendRestore(){
   try {
     const arr = JSON.parse(localStorage.getItem(LS_PEND) || '[]');
@@ -4711,10 +4718,13 @@ function pendRestore(){
     arr.forEach(p => {
       if (!p || !p.text) return;
       /* 2.17 P26-3：已撤 rid（排队中/已送达）绝不复活；失败卡除外（失败要留卡）
-         P29-3：墓碑按 (会话 sid + rid) 复核，只有同一会话的墓碑才拦。 */
+         3.10：墓碑按 (srv + sid + rid) 三段复核，三件 ID 全对上才拦；
+         旧卡无 srv 维度（不迁移）→ 墓碑拦不住，但恢复进册后显示过滤会拦
+         （renderPending 要 srv+sid 双对上），且 2h TTL 自动撤，不会永驻。 */
       const psid = pendCardSid(p);
-      if (p.state !== 'fail' && p.rid && psid
-          && (gone[pendKeyOf(psid, p.rid)] || q[pendKeyOf(psid, p.rid)])) return;
+      const psrv = String(p.srv || '');
+      if (p.state !== 'fail' && p.rid && psid && psrv
+          && (gone[pendKeyOf(psrv, psid, p.rid)] || q[pendKeyOf(psrv, psid, p.rid)])) return;
       S.pend_seq++;
       const np = {
         id: S.pend_seq, rid: p.rid || rid10(), kind: p.kind || 'send',
@@ -4723,6 +4733,7 @@ function pendRestore(){
         text: foxStripTail(p.text),
         sid: psid,                  /* P29-3：会话维度随卡一并恢复 */
         convSid: p.convSid || psid || '',   /* 1.66：绑定的会话一并恢复（旧卡无此字段=空，照常显示） */
+        srv: psrv,                  /* 3.10：服务端实例维度随卡一并恢复（旧卡=空 → 不显示） */
         /* 2.16：失败态与回执基线一并恢复——刷新后失败卡仍是「未送达」，还能重发 */
         baseSeq: (typeof p.baseSeq === 'number') ? p.baseSeq : 0,
         err: p.err || '',
@@ -4761,21 +4772,24 @@ function pendAdd(kind, text, rid, convSid){
      这里是唯一入口，堵在这里等于一次堵死三个出口（含服务端 pend 回显、旧格式恢复卡）。 */
   text = foxStripTail(text);
   if (!text || kind === 'switch') return null;   /* 1.10：切换走提示条，绝不进气泡 */
-  /* P29-3：占位卡锁定到「发送那一刻」的会话 sid（新卡写 sid，兼容 P26 卡片 convSid） */
-  const cs = String(convSid || curConvId() || '');
-  /* 2.17 P26-3：该 rid 已撤（排队中/已送达）→ 任何 pend/queued 广播都不得重建。
-     P29-3：墓碑按 (会话 sid + rid) 复核，别的会话的墓碑不影响本会话。
-     例外：放行重建前会先显式删标记（见 case 'queued' stage='sent'）。 */
-  if (rid && cs && (pendGoneHas(cs, rid) || pendQHas(cs, rid))) return null;
-  const same = S.pending.find(p => p.text === text
-    && (!cs || !pendCardSid(p) || pendCardSid(p) === cs));
-  if (same) return same;               // 同文本已在册（服务端 pend 回显；不跨会话认领）
+  /* 3.10：会话维度只认调用方显式给定的 sid（发送那一刻锁定 / 事件自带）——
+     curConvId 推断兜底废除（2026-12-06 老板令：只按 ID，拒绝一切推断）。
+     cmd() 自发路径已在 cmd() 里显式取当前会话传入。 */
+  const cs = String(convSid || '');
+  /* 3.10：服务端实例维度＝发送当拍 srvKey()（工单授权取法）。
+     墓碑按 (srv + sid + rid) 三段复核，缺任一段不查（拒绝推断）。 */
+  const psrv = srvKey();
+  if (rid && cs && (pendGoneHas(psrv, cs, rid) || pendQHas(psrv, cs, rid))) return null;
+  /* 3.10：同文本认领废除——卡只认 rid：同 rid 已在册幂等返回（服务端 pend 回显），
+     同文本不同 rid 各是各的卡，绝不互相认领/销错（2026-12-06 老板令）。 */
+  const same = rid ? S.pending.find(p => String(p.rid || '') === String(rid)) : null;
+  if (same) return same;
   S.pend_seq++;
   /* 1.66：占位卡绑定「发送那一刻」的目标会话稳定 sid（convs 行 r[1]），
-     切会话/刷新/重试都不串台。锁定的 sid（重发/重试复用）优先，
-     否则取当前会话；取不到时留空（旧卡兼容：无 convSid 一律照常显示）。 */
+     切会话/刷新/重试都不串台。3.10：再焊上服务器实例号 srv——
+     「srv + sid」两件 ID 全对上才显示（renderPending 过滤），缺一不显。 */
   const p = {id: S.pend_seq, rid: rid || rid10(), kind: kind, text: text,
-             sid: cs, convSid: cs,
+             sid: cs, convSid: cs, srv: psrv,
              state: 'sending', ts: Date.now()};
   S.pending.push(p);
   return p;
@@ -4854,16 +4868,19 @@ function renderPending(){
   const old = $('pendbox');
   if (old) old.remove();
   if (!S.pending.length) return;
-  /* 1.66：只渲染**属于当前会话**的占位卡（卡片会话 sid 与当前会话 sid 相等）。
-     P29-3：会话维度统一走 pendCardSid（新卡 sid / 兼容 P26 卡 convSid）。
-     切到别的会话时，在途卡不再串台显示；切回来照旧。向后兼容：旧卡
-     （无会话 sid，含 localStorage 恢复的旧待发箱）或当前无会话时照常显示。 */
+  /* 3.10（2026-12-06 老板令）：过滤收紧为「服务器实例号＋会话 sid」两件 ID 全对上
+     才显示——p.srv === srvKey() 且 p.sid === 当前会话，缺一或不相等一律不显。
+     无 srv/sid 的旧卡也不显（拒绝一切兜底匹配；卡是易逝物，pendReconcile
+     2 小时 TTL 自动撤）。1.66 的「只渲染属于当前会话的卡」口径在此加严，
+     「切回来照旧」语义不变：切走后卡还在册只是不显示，切回（未落地的话）照旧显示。 */
   const curSid = curConvId();
+  const curSrv = srvKey();
   const wrap = document.createElement('div');
   wrap.id = 'pendbox';
   S.pending.forEach(p => {
+    if (String(p.srv || '') !== curSrv) return;    /* 3.10：别台服务端的卡不显 */
     const psid = pendCardSid(p);
-    if (psid && curSid && psid !== curSid) return;
+    if (!psid || !curSid || psid !== curSid) return;   /* 3.10：缺 sid / 别的会话不显 */
     const st = pendStat(p);
     const d = document.createElement('div');
     d.className = 'msg user pend ' + st[1] + (p.state === 'fail' ? ' fail' : '');
@@ -4955,19 +4972,20 @@ function pendReconcile(msgs, hasMsgs){
   if (!S.pending.length) return false;
   const acks = (S.snap && Array.isArray(S.snap.acks)) ? S.snap.acks : [];
   const ackSet = new Set(acks.map(String));
-  /* P29-3：快照只代表「当前会话」——acks/queue 命中还必须比对卡的会话 sid，
-     会话不一致的 rid 命中一律不撤。队列条目将来带 sid/conv 就用它，否则按
-     当前会话兜底（旧服务端降级路径）。 */
-  const curSid = curConvId() || '';
+  /* 3.10：快照归属三件 ID——acks/queue 只属于「快照 srv + 快照 title」这个会话。
+     卡必须 srv+sid 全对上才允许被认领/撤（2026-12-06 老板令：只按 ID）。 */
+  const snapSrv = String((S.snap && S.snap.srv) || '');
+  const snapSid = String((S.snap && S.snap.title) || '');
+  const curSrv = srvKey();
+  /* 3.10：队列三段键 (srv + 条目 sid + rid)——条目无 sid 一律不入集合（拒绝兜底），
+     纯 rid 集合（qraw）废除。 */
   const qkeys = new Set();
-  const qraw = new Set();
   ((S.snap && S.snap.queue) || []).forEach(it => {
     if (!it) return;
     const id = it.id ? String(it.id) : '';
-    if (!id) return;
-    qraw.add(id);
-    const qs = String(it.sid || it.conv || '') || curSid;
-    if (qs) qkeys.add(pendKeyOf(qs, id));
+    const qs = String(it.sid || it.conv || '');
+    if (!id || !qs || !curSrv) return;
+    qkeys.add(pendKeyOf(curSrv, qs, id));
   });
   const now = Date.now();
   const gone = pendMarkLoad(LS_PEND_GONE);   /* 2.17 P26-3：已送达墓碑 */
@@ -4978,29 +4996,41 @@ function pendReconcile(msgs, hasMsgs){
       changed = true;
       return;
     }
+    /* 3.10：2 小时超时自动撤（对齐墓碑 TTL，超时语义非归属推断）——
+       未落地的残卡不永驻，2026-12-06 老板令。 */
+    if (now - (p.ts || 0) > PEND_GONE_TTL){
+      if (p.rid) delete S.outRid[p.rid];
+      changed = true;
+      return;
+    }
     const r = p.rid ? String(p.rid) : '';
     const csid = pendCardSid(p);       /* P29-3：本卡的会话维度 */
     /* 2.16：失败态优先——「未送达」卡只认**本 rid 后续 acks 命中**（见下一条），
        迟到的队列/旧快照不得把它撤掉或转回正常。 */
-    /* 2.17 P26-3 判据③：该 rid 已落地（永久墓碑）→ 残卡一律撤掉（墓碑按会话复核） */
-    if (r && csid && gone[pendKeyOf(csid, r)] && p.state !== 'fail'){
-      pendMarkDel(LS_PEND_Q, csid, r);
+    /* 2.17 P26-3 判据③：该 rid 已落地（永久墓碑）→ 残卡一律撤掉。
+       3.10：墓碑键三段 (srv + sid + rid)，srv 用当前实例号（与写入同口径）。 */
+    if (r && csid && gone[pendKeyOf(curSrv, csid, r)] && p.state !== 'fail'){
+      pendMarkDel(LS_PEND_Q, curSrv, csid, r);
       changed = true; return;
     }
     /* 1.78 判据②：已落地 + 本拍带正文 → 与画进对话气泡同一帧撤卡；此时写永久墓碑。
-       P29-3：acks 来自当前会话快照，只有「同一会话」的卡才允许被撤。 */
-    if (hasMsgs && r && csid && curSid && csid === curSid
+       3.10：acks 归属＝快照 srv + 快照 title——卡的 srv/sid 必须与快照两件全对上
+       （srv 键用当前实例号，与 pendAdd 查询/写入口径一致），缺一不撤。 */
+    if (hasMsgs && r && csid && p.srv && snapSrv && snapSid
+        && String(p.srv) === snapSrv && curSrv === snapSrv && csid === snapSid
         && ackSet.has(r) && p.state !== 'fail'){
-      pendMarkAdd(LS_PEND_GONE, csid, r); pendMarkDel(LS_PEND_Q, csid, r);
+      pendMarkAdd(LS_PEND_GONE, curSrv, csid, r);
+      pendMarkDel(LS_PEND_Q, curSrv, csid, r);
       changed = true; return;
     }
     /* 1.80 判据①：已进「⏳ 托管排队条」= rid 出现在快照 queue 的 item.id 里
        → 用户已看得见 → 撤卡，并记「排队中」墓碑（放行时删除并重建）。
-       P29-3：按 (会话 sid + rid) 命中；无会话维度的旧卡退回纯 rid 兼容。 */
+       3.10：三段键 (srv + 条目 sid + rid) 全对上才命中；纯 rid 兜底废除。 */
     /* 注意 launching 例外：刚放行、快照队列可能还残留一拍，不能把发射卡又撤了 */
-    const qhit = !!r && (csid ? qkeys.has(pendKeyOf(csid, r)) : qraw.has(r));
+    const qhit = !!r && !!csid && !!p.srv
+              && qkeys.has(pendKeyOf(curSrv, csid, r));
     if (qhit && p.state !== 'fail' && p.state !== 'launching'){
-      if (csid) pendMarkAdd(LS_PEND_Q, csid, r);
+      pendMarkAdd(LS_PEND_Q, curSrv, csid, r);
       changed = true; return;
     }
     /* 1.32：发送确认超时——占位挂够 S.pend_send（默认 30 秒）仍无任何回执
@@ -6827,7 +6857,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.09';   /* 3.09 切换即亮目标账本（空态+加载中，废止保旧屏）+账新屏旧（账新于快照即以账渲染） */
+const VER = '3.10';   /* 3.10 占位卡/排队条 ID 锚定焊死：srv|sid|rid 三段键＋废全部非 ID 匹配（2026-12-06 老板令） */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8153,11 +8183,15 @@ function onEv(kind, v){
       if (v && typeof v === 'object'){
         stage = v.stage || ''; text = v.text || ''; rid = v.rid || '';
       } else if (typeof v === 'string') text = v;
-      /* 1.63：优先按 rid 定位占位卡（只认 ID）；老服务端无 rid 时退回按文本。 */
-      const p = S.pending.find(x => (rid ? x.rid === rid
-                                        : (!text || x.text === text))
-                                    && pendSidOk(x, evSid(v))
-                                    && x.state !== 'timeout' && x.state !== 'fail');
+      /* 3.10（2026-12-06 老板令）：只认 rid 定位 + 事件自带 sid 硬校验（pendHitOk：
+         卡 srv/sid 与事件/快照两件 ID 全对上）——无 rid / 无 sid 的事件一律丢弃
+         不认领，文本回退废除（旧服务端纯文本回报不再动卡）。 */
+      const esid = evSid(v);
+      const p = (rid && esid)
+        ? S.pending.find(x => String(x.rid || '') === String(rid)
+                             && pendHitOk(x, esid)
+                             && x.state !== 'timeout' && x.state !== 'fail')
+        : null;
       if (p){
         /* 1.63：stage='queued'=服务端已受理并投进 WorkBuddy（真回执到手）。
            2.44：此时置 'sent'＝卡上显示「服务器已签收 #XXXX · 等进对话流」，
@@ -8182,32 +8216,32 @@ function onEv(kind, v){
       const qt = (v && v.text) || '';
       const qstage = (v && v.stage) || 'wait';
       const qrid = (v && v.rid) || '';
-      /* P29-3：事件会话 sid（新服务端带 conv/sid；旧服务端无则按当前会话兜底） */
+      /* P29-3：事件会话 sid——3.10：只认事件自带 conv/sid，无 sid 一律丢弃
+         （curConvId 推断兜底废除，2026-12-06 老板令）。 */
       const qsid = evSid(v);
-      /* 1.63：优先按 rid 定位占位卡（只认 ID）；老服务端无 rid 退回按文本。
-         P29-3：rid 命中也要会话一致——别的会话的卡绝不在这里动/撤。 */
-      const qp = S.pending.find(x => (qrid ? String(x.rid || '') === String(qrid)
-                                           : (!qt || x.text === qt))
-                                  && pendSidOk(x, qsid));
+      /* 3.10：只认 rid 定位 + pendHitOk 硬校验（卡 srv/sid 全对上）——
+         无 rid/无 sid 丢弃，文本回退废除。 */
+      const qp = (qrid && qsid)
+        ? S.pending.find(x => String(x.rid || '') === String(qrid)
+                             && pendHitOk(x, qsid))
+        : null;
       if (qstage === 'sent'){
         /* 2.17 P26-3：排队条放行 → 用**原 rid** 重挂「发射中/待落地」卡。
            放行必须能突破墓碑：先删「排队中」标记，再删「已送达」兜底标记。
-           P29-3：墓碑按 (会话 sid + rid) 删；sid 优先取卡/墓碑里记的原始会话，
-           取不到才用事件兜底值——绝不拿别的会话的键瞎删。 */
-        if (qrid){
-          const tsid = pendCardSid(qp) || pendMarkSid(LS_PEND_Q, qrid)
-                     || pendMarkSid(LS_PEND_GONE, qrid) || qsid;
-          if (tsid){
-            pendMarkDel(LS_PEND_Q, tsid, qrid);
-            pendMarkDel(LS_PEND_GONE, tsid, qrid);
-          }
-          /* 队列里存的是注入专属提示词后的全文；重建卡只显示原正文 */
+           3.10：墓碑三段键 (srv + sid + rid)——sid 只认事件自带（pendMarkSid
+           反查废除），srv 认当前实例号（服务端维度取快照/当前操控同一台）；
+           快照未到或事件缺 sid 一律不动（拒绝反查推断）。 */
+        const _ssrv = srvKey();
+        if (qrid && qsid && _ssrv){
+          pendMarkDel(LS_PEND_Q, _ssrv, qsid, qrid);
+          pendMarkDel(LS_PEND_GONE, _ssrv, qsid, qrid);
+          /* 队列里存的是注入专属提示词后的全文；重建卡只显示原正文。
+             3.10：同文本防重建判据废除——同 rid 卡不在册即重建，
+             pendAdd 内部同 rid 幂等返回。 */
           const qraw = stripHintMarks(qt);
           let rp = S.pending.find(x => String(x.rid || '') === String(qrid)
-                                       && pendSidOk(x, tsid));
-          if (!rp && qraw && !S.pending.some(x => x.text === qraw
-                                                  && pendSidOk(x, tsid)))
-            rp = pendAdd('send', qraw, qrid, tsid);
+                                       && pendHitOk(x, qsid));
+          if (!rp && qraw) rp = pendAdd('send', qraw, qrid, qsid);
           if (rp && rp.state !== 'fail'){
             rp.state = 'launching';
             rp.ts = Date.now();
@@ -8219,21 +8253,22 @@ function onEv(kind, v){
         if (qp && qp.state !== 'fail') qp.state = 'queued';
         /* 2.17 P26-3：已进我方托管队列（stage='wait'）→ 排队条即接管显示，
            占位卡立刻撤下并记「排队中」墓碑；撤完立刻落盘，刷新不复活。
-           P29-3：墓碑写到这张卡自己的会话键上（撤卡与墓碑同会话）。 */
+           3.10：墓碑写到 (当前实例号 + 事件 sid + rid) 三段键上，缺一不写。 */
         if (qstage === 'wait' && qp && qp.state !== 'fail'){
-          const ksid = pendCardSid(qp) || qsid;
+          const _ssrv = srvKey();
           S.pending = S.pending.filter(x => x !== qp);
-          if (qrid && ksid) pendMarkAdd(LS_PEND_Q, ksid, qrid);
+          if (qrid && _ssrv && qsid) pendMarkAdd(LS_PEND_Q, _ssrv, qsid, qrid);
           punchPend();
           S.msgs_key = null;
         }
         /* 1.73：建卡必须有 rid——能撤的卡才建；无 rid 的 queued（对端/AI 来件）
            一律不冒名建「我方待确认卡」，否则本地随机 rid 永远撤不掉、卡永驻。
-           2.17 P26-3：本次事件已撤过卡（qp 命中）就绝不重建；墓碑命中也跳过。
-           P29-3：墓碑按 (会话 sid + rid) 查，别的会话的墓碑与本会话无关。 */
-        if (qstage === 'wait' && qt && qrid && !qp && qsid
-            && !pendGoneHas(qsid, qrid) && !pendQHas(qsid, qrid)
-            && !S.pending.some(x => x.text === qt && pendSidOk(x, qsid)))
+           3.10：事件还必须自带 sid（快照 srv 在册）；防重建改按 rid 判——
+           同 rid 已在册或墓碑在册即不重建（同文本判废除，2026-12-06 老板令）。 */
+        const _ssrv2 = srvKey();
+        if (qstage === 'wait' && qt && qrid && qsid && _ssrv2
+            && !pendGoneHas(_ssrv2, qsid, qrid) && !pendQHas(_ssrv2, qsid, qrid)
+            && !S.pending.some(x => String(x.rid || '') === String(qrid)))
           pendAdd('send', qt, qrid, qsid);
       }
       flash(qstage === 'sent' ? '▶ 托管队列已放行发出 1 条'
@@ -8260,11 +8295,14 @@ function onEv(kind, v){
       srvOpDone('queue_recall');
       S.recall = {id: (v && v.id) || '', pred: (v && v.pred) || ''};
       /* 1.78：这条已真取回（离开队列、不会再落地）→ 撤下对应占位卡（按 rid）
-         P29-3：撤卡前校验会话一致，别的会话的同 rid 卡不动 */
+         3.10：事件必须自带 sid（无 sid 丢弃不认领）+ pendHitOk 硬校验
+         （卡 srv/sid 全对上），拒绝一切兜底（2026-12-06 老板令） */
       if (v && v.id){
         const recallSid = evSid(v);
-        S.pending = S.pending.filter(x => !(String(x.rid || '') === String(v.id)
-                                            && pendSidOk(x, recallSid)));
+        if (recallSid){
+          S.pending = S.pending.filter(x => !(String(x.rid || '') === String(v.id)
+                                              && pendHitOk(x, recallSid)));
+        }
       }
       /* 2.52：队列里存的是注入专属提示词后的全文，取回到手机输入框必须先剥干净 */
       el.ent.value = foxStripTail((v && v.text) || '');
@@ -8281,11 +8319,14 @@ function onEv(kind, v){
     case 'queue_del_done':                   /* 1.78：队列里这条已被删除（不会发出去）
                                                 → 撤下对应占位卡（按 rid），免得卡白留 */
       srvOpDone('queue_del');
-      /* P29-3：载荷可能是 {id,sid} 或纯 id 字符串；撤卡同样校验会话一致 */
-      const dSid = evSid(v);
+      /* 3.10：事件必须自带 sid（纯 id 字符串载荷无 sid → 丢弃不认领）+
+         pendHitOk 硬校验；拒绝 evSid 兜底与无会话 find（2026-12-06 老板令） */
+      const dSid = (v && typeof v === 'object') ? evSid(v) : '';
       const dId = (v && typeof v === 'object') ? String(v.id || '') : String(v || '');
-      if (dId) S.pending = S.pending.filter(x => !(String(x.rid || '') === dId
-                                                  && pendSidOk(x, dSid)));
+      if (dId && dSid){
+        S.pending = S.pending.filter(x => !(String(x.rid || '') === dId
+                                            && pendHitOk(x, dSid)));
+      }
       renderAll();
       break;
     case 'queue_restore_done':               /* 放回成功 */
@@ -8302,49 +8343,58 @@ function onEv(kind, v){
     case 'queue_sendnow_fail': {             /* 2.16：⚡立即发送失败——这条没送达。
         载荷兼容：新服务端 {sid, rid, 原因, 前后消息数}；旧服务端只回条目 id 字符串。
         该 rid 的占位卡**不撤**，转「未送达」失败态：红卡 + 原文可复制 + 一键重发。
-        失败态优先：只等同一 rid 后续 acks 命中才允许撤卡。 */
+        失败态优先：只等同一 rid 后续 acks 命中才允许撤卡。
+        3.10（2026-12-06 老板令）：事件必须自带 rid+sid 才处理（旧服务端纯 id
+        字符串载荷无 sid → 一律丢弃）；无会话 find / 墓碑反查废除；
+        qdone/qchk/qfail 全走三段键（srv|sid|id），sid 与快照 title 对准才认。 */
       srvOpDone('queue_sendnow');
       const fo = (v && typeof v === 'object') ? v : {};
       const frid = String((typeof v === 'string' ? v
                            : (fo.rid || fo.id || '')) || '');
-      const fsid = evSid(fo);   /* P29-3：事件会话 sid（无则按当前会话兜底） */
+      const fsid = evSid(fo);   /* 3.10：只认事件自带 sid（兜底废除），无 sid 丢弃 */
       const freason = String(fo['原因'] || fo.reason || '') || '';
       /* 2.17 P26-3：失败要留卡——失败 rid 两档墓碑都删掉，绝不让墓碑误伤红卡。
-         P29-3：墓碑按 (会话 sid + rid) 删；sid 优先取本卡/墓碑里记的原始会话，
-         取不到才用事件兜底值。 */
-      if (frid){
-        const fhit0 = S.pending.find(x => String(x.rid || '') === frid
-                                         && pendSidOk(x, fsid))
-                   || S.pending.find(x => String(x.rid || '') === frid);
-        const ft = pendCardSid(fhit0) || pendMarkSid(LS_PEND_Q, frid)
-                 || pendMarkSid(LS_PEND_GONE, frid) || fsid;
-        if (ft){ pendMarkDel(LS_PEND_GONE, ft, frid); pendMarkDel(LS_PEND_Q, ft, frid); }
+         3.10：三段键 (当前实例号 + 事件 sid + rid)，卡必须 pendHitOk 硬校验命中。 */
+      if (frid && fsid){
+        const fhit = S.pending.find(x => String(x.rid || '') === frid
+                                         && pendHitOk(x, fsid));
+        if (fhit){
+          const _fsrv = srvKey();
+          pendMarkDel(LS_PEND_GONE, _fsrv, fsid, frid);
+          pendMarkDel(LS_PEND_Q, _fsrv, fsid, frid);
+        }
       }
-      /* P29-3：找卡也要会话一致——别的会话同 rid 的卡不在这里转失败态 */
-      let fp = frid ? S.pending.find(x => String(x.rid || '') === frid
-                                         && pendSidOk(x, fsid)) : null;
       /* 2.19（老板 2026-10-25 令，原话「这个排队条本身就是一种虚卡了，不用额外再设置虚卡」）：
          ⚡ 失败**绝不往对话流里补红卡占位**。服务端校验窗口只有 5 秒，常比真实落地早
          一步判失败——先静默等 2.5 秒复核：真进了对话流就只撤条、不提示；确实没进，
-         才把**排队条那一条**标红重试（唯一载体就是排队条，零额外卡片）。 */
-      const ftext = (frid && S.outRid[frid] && S.outRid[frid].text) || '';
+         才把**排队条那一条**标红重试（唯一载体就是排队条，零额外卡片）。
+         3.10：落地判据只认 acks（qLanded 三段），正文匹配废除。 */
+      const _fsnapSrv = String((S.snap && S.snap.srv) || '');
+      const _fsnapSid = String((S.snap && S.snap.title) || '');
       const fMarkDone = () => {
-        if (!frid) return;
+        if (!frid || !_fsnapSrv || !_fsnapSid) return;
+        const _fk = qLandKey(_fsnapSrv, _fsnapSid, frid);
         S.qdone = S.qdone || {};
-        S.qdone[qLandKey(frid)] = 1;
-        if (S.qchk) delete S.qchk[frid];
-        if (S.qfail) delete S.qfail[frid];
+        S.qdone[_fk] = 1;
+        if (S.qchk) delete S.qchk[_fk];
+        if (S.qfail) delete S.qfail[_fk];
       };
-      if (frid && qLanded(frid, ftext)){
+      if (frid && fsid && _fsnapSrv && _fsnapSid && qLanded(_fsnapSrv, _fsnapSid, frid)){
         fMarkDone(); renderAll(); break;
       }
-      if (S.qchk && frid) delete S.qchk[frid];
+      if (frid && _fsnapSrv && _fsnapSid) {
+        const _fk2 = qLandKey(_fsnapSrv, _fsnapSid, frid);
+        if (S.qchk) delete S.qchk[_fk2];
+      }
       setTimeout(() => {
-        if (frid && qLanded(frid, ftext)){
+        if (frid && fsid && _fsnapSrv && _fsnapSid
+            && qLanded(_fsnapSrv, _fsnapSid, frid)){
           fMarkDone(); renderAll(); return;
         }
-        S.qfail = S.qfail || {};
-        if (frid) S.qfail[frid] = freason || '未送达';
+        if (frid && _fsnapSrv && _fsnapSid){
+          S.qfail = S.qfail || {};
+          S.qfail[qLandKey(_fsnapSrv, _fsnapSid, frid)] = freason || '未送达';
+        }
         S.msgs_key = null;
         flash('⚠ ' + (freason || '未送达，请重试'), 'var(--red)');
         renderAll();
@@ -8365,10 +8415,14 @@ function onEv(kind, v){
       }
       /* 1.73：同上——无 rid 的 pend（别端/AI 受理广播）不建「我方占位卡」。
          2.17 P26-3：该 rid 已撤（排队中/已送达）就不重建，墓碑优先。
-         P29-3：广播带 conv/sid 就按它；旧广播没有时按「当前会话」兜底（降级路径）。 */
+         3.10：广播必须自带 sid（evSid 只认事件自带，无 sid 丢弃）；墓碑三段键
+         (当前实例号 + sid + rid)；防重建改按 rid 判——同 rid 已在册即不重建
+         （同文本判废除，2026-12-06 老板令）。 */
       const psid = evSid(v);
-      if (pt && pr && psid && !pendGoneHas(psid, pr) && !pendQHas(psid, pr)
-          && !S.pending.some(x => x.text === pt && pendSidOk(x, psid))){
+      const _pssrv = srvKey();
+      if (pt && pr && psid && _pssrv
+          && !pendGoneHas(_pssrv, psid, pr) && !pendQHas(_pssrv, psid, pr)
+          && !S.pending.some(x => String(x.rid || '') === String(pr))){
         pendAdd(pk, pt, pr, psid);
         renderAll();
       }
@@ -8737,8 +8791,12 @@ function applySwitch(box, port, keepSnap){
   S.convs_key = null; S.msgs_key = null;
   S.model_busy = false; S.verify = null;
   S.histConv = ''; resetPaging();           /* 换目标：分页窗口作废重来 */
-  /* 1.09：换目标——待确认项/切换在途条随旧目标作废（1.82：连同定时器一起清） */
-  S.pending = []; switchEnd();
+  /* 3.10（2026-12-06 老板令）：占位卡不再随切换整箱销毁——1.09「待确认项随旧目标
+     作废」口径废止。切走后卡保留在册，靠 renderPending 的 srv+sid 过滤实现
+     「切走不显示、切回还在（未落地的话）」；生命周期兜底＝pendReconcile 的
+     2 小时超时自动撤。switch 切换在途条仍随切换作废（switchEnd）。 */
+  S.pending = S.pending.filter(x => x && x.kind !== 'switch');
+  switchEnd();
   S.recall = null; renderEditRow();         /* 1.53：换会话，取回修改态作废 */
   S.loadingConv = null;                     /* 1.28：换目标，旧占位作废 */
   S.switch_target = null;                   /* 1.28：目标备忘随切换消费/作废 */
@@ -8912,7 +8970,9 @@ function cmd(c, a, lockConv){
              && typeof a === 'string' && !!a.trim();
   if (!S.onLine || !foxReady()){
     if (isMsg){
-      const p = pendAdd(c, a, null, lockConv);
+      /* 3.10：pendAdd 的 curConvId 推断兜底废除——会话维度由调用方显式给定：
+         锁定值优先，否则发送当拍的当前会话（同一时刻取，非事件到时猜）。 */
+      const p = pendAdd(c, a, null, lockConv || curConvId() || '');
       if (p){ outRidNote(p); wsRetry(p, c, a, 1); }   /* 2.16：离线重试也登记 rid→回执 */
       /* 2.41：口径改成「已记下·联网后自动发」——消息已经在重试队列里了，
          不该再吓人说"命令未发出"（老板：「我们都是活的」）。 */
@@ -8940,7 +9000,8 @@ function cmd(c, a, lockConv){
   let pendConv = '';                  /* 1.66：本条占位卡锁定的会话 sid（发送那一刻） */
   if ((c === 'send' || c === 'interject') && typeof a === 'string'
       && a.trim()){
-    const p = pendAdd(c, a, null, lockConv);
+    /* 3.10：会话维度调用方显式给定（锁定值优先，否则发送当拍的当前会话） */
+    const p = pendAdd(c, a, null, lockConv || curConvId() || '');
     if (p){ rid = p.rid || '';         /* 1.63：占位卡的随机 ID，随命令带给服务端核对 */
             pendConv = p.convSid || '';
             outRidNote(p); }           /* 2.16：登记本端带 rid 消息，供 msg_seen 回执核对 */
