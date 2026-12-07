@@ -4042,6 +4042,15 @@ function qReconcile(rawq){
   Object.keys(S.qfail).forEach(k => { if (!live.has(k)) delete S.qfail[k]; });
 }
 function renderQueue(){
+  /* 3.12（老板 2026-12-06 现场：切到 B 还显示 A 的排队条）：切换在途时 S.snap
+     还是旧会话 A 的快照——下面 3.10 的判等拿 A 的条对 A 的快照永远通过，
+     整块队列被照画进 B 的屏幕。在途一律不产出（renderMsgs 每帧重建 DOM，
+     不画＝无残留；目标快照到达 title 对上即走正常路径画 B 的 queue）。
+     判据与 renderMsgs 的 _swPend 同款：目标（switch_pend/loadingConv）≠快照会话。 */
+  const _qt = (S.switch_pend && S.switch_pend.title)
+           || (S.loadingConv && S.loadingConv.title) || '';
+  const _qNow = String((S.snap && S.snap.title) || '');
+  if (_qt && _qNow && _qt !== _qNow) return;
   const rawq = (S.snap && Array.isArray(S.snap.queue)) ? S.snap.queue : [];
   /* P29（2026-10-25）：立即发送时服务端会在队首插一条「发射副本」，真条目仍在队
      ——同一 id 会短暂出现两条。这里按 id 去重只显第一条：既不让老板看到重复条目，
@@ -4867,6 +4876,13 @@ function renderPending(){
   const old = $('pendbox');
   if (old) old.remove();
   if (!S.pending.length) return;
+  /* 3.12（老板 2026-12-06）：切换在途一律不画——curConvId() 在途时取的是
+     旧快照 convs 的选中行（还是旧会话），旧会话的卡会借此漏显；
+     在途闸与 renderMsgs/_swPend、renderQueue 同款：目标≠快照会话即不产出。 */
+  const _pt = (S.switch_pend && S.switch_pend.title)
+           || (S.loadingConv && S.loadingConv.title) || '';
+  const _pNow = String((S.snap && S.snap.title) || '');
+  if (_pt && _pNow && _pt !== _pNow) return;
   /* 3.10（2026-12-06 老板令）：过滤收紧为「服务器实例号＋会话 sid」两件 ID 全对上
      才显示——p.srv === srvKey() 且 p.sid === 当前会话，缺一或不相等一律不显。
      无 srv/sid 的旧卡也不显（拒绝一切兜底匹配；卡是易逝物，pendReconcile
@@ -5539,23 +5555,26 @@ function renderMsgs(msgs, finish, opts, ask){
   } else if (_liveOn && S.prepMsgs){
     S.prepMsgs = null; S.prepSid = '';        /* 预备帧功成身退（DOM 已经一模一样） */
   }
-  /* 3.11（思维灯短路）：放映框纯灯开关——genOn＝实时灯 S.snap.sendIdle 严格
-     ===false；预备帧不再供灯（S.prepIdle 已废），状态条与放映框一律跟实时灯。
-     灯从灭转亮的瞬间清掉上一轮的粘滞帧（S.thinkLast），别串轮。 */
-  const genOn = !!(S.snap && S.snap.sendIdle === false);
-  if (genOn && !S._genPrev) S.thinkLast = null;
-  S._genPrev = genOn;
-  /* 这一帧是不是在画轮播账（只有画账时才需要账的指纹） */
-  const ledgerMode = !prepOn && (!msgs.length || S.switch_pend || S.loadingConv)
-                     && !S.pending.length;
   /* 3.09 切换在途判据：目标（switch_pend/loadingConv）≠当前快照会话＝S.snap 还是
      旧会话的图，curMsgs 传进来的 msgs 全是上一会话的——绝不上屏（见下方空态分支）。
-     _swTs 备用于加载文案升级；阶段桶（12s 一档）进指纹让「仍在下载」真正落到屏。 */
+     _swTs 备用于加载文案升级；阶段桶（12s 一档）进指纹让「仍在下载」真正落到屏。
+     3.12：判据上移——灯/放映框/排队条/占位卡共用同一把在途闸。 */
   const _swT = (S.switch_pend && S.switch_pend.title)
             || (S.loadingConv && S.loadingConv.title) || '';
   const _swTs = (S.switch_pend && S.switch_pend.ts)
              || (S.loadingConv && S.loadingConv.ts) || 0;
   const _swPend = !!(_swT && _sidNow && _swT !== _sidNow);
+  /* 3.11（思维灯短路）：放映框纯灯开关——genOn＝实时灯 S.snap.sendIdle 严格
+     ===false；预备帧不再供灯（S.prepIdle 已废）。
+     3.12（老板 2026-12-06）：切换在途一律压灭——S.snap 还是旧会话 A 的灯
+     （sendIdle=false），不压的话会继续放映 A 的思维帧（CDP 复现坐实）。
+     灯从灭转亮的瞬间清掉上一轮的粘滞帧（S.thinkLast），别串轮。 */
+  const genOn = !!(!_swPend && S.snap && S.snap.sendIdle === false);
+  if (genOn && !S._genPrev) S.thinkLast = null;
+  S._genPrev = genOn;
+  /* 这一帧是不是在画轮播账（只有画账时才需要账的指纹） */
+  const ledgerMode = !prepOn && (!msgs.length || S.switch_pend || S.loadingConv)
+                     && !S.pending.length;
   /* 1.06：key 纳入 [rev,del] 标志（空闲/生成切换时按钮随之出没）
      与 opts（选项卡答完即销毁）；F1：消息文本指纹哈希化 */
   let key = 'n' + msgs.length + '#'              // F1：条数显式进 key（增删必重画）
@@ -6837,7 +6856,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.11';   /* 3.11 思维灯短路：sendIdle 唯一真源（恒「输出中/闲置」）＋放映框纯灯开关＋废稳灯闸/tail 二分/prepIdle 时点灯（2026-12-06 老板令） */
+const VER = '3.12';   /* 3.12 切换在途清旧屏：排队条/放映框/占位卡 一律不显示上一会话（_swPend 同一把闸）＋小账本即时性重测（2026-12-06 老板现场） */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
