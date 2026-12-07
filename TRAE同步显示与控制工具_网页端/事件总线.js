@@ -388,15 +388,20 @@ function onEv(kind, v){
         目标激活即撤、8s 兜底），此前误入气泡会挂 15s 变「未确认」 */
       const pk = (v && v[0]) || 'send';
       const pt = (v && v[1]) || '';
+      /* 2026-12-07（老板 17:37 实测串台）：服务端 pend 载荷第 3 位＝目标会话
+         完整 sid。占位卡必须挂到目标会话，绝不能挂手机当前锚定的会话——
+         否则同一句会同时出现在「发送目标」和「手机正在看的会话」两处。 */
+      const psid = (v && typeof v[2] === 'string') ? v[2] : '';
       if (pk === 'switch'){
-        pendSwitchSet(pt, (v && typeof v[2] === 'string') ? v[2] : '');
+        pendSwitchSet(pt, psid);
         renderAll();
         break;
       }
-      if (pt && !S.pending.some(x => x.text === pt)){
+      if (pt && !S.pending.some(x => x.text === pt
+              && (!psid || !x.convSid || x.convSid === psid))){
         const _g = S.sentGuard && S.sentGuard[pt];
         if (!(_g && Date.now() - _g < 90000)){
-          pendAdd(pk, pt);
+          pendAdd(pk, pt, psid);
           renderAll();
         }
       }
