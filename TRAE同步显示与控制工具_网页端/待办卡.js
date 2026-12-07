@@ -12,7 +12,7 @@ function askFp(a){
   ).join('|') + '#' + (a.btn || '');
 }
 
-function pendAdd(kind, text){
+function pendAdd(kind, text, sid){
   if (!text || kind === 'switch') return null;   /* 1.10：切换走提示条，绝不进气泡 */
   /* v2.82（老板口径）：**只有网页版发出的消息才在网页版出占位卡**——判据＝
      正文首行是 14 位 DID（网页版发送时自动插入）；AI 借输入框发的消息不带
@@ -24,16 +24,20 @@ function pendAdd(kind, text){
      「只有号码的单行卡」。 */
   const _body = stripHeadDid(text);
   if (!_body.trim()) return null;
-  const same = S.pending.find(p => p.text === text);
+  const same = S.pending.find(p => p.text === text
+      && (!sid || !p.convSid || p.convSid === sid));
   if (same) return same;               // 同文本已在册（服务端 pend 回显）
   S.pend_seq++;
   /* 1.27：占位挂到发起时的会话上——插话/发送只对当时那个对话有效，
      切到别的对话期间不再显示（切回来仍可见，落地后照常撤下） */
   const p = {id: S.pend_seq, kind: kind, text: text, body: _body, did: _did,
-             state: 'sending', ts: Date.now(), conv: curTitle(),
+             state: 'sending', ts: Date.now(),
+             conv: sid ? '' : curTitle(),
              /* 2.16：记稳定 sid（改名/重排不变）。本专项 C1：以【锚定 sid】
-                为准——发起时网页版锚定哪个会话，卡就挂哪个会话（绝不按标题猜）。 */
-             convSid: curSid()};
+                为准——发起时网页版锚定哪个会话，卡就挂哪个会话（绝不按标题猜）。
+                2026-12-07：服务端 pend 广播带目标 sid 时以它为准（借框发送
+                可能发往别的会话，卡不能挂手机当前会话）。 */
+             convSid: sid || curSid()};
   S.pending.push(p);
   return p;
 }
@@ -92,7 +96,7 @@ function renderPending(){
      旧卡片回退原「标题 / 当前会话 / 无 conv」逻辑，不判死旧数据 */
   const sidNow = curSid();   /* 本专项 C2：锚定 sid 为准 */
   const shown = S.pending.filter(p => {
-    if (p.convSid && sidNow) return p.convSid === sidNow;
+    if (p.convSid) return !!sidNow && p.convSid === sidNow;
     return !p.conv || p.conv === cv || p.conv === '当前会话';
   });
   if (!shown.length) return;
