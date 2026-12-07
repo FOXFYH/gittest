@@ -3235,6 +3235,81 @@ function normSrv(sv){
   return /^\d{6,}$/.test(v) ? v : srvKey();
 }
 function idbKey(sid){ return srvKey() + '|' + sid; }
+/* 3.13（老板 2026-12-07）：「明明有小账本却显示加载中/正在从服务器下载」。
+   根因：账本键带服务器前缀（实例号|sid），但前缀会漂——早期落盘时实例号还没
+   到手会写成 local|sid，或换实例号后旧账还在老前缀下。只按当前前缀精确查
+   就永远查不到，界面于是永远说「从服务器下载」，其实本机账就在库里。
+   下面两个取值器统一兜底：先精确，再按「|sid」后缀扫（取 ts 最新的一条）。
+   锚定仍以 sid 为准，前缀只当存储分区，不参与身份判断。 */
+function snapCacheGet(sid){
+  sid = String(sid || '');
+  if (!sid || !S.snapCache) return null;
+  const exact = S.snapCache[idbKey(sid)];
+  if (exact && Array.isArray(exact.msgs) && exact.msgs.length) return exact;
+  const suf = '|' + sid;
+  let best = null;
+  for (const k in S.snapCache){
+    if (!k || k.slice(-suf.length) !== suf) continue;
+    const r = S.snapCache[k];
+    if (!r || !Array.isArray(r.msgs) || !r.msgs.length) continue;
+    if (!best || (r.ts || 0) > (best.ts || 0)) best = r;
+  }
+  if (!best){
+    const bk = S.snapCache[sid];
+    if (bk && Array.isArray(bk.msgs) && bk.msgs.length) best = bk;
+  }
+  return best || null;
+}
+async function idbGetSnapAny(sid){
+  sid = String(sid || '');
+  const exact = await idbLoadSnap(sid);
+  if (exact && Array.isArray(exact.msgs) && exact.msgs.length) return exact;
+  const db = await idbOpen();
+  if (!db) return exact || null;
+  return new Promise(res => {
+    try{
+      const rq = db.transaction('snaps').objectStore('snaps').openCursor();
+      const suf = '|' + sid;
+      let best = null;
+      rq.onsuccess = () => {
+        const c = rq.result;
+        if (!c){ res(best || exact || null); return; }
+        const k = String(c.key), v = c.value || {};
+        if ((k === sid || k.slice(-suf.length) === suf)
+            && Array.isArray(v.msgs) && v.msgs.length
+            && (!best || (v.ts || 0) > (best.ts || 0))){
+          best = v;
+        }
+        c.continue();
+      };
+      rq.onerror = () => res(best || exact || null);
+    }catch(e){ res(exact || null); }
+  });
+}
+/* 把盘上所有小账本预热进内存（切会话时同步命中，不再先闪「读取中」）。
+   只补内存里没有或盘上更新的，绝不覆盖更新的内存账。 */
+async function warmSnapCache(){
+  if (!S.snapCache) S.snapCache = {};
+  const db = await idbOpen();
+  if (!db) return 0;
+  return new Promise(res => {
+    try{
+      const rq = db.transaction('snaps').objectStore('snaps').openCursor();
+      let n = 0;
+      rq.onsuccess = () => {
+        const c = rq.result;
+        if (!c){ res(n); return; }
+        const k = String(c.key), v = c.value || {};
+        if (Array.isArray(v.msgs) && v.msgs.length){
+          const cur = S.snapCache[k];
+          if (!cur || (v.ts || 0) > (cur.ts || 0)){ S.snapCache[k] = v; n++; }
+        }
+        c.continue();
+      };
+      rq.onerror = () => res(n);
+    }catch(e){ res(0); }
+  });
+}
 /* 2.56：库版本 2→3。真因（2026-11-17 CDP 实测）：线上某些用户的 `wbcli_turns`
    已经是 v2、但**两个 object store 一个都没建出来**（openNoVer 实测
    `{ver:2, stores:[]}`）——此后再 open(2) 不再触发 upgrade，`snaps` 永远不存在，
@@ -3371,7 +3446,10 @@ async function idbLoadLatestSnap(){
            「服务器标识|会话sid」，取「最新一帧」时必须只认当前服务器的那些，
            否则家里/宿舍两台服务端的账会互相顶掉，铺屏就铺成别人家的账。 */
         const _keySrv = String(c.key).split('|')[0];
-        if (_keySrv === _sk && Array.isArray(v.msgs) && v.msgs.length
+        /* 3.13：旧账可能落在 local 前缀（实例号到手前写的）——同机旧账也要认，
+           否则冷启动第一屏永远铺不出小账本。 */
+        if ((_keySrv === _sk || _keySrv === 'local')
+            && Array.isArray(v.msgs) && v.msgs.length
             && (!best || (v.ts || 0) > (best.ts || 0))){
           best = {msgs: v.msgs, idle: v.idle, finish: v.finish || null,
                   ts: v.ts || 0, sid: String(c.key).split('|').pop()};
@@ -3389,7 +3467,8 @@ async function prepaintFromIDB(){
     if (S.prepMsgs && S.prepMsgs.length) return;           /* 已有预备帧 */
     /* 2.62：有会话锚定就先铺它自己的账——重启手机/刷新后第一屏就是它 */
     const an = anchorGet();
-    const rec = (an && an.sid) ? await idbLoadSnap(String(an.sid))
+    /* 3.13：锚定会话取盘也要走后缀兜底——旧前缀的账同样能铺出来 */
+    const rec = (an && an.sid) ? await idbGetSnapAny(String(an.sid))
                                : await idbLoadLatestSnap();
     if (!rec || !rec.msgs || !rec.msgs.length) return;
     if (S.snap && S.snap._hasMsgs) return;                 /* 等盘期间直播到了 */
@@ -3424,7 +3503,7 @@ function reconSeqs(sid){
     if (!Array.isArray(arr)) return;
     arr.forEach(m => { const q = m && m[5]; if (typeof q === 'number') out.push(q); });
   };
-  const rec = S.snapCache && S.snapCache[idbKey(sid)];   /* 3.07：键=实例号|sid */
+  const rec = snapCacheGet(sid);   /* 3.13：旧前缀小账本也要算进「我有哪些号」 */
   if (rec) push(rec.msgs);
   if (S.prepMsgs && String(S.prepSid || '') === String(sid)) push(S.prepMsgs);
   if (S.snap && S.snap._hasMsgs && String(S.snap.title || '') === String(sid))
@@ -3457,7 +3536,7 @@ function reconApply(sid, v){
   delete _reconIn[sid];
   const add = v.msgs || [];
   if (!add.length) return;                 /* 序号全对上了：屏幕零动作 */
-  const rec = (S.snapCache && S.snapCache[idbKey(sid)]) || null;   /* 3.07：键=实例号|sid */
+  const rec = snapCacheGet(sid);   /* 3.13：含旧前缀兜底（键漂移不再丢账） */
   const map = {};
   ((rec && rec.msgs) || []).forEach(m => {
     const q = m && m[5]; if (typeof q === 'number') map[q] = m;
@@ -3647,9 +3726,30 @@ function snapCacheTouch(snap){
   const k = _ck;
   if (_snapSaveT[k]){ clearTimeout(_snapSaveT[k]); _snapSaveT[k] = 0; }
   const justDone = prev && prev.idle === false && idle === true;   /* 本轮刚答完：赶紧记录 */
-  if (justDone){ idbSaveSnap(sid, rec); return; }
+  /* 3.13：这个会话第一次收到真快照就立刻落盘——老板「下载完有了小账本，下次
+     回来就不该再等」。原来一律押 400ms 防抖，若用户马上切走/关页可能没写盘。 */
+  if (!prev || justDone){ idbSaveSnap(sid, rec); return; }
   _snapSaveT[k] = setTimeout(() => { _snapSaveT[k] = 0; idbSaveSnap(sid, rec); }, 400);
 }
+/* 3.13：页要关了/切后台——把还押在防抖里的账立刻写盘，别丢最后一轮。 */
+function flushSnapSaves(){
+  try{
+    Object.keys(_snapSaveT).forEach(function(k){
+      if (!_snapSaveT[k]) return;
+      clearTimeout(_snapSaveT[k]); _snapSaveT[k] = 0;
+      const i = String(k).indexOf('|');
+      const sid = i > 0 ? String(k).slice(i + 1) : String(k);
+      const rec = S.snapCache && S.snapCache[k];
+      if (rec && Array.isArray(rec.msgs) && rec.msgs.length) idbSaveSnap(sid, rec);
+    });
+  }catch(e){}
+}
+try{ window.addEventListener('pagehide', flushSnapSaves); }catch(e){}
+try{
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) flushSnapSaves();
+  });
+}catch(e){}
 /* 2.49（老板 2026-11-15：「快照就是小账本，只需要一套就行了」）：
    轮播账退役，本函数不再落任何账。手机只留快照账（snaps）。 */
 function saveTurnsNow(){
@@ -4365,7 +4465,9 @@ function renderConvs(rows, conv_unread){
           const showing = String(S.prepSid || curConvId() || '');
           if (anSid !== String(title) || showing !== String(title)){
             anchorSet(title, (disp && disp !== title) ? disp : '');
-            S.prepMsgs = null; S.prepSid = ''; S.prepEmptyAt = 0;
+            /* 3.13：旧代码只清预备帧就 renderAll——本机有小账本也不铺，
+               屏上照样空白/加载中。归位同样要走 turnsSwitchTo（内存→盘→才等服务器）。 */
+            turnsSwitchTo(title);
             S.anchor_hold = false; S.convs_key = null; S.msgs_key = null;
             renderAll();
           }
@@ -5255,16 +5357,28 @@ function turnsSwitchTo(sid){
   stickBegin(sid, 25000);
   /* 2.37：先看有没有这个会话的真快照账——有就立刻铺它（和直播同一套渲染，零抖动）；
      没有才退回轮播账兜底。内存没有就问 IndexedDB，回来时若目标还没等到直播才补上。 */
-  const _sc = (S.snapCache && S.snapCache[idbKey(sid)]) ? S.snapCache[idbKey(sid)] : null;   /* 3.07：键=实例号|sid */
+  /* 3.13：先查内存（含旧前缀兜底）；没有就同步进入「读取本机账本」态，
+     异步摸盘（含旧键扫描）。摸到就铺；确认没有才允许说「从服务器下载」。
+     绝不在还没查本机时就先喊下载——老板听到的就是这句自相矛盾的话。 */
+  const _sc = snapCacheGet(sid);
+  S.ledProbe = {sid: sid, ts: Date.now(), done: !!_sc, miss: false};
   if (_sc && Array.isArray(_sc.msgs) && _sc.msgs.length){
     S.prepMsgs = _sc.msgs; S.prepSid = sid;
     S.prepFinish = _sc.finish || null;
   } else {
     S.prepMsgs = null; S.prepSid = ''; S.prepFinish = null;
-    idbLoadSnap(sid).then(rec => {
-      if (S.histConv !== sid || !rec || !Array.isArray(rec.msgs) || !rec.msgs.length) return;
+    idbGetSnapAny(sid).then(rec => {
+      const lp = S.ledProbe;
+      if (lp && String(lp.sid) === sid && !lp.done){
+        lp.done = true;
+        lp.miss = !(rec && Array.isArray(rec.msgs) && rec.msgs.length);
+      }
+      if (S.histConv !== sid){ renderAll(); return; }
       const sn = S.snap || {};
-      if (sn._hasMsgs && String(sn.title || '') === String(sid)) return;   /* 直播已到 */
+      if (sn._hasMsgs && String(sn.title || '') === String(sid)){ renderAll(); return; }
+      if (!rec || !Array.isArray(rec.msgs) || !rec.msgs.length){ renderAll(); return; }
+      if (!S.snapCache) S.snapCache = {};
+      S.snapCache[idbKey(sid)] = rec;            /* 顺手归到当前前缀下，下次直接命中 */
       S.prepMsgs = rec.msgs; S.prepSid = sid;
       S.prepFinish = rec.finish || null;
       renderAll();
@@ -5513,9 +5627,10 @@ function renderMsgs(msgs, finish, opts, ask){
   /* 3.26（老板 2026-11-20）：「软件的定位就是小账本显示器，主界面的聊天记录
      就是小账本」——这一拍直播帧没带正文，但本会话的小账本里有，
      就直接把小账本当预备帧铺上屏。不再出现「主界面白、小账本里有内容」两套账。 */
-  if (!(S.prepMsgs && S.prepMsgs.length) && _sidNow && !S.switch_pend
-      && S.snapCache && S.snapCache[idbKey(_sidNow)]){   /* 3.07：键=实例号|sid */
-    const _cr = S.snapCache[idbKey(_sidNow)];
+  const _cr0 = (!(S.prepMsgs && S.prepMsgs.length) && _sidNow && !S.switch_pend)
+             ? snapCacheGet(_sidNow) : null;   /* 3.13：旧前缀兜底 */
+  if (_cr0){
+    const _cr = _cr0;
     if (Array.isArray(_cr.msgs) && _cr.msgs.length){
       S.prepMsgs = _cr.msgs;
       S.prepSid = _sidNow;
@@ -5533,7 +5648,7 @@ function renderMsgs(msgs, finish, opts, ask){
     if (_sidNow && S.snapCache && S.snap
         && String(S.snap.title || '') === _sidNow
         && Array.isArray(S.snap.msgs) && S.snap.msgs.length){
-      _ledRec = S.snapCache[idbKey(_sidNow)] || null;
+      _ledRec = snapCacheGet(_sidNow) || null;
       if (_ledRec && Array.isArray(_ledRec.msgs) && _ledRec.msgs.length){
         _ledNewer = _ledLastSeq(_ledRec) > _snapLastSeq();
       }
@@ -5628,13 +5743,20 @@ function renderMsgs(msgs, finish, opts, ask){
        + '#led:' + (function(){
            try{
              if (!_sidNow || !S.snapCache) return '';
-             const _lr = S.snapCache[idbKey(_sidNow)];
+             const _lr = snapCacheGet(_sidNow);
              if (!_lr || !Array.isArray(_lr.msgs)) return '';
              return _lr.msgs.length + ':' + _ledLastSeq(_lr);
            }catch(e){ return ''; } })()
        /* 3.09（A 空态）：切换在途阶段桶（12s 一档）进指纹——
           「小账本加载中…」→「仍在下载…」的文案升级能真正落到屏上。 */
-       + '#swp:' + (_swPend ? Math.floor((Date.now() - (_swTs || Date.now())) / 12000) : -1);
+       + '#swp:' + (_swPend ? Math.floor((Date.now() - (_swTs || Date.now())) / 12000) : -1)
+       /* 3.13：本机查账三态（查盘中/查到/确认没有）也进指纹——
+          查到账、确认本机无账时文案必须当拍换掉。 */
+       + '#ldp:' + (_swPend ? (function(){
+           const _p = S.ledProbe;
+           if (!_p || String(_p.sid || '') !== String(_swT || '')) return 'x';
+           return _p.done ? (_p.miss ? 'm' : 'h') : 'p';
+         })() : '-');
   if (key === S.msgs_key){
     /* 2.38：指纹一致＝零重画，但「吸底」不能跟着跳过——预备帧与直播帧内容
        完全一样时，这里以前把吸底标记直接吃掉却**没有滚动**，屏幕就停在上面。 */
@@ -5667,12 +5789,20 @@ function renderMsgs(msgs, finish, opts, ask){
      账本/快照到了指纹换挡自然填充。 */
   if (_swPend && !prepOn){
     S.holdFrom = 0;
+    /* 3.13（老板 2026-12-07）：本机有没有账还没查完就喊「从服务器下载」＝自相矛盾。
+       查盘期间只准说「读取本机小账本」；确认本机没有，才升级成「从服务器下载」。 */
+    const _lp = S.ledProbe;
+    const _probe = !!(_lp && String(_lp.sid || '') === String(_swT || ''));
+    const _probeOpen = _probe && !_lp.done;
+    const _probeMiss = _probe && !!_lp.done && !!_lp.miss;
     el.msgs.innerHTML = '';
     const _swDisp = (S.switch_pend && S.switch_pend.disp)
                  || (S.loadingConv && S.loadingConv.disp) || '新会话';
     const empty0 = document.createElement('div');
     empty0.className = 'empty';
-    empty0.textContent = '（「' + _swDisp + '」的小账本加载中）';
+    empty0.textContent = _probeOpen
+        ? '（「' + _swDisp + '」的小账本读取中）'
+        : '（「' + _swDisp + '」的小账本加载中）';
     el.msgs.appendChild(empty0);
     let bar = document.getElementById('swhold');
     if (!bar){
@@ -5683,9 +5813,20 @@ function renderMsgs(msgs, finish, opts, ask){
       bar.style.bottom = '0';
       el.msgs.appendChild(bar);
     }
-    const _t2 = (Date.now() - (_swTs || Date.now()) > 12000)
-        ? '仍在下载「' + _swDisp + '」的小账本…（服务器未回，可回列表再点一次）'
-        : '小账本加载中…正在从服务器下载「' + _swDisp + '」';
+    const _old = (Date.now() - (_swTs || Date.now()) > 12000);
+    let _t2;
+    if (_probeOpen){
+      _t2 = '正在读取本机小账本「' + _swDisp + '」…';
+    } else if (_probeMiss){
+      _t2 = _old
+          ? '本机没有「' + _swDisp + '」的小账本，仍在向服务器要…（可回列表再点一次）'
+          : '本机暂无「' + _swDisp + '」的小账本…正在从服务器下载';
+    } else {
+      /* 没有探测记录（旧路径/外部触发）：保守只说到服务器取，不宣称“下载” */
+      _t2 = _old
+          ? '仍在等待「' + _swDisp + '」的小账本…（服务器未回，可回列表再点一次）'
+          : '正在向服务器要「' + _swDisp + '」的小账本…';
+    }
     if (bar.textContent !== _t2) bar.textContent = _t2;
     if (pinOn() || stickOn()) fprog(el.msgs.scrollHeight);
     return;
@@ -6856,7 +6997,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.12';   /* 3.12 切换在途清旧屏：排队条/放映框/占位卡 一律不显示上一会话（_swPend 同一把闸）＋小账本即时性重测（2026-12-06 老板现场） */
+const VER = '3.13';   /* 3.13 小账本瞬间显示：键前缀漂移兜底（snapCacheGet/idbGetSnapAny）＋开机预热 warmSnapCache＋查盘期间不喊「从服务器下载」＋首次真快照立即落盘（2026-12-07 老板：明明有小账本却显示加载中/下载） */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -9804,6 +9945,10 @@ renderVer();
 loadSrvs();                                      /* 1.43：先恢复落盘的多电脑名册（离线也显） */
 pickCur();                                       /* 1.48：打开即选中上次那台 */
 setTimeout(prepaintFromIDB, 150);                /* 2.56：冷启动先铺盘上小账本，不空屏 */
+/* 3.13：开机把盘上所有小账本预热进内存——之后切会话是同步命中，不再先闪
+   「读取中/加载中」。hello 回来（真实例号到手）再补一次，把前缀漂移的账也扫进来。 */
+setTimeout(function(){ warmSnapCache(); }, 220);
+setTimeout(function(){ warmSnapCache().then(function(n){ if (n) renderAll(); }); }, 2500);
 renderAcct();                                    /* 1.33：账号行首显 — */
 renderSrvList(); renderTop();
 try { S.srvVer = srvVerGet(srvTagNow()); } catch(e){ S.srvVer = '0'; }
