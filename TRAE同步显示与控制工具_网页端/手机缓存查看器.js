@@ -376,10 +376,12 @@
     (ms || []).forEach(function(m){
       if (Array.isArray(m) && String(m[0] || '').toLowerCase() === 'u') rounds++;
     });
-    /* 2.306（老板 2026-11-25 20:05 令）：全量镜像——不设 5 轮上限，条数＝
-       服务器下发的全部轮次×2，保证与服务器条数完全一致。 */
+    /* 2.306（老板 2026-11-25 20:05 令）：全量镜像——不设固定上限，条数＝
+       服务器下发的全部轮次×2，保证与服务器条数完全一致。
+       2026-12-08：非镜像也改按「保留轮数」N，不再写死 5。 */
     if (typeof lbMirrorMode === 'function' && lbMirrorMode()) return rounds * 2;
-    return Math.min(5, rounds) * 2;
+    var _n = (typeof lbRounds === 'function') ? lbRounds() : 5;
+    return Math.min(_n, rounds) * 2;
   }
   /* 2.305（老板 19:42 令）：会话自己的思维灯——只读电脑下发的会话状态，
      不再拿「网页选中 vs 服务器选中」做任何认定。返回 run/fail/stop/'' 。 */
@@ -1251,26 +1253,19 @@
     var _mir = (typeof lbMirrorMode === 'function' && lbMirrorMode());
     var cfg = document.createElement('div');
     cfg.className = 'cv_sec';
-    if (_mir){
-      /* 2.306（老板 2026-11-25 20:05 令）：服务器采用全量镜像——此处只读展示，
-         不再提供「保存最近 N 轮」；保留什么、删什么全听服务器，网页端无删除逻辑。 */
-      cfg.innerHTML = '<h3>预备账册参数</h3>' +
-        '<div style="padding:10px 14px;font-size:13px;line-height:1.7">' +
-        '当前服务器采用：<b>全量镜像</b><br>' +
-        '<span class="cv_meta" style="margin:0">小账本完全跟随服务器——保留哪些、删除哪些全由服务器决定，网页端不裁剪、不设条数上限。</span></div>';
-      host.appendChild(cfg);
-    } else {
-    /* 2.204（B1）：单位统一为「轮」（1 轮＝人类发言＋终极回复），默认 5 轮，
-       与本地账本 CFG.lb_rounds、服务端 ledger_push_rounds 三处同值；
-       此处与下方「本地账本保留轮数」是同一个值，改任一处两边同步。 */
-    cfg.innerHTML = '<h3>预备账册参数 <span class="n">单位：轮（1 轮＝人类发言＋终极回复）</span></h3>' +
+    /* 2026-12-08（老板令）：单位统一为「轮」（1 轮＝2 条，默认 5 轮＝10 条）。
+       镜像模式下也显示、也生效——服务端按轮数×2 条下发。 */
+    cfg.innerHTML = '<h3>预备账册参数 <span class="n">单位：轮（1 轮＝2 条，默认 5 轮＝10 条）</span></h3>' +
       '<div style="padding:10px 14px;font-size:13px;display:flex;align-items:center;gap:8px">' +
       '保存最近 <input id="cv_n" type="number" min="1" max="50" step="1" style="width:64px;' +
       'border:1px solid #d5dbe1;border-radius:6px;padding:5px 6px;font-size:13px" value="5"> 轮' +
-      '<span class="cv_meta" style="margin:0">（只留人类发言＋终极回复，思维流不存）</span></div>' +
-      '<div class="cv_lbhint" style="padding:0 14px 8px">服务端每次补发轮数：<b>' +
-      ((typeof lbRounds === 'function') ? lbRounds() : 5) +
-      ' 轮</b>（跟随「保留轮数」，改值后下一次核对即同步到服务端）</div>';
+      '<span class="cv_meta" style="margin:0">（不改相位，只按条数截：轮数×2 条）</span></div>' +
+      '<div class="cv_lbhint" style="padding:0 14px 8px">' +
+      (_mir
+        ? '当前服务器：<b>全量镜像</b>——本值就是服务端下发窗口（轮数×2 条），改值后下一次核对生效。'
+        : '服务端每次补发轮数：<b>' + ((typeof lbRounds === 'function') ? lbRounds() : 5) +
+          ' 轮</b>（跟随「保留轮数」，改值后下一次核对即同步到服务端）') +
+      '</div>';
     host.appendChild(cfg);
     var nEl = cfg.querySelector('#cv_n');
     try { nEl.value = (typeof lbRounds === 'function') ? lbRounds() : 5; } catch(e){ nEl.value = 5; }
@@ -1284,10 +1279,9 @@
         localStorage.setItem('trae_webm_frame_n_unit', 'round');
       } catch(e){}
       try { var r = document.getElementById('lb_in_rounds'); if (r) r.value = v; } catch(e){}
-      nEl.parentElement.lastElementChild.textContent = '已保存：之后每次落盘只留最近 ' + v + ' 轮（本地账本＝服务端下发同值）';
+      nEl.parentElement.lastElementChild.textContent = '已保存：之后每次落盘只留最近 ' + v + ' 轮（' + (v * 2) + ' 条）';
       lbRoundsApplied();
     };
-    }
     var hud = document.createElement('div');
     hud.className = 'cv_sec';
     hud.innerHTML = '<h3>核对与离线倒计时 <span class="n">每秒递减；任意操作即重置回配置值</span></h3>' +
@@ -1305,11 +1299,9 @@
       '<div class="cv_lbrow"><label>思维流直播帧间隔（秒，0＝不限频一变即发）</label><input type="number" id="lb_in_think" min="0" max="120"></div>' +
       '<div class="cv_lbrow"><label><input type="checkbox" id="lb_ck_idleout"> 离线倒计时启用（走完发下线信号）</label></div>' +
       '<div class="cv_lbrow"><label><input type="checkbox" id="lb_ck_bgout"> 切后台/切网页自动下线</label></div>' +
-      '<div class="cv_lbhint">以上为账本系统 V1.0 全部调控项（唯一集中入口）。小账本本体在「① 会话预备画面」，本页只放配套调控；原始记录仍可在「② 全部缓存」展开 IndexedDB · trae_webm_idb · ledger_conv。保留轮数三处同值：本地账本 / 预备画面 / 服务端补发默认（服务端侧可配）。</div>';
+      '<div class="cv_lbhint">以上为账本系统 V1.0 全部调控项（唯一集中入口）。小账本本体在「① 会话预备画面」，本页只放配套调控。统一单位＝轮（1 轮＝2 条）：本页「保留轮数」＝预备账册 N＝服务端补发窗口，改一处全同步；镜像模式下同样生效。</div>';
     host.appendChild(fs);
     var q = function(id){ return fs.querySelector('#' + id); };
-    /* 2.306：全量镜像下隐藏「保留轮数」控件——网页端不参与任何本地裁剪。 */
-    if (_mir){ var _rr0 = q('lb_in_rounds'); if (_rr0 && _rr0.parentElement) _rr0.parentElement.style.display = 'none'; }
     var save = function(){ try { if (typeof cfgSave === 'function') cfgSave(); } catch(e){} };
     q('lb_ck_clean').checked = !!(typeof CFG !== 'undefined' && CFG.lb_autoclean);
     q('lb_ck_hud').checked = !!(typeof CFG !== 'undefined' && CFG.lb_hud);
