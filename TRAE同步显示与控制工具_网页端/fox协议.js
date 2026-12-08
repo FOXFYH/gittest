@@ -380,7 +380,8 @@ function _sessSid(arg, convSid){
   if (Array.isArray(arg))
     for (const x of arg)
       if (typeof x === 'string' && /^[0-9A-Za-z_-]{8,}$/.test(x)) return x;
-  return (typeof curSid === 'function' ? curSid() : '') || S.anchorFull || '';
+  /* 2.366：锚定优先——切换在途时 curSid() 还是旧会话，绝不能拿它当动作目标 */
+  return S.anchorFull || (typeof curSid === 'function' ? curSid() : '') || '';
 }
 function sendCmd(c, a, did, convSid, id){
   /* 2.17：发送/插话统一改走「会话路由器」——带着目标会话稳定 sid 自动
@@ -394,7 +395,11 @@ function sendCmd(c, a, did, convSid, id){
      提醒」回执（t:'rcpt'）按同 id 回 accepted/running/done/fail，前端据此
      补 ③④（见 通用工具.js srvOpSend / 事件总线.js onRcpt）。旧服务端忽略。 */
   if (c === 'send' || c === 'interject'){
-    const sid = convSid || curSid() || '';
+    /* 2.366（老板令·选中即死信号）：发送目标以【网页版锚定】为准，不能取
+       curSid()——切换在途时快照还停在旧会话，会把握手期间发出的正文投给旧会话。
+       锚定为空（没点过/新开页）才回退到快照当前会话。 */
+    const sid = convSid || S.anchorFull
+                || (typeof curSid === 'function' ? curSid() : '') || '';
     /* 2.18：附带网页版【锚定】的 sid——服务端路由若临时把桌面挪去别处
        发消息，结束时按"网页版为尊"归还到锚定会话（见 会话路由器.anchor）。
        2026-10-16：归还目标须是**完整 sid**（服务端按真 sid 定位会话），
