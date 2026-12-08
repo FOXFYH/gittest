@@ -67,7 +67,7 @@ function _bannerPendLand(){
      无需补差额 / 补差额 X.X K（清单之后服务端发来的全部 WS 消息字节） */
   const _need = S.vchkNeed | 0;
   const _kb = (S.vchkBytes || 0) / 1024;
-  const _res = _need ? ('补差额 ' + _kb.toFixed(1) + ' K') : '无需增补';
+  const _res = _need ? ('补了 ' + _kb.toFixed(1) + ' KB') : '无需增补';
   setBanner(_res);
   clearBannerLater(_res, 2500);
 }
