@@ -41,19 +41,23 @@ function _bannerPendStep(){
   }
   const now = Date.now();
   const tick = S.renderTick | 0;
-  /* 差额补发在途（sp.need）：继续等实体帧；否则按「无新帧、无重画」静默 600ms 判完成 */
-  if (S.switch_pend && S.switch_pend.need){
+  /* 差额补发在途（sp.need 非空）：继续等实体帧，但最多 3 秒就落结果——
+     老板反馈「核对中卡很久」，8 秒太长。注意 sp.need 是数组：空数组也 truthy，
+     必须看 length，否则「无差额」切换也会白挂 3 秒。 */
+  if (S.switch_pend && S.switch_pend.need && S.switch_pend.need.length){
     S.bannerPendTick = tick; S.bannerPendSeen = now;
+    if (now - S.bannerPendAt >= 3000){ _bannerPendLand(); return; }
   } else if (tick !== S.bannerPendTick){
     S.bannerPendTick = tick; S.bannerPendSeen = now;
   } else if (now - S.bannerPendSeen >= 600){
     _bannerPendLand(); return;
   }
   /* 2026-12-09（老板：核对中不许长时间卡住）：快照重画太密时 600ms 静默
-     可能永远等不到——差额补发已不在途（无 sp.need）时，3 秒兜底直接落结果。
-     原 60 秒兜底也收紧到 8 秒。 */
-  if (now - S.bannerPendAt >= 3000
-      && !(S.switch_pend && S.switch_pend.need)){
+     可能永远等不到——差额补发已不在途（无 sp.need）时，1.5 秒兜底直接落结果
+     （老板要盯得到结果，不是长时间挂着「核对中」）。8 秒硬兜底保底。 */
+  if (now - S.bannerPendAt >= 1500
+      && !(S.switch_pend && S.switch_pend.need
+           && S.switch_pend.need.length)){
     _bannerPendLand(); return;
   }
   if (now - S.bannerPendAt >= 8000) _bannerPendLand();    /* 8 秒兜底强制落 */
@@ -68,8 +72,11 @@ function _bannerPendLand(){
   const _need = S.vchkNeed | 0;
   const _kb = (S.vchkBytes || 0) / 1024;
   const _res = _need ? ('补了 ' + _kb.toFixed(1) + ' KB') : '无需增补';
+  /* 2026-12-09（老板：一次也没看到）：2.5 秒太短，容易错过；结果给 4 秒。
+     同时记在本轮切换上，供待办卡「等差额清单」判断——结果已出绝不再盖掉。 */
+  try { if (S.switch_pend) S.switch_pend.gotResult = 1; } catch(e){}
   setBanner(_res);
-  clearBannerLater(_res, 2500);
+  clearBannerLater(_res, 4000);
 }
 /* 2.64：手势窗口——只有真实人类输入（触屏滑动 / 滚轮 / 按键）之后的短时间内，
    滚动才被当作「人滚的」。程序化滚动（innerHTML='' 把 scrollTop 夹回 0、
