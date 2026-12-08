@@ -506,6 +506,7 @@ function pendSwitchSet(title, sid, ref, opt){
                    prevMsgs: (S.snap && Array.isArray(S.snap.msgs))
                              ? S.snap.msgs.slice() : null};
   S.vchkStage2 = false; S.vchkNeed = 0;   /* 2026-12-08：每次新切换重等 stage2 清单 */
+  S.vchkBytes = 0; S.vchkSid = '';        /* 2026-12-08：差额流量统计归零 */
   /* 2.106（老板 2026-10-20 17:29「切换即清屏」）：网页端自己发起的切换，
      【不再起「持屏」】（持屏＝刻意按住旧会话画面，正是「卡着当前的、卡很久」的根因）——
      立刻清屏留白，只等目标落地快照顶上；目标无存帧 ⇒ 一直留白。
