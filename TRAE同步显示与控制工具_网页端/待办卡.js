@@ -390,13 +390,17 @@ function switchOk(){
      清单若已先到（刷新/登录先答，结果已出），switch_ok 不得盖掉结果、
      更不许再喊「等差额清单」。 */
   const _done = !!sp.stage2;
-  if (!_done && typeof setBanner === 'function') setBanner('切换成功');
+  /* 2026-12-09（老板）：只有「用户自己点的切换」才出切换成功/等差额清单；
+     被动跟随（电脑端或别的端把桌面切走，没有 vcheck）全程静默——
+     否则会出现「无需补差额 → 切换成功 → 等差额清单」的乱跳。 */
+  const _active = !!sp.lockTarget;
+  if (_active && !_done && typeof setBanner === 'function') setBanner('切换成功');
   clearTimeout(sp._okT);
   clearTimeout(sp._resendT); clearTimeout(sp._tmoT);
   if (sp.phase !== 'ok'){
     sp.phase = 'ok';
     /* 2.118（老板 2026-10-22 09:37）：成功吐司也带上是哪个对话，别让人干等还不知道切到谁 */
-    if (!_done){
+    if (_active && !_done){
       const _nt = (sp.title || '').trim();
       flash('切换成功' + (_nt ? ' · ' + (_nt.length > 14 ? _nt.slice(0, 14) + '…' : _nt) : ''),
             'var(--green)');
@@ -411,7 +415,7 @@ function switchOk(){
   sp._okT = setTimeout(function(){
     /* 2026-12-08（老板状态机）：2 秒撤下「切换成功」；差额清单还没来 → 「等差额清单」。
        本轮清单已到（sp.stage2）＝结果已出，绝不再喊等清单。 */
-    if (!sp.stage2 && !S.vchkStage2 && typeof setBanner === 'function'){
+    if (_active && !sp.stage2 && !S.vchkStage2 && typeof setBanner === 'function'){
       setBanner('等差额清单');
       /* 清单一直不来 → 10 秒收起，绝不永远挂着（也不假装已进入核对） */
       clearTimeout(S._waitListT);
