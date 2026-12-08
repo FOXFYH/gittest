@@ -59,7 +59,9 @@ function onHello(d){
   if (d.box !== S.box){
     applySwitch(d.box, port);
     /* 账本V1.0（I1）：切换服务器＝强核对场景之一（同一构造函数）；切后先换底账 */
-    try { lbVerLoad(); if (window.ledgerVcheckSend) ledgerVcheckSend('svr'); } catch(e){}
+    /* 2026-12-09（老板：刷新只留一条核对线）：bootSwitch 自己切自己时，
+       switch 那条 vcheck 已覆盖，这里不再另起 svr 线。 */
+    try { lbVerLoad(); if (window.ledgerVcheckSend && !S.bootSwitch) ledgerVcheckSend('svr'); } catch(e){}
   }
   else if (port !== S.port){ S.port = port; }
   if (_lbm !== null){
