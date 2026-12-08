@@ -827,10 +827,10 @@ function lbUidPick(serverUid, sid, title){
   if (a) return a;
   const c = lbUidFromConvs(sid, title);
   if (c) return c;
-  /* 2026-12-08 12:36（老板令）：终身号一律由服务端逐条下发（4 位数字或会话名，
-     两种格式都直接用），网页端只使用、不识别——取消 sid 前 4 位推导。 */
-  const t = String(title || '').trim();
-  return (typeof lbNormTitle === 'function') ? lbNormTitle(t) : t;
+  /* 2026-12-08 23:56（老板令）：分类只认「服务器ID + 终身号」。
+     终身号只认服务端下发（4 位数字或服务端给的名称）；拿不到一律返回空，
+     由调用方归入「不可分类」，绝不再拿会话名兜底分类。 */
+  return '';
 }
 /* 2026-12-08 12:36（老板令）：终身号＝服务端逐条下发的权威字段，网页只读不算。
    行级：index12；帧/实体级：命名键「终身号」（兼容旧键 uid）。 */
