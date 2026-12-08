@@ -194,6 +194,9 @@ function _convItemSwitch(d){
   snapIdbShow(sKey, title);
   S.pinBottom = true;
   foxStop();                   /* 切到别的对话即停声（免打扰） */
+  /* 2026-12-09（老板令）：先报「我手里已经有什么」（vcheck），再发切换/取正文，
+     服务器才知道哪些不用重发。 */
+  try { if (window.ledgerVcheckSend) ledgerVcheckSend('switch', S.anchorFull); } catch(e){}
   if (S.anchorFull) sendCmd('switch', S.anchorFull);
   /* 2026-12-08（老板令：有新东西第一时间显示，核对只是展示、不许挡内容）：
      点会话同时按需索要该会话正文；服务端 snap_pane 一到即上屏，
@@ -206,8 +209,6 @@ function _convItemSwitch(d){
       if (typeof connect === 'function') connect();
     }
   } catch(e){}
-  /* 账本V1.0（C3/I1）：切换请求携全模块版本编码（带锚定完整 sid） */
-  try { if (window.ledgerVcheckSend) ledgerVcheckSend('switch', S.anchorFull); } catch(e){}
   drawerClose();
 }
 function renderConvs(rows, conv_unread, conv_unread_ids){
