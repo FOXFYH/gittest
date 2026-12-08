@@ -221,9 +221,13 @@ function cliLogin(reason){
      ledgerVcheckSend 同一构造函数（账本核对.js）。
      login 也必须带上当前锚定 sid（与 timer/switch 同口径），否则服务端
      不知道网页端在看哪个会话 ⇒ 无法按本户 12 条 ID 逐条补缺额。 */
+  /* 2026-12-09（老板：刷新只该有一条核对线）：刷新会走 bootSwitch 自己切自己，
+     switch 那条 vcheck 已经覆盖；这里不再额外发 login 清单，避免三线并发
+     （login / svr / switch 各回一套 stage2，结果出了又变核对中）。 */
   try {
-    if (window.ledgerVcheckSend) ledgerVcheckSend('login', S.anchorFull
-      || (typeof curSid === 'function' ? curSid() : '') || '');
+    if (window.ledgerVcheckSend && !S.bootSwitch && !S.switch_pend)
+      ledgerVcheckSend('login', S.anchorFull
+        || (typeof curSid === 'function' ? curSid() : '') || '');
   } catch(e){}
   lastBeatOk = Date.now();
   clearInterval(hbTimer);
