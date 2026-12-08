@@ -592,19 +592,31 @@ function _lbSameMidDiffN(a, b){
   }catch(e){ return false; }
 }
 function lbSumOf(rounds){
+  /* 2026-12-09（老板：所有东西清单化）：每一轮的人类发言也进编码清单——
+     原来只报 AI 行，手机缺提问行时永远判不出来。人类行 fin=1（本身即终态）；
+     AI 行仍按 index7 是否非空判完成。rounds＝真实轮数，不再等于 codes 条数。 */
   const rs = Array.isArray(rounds) ? rounds : [];
   const codes = [];
+  const _okMid = (m) => (typeof _midIsFormal === 'function' ? _midIsFormal(m) : !!m);
   rs.forEach(r => {
-    const a = (r && r.length) ? r[r.length - 1] : null;
-    if (!a) return;
-    if (String(a[0] || '').toLowerCase() !== 'a') return;
-    if (/^th:/i.test(String(a[6] || '')) || lbPureThink(a)) return;
-    codes.push({mid: String(a[6] || ''),
-                fin: (String(a[7] || '').trim() ? 1 : 0),
-                hash: lbHash(a[7] || a[1] || ''),
-                n: lbCharN(a[1] || '')});
+    if (!Array.isArray(r) || !r.length) return;
+    const u = r[0], a = r.length > 1 ? r[1] : null;
+    if (Array.isArray(u) && String(u[0] || '').toLowerCase() === 'u'
+        && _okMid(String(u[6] || ''))){
+      codes.push({mid: String(u[6] || ''), fin: 1,
+                  hash: lbHash(u[7] || u[1] || ''),
+                  n: lbCharN(u[1] || '')});
+    }
+    if (Array.isArray(a) && String(a[0] || '').toLowerCase() === 'a'
+        && !/^th:/i.test(String(a[6] || '')) && !lbPureThink(a)
+        && _okMid(String(a[6] || ''))){
+      codes.push({mid: String(a[6] || ''),
+                  fin: (String(a[7] || '').trim() ? 1 : 0),
+                  hash: lbHash(a[7] || a[1] || ''),
+                  n: lbCharN(a[1] || '')});
+    }
   });
-  return {rounds: codes.length, codes: codes};
+  return {rounds: rs.length, codes: codes};
 }
 function lbSumSet(sid, title, rounds){
   try {
