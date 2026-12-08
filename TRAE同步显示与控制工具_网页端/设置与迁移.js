@@ -211,6 +211,14 @@ function switchChan(sel){
   const ch = chanGet(sel);
   if (!ch){ flash('⚠ 未设置频道名'); return; }
   setSel(sel);
+  /* 2026-12-08（老板令：切到另一个服务器必须立刻进入状态，不必再刷新）：
+     换集群＝另一批服务端，旧名册与「当前服务端」全部作废；否则新集群的帧
+     会因 nm !== S.cur 被整包丢弃，页面死气沉沉。 */
+  try {
+    S.servers = {}; S.cur = ''; S.curSid = ''; S.helloGot = '';
+    try { localStorage.removeItem(LS_SRV); } catch(e){}
+    if (typeof renderSrvList === 'function') renderSrvList();
+  } catch(e){}
   if (S.switch_pend && S.switch_pend.phase !== 'ok') S.switch_pend.phase = 'connecting';
   flash((sel === 'backup' ? '已切副集群，重连中…' : '已切回主集群，重连中…'), 'var(--blue)');
   connect();                            // 重连到所选频道（connect 内部先 teardownWs 拆旧，绝不两条并存）
