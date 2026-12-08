@@ -49,7 +49,14 @@ function _bannerPendStep(){
   } else if (now - S.bannerPendSeen >= 600){
     _bannerPendLand(); return;
   }
-  if (now - S.bannerPendAt >= 60000) _bannerPendLand();   /* 60 秒兜底强制落 */
+  /* 2026-12-09（老板：核对中不许长时间卡住）：快照重画太密时 600ms 静默
+     可能永远等不到——差额补发已不在途（无 sp.need）时，3 秒兜底直接落结果。
+     原 60 秒兜底也收紧到 8 秒。 */
+  if (now - S.bannerPendAt >= 3000
+      && !(S.switch_pend && S.switch_pend.need)){
+    _bannerPendLand(); return;
+  }
+  if (now - S.bannerPendAt >= 8000) _bannerPendLand();    /* 8 秒兜底强制落 */
 }
 function _bannerPendLand(){
   if (_bannerPendTimer){ clearInterval(_bannerPendTimer); _bannerPendTimer = 0; }
