@@ -956,12 +956,7 @@ function ledgerVcheckSend(act, sid){
     sendJson(_fr);
     try {
       LB.chkUntil = Date.now() + 10000;      /* 圆球指示窗（四契机通用） */
-      if (act !== 'timer'){
-        LB.vchkOpen = 1;
-        LB.vchkEndAt = Date.now() + 10000;
-        LB.vchkTitle = String((S.switch_pend && S.switch_pend.title)
-                              || (typeof curTitle === 'function' ? curTitle() : '') || '');
-      }
+      /* 2026-12-08（老板状态机）：发送时不点亮「核对中」——等 stage2 差额清单到了再亮 */
     } catch(e){}
     if (act === 'timer') LB.checking = true;
     if (act === 'switch') lbFreezeOnSwitch();
@@ -1064,6 +1059,16 @@ function ledgerVack(d){
   LB.vackSid = String(d.sid || '');
   LB.vackOrder = Array.isArray(d.srv_order) ? d.srv_order : [];
   LB.vackItems = Array.isArray(d.items) ? d.items : [];
+  /* 2026-12-08（老板状态机）：差额清单（stage2）到了才点亮「核对中」，带会话名 */
+  try {
+    LB.vchkOpen = 1;
+    LB.vchkEndAt = Date.now() + 10000;
+    LB.vchkTitle = (typeof curTitle === 'function' ? String(curTitle() || '') : '');
+    S.vchkStage2 = true;
+    S.vchkNeed = Array.isArray(d.need) ? d.need.length : 0;
+    if (typeof setBanner === 'function')
+      setBanner('核对中' + (S.vchkNeed ? '（' + S.vchkNeed + ' 项）' : ''));
+  } catch(e){}
   if ((d.act === 'switch' || S.switch_pend) && typeof bannerPendSuccess === 'function'){
     /* 轮询式复查：刷新/登录时本地账本为空、补发帧随后才到，
        旧写法只等 900ms 一次就永久放弃 ⇒ 改 300ms 一次、最多 8 秒 */
@@ -1086,7 +1091,8 @@ function ledgerVack(d){
       })();
     }
   }
-  LB.vchkOpen = 0; LB.vchkEndAt = 0; LB.chkUntil = 0;
+  LB.checking = false;
+  LB.chkUntil = 0;   /* 2026-12-08：vchkOpen 留到「核对完成」再熄（见 _bannerPendLand） */
   if (d.mods && typeof d.mods === 'object') lbModsSet(d.mods);   /* 存底，供下轮比对 */
   if (d.act === 'switch') lbUnfreeze();
   else if (d.act === 'login' || d.act === 'svr'){
