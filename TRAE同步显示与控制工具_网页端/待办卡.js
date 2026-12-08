@@ -415,7 +415,8 @@ function switchOk(){
   sp._okT = setTimeout(function(){
     /* 2026-12-08（老板状态机）：2 秒撤下「切换成功」；差额清单还没来 → 「等差额清单」。
        本轮清单已到（sp.stage2）＝结果已出，绝不再喊等清单。 */
-    if (_active && !sp.stage2 && !S.vchkStage2 && typeof setBanner === 'function'){
+    if (_active && !sp.stage2 && !sp.gotResult && !S.vchkStage2
+        && typeof setBanner === 'function'){
       setBanner('等差额清单');
       /* 清单一直不来 → 10 秒收起，绝不永远挂着（也不假装已进入核对） */
       clearTimeout(S._waitListT);
