@@ -1087,7 +1087,13 @@ function ledgerVack(d){
      根治「核对中」被定时核对挂住很久不落的问题。
      另外：清单先到（刷新/登录先答）时给本轮切换记 stage2，switch_ok 之后
      不得再喊「等差额清单」。 */
-  const _vchkVis = (d.act === 'switch' || d.act === 'svr');
+  /* 2026-12-09（老板：核对结果一次也没看到）：原先只有 switch/svr 才出横幅与
+     结果；「主动核对（timer）」即使真补了差额也完全不显示——老板守着账本点核对
+     自然一次也看不到。现补上：timer 只要确有差额（need 非空）同样出结果；
+     无差额的周期核对仍静默（不每 90 秒弹一句「无需增补」）。 */
+  const _needN = Array.isArray(d.need) ? d.need.length : 0;
+  const _vchkVis = (d.act === 'switch' || d.act === 'svr'
+                    || (d.act === 'timer' && _needN > 0));
   try {
     if (d.act === 'switch' && S.switch_pend
         && (!d.sid || String(d.sid) === String(S.switch_pend.sid || ''))){
@@ -1108,28 +1114,11 @@ function ledgerVack(d){
     }
   } catch(e){}
   if (_vchkVis && typeof bannerPendSuccess === 'function'){
-    /* 轮询式复查：刷新/登录时本地账本为空、补发帧随后才到，
-       旧写法只等 900ms 一次就永久放弃 ⇒ 改 300ms 一次、最多 8 秒 */
-    if (ledgerScreenComplete(d.sid || '',
-        (typeof curTitle === 'function' ? curTitle() : ''))){
-      bannerPendSuccess();
-    } else {
-      try { if (typeof lbRepaint === 'function') lbRepaint(0); } catch(e){}
-      (function(){
-        var _t0 = Date.now();
-        var _sid = d.sid || '';
-        var _tk = setInterval(function(){
-          var _ok = ledgerScreenComplete(_sid,
-            (typeof curTitle === 'function' ? curTitle() : ''));
-          if (_ok || Date.now() - _t0 >= 2000){
-            clearInterval(_tk);
-            /* 2026-12-09（老板：核对中不许一直挂着）：8 秒还没等到屏幕画齐，
-               也收口给结果（K 就是这 8 秒里实际收到的量），不再永久卡「核对中」。 */
-            if (typeof bannerPendSuccess === 'function') bannerPendSuccess();
-          }
-        }, 300);
-      })();
-    }
+    /* 2026-12-09（老板：核对中卡很久 / 结果看不到）：清单一到就启动结果倒计时，
+       不再先等「屏幕画齐」2 秒轮询——那是「核对中」白挂 2 秒的根因。
+       600ms 静默 / 3 秒兜底已足够覆盖随后到达的补发帧。 */
+    try { if (typeof lbRepaint === 'function') lbRepaint(0); } catch(e){}
+    bannerPendSuccess();
   }
   LB.checking = false;
   LB.chkUntil = 0;   /* 2026-12-08：vchkOpen 留到「核对完成」再熄（见 _bannerPendLand） */
