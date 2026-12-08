@@ -1109,7 +1109,7 @@ function ledgerVack(d){
         var _tk = setInterval(function(){
           var _ok = ledgerScreenComplete(_sid,
             (typeof curTitle === 'function' ? curTitle() : ''));
-          if (_ok || Date.now() - _t0 >= 8000){
+          if (_ok || Date.now() - _t0 >= 2000){
             clearInterval(_tk);
             /* 2026-12-09（老板：核对中不许一直挂着）：8 秒还没等到屏幕画齐，
                也收口给结果（K 就是这 8 秒里实际收到的量），不再永久卡「核对中」。 */
