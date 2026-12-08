@@ -26,11 +26,12 @@ function _bannerLine(){
 /* vack stage2 到达：不立刻显示「核对成功」，等补发渲染静默 600ms / 60 秒兜底 */
 let _bannerPendTimer = 0;
 function bannerPendSuccess(){
-  S.bannerPending = '核对成功';
+  S.bannerPending = '核对完成';
   S.bannerPendAt = Date.now();
   S.bannerPendSeen = Date.now();
   S.bannerPendTick = S.renderTick | 0;
-  if (!(S.banner && /^切换成功/.test(S.banner.text || ''))) setBanner('切换成功，正核对…');
+  /* 2026-12-08（老板状态机）：清单已到 ⇒ 只显示「核对中」，绝不再写「切换成功，正核对…」 */
+  if (!(S.banner && /^核对中/.test(S.banner.text || ''))) setBanner('核对中');
   if (!_bannerPendTimer) _bannerPendTimer = setInterval(_bannerPendStep, 200);
 }
 function _bannerPendStep(){
@@ -53,8 +54,10 @@ function _bannerPendStep(){
 function _bannerPendLand(){
   if (_bannerPendTimer){ clearInterval(_bannerPendTimer); _bannerPendTimer = 0; }
   S.bannerPending = '';
-  setBanner('核对成功');
-  clearBannerLater('核对成功', 2500);
+  S.vchkStage2 = false;
+  try { if (typeof LB === 'object' && LB){ LB.vchkOpen = 0; LB.vchkEndAt = 0; } } catch(e){}
+  setBanner('核对完成');
+  clearBannerLater('核对完成', 2500);
 }
 /* 2.64：手势窗口——只有真实人类输入（触屏滑动 / 滚轮 / 按键）之后的短时间内，
    滚动才被当作「人滚的」。程序化滚动（innerHTML='' 把 scrollTop 夹回 0、
