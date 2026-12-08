@@ -1520,10 +1520,15 @@ function ledgerThinkApply(sid, body){
   const _hasMsgs = !!(f && typeof f === 'object' && Array.isArray(f.msgs)
                       && f.msgs.length);   /* 空 msgs 视同瘦帧，绝不清屏 */
   if (b.thinkId || b.anchorMid){
-    if (b.done){                       /* 1.076：服务端让位薄帧——思维灯灭，撤卡停报 */
-      thinkCardDrop(sid, b);
+    if (b.done){                       /* 服务端让位薄帧：只标已定稿，不删卡 */
+      /* 2026-12-08（老板令）：思维流来一条记一条，下一条来了才取代。
+         旧写法在此直接删卡，终极回复还没到屏上时会闪回
+         「正在获取思维流」。现保留卡与正文，真让位由 thinkCardNow
+         的终极回复/灯灭判定完成。 */
+      const _c0 = thinkCardGet(sid, b.title || '');
+      if (_c0){ _c0.done = true; return; }
       renderAll();
-      return;                          /* 让位帧无正文，不往下走 */
+      return;
     }
     if (_hasMsgs){
       if (thinkCardSet(b, sid)) renderAll();
@@ -1564,23 +1569,6 @@ function _thinkTitleEq(a, b){
   return String(a == null ? '' : a).trim() === String(b == null ? '' : b).trim();
 }
 /* 收帧落「最新一版」：版本旧的迟到帧不回退；返回 true＝有变化（需要重画）。 */
-/* 1.076 让位：服务端报「本轮终极已定稿、思维灯灭」⇒ 撤该会话展示卡与
-   账本底部思维流条（每会话只一条卡，按 sid 反查删除最稳，防同名漂移）。 */
-function thinkCardDrop(sid, b){
-  try{
-    const _s = String(sid || '');
-    Object.keys(THINK_CARDS).forEach(k => {
-      const c = THINK_CARDS[k];
-      if (c && String(c.sid || '') === _s) delete THINK_CARDS[k];
-    });
-    const t = String((b && b.title) || '').trim();
-    if (t && typeof LB === 'object' && LB){
-      const u = (typeof lbUidPick === 'function') ? lbUidPick(null, _s, t) : '';
-      if (u) delete (LB.thinkBySk || {})[lbStoreKey(u, t)];
-    }
-  }catch(e){}
-}
-
 function thinkCardSet(body, sidHint){
   const b = body || {};
   const sid = String(b.sel || sidHint || '');
@@ -1795,6 +1783,7 @@ function thinkCardsReport(){
   Object.keys(THINK_CARDS).forEach(k => {
     const c = THINK_CARDS[k];
     if (!c || !c.sid || !c.thinkId) return;
+    if (c.done) return;                                /* 已定稿：不再上报，等下一版 */
     if (c.srv && srv && c.srv !== srv) return;         /* 别服的不上报 */
     if (_cs && _light !== 'busy'){
       const _same = (String(c.sid) === _cs)
