@@ -1066,7 +1066,7 @@ function ledgerVack(d){
     LB.vchkTitle = (typeof curTitle === 'function' ? String(curTitle() || '') : '');
     S.vchkStage2 = true;
     S.vchkNeed = Array.isArray(d.need) ? d.need.length : 0;
-    /* 2026-12-08（老板）：从清单到达这一刻起，统计实际补发的差额内容字节 */
+    /* 2026-12-08（老板）：从清单到达这一刻起，统计之后全部 WS 消息字节 */
     S.vchkBytes = 0;
     S.vchkSid = String(d.sid || '');
     if (typeof setBanner === 'function')
