@@ -1710,12 +1710,16 @@ function thinkCardGet(sid, title){
    本轮终极（fin=1 的 a 行）一到立即让位。任一条件不满足返回 null。 */
 function thinkCardNow(msgs){
   try {
-    if ((typeof _curConvLight === 'function' ? _curConvLight() : '') !== 'busy') return null;
+    const _L0 = (typeof _curConvLight === 'function' ? _curConvLight() : '');
     const cs = String((typeof curSid === 'function' ? curSid() : '') || '');
     const ct = String((typeof curTitle === 'function' ? curTitle() : '') || '');
     if (!cs) return null;
     const c = thinkCardGet(cs, ct);                    /* ③会话 ID 匹配（按稳定键取） */
     if (!c) return null;
+    /* 2026-12-08（老板：思维流闪一下又关掉）：灯帧按快照拍下发，思维流卡是
+       变化即发——卡常比灯先到。未定稿的卡不许被「灯还没亮」判死；真让位仍由
+       下面的终极回复/灯灭规则完成。 */
+    if (_L0 !== 'busy' && !(!c.done && c.anchorMid)) return null;
     if (c.srv && c.srv !== String((typeof lbSrvKey === 'function' ? lbSrvKey() : '')))
       return null;                                     /* ①服务器匹配 */
     if (!c.title || !_thinkTitleEq(c.title, ct)) return null;   /* ②会话名匹配 */
