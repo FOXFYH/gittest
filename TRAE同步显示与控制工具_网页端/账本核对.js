@@ -827,6 +827,14 @@ function lbUidPick(serverUid, sid, title){
   if (a) return a;
   const c = lbUidFromConvs(sid, title);
   if (c) return c;
+  /* 2026-12-08（老板：同一条会话进了不同小账本）：会话 sid 恰为 24 位十六进制、
+     前 4 位是数字时，前 4 位就是终身号（与服务器 _键 同口径）——优先于“按名称”
+     兜底，否则同一条会话会写出「号本 + 名称本」两本账。只有拿不到 sid 才按名。 */
+  const _sv = String(sid || '').trim();
+  if (/^\d{4}[0-9a-f]{20}$/i.test(_sv)){
+    const _u4 = _sv.slice(0, 4);
+    if (!_lbIsSrvAcctLike(_u4)) return _u4;
+  }
   /* ③ 名称兜底：会话名原样当终身号（同名同桶，无后缀） */
   const t = String(title || '').trim();
   return (typeof lbNormTitle === 'function') ? lbNormTitle(t) : t;
