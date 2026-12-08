@@ -1059,20 +1059,33 @@ function ledgerVack(d){
   LB.vackSid = String(d.sid || '');
   LB.vackOrder = Array.isArray(d.srv_order) ? d.srv_order : [];
   LB.vackItems = Array.isArray(d.items) ? d.items : [];
-  /* 2026-12-08（老板状态机）：差额清单（stage2）到了才点亮「核对中」，带会话名 */
+  /* 2026-12-08（老板状态机）：清单到了才点亮「核对中」，带会话名。
+     只有用户看得见的动作（切换 switch／切服务端 svr）才出横幅与结果；
+     周期 timer、登录 login 的清单只更新账本，不刷屏——
+     根治「核对中」被定时核对挂住很久不落的问题。
+     另外：清单先到（刷新/登录先答）时给本轮切换记 stage2，switch_ok 之后
+     不得再喊「等差额清单」。 */
+  const _vchkVis = (d.act === 'switch' || d.act === 'svr');
   try {
-    LB.vchkOpen = 1;
-    LB.vchkEndAt = Date.now() + 10000;
-    LB.vchkTitle = (typeof curTitle === 'function' ? String(curTitle() || '') : '');
-    S.vchkStage2 = true;
-    S.vchkNeed = Array.isArray(d.need) ? d.need.length : 0;
-    /* 2026-12-08（老板）：从清单到达这一刻起，统计之后全部 WS 消息字节 */
-    S.vchkBytes = 0;
-    S.vchkSid = String(d.sid || '');
-    if (typeof setBanner === 'function')
-      setBanner('核对中' + (S.vchkNeed ? '（' + S.vchkNeed + ' 项）' : ''));
+    if (d.act === 'switch' && S.switch_pend
+        && (!d.sid || String(d.sid) === String(S.switch_pend.sid || ''))){
+      S.switch_pend.stage2 = true;
+    }
+    if (_vchkVis){
+      LB.vchkOpen = 1;
+      LB.vchkEndAt = Date.now() + 10000;
+      LB.vchkTitle = (typeof curTitle === 'function' ? String(curTitle() || '') : '');
+      S.vchkStage2 = true;
+      S.vchkNeed = Array.isArray(d.need) ? d.need.length : 0;
+      /* 2026-12-08（老板）：从清单到达这一刻起，统计之后全部 WS 消息字节 */
+      S.vchkBytes = 0;
+      S.vchkSid = String(d.sid || '');
+      clearTimeout(S._waitListT);
+      if (typeof setBanner === 'function')
+        setBanner('核对中' + (S.vchkNeed ? '（' + S.vchkNeed + ' 项）' : ''));
+    }
   } catch(e){}
-  if ((d.act === 'switch' || S.switch_pend) && typeof bannerPendSuccess === 'function'){
+  if (_vchkVis && typeof bannerPendSuccess === 'function'){
     /* 轮询式复查：刷新/登录时本地账本为空、补发帧随后才到，
        旧写法只等 900ms 一次就永久放弃 ⇒ 改 300ms 一次、最多 8 秒 */
     if (ledgerScreenComplete(d.sid || '',
