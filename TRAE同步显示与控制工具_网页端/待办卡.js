@@ -386,16 +386,21 @@ function switchOk(){
   const sp = S.switch_pend; if (!sp) return;
   /* 2.261（老板令·状态时序④）：收到 switch_ok → 横幅「切换成功，正核对…」；
      已有核对成功 pending 时不再倒回去写旧文案。 */
-  /* 2026-12-08（老板状态机）：switch_ok 只写「切换成功」，不再提前写「正核对…」 */
-  if (typeof setBanner === 'function') setBanner('切换成功');
+  /* 2026-12-08（老板状态机）：switch_ok 只写「切换成功」，不再提前写「正核对…」。
+     清单若已先到（刷新/登录先答，结果已出），switch_ok 不得盖掉结果、
+     更不许再喊「等差额清单」。 */
+  const _done = !!sp.stage2;
+  if (!_done && typeof setBanner === 'function') setBanner('切换成功');
   clearTimeout(sp._okT);
   clearTimeout(sp._resendT); clearTimeout(sp._tmoT);
   if (sp.phase !== 'ok'){
     sp.phase = 'ok';
     /* 2.118（老板 2026-10-22 09:37）：成功吐司也带上是哪个对话，别让人干等还不知道切到谁 */
-    const _nt = (sp.title || '').trim();
-    flash('切换成功' + (_nt ? ' · ' + (_nt.length > 14 ? _nt.slice(0, 14) + '…' : _nt) : ''),
-          'var(--green)');
+    if (!_done){
+      const _nt = (sp.title || '').trim();
+      flash('切换成功' + (_nt ? ' · ' + (_nt.length > 14 ? _nt.slice(0, 14) + '…' : _nt) : ''),
+            'var(--green)');
+    }
   }
   /* 2.89（老板 2026-10-20）：成功收口【不】在此撤「直播帧覆盖」——服务端
      switch_ok 常先到、目标快照随后才到；若此刻就 liveClear 回落 curMsgs，会
@@ -404,8 +409,19 @@ function switchOk(){
      失败/超时路径（switchTimeout/switchClear）仍保留撤覆盖（见 2.87 修复）。 */
   renderAll();
   sp._okT = setTimeout(function(){
-    /* 2026-12-08（老板状态机）：2 秒撤下「切换成功」；差额清单还没来 → 「等差额清单」 */
-    if (!S.vchkStage2 && typeof setBanner === 'function') setBanner('等差额清单');
+    /* 2026-12-08（老板状态机）：2 秒撤下「切换成功」；差额清单还没来 → 「等差额清单」。
+       本轮清单已到（sp.stage2）＝结果已出，绝不再喊等清单。 */
+    if (!sp.stage2 && !S.vchkStage2 && typeof setBanner === 'function'){
+      setBanner('等差额清单');
+      /* 清单一直不来 → 10 秒收起，绝不永远挂着（也不假装已进入核对） */
+      clearTimeout(S._waitListT);
+      S._waitListT = setTimeout(function(){
+        if (!S.vchkStage2 && S.banner && S.banner.text === '等差额清单'){
+          setBanner('');
+          try { diagLog('切换后 10 秒仍未收到差额清单', 'warn'); } catch(e){}
+        }
+      }, 10000);
+    }
     if (S.switch_pend === sp) switchClear();
   }, SWITCH_OK_SHOW_MS);
 }
