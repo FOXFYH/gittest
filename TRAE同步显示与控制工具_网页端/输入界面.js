@@ -56,8 +56,13 @@ function _bannerPendLand(){
   S.bannerPending = '';
   S.vchkStage2 = false;
   try { if (typeof LB === 'object' && LB){ LB.vchkOpen = 0; LB.vchkEndAt = 0; } } catch(e){}
-  setBanner('核对完成');
-  clearBannerLater('核对完成', 2500);
+  /* 2026-12-08（老板）：不显示「核对完成」，直接给结果——
+     无需补差额 / 补差额 X.X K（清单到达后实际收到的差额内容字节） */
+  const _need = S.vchkNeed | 0;
+  const _kb = (S.vchkBytes || 0) / 1024;
+  const _res = _need ? ('补差额 ' + _kb.toFixed(1) + ' K') : '无需补差额';
+  setBanner(_res);
+  clearBannerLater(_res, 2500);
 }
 /* 2.64：手势窗口——只有真实人类输入（触屏滑动 / 滚轮 / 按键）之后的短时间内，
    滚动才被当作「人滚的」。程序化滚动（innerHTML='' 把 scrollTop 夹回 0、
