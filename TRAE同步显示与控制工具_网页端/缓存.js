@@ -1050,7 +1050,11 @@ function _frameCommit(sk, frame, meta, onOk, memNow, force){
       /* 2.215：记录另存真实 sid 与**权威终身号**——标准 4 位号或会话名称兜底
          （lbUidPick 已含名称兜底）；显示端按「号 / 名称（按名称）/ 未登记」三档，
          绝不把完整 sid / 实例号当终身号。 */
-      let _uid = String(meta.uid || '').trim();
+      let _uid = '';
+      try {
+        _uid = String((typeof lbFrameUid === 'function') ? lbFrameUid(frame) : '') || '';
+      } catch(e){ _uid = ''; }
+      if (!_uid) _uid = String(meta.uid || '').trim();
       if (!_uid && typeof lbUidPick === 'function')
         { try { _uid = String(lbUidPick(null, meta.sid, meta.title) || ''); } catch(e){ _uid = ''; } }
       st.put({sk: sk, key: meta.key, port: meta.port, sid: meta.sid, uid: _uid,
