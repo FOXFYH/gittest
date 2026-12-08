@@ -71,83 +71,25 @@ function _备注现值(sid, title){
   }catch(e){}
   return 备注取(sid);
 }
-function _备注拆段(text){
-  /* 备注＝「全局内容 名字:内容 名字:内容…」，全部空格分隔、英文冒号。
-     拆出 head（第一个「名字:」之前的全局部分）与 items[{name,val}]（保序）。 */
-  const out = { head: '', items: [] };
-  const s = String(text || '').trim();
-  if (!s) return out;
-  const toks = s.split(/\s+/);
-  let i = 0;
-  const headParts = [];
-  for (; i < toks.length; i++){
-    if (/^[^\s:：]+[:：]/.test(toks[i])) break;
-    headParts.push(toks[i]);
-  }
-  out.head = headParts.join(' ');
-  for (; i < toks.length; i++){
-    const m = toks[i].match(/^([^\s:：]+)[:：](.*)$/);
-    if (m){
-      out.items.push({name: m[1], val: m[2]});
-    } else if (out.items.length){
-      const it = out.items[out.items.length - 1];
-      it.val += (it.val ? ' ' : '') + toks[i];
-    } else {
-      out.head += (out.head ? ' ' : '') + toks[i];
-    }
-  }
-  return out;
-}
-function _备注合段(head, items){
-  const arr = [];
-  const h = String(head || '').trim();
-  if (h) arr.push(h);
-  (items || []).forEach(it => {
-    if (!it || !it.name) return;
-    arr.push(it.name + ':' + String(it.val || '').trim());
-  });
-  return arr.join(' ');
-}
 function 备注DlgOpen(sid, title){
   const old = $('notemask');
   if (old) old.remove();
   const cur = _备注现值(sid, title);
-  const parts = _备注拆段(cur);
   const ov = document.createElement('div');
   ov.id = 'notemask';
   ov.style.cssText = 'position:fixed;inset:0;z-index:9999;'
     + 'background:rgba(0,0,0,.45);display:flex;align-items:center;'
     + 'justify-content:center;';
-  const rows = parts.items.map((it, i) =>
-    '<div class="noterow" data-i="' + i + '" style="display:flex;'
-    + 'align-items:center;gap:6px;padding:3px 0;">'
-    + '<span style="color:var(--gray,#8a98a6);font-size:13px;'
-    + 'min-width:72px;max-width:120px;overflow:hidden;text-overflow:ellipsis;'
-    + 'white-space:nowrap;" title="' + esc(it.name) + '">' + esc(it.name) + '</span>'
-    + '<input class="noteval" data-i="' + i + '" autocomplete="off" '
-    + 'autocapitalize="off" value="' + esc(it.val) + '" '
-    + 'style="display:none;flex:1;box-sizing:border-box;padding:6px 8px;'
-    + 'font-size:14px;border:1px solid var(--bd,#ccc);border-radius:6px;">'
-    + '</div>').join('');
   ov.innerHTML = '<div style="background:#fff;border-radius:12px;'
-    + 'padding:16px;width:88%;max-width:440px;box-shadow:0 8px 30px rgba(0,0,0,.3);">'
+    + 'padding:16px;width:86%;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.3);">'
     + '<div style="font-weight:bold;font-size:15px;margin-bottom:6px;">'
     + '📝 编辑备注' + (title ? '<span style="font-weight:normal;color:var(--gray);'
       + 'font-size:12px;"> · ' + esc(title) + '</span>' : '') + '</div>'
     + '<div style="color:var(--gray);font-size:12px;margin-bottom:8px;">'
-    + '上面写全局备注；下面点一个名字再写该名字的小尾巴，全部空格拼接、不换行'
-    + '（格式：全局 名字:内容）。留空则删除。</div>'
+    + '留空则删除；备注仅网页端显示，不改 TRAE 真名</div>'
     + '<input id="notein" autocomplete="off" autocapitalize="off" value="'
-      + esc(parts.head) + '" style="width:100%;box-sizing:border-box;'
-    + 'padding:10px;height:58px;font-size:15px;'
-    + 'border:1px solid var(--bd,#ccc);border-radius:8px;">'
-    + '<div style="margin-top:10px;border:1px solid var(--bd,#e3e6ea);'
-    + 'border-radius:8px;padding:6px 8px;max-height:132px;overflow:auto;">'
-    + '<div style="font-size:12px;color:var(--gray,#8a98a6);padding:0 0 4px;">'
-    + '本条便签里的名字（点一行才可写）</div>'
-    + (rows || '<div style="color:var(--gray,#aaa);font-size:12px;padding:4px 0;">'
-       + '（本条备注里还没有名字）</div>')
-    + '</div>'
+      + esc(cur) + '" style="width:100%;box-sizing:border-box;padding:10px;'
+    + 'font-size:15px;border:1px solid var(--bd,#ccc);border-radius:8px;">'
     + '<div style="display:flex;gap:8px;margin-top:10px;">'
     + '<button id="notecancel" style="flex:1;padding:10px;border:1px solid '
       + 'var(--bd,#ccc);border-radius:8px;background:#f6f6f6;">取消</button>'
@@ -158,32 +100,12 @@ function 备注DlgOpen(sid, title){
   /* 开层即反馈——手机端从此不会「点了没反应」。 */
   flash('编辑备注' + (title ? '「' + title + '」' : '') + '：留空则删除', 'var(--blue)');
   const inp = $('notein');
-  const vals = ov.querySelectorAll('.noteval');
-  let active = -1;
-  const hideAll = () => {
-    vals.forEach(v => { v.style.display = 'none'; });
-    active = -1;
-  };
-  ov.querySelectorAll('.noterow').forEach(row => {
-    row.onclick = () => {
-      const i = parseInt(row.dataset.i, 10) || 0;
-      if (active === i) return;
-      hideAll();
-      const v = ov.querySelector('.noteval[data-i="' + i + '"]');
-      if (v){ v.style.display = ''; active = i; try { v.focus(); v.select(); } catch(e){} }
-    };
-  });
-  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  setTimeout(() => { try { inp.focus(); inp.select(); } catch(e){} }, 60);
   const close = () => ov.remove();
   $('notecancel').onclick = close;
+  ov.onclick = e => { if (e.target === ov) close(); };
   const go = () => {
-    const items = [];
-    ov.querySelectorAll('.noteval').forEach(v => {
-      const i = parseInt(v.dataset.i, 10) || 0;
-      const it = parts.items[i] || {};
-      items.push({name: it.name || '', val: v.value || ''});
-    });
-    const t = _备注合段(inp.value, items);
+    const t = (inp.value || '').trim();
     if (t === cur){ close(); flash('备注未变，未发送', 'var(--blue)'); return; }
     if (srvNeedOnline('备注')) return;              /* ①：未连 WS，命令不发出 */
     if (!srvOpSend('note_set', [sid, t], t ? '保存备注' : '删除备注')) return;
