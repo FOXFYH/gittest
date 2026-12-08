@@ -195,6 +195,10 @@ function _convItemSwitch(d){
   S.pinBottom = true;
   foxStop();                   /* 切到别的对话即停声（免打扰） */
   if (S.anchorFull) sendCmd('switch', S.anchorFull);
+  /* 2026-12-08（老板令：有新东西第一时间显示，核对只是展示、不许挡内容）：
+     点会话同时按需索要该会话正文；服务端 snap_pane 一到即上屏，
+     不等 switch_ok / vcheck 补发走完。 */
+  try { if (S.anchorFull && S.onLine) sendJson({t: 'pane_req', sid: S.anchorFull}); } catch(e){}
   try {
     if (S.onLine){ if (typeof setBanner === 'function') setBanner('等待服务器回应'); }
     else {
