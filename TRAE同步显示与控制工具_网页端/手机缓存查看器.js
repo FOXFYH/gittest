@@ -650,6 +650,39 @@
         }
         return (x && x.ts) ? (Math.floor(Number(x.ts) / 1000) || 0) : 0;
       }
+      /* 2026-12-08（老板令）：小账本强制按「服务器ID + 终身号」两维分类，不做名称兜底。
+         缺任一维（或终身号不是服务端下发的 4 位数字/名称）→ 一律归入「不可分类」。 */
+      function _recUidOk(it){
+        var u = String((it && it.uid) || '').trim();
+        try {
+          if (typeof lbUidAuth === 'function' && lbUidAuth(u)) return true;
+          if (typeof lbUidName === 'function' && lbUidName(u)) return true;
+        } catch(e){}
+        return false;
+      }
+      function _delUncat(arr, host){
+        arr = (arr || []).filter(function(x){ return x && x.sk; });
+        if (!arr.length) return;
+        var go = function(){
+          openSnapDB().then(function(db){
+            return new Promise(function(res, rej){
+              var tx = db.transaction('snap_conv', 'readwrite');
+              var st = tx.objectStore('snap_conv');
+              arr.forEach(function(x){ try { st.delete(x.sk); } catch(e){} });
+              tx.oncomplete = function(){ db.close(); res(true); };
+              tx.onerror = function(){ db.close(); rej(tx.error); };
+            });
+          }).then(function(){
+            arr.forEach(function(x){ try { if(_frameMem && x.sk) delete _frameMem[x.sk]; } catch(e){} });
+            renderPreview(host);
+          }).catch(function(e){ alert('删除失败：' + ((e && e.message) || e)); });
+        };
+        if (typeof uiConfirm === 'function')
+          uiConfirm('清空不可分类记录', '将删除 ' + arr.length
+            + ' 条缺服务器ID或终身号的本地缓存。只删本机预备画面，不影响服务器与 TRAE。',
+            '删除', go);
+        else if (window.confirm('删除 ' + arr.length + ' 条不可分类缓存？')) go();
+      }
       var gmap = {}, gorder = [];
       list.forEach(function(it){
         var k = String(it.srv || '').trim();
@@ -665,6 +698,8 @@
             if (_fx === cur || (_sn && _my && _sn === _my)) k = cur;
           }
         } catch(e){}
+        /* 两维缺一 → 不可分类（绝不按会话名兜底归类） */
+        if (!k || !_recUidOk(it)) k = '@uncat';
         if (!gmap[k]){ gmap[k] = []; gorder.push(k); }
         gmap[k].push(it);
       });
@@ -692,21 +727,22 @@
       /* 组排序：本服务器第一；其它服务器按组内最新一条记录的时间倒序；
          未标服务器（'' 组）永远垫底。 */
       var ownK = (cur && gmap[cur]) ? cur : null;
-      var otherKs = gorder.filter(function(k){ return k && k !== ownK; });
+      var otherKs = gorder.filter(function(k){ return k && k !== ownK && k !== '@uncat'; });
       otherKs.sort(function(a, b){
         return (_lm((gmap[b] || [])[0]) || 0) - (_lm((gmap[a] || [])[0]) || 0);
       });
-      var unknownK = Object.prototype.hasOwnProperty.call(gmap, '') ? '' : null;
+      /* 2026-12-08（老板令）：缺服务器ID或终身号的记录统一落到「不可分类」，最后单列。 */
+      var uncatK = gmap['@uncat'] ? '@uncat' : null;
       var _mineN = ownK ? gmap[ownK].length : 0, _otherN = 0;
       otherKs.forEach(function(k){ _otherN += (gmap[k] || []).length; });
       /* 2.316（老板 23:26）：口径写全——「N 条记录 → M 个会话（…）」，并注明
          重复副本多少条另列，不再让人看不出「17」和「8+1」为什么对不上。 */
       var _idN = _mineN + _otherN
-        + (unknownK !== null ? gmap[unknownK].length : 0);
+        + (uncatK !== null ? gmap[uncatK].length : 0);
       s.querySelector('.n').textContent = list.length + ' 条本地预备画面记录'
         + ' → ' + _idN + ' 个会话'
         + '（本服务器 ' + _mineN + ' · 其它服务器 ' + _otherN
-        + (unknownK !== null ? (' · 未标服务器 ' + gmap[unknownK].length) : '')
+        + (uncatK !== null ? (' · 不可分类 ' + gmap[uncatK].length) : '')
         + (dups.length ? (' · 重复副本 ' + dups.length + ' 条在下方单列') : '')
         + '）'
         + (_hid ? (' · ' + _hid + ' 条读取异常已跳过') : '');
@@ -843,7 +879,27 @@
       otherKs.forEach(function(k){
         paintSec('🗄 其它服务器 · ' + srvLabelOf(k), gmap[k]);
       });
-      if (unknownK !== null){ paintSec('❓ 未标服务器（旧缓存）', gmap[unknownK]); }
+      if (uncatK !== null){
+        paintSec('❓ 不可分类（缺服务器ID或终身号）', gmap[uncatK]);
+        /* 一键删除：清空这一组本地缓存（只删本机预备画面，不动服务器与 TRAE） */
+        try {
+          var _secs = host.querySelectorAll('.cv_sec');
+          var _lastSec = _secs[_secs.length - 1];
+          var _h3 = _lastSec && _lastSec.querySelector('h3');
+          if (_h3){
+            var _db = document.createElement('button');
+            _db.textContent = '🗑 一键删除';
+            _db.title = '删除全部不可分类缓存';
+            _db.style.cssText = 'margin-left:8px;font-size:12px;padding:2px 8px;'
+              + 'border-radius:6px;border:1px solid #cfd8e3;background:#fff;color:#c0392b;';
+            _db.onclick = function(ev){
+              try { ev.stopPropagation(); } catch(e){}
+              _delUncat(gmap[uncatK], host);
+            };
+            _h3.appendChild(_db);
+          }
+        } catch(e){}
+      }
       /* 2.316（老板 23:26）：重复副本单列——同一会话多存的那几份全部露出，
          条数少的通常是旧份，自己看着删；删的只是本机缓存，不动服务器与 TRAE。 */
       if (dups.length){
