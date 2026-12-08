@@ -86,8 +86,11 @@ function helloWatch(){
   clearTimeout(_hello_tm); _hello_n = 0;
   const tick = () => {
     if (!S.cur || !S.onLine) return;
-    if (S.snap && Object.keys(S.snap).length) return;  // 快照已到
-    if (++_hello_n > 5) return;
+    /* 2026-12-08：到达判据改为「本服 hello 真到」（S.helloGot）——
+       旧判据看 S.snap 非空，而切服会先按服务器分区还原缓存列表，
+       S.snap 一非空看门狗就停，hello 丢一次便永远不再补发，页面死气沉沉。 */
+    if (S.helloGot === S.cur) return;
+    if (++_hello_n > 20) return;
     sendJson({t: 'hello'});
     _hello_tm = setTimeout(tick, 3000);
   };
@@ -98,6 +101,8 @@ function switchSrv(nm){
   if (S.cur && S.onLine) sendJson({t: 'ctl_free'});
   exitFmsg();                  /* 换目标先退出历史全屏 */
   setCur(nm);
+  S.helloGot = '';             /* 2026-12-08：新目标必须重新等它的 hello */
+  S.curSid = '';
   /* 换操控对象：旧目标的界面状态全部作废 */
   S.snap = {}; S.convs_key = null; S.msgs_key = null;
   S.convs_srv_id = ''; S.convs_shrink_n = 0; S.convs_empty_n = 0;
