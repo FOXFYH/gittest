@@ -29,6 +29,7 @@ function teardownWs(){
   S.lastSrv = 0;
   S.srvLost = false;
   S.curSid = '';
+  S.helloGot = '';        /* 2026-12-08：hello 到达改由显式标记判定（切服不再靠刷新） */
 }
 
 function connect(){
@@ -418,7 +419,7 @@ function handleBody(body, fromId){
     else if (d.b64) ttsDeliver(d.id, atob(d.b64));
     return;
   }
-  if (d.t === 'hello') onHello(d);
+  if (d.t === 'hello'){ S.helloGot = nm; onHello(d); }
   /* 账本系统 V1.0（账本核对.js）：vack 两阶段核对回执 / mod 单模块实体帧。
      旧服务端不下发这两类帧 ⇒ 以下分支永不触发，旧协议通路零影响。 */
   if (d.t === 'vack'){ if (window.ledgerVack) ledgerVack(d); return; }
