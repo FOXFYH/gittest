@@ -403,6 +403,19 @@ function handleBody(body, fromId){
   }
   if (nm !== S.cur) return;                   // 非当前操控对象：忽略
   if (!srvIsoPass(d, fromId)) return;         // 非本服 FOX 号，整帧丢弃
+  /* 2026-12-08（老板）：核对窗口内累计「实际补发的差额内容」字节——
+     清单(stage2)到达后才开算，只统计带内容的帧（模块/账本/正文/预览），
+     供「核对完成」直接报补差额多少 K。 */
+  if (S.vchkStage2){
+    const _ct = String(d.t || '');
+    const _ck = (_ct === 'ev') ? String(d.k || '') : _ct;
+    if (_ck === 'mod' || _ck === 'lbkeep' || _ck === 'lbsync'
+        || _ck === 'snap_pane' || _ck === 'switch_pre'){
+      const _cs = String(d.sid || (d.v && d.v.sid) || '');
+      if (!S.vchkSid || !_cs || _cs === S.vchkSid)
+        S.vchkBytes = (S.vchkBytes || 0) + ((body && body.length) || 0);
+    }
+  }
   if (d.t === 'deny'){
     if (d.target === MY_ID)
       flash('🔒 [' + (d.srv || '远方') + '] 正被 '
