@@ -2533,6 +2533,12 @@ function ledgerStorePut(sid, title, rounds, opt){
       lbRowsPut(_uidEff, _t, out);
       try { lbRepaint(); } catch(e){}
       lbWriteBackSnap(_uidEff, _t, out);                   /* 改1：最新账本立刻回写秒显源 */
+      /* 2026-12-08（老板令）：当前会话的账本一落定立即上屏——
+         「核对成功」只是展示，绝不让它挡在内容前面。 */
+      try {
+        if (typeof lbHumanIsCurrent === 'function'
+            && lbHumanIsCurrent(_dialogSid || _uidEff, _t)) lbRepaint(0);
+      } catch(e){}
       try { lbMergeForConv(_dialogSid, _t); } catch(e){}
       /* 改6（2.17 查看器）：落盘成功即通知「📒 我的小账本」卡片列表重排
          （仅 ③ 页可见时由查看器自己刷，未开页时是个空钩子，零开销） */
