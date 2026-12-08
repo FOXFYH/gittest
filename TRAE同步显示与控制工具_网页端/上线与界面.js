@@ -225,6 +225,12 @@ function cmd(c, a, convSid){
   if (opId && typeof srvOpRegister === 'function')
     srvOpRegister(opId, (c === 'send' ? '发送' : '插话'));
   sendCmd(c, a, did, convSid, opId);
+  /* 2.366 兜底提示：切换在途、快照还没跟上时，明确告诉人类本条仍投给你选中的那个会话 */
+  if ((c === 'send' || c === 'interject') && S.anchorFull
+      && typeof curSid === 'function' && curSid() && curSid() !== S.anchorFull){
+    try { if (typeof setBanner === 'function')
+      setBanner('切换中：仍按选中的「' + (S.anchorTitle || '目标会话') + '」投递'); } catch(e){}
+  }
   if (c === 'send' || c === 'interject') actSend('send');
   if (c === 'send' || c === 'interject'){
     el.ent.value = '';
