@@ -37,7 +37,8 @@ function pendAdd(kind, text, sid){
                 为准——发起时网页版锚定哪个会话，卡就挂哪个会话（绝不按标题猜）。
                 2026-12-07：服务端 pend 广播带目标 sid 时以它为准（借框发送
                 可能发往别的会话，卡不能挂手机当前会话）。 */
-             convSid: sid || curSid()};
+             /* 2.366：锚定优先——切换在途快照仍是旧会话，卡片不能挂到旧会话 */
+             convSid: sid || S.anchorFull || curSid()};
   S.pending.push(p);
   return p;
 }
