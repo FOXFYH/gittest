@@ -386,7 +386,8 @@ function switchOk(){
   const sp = S.switch_pend; if (!sp) return;
   /* 2.261（老板令·状态时序④）：收到 switch_ok → 横幅「切换成功，正核对…」；
      已有核对成功 pending 时不再倒回去写旧文案。 */
-  if (!S.bannerPending && typeof setBanner === 'function') setBanner('切换成功，正核对…');
+  /* 2026-12-08（老板状态机）：switch_ok 只写「切换成功」，不再提前写「正核对…」 */
+  if (typeof setBanner === 'function') setBanner('切换成功');
   clearTimeout(sp._okT);
   clearTimeout(sp._resendT); clearTimeout(sp._tmoT);
   if (sp.phase !== 'ok'){
@@ -403,6 +404,8 @@ function switchOk(){
      失败/超时路径（switchTimeout/switchClear）仍保留撤覆盖（见 2.87 修复）。 */
   renderAll();
   sp._okT = setTimeout(function(){
+    /* 2026-12-08（老板状态机）：2 秒撤下「切换成功」；差额清单还没来 → 「等差额清单」 */
+    if (!S.vchkStage2 && typeof setBanner === 'function') setBanner('等差额清单');
     if (S.switch_pend === sp) switchClear();
   }, SWITCH_OK_SHOW_MS);
 }
@@ -411,6 +414,10 @@ function switchClear(){
   const sp = S.switch_pend; if (!sp) return false;
   clearTimeout(sp._resendT); clearTimeout(sp._tmoT); clearTimeout(sp._okT);
   S.switch_pend = null;
+  /* 2026-12-08：失败/超时才熄「核对中」灯；成功路径留到「核对完成」再熄 */
+  if (sp.phase !== 'ok'){
+    try { if (typeof LB === 'object' && LB){ LB.vchkOpen = 0; LB.vchkEndAt = 0; } } catch(e){}
+  }
   S.swHold = false;         /* 2.97：切换收口 → 松开持屏，回落真快照 */
   /* V2 第三轮 Y22：切换出终态 ⇒ 即时解冻主动核对（不等 90s 兜底） */
   if (typeof lbUnfreeze === 'function') { try { lbUnfreeze(); } catch(e){} }
@@ -498,6 +505,7 @@ function pendSwitchSet(title, sid, ref, opt){
                    prevAnchor: (opt && opt.prevAnchor) || null,
                    prevMsgs: (S.snap && Array.isArray(S.snap.msgs))
                              ? S.snap.msgs.slice() : null};
+  S.vchkStage2 = false; S.vchkNeed = 0;   /* 2026-12-08：每次新切换重等 stage2 清单 */
   /* 2.106（老板 2026-10-20 17:29「切换即清屏」）：网页端自己发起的切换，
      【不再起「持屏」】（持屏＝刻意按住旧会话画面，正是「卡着当前的、卡很久」的根因）——
      立刻清屏留白，只等目标落地快照顶上；目标无存帧 ⇒ 一直留白。
