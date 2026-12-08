@@ -827,17 +827,31 @@ function lbUidPick(serverUid, sid, title){
   if (a) return a;
   const c = lbUidFromConvs(sid, title);
   if (c) return c;
-  /* 2026-12-08（老板：同一条会话进了不同小账本）：会话 sid 恰为 24 位十六进制、
-     前 4 位是数字时，前 4 位就是终身号（与服务器 _键 同口径）——优先于“按名称”
-     兜底，否则同一条会话会写出「号本 + 名称本」两本账。只有拿不到 sid 才按名。 */
-  const _sv = String(sid || '').trim();
-  if (/^\d{4}[0-9a-f]{20}$/i.test(_sv)){
-    const _u4 = _sv.slice(0, 4);
-    if (!_lbIsSrvAcctLike(_u4)) return _u4;
-  }
-  /* ③ 名称兜底：会话名原样当终身号（同名同桶，无后缀） */
+  /* 2026-12-08 12:36（老板令）：终身号一律由服务端逐条下发（4 位数字或会话名，
+     两种格式都直接用），网页端只使用、不识别——取消 sid 前 4 位推导。 */
   const t = String(title || '').trim();
   return (typeof lbNormTitle === 'function') ? lbNormTitle(t) : t;
+}
+/* 2026-12-08 12:36（老板令）：终身号＝服务端逐条下发的权威字段，网页只读不算。
+   行级：index12；帧/实体级：命名键「终身号」（兼容旧键 uid）。 */
+function lbMsgUid(m){
+  try{
+    if (Array.isArray(m) && m.length > 12) return String(m[12] || '').trim();
+  }catch(e){}
+  return '';
+}
+function lbFrameUid(fr){
+  try{
+    if (!fr || typeof fr !== 'object') return '';
+    let v = String(fr['终身号'] || fr.uid || '').trim();
+    if (v) return v;
+    const ms = Array.isArray(fr.msgs) ? fr.msgs : [];
+    for (let i = 0; i < ms.length; i++){
+      v = lbMsgUid(ms[i]);
+      if (v) return v;
+    }
+  }catch(e){}
+  return '';
 }
 function lbRawSidOf(uid, title){
   try {
@@ -2013,7 +2027,21 @@ function lbWriteBackSnap(sid, title, rounds){
     if (!t) return;                       /* 改7：名称必有——无标题不写秒显 */
     const sk = lbLedgerSnapKey(s, t);
     if (!sk) return;
-    const _uidAuth = (typeof lbUidPick === 'function') ? lbUidPick(null, s, t) : '';
+    const _uidAuth = (function(){
+      let u = '';
+      try {
+        for (let i = 0; i < rounds.length && !u; i++){
+          const rr = rounds[i] || [];
+          for (let j = 0; j < rr.length && !u; j++){
+            if (typeof lbMsgUid === 'function') u = lbMsgUid(rr[j]);
+          }
+        }
+      } catch(e){ u = ''; }
+      if (!u && typeof lbUidPick === 'function'){
+        try { u = lbUidPick(null, s, t) || ''; } catch(e){ u = ''; }
+      }
+      return u;
+    })();
     const rows = [];
     rounds.forEach(r => (r || []).forEach(m => { if (Array.isArray(m)) rows.push(m.slice()); }));
     if (!rows.length) return;
@@ -2702,17 +2730,18 @@ function lbPatchRounds(rounds, body){
 function ledgerStoreApply(sid, body, ver){
   if (!body || !Array.isArray(body.rounds)) return;
   const _sid = String(sid || '').trim();
+  const _bodyUid = String(body['终身号'] || body.uid || '').trim();
   const _rounds = lbPatchRounds(body.rounds, body);
   let _hasFinal = false;
   _rounds.forEach(r => {
     const _rows = Array.isArray(r) ? r : [];
     const _u = _rows.find(m => Array.isArray(m) && String(m[0] || '').toLowerCase() === 'u');
     const _hasA = _rows.some(m => Array.isArray(m) && String(m[0] || '').toLowerCase() === 'a');
-    if (_u && !_hasA && _rows.length === 1) ledgerHumanApply(_sid, body.title || '', _u, {uid: body.uid});
+    if (_u && !_hasA && _rows.length === 1) ledgerHumanApply(_sid, body.title || '', _u, {uid: _bodyUid});
     else if (_rows.length) _hasFinal = true;
   });
   if (_hasFinal)
-    ledgerStorePut(_sid, body.title || '', _rounds, {touch: true, uid: body.uid});
+    ledgerStorePut(_sid, body.title || '', _rounds, {touch: true, uid: _bodyUid});
   if (_sid && typeof _paneIsAnchor === 'function'
       && _paneIsAnchor(_sid, body.title || '')){
     const _liveN = (S.liveFrame && Array.isArray(S.liveFrame.msgs))
@@ -2755,8 +2784,10 @@ function ledgerOnSnap(){
   const now = Date.now();
   if (now - _lbSnapAt < 5000){ _lbSnapAt = now; return; }           /* 5 秒节流 */
   _lbSnapAt = now;
+  let _fu = '';
+  try { _fu = (typeof lbFrameUid === 'function') ? lbFrameUid(s) : ''; } catch(e){ _fu = ''; }
   ledgerStorePut(sid, typeof curTitle === 'function' ? curTitle() : '',
-                 lbRoundsFromMsgs(s.msgs), {touch: true});
+                 lbRoundsFromMsgs(s.msgs), {touch: true, uid: _fu});
 }
 
 /* ================= 失效账本清理（H2/H3） ================= */
