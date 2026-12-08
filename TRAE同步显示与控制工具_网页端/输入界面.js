@@ -57,7 +57,7 @@ function _bannerPendLand(){
   S.vchkStage2 = false;
   try { if (typeof LB === 'object' && LB){ LB.vchkOpen = 0; LB.vchkEndAt = 0; } } catch(e){}
   /* 2026-12-08（老板）：不显示「核对完成」，直接给结果——
-     无需补差额 / 补差额 X.X K（清单到达后实际收到的差额内容字节） */
+     无需补差额 / 补差额 X.X K（清单之后服务端发来的全部 WS 消息字节） */
   const _need = S.vchkNeed | 0;
   const _kb = (S.vchkBytes || 0) / 1024;
   const _res = _need ? ('补差额 ' + _kb.toFixed(1) + ' K') : '无需补差额';
