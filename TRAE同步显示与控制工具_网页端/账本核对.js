@@ -1059,6 +1059,16 @@ function ledgerVack(d){
   LB.vackSid = String(d.sid || '');
   LB.vackOrder = Array.isArray(d.srv_order) ? d.srv_order : [];
   LB.vackItems = Array.isArray(d.items) ? d.items : [];
+  /* 2026-12-09（老板：切换/刷新先冒「无需补差额」再变「核对中」）：
+     那是【旧一次 vcheck】的清单结果。只让最新 seq 的清单驱动横幅与结果；
+     旧 seq 只更新账本，不刷横幅、不落结果、不判完成。 */
+  const _seqNow = parseInt(LB.reqSeq || 0);
+  const _seqIn = parseInt(d.req_seq || 0);
+  const _staleV = !!(_seqIn && _seqNow && _seqIn < _seqNow);
+  if (_staleV){
+    try { if (d.mods && typeof d.mods === 'object') lbModsSet(d.mods); } catch(e){}
+    return;
+  }
   /* 2026-12-08（老板状态机）：清单到了才点亮「核对中」，带会话名。
      只有用户看得见的动作（切换 switch／切服务端 svr）才出横幅与结果；
      周期 timer、登录 login 的清单只更新账本，不刷屏——
