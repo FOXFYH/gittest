@@ -280,13 +280,10 @@ function lbScreenMsgs(sid, title){
               }));
               if (_extra9.length){
                 _extra9.forEach(m => _m3.push(m));
-                _m3.sort((a, b) => {
-                  const x = String(a[6] || ''), y = String(b[6] || '');
-                  if (!x && !y) return 0;
-                  if (!x) return 1;
-                  if (!y) return -1;
-                  return x < y ? -1 : (x > y ? 1 : 0);
-                });
+                /* 2026-12-09（老板令·按 ID 排）：同秒人类在前，交给统一排序函数 */
+                const _m3s = lbSortMsgs(_m3);
+                _m3.length = 0;
+                _m3s.forEach(m => _m3.push(m));
               }
             }
           }catch(e){}
