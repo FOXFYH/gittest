@@ -748,6 +748,29 @@
           if (!key){ _byKey['sk:' + it.sk] = it; _order.push('sk:' + it.sk); return; }
           var prev = _byKey[key];
           if (!prev){ _byKey[key] = it; _order.push(key); return; }
+          if (String(key).indexOf('u:') === 0){
+            /* 2026-12-09（老板令）：权威终身号相同＝同一本。内存里直接并集，
+               只出一张卡，绝不进「重复副本」；物理记录由 lbPurgeUidDup 合并。 */
+            var _base = (_newestMidKey(it) > _newestMidKey(prev)) ? it : prev;
+            var _other = (_base === it) ? prev : it;
+            var _by = {};
+            (_base.msgs || []).forEach(function(m){
+              if (Array.isArray(m) && m[6]) _by[String(m[6])] = m;
+            });
+            (_other.msgs || []).forEach(function(m){
+              if (!Array.isArray(m) || !m[6]) return;
+              var kk = String(m[6]), old = _by[kk];
+              if (!old || String(m[1] || '').length >= String(old[1] || '').length)
+                _by[kk] = m;
+            });
+            var _merged = Object.keys(_by).map(function(x){ return _by[x]; });
+            if (typeof lbSortMsgs === 'function') _merged = lbSortMsgs(_merged);
+            var _N2 = (typeof lbRounds === 'function') ? Math.max(1, lbRounds()) : 5;
+            if (_merged.length > _N2 * 2) _merged = _merged.slice(-_N2 * 2);
+            _base.msgs = _merged;
+            _byKey[key] = _base;
+            return;
+          }
           if (_newestMidKey(it) > _newestMidKey(prev)){ dups.push(prev); _byKey[key] = it; }
           else { dups.push(it); }
         });

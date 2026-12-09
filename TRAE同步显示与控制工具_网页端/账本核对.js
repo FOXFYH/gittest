@@ -2639,10 +2639,23 @@ function lbPurgeUidDup(force){
       return best;
     };
     _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
+      /* 服务器归属与显示同一套判断：FOX号/服务器名命中本服的老记录，
+         也算本服——否则旧标签的副本永远合不掉（老板手机实测残留的根因）。 */
+      const _myName = (typeof lbSrvName === 'function')
+        ? String(lbSrvName() || '').trim() : '';
+      const _srvOf = r => {
+        const k = String((r && r.srv) || '').trim();
+        if (!tag || !k || k === tag) return tag || k;
+        const fx = String((r && r.srvFox) || '').trim();
+        const sn = String((r && r.srvName) || '').trim();
+        if (fx === tag || (sn && _myName && sn === _myName)) return tag;
+        return k;
+      };
       const by = {}, order = [];
       (rows || []).forEach(r => {
         if (!r || !r.frame || !Array.isArray(r.frame.msgs) || !r.frame.msgs.length) return;
-        if (tag && r.srv && String(r.srv) !== tag) return;     /* 别服的同号账不碰 */
+        const _sk = _srvOf(r);
+        if (tag && _sk && _sk !== tag) return;         /* 真·别服的同号账不碰 */
         let u = '';
         try { u = lbUidAny(r.uid) || lbUidAuth(r.uid) || lbUidName(r.uid) || ''; } catch(e){ u = ''; }
         if (!u) return;
