@@ -787,16 +787,10 @@ function _convsSolidGuard(v){
      · 只升不降，'a' 绝不改回 'th'。
    校正后 S.snap、落盘 snap_conv、小账本读到的永远是同一份类型。 */
 function _修AI行类型(msgs, idle){
-  if (!Array.isArray(msgs) || !msgs.length) return msgs;
-  const out = msgs.map(m => Array.isArray(m) ? m.slice() : m);
-  for (let i = 0; i < out.length; i++){
-    const r = out[i];
-    if (!Array.isArray(r) || String(r[0] || '').toLowerCase() !== 'a') continue;
-    const k = String((r.length > 8 && r[8]) || '').trim().toLowerCase();
-    if (k !== 'th' && k !== 'snap') continue;
-    if (i < out.length - 1 || idle) r[8] = 'a';
-  }
-  return out;
+  /* 2026-12-09（老板令）：网页端不做任何类型判断——类型只认服务器下发的
+     index8。这里原先把「后面还有消息的 th 行」升成 a（终极），属于前端擅自
+     宣布终极回复，已彻底取消，原样透传。 */
+  return msgs;
 }
 function adoptSnap(v){
   try { if (v && Array.isArray(v.msgs)) v.msgs = _修AI行类型(v.msgs, !!v.sendIdle); } catch(e){}
