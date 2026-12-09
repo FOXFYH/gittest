@@ -356,7 +356,12 @@ function _knownMids(conv){
   const out = [], seen = {};
   function add(rows){
     (rows || []).forEach(function(m){
-      const id = String((m && m.length > 6 && m[6]) || '');
+      /* 2026-12-09：账本回包的行是【字典】{seq,role,text,mid}，快照行是【数组】(m[6]=mid)。
+         旧写法只按数组 m[6] 取，翻出来的更早行永远进不了「已掌握 ID」⇒ 服务端每次回同一段、
+         翻页打转。这里两种形态都取。 */
+      let id = '';
+      if (Array.isArray(m)) id = String((m.length > 6 && m[6]) || '');
+      else if (m && typeof m === 'object') id = String(m.mid || m.id || '');
       if (!_midIsFormal(id) || seen[id]) return;
       seen[id] = 1; out.push(id);
     });
