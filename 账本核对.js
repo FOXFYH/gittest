@@ -1405,6 +1405,10 @@ function lbSyncApply(d){
     });
     const unfin = new Set((Array.isArray(d.unfin) ? d.unfin : [])
       .map(x => String(x || '')).filter(Boolean));
+    /* 2026-12-09（老板令）：服务器明确判「这些 mid 属于别的会话桶」——
+       本桶必须删掉，且不得因"本地更新"被保留。 */
+    const dropSet = new Set((Array.isArray(d.drop) ? d.drop : [])
+      .map(x => String(x || '')).filter(Boolean));
     _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
       const puts = [];
       (rows || []).forEach(rec => {
@@ -1428,6 +1432,7 @@ function lbSyncApply(d){
           const kept = [];
           order.forEach(mid => {
             if (unfin.has(mid)) return;      /* 服务器撤销终答 ⇒ 删行 */
+            if (dropSet.has(mid)) return;    /* 服务器判为别会话的行 ⇒ 删行 */
             if (addMap.has(mid)){
               const _raw = addMap.get(mid);
               const _rr = lbMirrorMode()
@@ -1446,6 +1451,7 @@ function lbSyncApply(d){
           localMap.forEach((v, k) => {
             if (orderSet.has(k)) return;
             if (unfin.has(k)) return;        /* 撤销终答的行不留尾 */
+            if (dropSet.has(k)) return;      /* 别会话的行不留尾 */
             const sec = parseInt(String(k).slice(0, 8), 16) || 0;
             if (_ordSec && sec > _ordSec) _extraNew.push(v);
           });
