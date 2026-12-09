@@ -1224,8 +1224,10 @@ function ledgerMod(d){
       /* 2026-12-09（老板）：灯的唯一信号源——sig 模块落独立 store，全站用灯只读它，
          不再受 convs 整段覆盖影响（根治「灯被冲灭」）。 */
       if (!S.sigLight) S.sigLight = {};
-      arr.forEach(o => { if (o && o.sid && o.light !== undefined)
-        S.sigLight[String(o.sid)] = String(o.light || ''); });
+      arr.forEach(o => { if (o && o.sid && o.light !== undefined){
+        const _L0 = String(o.light || '');
+        S.sigLight[String(o.sid)] = (_L0 === 'run' ? 'busy' : _L0);
+      } });
       try {
         if (!S.convUids) S.convUids = {};
         arr.forEach(o => { if (o && o.sid && lbUidAny(o.uid)) S.convUids[String(o.sid)] = lbUidAny(o.uid); });

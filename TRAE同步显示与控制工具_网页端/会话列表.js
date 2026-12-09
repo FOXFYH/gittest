@@ -316,20 +316,21 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
       /* P15：四字段优先（状态灯/定时/真 SID） */
       const cfx = cfRows ? cfRows.find(o => o && (
         (sid && o.sid === sid) || (sKey && o.stable === sKey))) : null;
-      /* 老板 2026-12-09：行灯只认 sig 单一信号（S.sigLight）；sig 未到该 sid 时
-         才回退 convs_full 的灯。这样 convs 整段覆盖再也冲不掉已亮的灯。 */
-      const light = (S.sigLight && sid && S.sigLight[sid] != null)
-        ? String(S.sigLight[sid] || '')
-        : (cfx && cfx.status ? (cfx.status.light || '') : '');
+      /* 老板 2026-12-09：行灯与「输出中」共用同一套解析——优先 sig（S.sigLight），
+         未到该 sid 时回退 convs_full/行；并统一 run→busy。这样不会再出现
+         「输出中亮着、左灯灭」，也不需刷新（刷新前 sig 未到也能按 run 亮）。 */
+      let light = '';
+      if (S.sigLight && sid && S.sigLight[sid] != null) light = String(S.sigLight[sid] || '');
+      else light = (cfx && cfx.status ? (cfx.status.light || '') : (st || ''));
+      if (!light) light = String(st || '');
+      if (light === 'run') light = 'busy';
       const uread = cfx ? !!(cfx.status && cfx.status.unread)
         : (useId && sid ? uri.has(sid) : ur.has(title));
-      const dotCls = cfx
-        ? (light === 'busy' ? 'stdot-run'
-          : light === 'fail' ? 'stdot-fail'
-          : light === 'stop' ? 'stdot-stop'
-          : light === 'unread' ? 'stdot-uread' : '')
-        : (st === 'run' ? 'stdot-run' : st === 'fail' ? 'stdot-fail'
-          : st === 'stop' ? 'stdot-stop' : uread ? 'stdot-uread' : '');
+      const dotCls = (light === 'busy' ? 'stdot-run'
+        : light === 'fail' ? 'stdot-fail'
+        : light === 'stop' ? 'stdot-stop'
+        : light === 'unread' ? 'stdot-uread'
+        : (uread ? 'stdot-uread' : ''));
       d.className = 'convo item' + (isAct ? ' act' : '');
       d.style.paddingLeft = inFolder ? '28px' : '14px';
       d.dataset.title = title; d.dataset.sid = sid; d.dataset.skey = sKey;
