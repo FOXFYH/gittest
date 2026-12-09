@@ -1474,53 +1474,47 @@ function lbSyncApply(d){
           rec.frame.msgs.forEach(m => {
             if (Array.isArray(m) && m[6]) localMap.set(String(m[6]), m);
           });
-          let 删 = 0;
-          localMap.forEach((v, k) => { if (!orderSet.has(k)) 删++; });
+          /* 2026-12-09（老板令·小账本自己决定留几条）：服务器只提供最新窗口的
+             order 与缺行正文 add；保留/淘汰由网页端自己按「设置轮数 × 2」执行，
+             不再遵从服务器的 drop 指令（drop 仅为旧服务端兼容的清行信号）。 */
+          const _N = (typeof lbRounds === 'function') ? Math.max(1, lbRounds()) : 5;
+          const _keep = lbMirrorMode() ? 0 : _N * 2;   /* 0＝镜像模式全留 */
+          const byMid = new Map();
+          localMap.forEach((m, mid) => {
+            if (unfin.has(mid)) return;                /* 服务器撤销终答 ⇒ 删 */
+            if (dropSet.has(mid)) return;              /* 旧服务端：别会话行 ⇒ 删 */
+            const _uidRow = String((m.length > 12 && m[12]) || '').trim();
+            if (wantUid && _uidRow && _uidRow !== wantUid) return;  /* 串桶行 ⇒ 删 */
+            const _rr = lbMirrorMode()
+              ? ((typeof _lbMirrorKeepRow === 'function') ? _lbMirrorKeepRow(m) : m)
+              : ((typeof _lbKeepRow === 'function') ? _lbKeepRow(m) : m);
+            if (_rr) byMid.set(mid, _rr);
+          });
           let 补 = 0;
-          const kept = [];
-          order.forEach(mid => {
-            if (unfin.has(mid)) return;      /* 服务器撤销终答 ⇒ 删行 */
-            if (dropSet.has(mid)) return;    /* 服务器判为别会话的行 ⇒ 删行 */
-            if (addMap.has(mid)){
-              const _raw = addMap.get(mid);
-              const _rr = lbMirrorMode()
-                ? _raw
-                : ((typeof _lbKeepRow === 'function') ? _lbKeepRow(_raw) : _raw);
-              /* 2026-12-09（老板令）：增量行自带别的终身号＝跨会话串入，
-                 直接拒收；没带则补本帧终身号，保证每条落账行都有身份。 */
-              if (_rr && wantUid && Array.isArray(_rr)){
-                const _ru = String((_rr.length > 12 && _rr[12]) || '').trim();
-                if (_ru && _ru !== wantUid) return;
-                while (_rr.length <= 12) _rr.push('');
-                if (!String(_rr[12] || '').trim()) _rr[12] = wantUid;
-              }
-              if (_rr){ kept.push(_rr); 补++; }
-              return;
-            }
-            if (localMap.has(mid)){ kept.push(localMap.get(mid)); return; }
+          addMap.forEach((raw, mid) => {
+            if (unfin.has(mid)) return;
+            let _rr = lbMirrorMode()
+              ? raw
+              : ((typeof _lbKeepRow === 'function') ? _lbKeepRow(raw) : raw);
+            if (!_rr || !Array.isArray(_rr)) return;
+            /* 增量行自带别的终身号＝跨会话串入，直接拒收；没带则补本帧终身号。 */
+            const _ru = String((_rr.length > 12 && _rr[12]) || '').trim();
+            if (wantUid && _ru && _ru !== wantUid) return;
+            while (_rr.length <= 12) _rr.push('');
+            if (!String(_rr[12] || '').trim()) _rr[12] = wantUid;
+            byMid.set(mid, _rr);
+            补++;
           });
-          const _ordSec = order.reduce((m, id) => {
-            const v = parseInt(String(id).slice(0, 8), 16) || 0;
-            return v > m ? v : m;
-          }, 0);
-          const _extraNew = [];
-          localMap.forEach((v, k) => {
-            if (orderSet.has(k)) return;
-            if (unfin.has(k)) return;        /* 撤销终答的行不留尾 */
-            if (dropSet.has(k)) return;      /* 别会话的行不留尾 */
-            const sec = parseInt(String(k).slice(0, 8), 16) || 0;
-            if (_ordSec && sec > _ordSec) _extraNew.push(v);
-          });
-          if (_extraNew.length){
-            _extraNew.sort((a, b) =>
-              String((a && a[6]) || '').localeCompare(String((b && b[6]) || '')));
-            _extraNew.forEach(v => kept.push(v));
-            删 = Math.max(0, 删 - _extraNew.length);
-            try { diagLog('lbsync 保留更新行|sid=' + (sid || wantUid || wantTitle)
-              + '|本地新于服务器=' + _extraNew.length + '|order=' + order.length,
-              'warn'); } catch(e){}
-          }
-          const 留 = kept.length - 补;
+          let kept = Array.from(byMid.values());
+          /* 排序：mid 秒 → 同秒人类在前 → 完整 mid（与服务端同源） */
+          if (typeof lbSortMsgs === 'function') kept = lbSortMsgs(kept);
+          else kept.sort((a, b) => String((a && a[6]) || '')
+            .localeCompare(String((b && b[6]) || '')));
+          const 原 = kept.length;
+          /* 老板口径：只留最新 N×2 条，超出的最旧的自己删——不问服务器。 */
+          if (_keep > 0 && kept.length > _keep) kept = kept.slice(-_keep);
+          const 删 = Math.max(0, 原 - kept.length);
+          const 留 = kept.length - Math.min(补, kept.length);
           const 键 = sid || wantUid || wantTitle;
           if (kept.length === 1 && localMap.size >= 3){
             try { diagLog('lbsync 拒删|sid=' + 键 + '|order=' + order.length
