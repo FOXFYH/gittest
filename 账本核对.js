@@ -2407,9 +2407,11 @@ function lbMigrateTitle(sid, title){
       Promise.resolve([]).then(all => {
         const rows = all || [];
         const cur = rows.find(r => !lbIsLegacyRec(r) && r.sk === skSid);
+        /* 2026-12-09（老板令·严格两维）：只并「精确临时键」且 sid 相符
+           （或旧记录无 sid）的那一份；不再按标题横扫——同名不等于同会话。 */
         const tmps = rows.filter(r => !lbIsLegacyRec(r) && r.sk !== skSid
-          && (r.sk === skTmp
-              || (String(r.title || '').trim() === t && !lbUidAuth(r.uid))));
+          && r.sk === skTmp
+          && (!r.sid || String(r.sid) === s));
         if (!tmps.length) return res(false);
         const base = (cur && Array.isArray(cur.rounds)) ? cur.rounds.slice() : [];
         const seen = new Set(base.map(lbRoundKey));
@@ -2514,7 +2516,9 @@ function _lbUnextLog(a){
 function lbOldFromSnaps(uid, title){
   const u = String(uid || '').trim();
   const t = String(title || '').trim();
-  if (!u && !t) return Promise.resolve(null);
+  /* 2026-12-09（老板令·严格两维）：只按终身号取，不再按标题匹配——
+     标题相同不等于同一会话，按标题会把别会话的旧账并进本桶。无号返回空。 */
+  if (!u) return Promise.resolve(null);
   const tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag()) : '';
   return _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
     let hit = null;
@@ -2523,8 +2527,7 @@ function lbOldFromSnaps(uid, title){
         if (!rec || !rec.frame || !Array.isArray(rec.frame.msgs) || !rec.frame.msgs.length) return;
         if (tag && rec.srv && String(rec.srv) !== tag) return;
         const ru = String(rec.uid || '').trim();
-        const rt = String(rec.title || '').trim();
-        if (!((u && ru && ru === u) || (t && rt === t))) return;
+        if (!ru || ru !== u) return;
         if (!hit || (Number(rec.ts) || 0) > (Number(hit.ts) || 0)) hit = rec;
       } catch(e){}
     });
@@ -2959,30 +2962,6 @@ let _lbTempCleanAt = 0;
    单独记一条副本数），并在页面提示一次。 */
 const LS_LB_MERGED_214 = 'trae_webm_lb_merged_214';
 let _lbMergedAt = 0;
-function lbMergeKeyOf(rec){
-  const r = rec || {};
-  let u = lbUidAuth(r.uid);
-  if (!u){
-    try {
-      const cu = S.convUids || {};
-      u = lbUidAuth(cu[r.sid]) || lbUidAuth(cu[r.title]);
-    } catch(e){ u = ''; }
-  }
-  if (u) return lbStoreKey(u, lbNormTitle(r.title));
-  const n = lbUidName(r.uid) || lbNormTitle(r.title);
-  if (n) return lbStoreKey('', n);
-  return String(r.sk || '');
-}
-function _snapMergeKey(rec){
-  const r = rec || {};
-  const srv = String(r.srv || '');
-  const u = lbUidAuth(r.uid);
-  if (u) return srv + '|u:' + u;
-  const n = lbUidName(r.uid) || lbNormTitle(r.title);
-  if (n) return srv + '|t:' + n;
-  const s = String(r.sid || '').trim();
-  return srv + '|s:' + (s || String(r.sk || ''));
-}
 function _lbMergeRows(a, b){
   /* mid 去重合并（同 mid：默认保留更厚的那条）；无 mid 仅按整行相同判重。 */
   const A = (a || []).map(m => Array.isArray(m) ? m.slice() : m);
