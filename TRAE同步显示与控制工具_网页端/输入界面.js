@@ -41,23 +41,23 @@ function _bannerPendStep(){
   }
   const now = Date.now();
   const tick = S.renderTick | 0;
+  /* 老板 2026-12-09：「正在核对」至少显示 2 秒——未满 2 秒绝不落结果，只刷基线。 */
+  if (now - S.bannerPendAt < 2000){
+    if (S.switch_pend && S.switch_pend.need && S.switch_pend.need.length){
+      S.bannerPendSeen = now;
+    } else if (tick !== S.bannerPendTick){
+      S.bannerPendTick = tick; S.bannerPendSeen = now;
+    }
+    return;
+  }
   /* 差额补发在途（sp.need 非空）：继续等实体帧，但最多 3 秒就落结果——
-     老板反馈「核对中卡很久」，8 秒太长。注意 sp.need 是数组：空数组也 truthy，
-     必须看 length，否则「无差额」切换也会白挂 3 秒。 */
+     注意 sp.need 是数组：空数组也 truthy，必须看 length。 */
   if (S.switch_pend && S.switch_pend.need && S.switch_pend.need.length){
     S.bannerPendTick = tick; S.bannerPendSeen = now;
     if (now - S.bannerPendAt >= 3000){ _bannerPendLand(); return; }
   } else if (tick !== S.bannerPendTick){
     S.bannerPendTick = tick; S.bannerPendSeen = now;
   } else if (now - S.bannerPendSeen >= 600){
-    _bannerPendLand(); return;
-  }
-  /* 2026-12-09（老板：核对中不许长时间卡住）：快照重画太密时 600ms 静默
-     可能永远等不到——差额补发已不在途（无 sp.need）时，1.5 秒兜底直接落结果
-     （老板要盯得到结果，不是长时间挂着「核对中」）。8 秒硬兜底保底。 */
-  if (now - S.bannerPendAt >= 1500
-      && !(S.switch_pend && S.switch_pend.need
-           && S.switch_pend.need.length)){
     _bannerPendLand(); return;
   }
   if (now - S.bannerPendAt >= 8000) _bannerPendLand();    /* 8 秒兜底强制落 */
@@ -67,13 +67,12 @@ function _bannerPendLand(){
   S.bannerPending = '';
   S.vchkStage2 = false;
   try { if (typeof LB === 'object' && LB){ LB.vchkOpen = 0; LB.vchkEndAt = 0; } } catch(e){}
-  /* 2026-12-08（老板）：不显示「核对完成」，直接给结果——
-     无需补差额 / 补差额 X.X K（清单之后服务端发来的全部 WS 消息字节） */
-  const _need = S.vchkNeed | 0;
-  const _kb = (S.vchkBytes || 0) / 1024;
-  const _res = _need ? ('补了 ' + _kb.toFixed(1) + ' KB') : '无需增补';
-  /* 2026-12-09（老板：一次也没看到）：2.5 秒太短，容易错过；结果给 4 秒。
-     同时记在本轮切换上，供待办卡「等差额清单」判断——结果已出绝不再盖掉。 */
+  /* 老板 2026-12-09：结果只认【服务器写在清单上的信号】result='need'/'same'，
+     手机不再自行按 need 数量判断。付费：need →「补了 X.X KB」；same →「无需增补」。 */
+  const _res = (String(S.vchkResult || '') === 'need')
+    ? ('补了 ' + ((S.vchkBytes || 0) / 1024).toFixed(1) + ' KB')
+    : '无需增补';
+  /* 老板 2026-12-09：结果至少显示 4 秒（≥2 秒下限），绝不 0.5 秒闪没。 */
   try { if (S.switch_pend) S.switch_pend.gotResult = 1; } catch(e){}
   setBanner(_res);
   clearBannerLater(_res, 4000);

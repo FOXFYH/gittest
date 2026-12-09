@@ -1469,10 +1469,16 @@ function snapIdbBoot(sk){
     }
     const key = 稳定键(sel[4], sel[1]);
     if (!key) return;
-    /* 首屏无锚定：先锚定到上次看的会话（跨刷新续锚，与「网页版锚定自己选的会话」同源） */
-    if (!S.anchorSid){
-      S.anchorSid = key; S.anchorTitle = sel[1] || ''; S.anchorFull = sel[4] || '';
+    /* 老板 2026-12-09：一旦锚定，刷新/启动首屏也【只铺锚定会话】——
+       绝不因服务器选中行 ≠ 锚定而先退回去显示别的会话（锚死，不经同意不退）。 */
+    if (S.anchorSid){
+      snapIdbShow(S.anchorSid, S.anchorTitle || '');
+      if (typeof lbBootMerge === 'function')
+        lbBootMerge(S.anchorFull || S.anchorSid, S.anchorTitle || '');
+      return;
     }
+    /* 首屏无锚定：先锚定到上次看的会话（跨刷新续锚，与「网页版锚定自己选的会话」同源） */
+    S.anchorSid = key; S.anchorTitle = sel[1] || ''; S.anchorFull = sel[4] || '';
     snapIdbShow(key, sel[1]);
     /* 2.243：快照先秒显，再用本地小账本补全/替换同会话内容 */
     if (typeof lbBootMerge === 'function') lbBootMerge(sel[4], sel[1]);

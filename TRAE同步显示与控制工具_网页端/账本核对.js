@@ -1093,6 +1093,10 @@ function ledgerVack(d){
       LB.vchkTitle = (typeof curTitle === 'function' ? String(curTitle() || '') : '');
       S.vchkStage2 = true;
       S.vchkNeed = Array.isArray(d.need) ? d.need.length : 0;
+      /* 老板 2026-12-09：是否「无需增补」由【服务器清单上的 result 字段】决定
+         （result='same'/'need'），手机零判断，不再按 need 数量自己推。 */
+      S.vchkResult = String(d.result
+        || (S.vchkNeed ? 'need' : 'same')).toLowerCase();
       /* 2026-12-08（老板）：从清单到达这一刻起，统计之后全部 WS 消息字节 */
       S.vchkBytes = 0;
       S.vchkSid = String(d.sid || '');
