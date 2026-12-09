@@ -2531,11 +2531,55 @@ function _lbUnextLog(a){
   _lbUnextT = now;
   try { diagLog('未认证终极 弃收 mid=' + String((a && a[6]) || ''), 'bad'); } catch(e){}
 }
-function lbOldFromSnaps(uid, title){
+let _lbDupPurgeAt = 0;
+function lbPurgeUidDup(){
+  /* 2026-12-09（老板实测）：同号两本账（服务器旧串桶留下的脏缓存）——
+     同一 uid 只允许一本；按服务器会话表的 sid/标题定真身，其余删除并留痕。 */
+  try{
+    if (Date.now() - _lbDupPurgeAt < 30000) return;
+    _lbDupPurgeAt = Date.now();
+    const cf = (S.snap && Array.isArray(S.snap.convs_full)) ? S.snap.convs_full : [];
+    const cv = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
+    const want = {};
+    cf.forEach(o => { if (!o) return; const u = lbUidAuth(o.uid);
+      if (u) want[u] = {sid: String(o.sid || ''), title: String(o.title || '')}; });
+    cv.forEach(r => { if (!Array.isArray(r)) return; const u = lbUidAuth(r[5]);
+      if (u) want[u] = {sid: String(r[4] || ''), title: String(r[1] || '')}; });
+    if (!Object.keys(want).length) return;
+    _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
+      const by = {};
+      (rows || []).forEach(r => { const u = String(r.uid || '').trim();
+        if (u) (by[u] = by[u] || []).push(r); });
+      const del = [];
+      Object.keys(by).forEach(u => {
+        const arr = by[u];
+        if (arr.length < 2) return;
+        const w = want[u] || {};
+        let keep = null;
+        if (w.sid) keep = arr.find(r => String(r.sid || '') === w.sid);
+        if (!keep && w.title) keep = arr.find(r => String(r.title || '') === w.title);
+        if (!keep) keep = arr.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+        arr.forEach(r => { if (r !== keep) del.push(r.sk); });
+      });
+      if (!del.length) return;
+      _idbReq('snap_conv', 'readwrite', st => {
+        del.forEach(k => { try { st.delete(k); } catch(e){} });
+      }).then(() => {
+        del.forEach(k => { try { delete _frameMem[k]; } catch(e){} });
+        try { diagLog('清理同号重复缓存|' + del.length, 'warn'); } catch(e){}
+        renderAll();
+      });
+    }).catch(() => {});
+  }catch(e){}
+}
+function lbOldFromSnaps(uid, title, sid){
   const u = String(uid || '').trim();
   const t = String(title || '').trim();
-  /* 2026-12-09（老板令·严格两维）：只按终身号取，不再按标题匹配——
-     标题相同不等于同一会话，按标题会把别会话的旧账并进本桶。无号返回空。 */
+  const s = String(sid || '').trim();
+  /* 2026-12-09（老板实测：A 会话发言重开浏览器暂挂在 B）：本地缓存里存在
+     「同一 uid、不同 sid/标题」的脏记录（服务器旧串桶留下）。只按 uid 取会
+     取到别会话那本，先显示、核对后才消失。改为 uid 必中 + sid 双证；
+     无 sid 的旧记录才用标题兜底比对。 */
   if (!u) return Promise.resolve(null);
   const tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag()) : '';
   return _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
@@ -2546,6 +2590,10 @@ function lbOldFromSnaps(uid, title){
         if (tag && rec.srv && String(rec.srv) !== tag) return;
         const ru = String(rec.uid || '').trim();
         if (!ru || ru !== u) return;
+        const rs = String(rec.sid || '').trim();
+        const rt = String(rec.title || '').trim();
+        if (s && rs && rs !== s) return;            /* sid 不符＝别会话 */
+        if (!rs && t && rt && rt !== t) return;     /* 无 sid 旧记录：标题必须相符 */
         if (!hit || (Number(rec.ts) || 0) > (Number(hit.ts) || 0)) hit = rec;
       } catch(e){}
     });
@@ -2681,7 +2729,7 @@ function ledgerStorePut(sid, title, rounds, opt){
       const _ts = _same ? (Number(old.ts) || now) : now;
       return Promise.resolve().then(() => _after(out));
     };
-    lbOldFromSnaps(_uidEff, _t).then(rec => _apply(rec || {}));
+    lbOldFromSnaps(_uidEff, _t, _dialogSid || _rawSid || '').then(rec => _apply(rec || {}));
     };
     const _dispatch = () => { _run(_uid); };
     lbMigrateTitle(_uid, _t).then(_dispatch, _dispatch);
@@ -2829,6 +2877,7 @@ function ledgerStoreApply(sid, body, ver, frameUid){
     try { diagLog('无终身号 拒收账本|sid=' + String(_sid).slice(-8), 'bad'); } catch(e){}
     return;
   }
+  try { if (typeof lbPurgeUidDup === 'function') lbPurgeUidDup(); } catch(e){}
   const _rounds = lbPatchRounds(body.rounds, body);
   /* 行内身份补齐 + 冲突拦截：行自带别的终身号＝跨会话串入，整帧拒收。 */
   for (const _r of _rounds){
