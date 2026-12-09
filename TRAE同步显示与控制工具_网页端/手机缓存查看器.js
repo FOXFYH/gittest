@@ -467,7 +467,14 @@
         list = all.filter(function(x){
           var ms = (x && x.msgs) || [];
           for (var i = 0; i < ms.length; i++){
-            if (Array.isArray(ms[i]) && String(ms[i][6] || '').trim()) return true;
+            var m = ms[i];
+            if (!Array.isArray(m)) continue;
+            var role = String(m[0] || '').toLowerCase();
+            if (role !== 'u' && role !== 'a') continue;
+            var mid = String(m[6] || '').trim();
+            if (!mid || /^th:/i.test(mid)) continue;
+            if (String(m[8] || '').toLowerCase() === 'th') continue;
+            return true;
           }
           return false;
         });

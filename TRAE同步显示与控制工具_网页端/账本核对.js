@@ -2578,40 +2578,78 @@ function _lbUnextLog(a){
 }
 let _lbDupPurgeAt = 0;
 function lbPurgeUidDup(){
-  /* 2026-12-09（老板实测）：同号两本账（服务器旧串桶留下的脏缓存）——
-     同一 uid 只允许一本；按服务器会话表的 sid/标题定真身，其余删除并留痕。 */
+  /* 2026-12-09（老板实测·同号两本）：同一个会话终身号只允许一本。
+     历史记录的 uid 写法可能不同（0047 / 24hex / 名称），必须先归一化再判重；
+     合并而不是丢行：取最新消息那帧的标题做主本，消息按 mid 取并集、按 ID 排序，
+     超 N×2 自裁；其余同号记录删除。 */
   try{
     if (Date.now() - _lbDupPurgeAt < 30000) return;
     _lbDupPurgeAt = Date.now();
-    const cf = (S.snap && Array.isArray(S.snap.convs_full)) ? S.snap.convs_full : [];
-    const cv = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
-    const want = {};
-    cf.forEach(o => { if (!o) return; const u = lbUidAuth(o.uid);
-      if (u) want[u] = {sid: String(o.sid || ''), title: String(o.title || '')}; });
-    cv.forEach(r => { if (!Array.isArray(r)) return; const u = lbUidAuth(r[5]);
-      if (u) want[u] = {sid: String(r[4] || ''), title: String(r[1] || '')}; });
-    if (!Object.keys(want).length) return;
+    const tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : '';
+    const N = (typeof lbRounds === 'function') ? Math.max(1, lbRounds()) : 5;
+    const _midKey = m => {
+      if (!Array.isArray(m)) return '';
+      const mid = String(m[6] || '').toLowerCase();
+      if (!/^[0-9a-f]{8}/.test(mid)) return '';
+      const sec = parseInt(mid.slice(0, 8), 16);
+      if (isNaN(sec)) return '';
+      return ('0000000000' + sec).slice(-10) + '|'
+        + (String(m[0] || '').toLowerCase() === 'u' ? '0' : '1') + '|' + mid;
+    };
+    const _newestKey = rec => {
+      let best = '';
+      ((rec && rec.frame && rec.frame.msgs) || []).forEach(m => {
+        const k = _midKey(m);
+        if (k > best) best = k;
+      });
+      return best;
+    };
     _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
-      const by = {};
-      (rows || []).forEach(r => { const u = String(r.uid || '').trim();
-        if (u) (by[u] = by[u] || []).push(r); });
-      const del = [];
-      Object.keys(by).forEach(u => {
+      const by = {}, order = [];
+      (rows || []).forEach(r => {
+        if (!r || !r.frame || !Array.isArray(r.frame.msgs) || !r.frame.msgs.length) return;
+        if (tag && r.srv && String(r.srv) !== tag) return;     /* 别服的同号账不碰 */
+        let u = '';
+        try { u = lbUidAny(r.uid) || lbUidAuth(r.uid) || lbUidName(r.uid) || ''; } catch(e){ u = ''; }
+        if (!u) return;
+        if (!by[u]){ by[u] = []; order.push(u); }
+        by[u].push(r);
+      });
+      const del = [], puts = [];
+      order.forEach(u => {
         const arr = by[u];
         if (arr.length < 2) return;
-        const w = want[u] || {};
-        let keep = null;
-        if (w.sid) keep = arr.find(r => String(r.sid || '') === w.sid);
-        if (!keep && w.title) keep = arr.find(r => String(r.title || '') === w.title);
-        if (!keep) keep = arr.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
-        arr.forEach(r => { if (r !== keep) del.push(r.sk); });
+        arr.sort((a, b) => (_newestKey(b) > _newestKey(a) ? 1 : -1));
+        const base = arr[0];
+        const byMid = {};
+        arr.forEach(rec => {
+          (rec.frame.msgs || []).forEach(m => {
+            if (!Array.isArray(m) || !m[6]) return;
+            const k = String(m[6]);
+            const old = byMid[k];
+            if (!old || String(m[1] || '').length >= String(old[1] || '').length)
+              byMid[k] = m;
+          });
+        });
+        let merged = Object.keys(byMid).map(k => byMid[k]);
+        if (typeof lbSortMsgs === 'function') merged = lbSortMsgs(merged);
+        if (!(typeof lbMirrorMode === 'function' && lbMirrorMode())
+            && merged.length > N * 2) merged = merged.slice(-N * 2);
+        const nv = Object.assign({}, base, {uid: u,
+          frame: Object.assign({}, base.frame, {msgs: merged}),
+          ts: Date.now()});
+        puts.push(_idbReq('snap_conv', 'readwrite', st => st.put(nv)).catch(() => {}));
+        arr.slice(1).forEach(rec => { del.push(String(rec.sk || '')); });
       });
-      if (!del.length) return;
-      _idbReq('snap_conv', 'readwrite', st => {
-        del.forEach(k => { try { st.delete(k); } catch(e){} });
-      }).then(() => {
+      if (!del.length && !puts.length) return;
+      const delTask = del.length
+        ? _idbReq('snap_conv', 'readwrite', st => {
+            del.forEach(k => { try { st.delete(k); } catch(e){} });
+          })
+        : Promise.resolve();
+      return Promise.all(puts.concat([delTask])).then(() => {
         del.forEach(k => { try { delete _frameMem[k]; } catch(e){} });
-        try { diagLog('清理同号重复缓存|' + del.length, 'warn'); } catch(e){}
+        try { diagLog('合并同号重复缓存|删=' + del.length + '|写=' + puts.length, 'warn'); } catch(e){}
         renderAll();
       });
     }).catch(() => {});
