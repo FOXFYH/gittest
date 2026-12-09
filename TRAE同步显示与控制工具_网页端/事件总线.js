@@ -180,16 +180,15 @@ function onEv(kind, v){
                                                         : String(it.id != null ? it.id : _txt);
             if (!k || _have.has(k)) return;
             _have.add(k);
-            try { it._ghost = 1; it._ghostAt = Date.now(); } catch(e){}
-            /* 幽灵项宽限 20 秒：过期即淘汰，不再长期占位成空气泡 */
-
+            /* 2026-12-09（老板令：没拿到权威信号绝不早撤）：服务端这一拍 pend
+               列表里暂时没有 ≠ 已送达。旧版标「幽灵」、20 秒后静默删除，属于
+               池子还没来就擅自撤卡。现改为保留并降为「可能未送达」灰态——
+               只等 ①对话记录 DID 命中 ②did_pool ③用户手动处理 才撤。 */
+            try { it.state = 'timeout'; it._ghost = 0; } catch(e){}
             _pv.push(it);
           });
         }
       } catch(e){}
-      try { _pv = _pv.filter(function (it){
-        return !(it && it._ghost && it._ghostAt && Date.now() - it._ghostAt > 20000);
-      }); } catch(e){}
       v.pend = _pv;
       try {
         if (typeof diagLog === 'function' && _pendRawN !== _pv.length){
