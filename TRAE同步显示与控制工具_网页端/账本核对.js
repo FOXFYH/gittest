@@ -1221,6 +1221,11 @@ function ledgerMod(d){
     }
     case 'sig': {                          /* 信号灯（独立高频） */
       const arr = (body && body.convs) || [];
+      /* 2026-12-09（老板）：灯的唯一信号源——sig 模块落独立 store，全站用灯只读它，
+         不再受 convs 整段覆盖影响（根治「灯被冲灭」）。 */
+      if (!S.sigLight) S.sigLight = {};
+      arr.forEach(o => { if (o && o.sid && o.light !== undefined)
+        S.sigLight[String(o.sid)] = String(o.light || ''); });
       try {
         if (!S.convUids) S.convUids = {};
         arr.forEach(o => { if (o && o.sid && lbUidAny(o.uid)) S.convUids[String(o.sid)] = lbUidAny(o.uid); });

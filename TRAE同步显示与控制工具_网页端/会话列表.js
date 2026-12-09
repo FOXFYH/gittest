@@ -316,7 +316,11 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
       /* P15：四字段优先（状态灯/定时/真 SID） */
       const cfx = cfRows ? cfRows.find(o => o && (
         (sid && o.sid === sid) || (sKey && o.stable === sKey))) : null;
-      const light = cfx && cfx.status ? (cfx.status.light || '') : '';
+      /* 老板 2026-12-09：行灯只认 sig 单一信号（S.sigLight）；sig 未到该 sid 时
+         才回退 convs_full 的灯。这样 convs 整段覆盖再也冲不掉已亮的灯。 */
+      const light = (S.sigLight && sid && S.sigLight[sid] != null)
+        ? String(S.sigLight[sid] || '')
+        : (cfx && cfx.status ? (cfx.status.light || '') : '');
       const uread = cfx ? !!(cfx.status && cfx.status.unread)
         : (useId && sid ? uri.has(sid) : ur.has(title));
       const dotCls = cfx

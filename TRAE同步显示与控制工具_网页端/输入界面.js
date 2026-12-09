@@ -327,9 +327,13 @@ function _curConvLight(){
   }
   if (!row) return '';                       /* 取不到锚点 → 闲置，禁止首行顶替 */
   const sid = row[4] || '', stable = _行稳定(row);
-  /* 老板 2026-12-09：灯只认服务器——convs_full.status.light 优先，旧裸帧回退行 r[3]。
-     「输出中」＝灯的第二张皮，此处不再做任何客户端判断，纯短路返回灯值；
-     服务器没亮灯就如实返回（不再用「思维卡未完成」替它补忙）。 */
+  /* 老板 2026-12-09：灯只认 sig 单一信号（S.sigLight，按 sid）——「输出中」＝灯的
+     第二张皮，纯短路返回；不再从会被 convs 覆盖的 convs_full/convs 取灯。 */
+  if (sid && typeof S !== 'undefined' && S.sigLight && S.sigLight[sid] != null){
+    const _L = String(S.sigLight[sid] || '');
+    return (_L === 'run' ? 'busy' : _L);
+  }
+  /* 兜底（sig 尚未到达该 sid）：沿用服务器 convs_full/convs 的灯值。 */
   for (const o of cf){
     if (!o) continue;
     if ((sid && o.sid === sid) || (stable && o.stable === stable)){
