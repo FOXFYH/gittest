@@ -823,13 +823,14 @@ function lbUidPick(serverUid, sid, title){
   if (u) return u;
   const n = lbUidName(serverUid);
   if (n) return n;
-  const a = lbAliasGet(title);
-  if (a) return a;
-  const c = lbUidFromConvs(sid, title);
+  /* 2026-12-09（老板令·严格两维）：删掉本地别名（按标题）与按会话名的
+     兜底；只认「服务端给的终身号」和「按 sid 从服务端会话表反查」。
+     两者都没有＝返回空，由调用方归入「未登记/不可分类」，绝不再和稀泥。 */
+  const s = String(sid == null ? '' : sid).trim();
+  const su = lbUidAuth(s);
+  if (su) return su;
+  const c = lbUidFromConvs(s, '');
   if (c) return c;
-  /* 2026-12-08 23:56（老板令）：分类只认「服务器ID + 终身号」。
-     终身号只认服务端下发（4 位数字或服务端给的名称）；拿不到一律返回空，
-     由调用方归入「不可分类」，绝不再拿会话名兜底分类。 */
   return '';
 }
 /* 2026-12-08 12:36（老板令）：终身号＝服务端逐条下发的权威字段，网页只读不算。
@@ -1311,7 +1312,10 @@ function ledgerMod(d){
       break;
     }
     case 'ledger':                         /* 聊天主账本（按轮补发，G1） */
-      ledgerStoreApply(d.sid || (body && body.sid) || '', body, v);
+      /* 2026-12-09（老板令·严格两维）：终身号以帧头为准，载荷只作补充；
+         没有权威终身号的账本一律拒收，绝不按会话名兜底入桶。 */
+      ledgerStoreApply(d.sid || (body && body.sid) || '', body, v,
+                       d['终身号'] || d.uid || '');
       break;
     case 'think':                          /* 思维流快照＋排队条（TRAE 专属，E2/N1） */
       ledgerThinkApply(d.sel || d.sid, body);
@@ -1329,7 +1333,8 @@ function lbKeepApply(d){
       ? d.del.map(x => String(x || '')).filter(Boolean) : [];
     if (!del.length) return;
     const sid = String(d.sid || '').trim();
-    if (!sid) return;
+    const _u = String(d.uid || d['终身号'] || '').trim();
+    if (!sid && !_u) return;
     const _del = new Set(del);
     _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
       const puts = [];
@@ -1337,8 +1342,9 @@ function lbKeepApply(d){
         try{
           if (!rec || !rec.frame || !Array.isArray(rec.frame.msgs)) return;
           const rs = String(rec.sid || ''), ru = String(rec.uid || '');
-          const rt = String(rec.title || '');
-          if (sid !== rs && sid !== ru && sid !== rt) return;
+          /* 2026-12-09（老板令·严格两维）：终身号优先；无终身号只认 sid。
+             绝不再拿标题、也绝不拿 sid 去撞别人的 uid。 */
+          if (_u ? (ru !== _u) : (rs !== sid)) return;
           const kept = [];
           let hit = 0;
           rec.frame.msgs.forEach(m => {
@@ -1399,6 +1405,10 @@ function lbSyncApply(d){
     });
     const unfin = new Set((Array.isArray(d.unfin) ? d.unfin : [])
       .map(x => String(x || '')).filter(Boolean));
+    /* 2026-12-09（老板令）：服务器明确判「这些 mid 属于别的会话桶」——
+       本桶必须删掉，且不得因"本地更新"被保留。 */
+    const dropSet = new Set((Array.isArray(d.drop) ? d.drop : [])
+      .map(x => String(x || '')).filter(Boolean));
     _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
       const puts = [];
       (rows || []).forEach(rec => {
@@ -1406,9 +1416,11 @@ function lbSyncApply(d){
           if (!rec || !rec.frame || !Array.isArray(rec.frame.msgs)) return;
           const rs = String(rec.sid || ''), ru = String(rec.uid || '');
           const rt = String(rec.title || '');
-          /* 三法命中：sid / uid / title 任一相等（同 lbKeepApply :928-930） */
-          const hit = (sid && (sid === rs || sid === ru || sid === rt))
-            || (wantUid && wantUid === ru) || (wantTitle && wantTitle === rt);
+          /* 2026-12-09（老板令·严格两维）：只按终身号/sid 命中，绝不按标题
+             ——标题相同不等于同一会话，按标题会把别会话的账改掉。 */
+          const hit = wantUid
+            ? (wantUid === ru || wantUid === rs)
+            : (!!sid && (sid === rs || sid === ru));
           if (!hit) return;
           const localMap = new Map();
           rec.frame.msgs.forEach(m => {
@@ -1420,6 +1432,7 @@ function lbSyncApply(d){
           const kept = [];
           order.forEach(mid => {
             if (unfin.has(mid)) return;      /* 服务器撤销终答 ⇒ 删行 */
+            if (dropSet.has(mid)) return;    /* 服务器判为别会话的行 ⇒ 删行 */
             if (addMap.has(mid)){
               const _raw = addMap.get(mid);
               const _rr = lbMirrorMode()
@@ -1438,6 +1451,7 @@ function lbSyncApply(d){
           localMap.forEach((v, k) => {
             if (orderSet.has(k)) return;
             if (unfin.has(k)) return;        /* 撤销终答的行不留尾 */
+            if (dropSet.has(k)) return;      /* 别会话的行不留尾 */
             const sec = parseInt(String(k).slice(0, 8), 16) || 0;
             if (_ordSec && sec > _ordSec) _extraNew.push(v);
           });
@@ -2053,23 +2067,25 @@ function lbWriteBackSnap(sid, title, rounds){
     const s = String(sid || '');
     const t = String(title || '').trim();
     if (!t) return;                       /* 改7：名称必有——无标题不写秒显 */
-    const sk = lbLedgerSnapKey(s, t);
-    if (!sk) return;
-    const _uidAuth = (function(){
-      let u = '';
-      try {
-        for (let i = 0; i < rounds.length && !u; i++){
-          const rr = rounds[i] || [];
-          for (let j = 0; j < rr.length && !u; j++){
-            if (typeof lbMsgUid === 'function') u = lbMsgUid(rr[j]);
-          }
+    /* 2026-12-09（老板令·严格两维）：先取权威终身号，再定秒显键——
+       行内 index12 优先，其次只按 sid 从服务端会话表取；取不到＝不写。
+       绝不按会话名/别名定键（那会让两条会话抢同一个秒显槽）。 */
+    let _uidAuth = '';
+    try {
+      for (let i = 0; i < rounds.length && !_uidAuth; i++){
+        const rr = rounds[i] || [];
+        for (let j = 0; j < rr.length && !_uidAuth; j++){
+          if (typeof lbMsgUid === 'function') _uidAuth = lbMsgUid(rr[j]) || '';
         }
-      } catch(e){ u = ''; }
-      if (!u && typeof lbUidPick === 'function'){
-        try { u = lbUidPick(null, s, t) || ''; } catch(e){ u = ''; }
       }
-      return u;
-    })();
+    } catch(e){ _uidAuth = ''; }
+    if (!_uidAuth){
+      try { _uidAuth = (typeof lbUidAny === 'function')
+        ? (lbUidAny(lbUidFromConvs(s, '')) || '') : ''; } catch(e){ _uidAuth = ''; }
+    }
+    if (!_uidAuth) return;                 /* 无权威终身号：不写秒显 */
+    const sk = lbLedgerSnapKey(_uidAuth, t);
+    if (!sk) return;
     const rows = [];
     rounds.forEach(r => (r || []).forEach(m => { if (Array.isArray(m)) rows.push(m.slice()); }));
     if (!rows.length) return;
@@ -2401,9 +2417,11 @@ function lbMigrateTitle(sid, title){
       Promise.resolve([]).then(all => {
         const rows = all || [];
         const cur = rows.find(r => !lbIsLegacyRec(r) && r.sk === skSid);
+        /* 2026-12-09（老板令·严格两维）：只并「精确临时键」且 sid 相符
+           （或旧记录无 sid）的那一份；不再按标题横扫——同名不等于同会话。 */
         const tmps = rows.filter(r => !lbIsLegacyRec(r) && r.sk !== skSid
-          && (r.sk === skTmp
-              || (String(r.title || '').trim() === t && !lbUidAuth(r.uid))));
+          && r.sk === skTmp
+          && (!r.sid || String(r.sid) === s));
         if (!tmps.length) return res(false);
         const base = (cur && Array.isArray(cur.rounds)) ? cur.rounds.slice() : [];
         const seen = new Set(base.map(lbRoundKey));
@@ -2508,7 +2526,9 @@ function _lbUnextLog(a){
 function lbOldFromSnaps(uid, title){
   const u = String(uid || '').trim();
   const t = String(title || '').trim();
-  if (!u && !t) return Promise.resolve(null);
+  /* 2026-12-09（老板令·严格两维）：只按终身号取，不再按标题匹配——
+     标题相同不等于同一会话，按标题会把别会话的旧账并进本桶。无号返回空。 */
+  if (!u) return Promise.resolve(null);
   const tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag()) : '';
   return _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
     let hit = null;
@@ -2517,8 +2537,7 @@ function lbOldFromSnaps(uid, title){
         if (!rec || !rec.frame || !Array.isArray(rec.frame.msgs) || !rec.frame.msgs.length) return;
         if (tag && rec.srv && String(rec.srv) !== tag) return;
         const ru = String(rec.uid || '').trim();
-        const rt = String(rec.title || '').trim();
-        if (!((u && ru && ru === u) || (t && rt === t))) return;
+        if (!ru || ru !== u) return;
         if (!hit || (Number(rec.ts) || 0) > (Number(hit.ts) || 0)) hit = rec;
       } catch(e){}
     });
@@ -2553,8 +2572,20 @@ function ledgerStorePut(sid, title, rounds, opt){
     } else if (_fakeSid){
       try { diagLog('10 位纯数字不当会话编号/终身号（B5）sid=' + _rawSid + ' · ' + _t, 'bad'); } catch(e){}
     }
-    const _uid = _fakeSid ? '' : lbUidPick(opt.uid, _rawSid, _t);
-    if (_uid) lbAliasSet(_uid, _t);                       /* （B3）：写名字→编号映射 */
+    /* 2026-12-09（老板令·严格两维）：终身号只认权威来源——调用方给的
+       帧/载荷终身号，或服务端会话表按 sid 反查；绝不按会话名/本地别名兜底。
+       两者都拿不到＝拒建账（留痕），绝不归入「当前会话」或名称桶。 */
+    let _uid = _fakeSid ? '' : ((typeof lbUidAny === 'function')
+      ? lbUidAny(opt.uid) : '');
+    if (!_uid && !_fakeSid){
+      try { _uid = lbUidAny(lbUidFromConvs(_rawSid, '')) || ''; } catch(e){ _uid = ''; }
+    }
+    if (!_uid){
+      try { diagLog('无终身号 拒建账|sid=' + String(_rawSid).slice(-8)
+        + '|title=' + _t, 'bad'); } catch(e){}
+      return;
+    }
+    lbAliasSet(_uid, _t);                                 /* （B3）：写名字→编号映射 */
     const _dialogSid = _fakeSid ? '' : (_rawSid || lbRawSidOf(_uid, _t));
     _rs0.forEach(rows => rows.forEach(row => {
       if (!Array.isArray(row)) return;
@@ -2644,14 +2675,8 @@ function ledgerStorePut(sid, title, rounds, opt){
     };
     lbOldFromSnaps(_uidEff, _t).then(rec => _apply(rec || {}));
     };
-    const _dispatch = () => {
-      if (_uid){ _run(_uid); return; }
-      lbOldFromSnaps('', _t).then(hit => {
-        _run(hit ? lbUidPick(hit.uid, hit.sid, hit.title || _t) : '');
-      }).catch(() => _run(''));
-    };
-    if (_uid) lbMigrateTitle(_uid, _t).then(_dispatch, _dispatch);
-    else _dispatch();
+    const _dispatch = () => { _run(_uid); };
+    lbMigrateTitle(_uid, _t).then(_dispatch, _dispatch);
   } catch(e){}
 }
 function lbHumanRecNorm(rec){
@@ -2738,7 +2763,20 @@ function ledgerHumanFrame(v){
   const sid = String(v.sid || v.selSid || v['会话号'] || '');
   const title = String(v.title || v['会话名'] || v.name || '');
   const rec = (v.rec && typeof v.rec === 'object') ? v.rec : v;
-  return ledgerHumanApply(sid, title, rec, {uid: v.uid || (rec && rec.uid)});
+  /* 2026-12-09（老板令·严格两维）：人类消息也必须带权威终身号；
+     帧头/载荷都没有时，只允许按 sid 从服务端会话表取（绝不按名称），
+     仍取不到＝拒收并留痕，绝不塞进当前会话。 */
+  let u = (typeof lbUidAny === 'function')
+    ? lbUidAny(v.uid || v['终身号'] || (rec && rec.uid)) : '';
+  if (!u){
+    try { u = lbUidAny(lbUidFromConvs(sid, '')) || ''; } catch(e){ u = ''; }
+  }
+  if (!u){
+    try { diagLog('无终身号 拒收人类消息|sid=' + String(sid).slice(-8)
+      + '|title=' + title, 'bad'); } catch(e){}
+    return false;
+  }
+  return ledgerHumanApply(sid, title, rec, {uid: u});
 }
 function lbPatchRounds(rounds, body){
   const g = lbPatchFlag(body);
@@ -2761,11 +2799,43 @@ function lbPatchRounds(rounds, body){
     return rr;
   });
 }
-function ledgerStoreApply(sid, body, ver){
+function ledgerStoreApply(sid, body, ver, frameUid){
   if (!body || !Array.isArray(body.rounds)) return;
   const _sid = String(sid || '').trim();
-  const _bodyUid = String(body['终身号'] || body.uid || '').trim();
+  /* 2026-12-09（老板令·严格两维）：终身号只认「帧头 → 载荷 → 行内」的
+     权威字段；三者都拿不到＝拒收，绝不再按会话名/当前会话兜底分桶。 */
+  let _bodyUid = String(frameUid || body['终身号'] || body.uid || '').trim();
+  if (!_bodyUid){
+    try {
+      for (const _r of body.rounds){
+        const _rows = Array.isArray(_r) ? _r : [_r];
+        for (const _m of _rows){
+          const _u = (typeof lbMsgUid === 'function') ? lbMsgUid(_m) : '';
+          if (_u){ _bodyUid = _u; break; }
+        }
+        if (_bodyUid) break;
+      }
+    } catch(e){}
+  }
+  if (!_bodyUid){
+    try { diagLog('无终身号 拒收账本|sid=' + String(_sid).slice(-8), 'bad'); } catch(e){}
+    return;
+  }
   const _rounds = lbPatchRounds(body.rounds, body);
+  /* 行内身份补齐 + 冲突拦截：行自带别的终身号＝跨会话串入，整帧拒收。 */
+  for (const _r of _rounds){
+    if (!Array.isArray(_r)) continue;
+    for (const _m of _r){
+      if (!Array.isArray(_m)) continue;
+      const _mu = (typeof lbMsgUid === 'function') ? lbMsgUid(_m) : '';
+      if (_mu && _mu !== _bodyUid){
+        try { diagLog('串会话 拒收账本|行=' + _mu + '|帧=' + _bodyUid, 'bad'); } catch(e){}
+        return;
+      }
+      while (_m.length <= 12) _m.push('');
+      if (!String(_m[12] || '').trim()) _m[12] = _bodyUid;
+    }
+  }
   let _hasFinal = false;
   _rounds.forEach(r => {
     const _rows = Array.isArray(r) ? r : [];
@@ -2813,14 +2883,24 @@ function ledgerOnSnap(){
   const s = S.snap || {};
   if (!Array.isArray(s.msgs) || !s.msgs.length) return;
   if (typeof _liveLockOn === 'function' && _liveLockOn()) return;   /* 过渡期正文不属锚定，不记 */
-  const sid = S.anchorSid || '';
+  const sid = String(s.sid || s.selSid || S.anchorSid || '');
   if (!sid) return;
   const now = Date.now();
   if (now - _lbSnapAt < 5000){ _lbSnapAt = now; return; }           /* 5 秒节流 */
   _lbSnapAt = now;
+  /* 2026-12-09（老板令·严格两维）：快照正文同样必须带权威终身号
+     （帧头/行内 index12），否则按 sid 从服务端会话表取；再取不到＝
+     拒收留痕，绝不拿「当前会话」或会话名兜底入桶。 */
   let _fu = '';
-  try { _fu = (typeof lbFrameUid === 'function') ? lbFrameUid(s) : ''; } catch(e){ _fu = ''; }
-  ledgerStorePut(sid, typeof curTitle === 'function' ? curTitle() : '',
+  try { _fu = lbUidAny(lbFrameUid(s)); } catch(e){ _fu = ''; }
+  if (!_fu){
+    try { _fu = lbUidAny(lbUidFromConvs(sid, '')) || ''; } catch(e){ _fu = ''; }
+  }
+  if (!_fu){
+    try { diagLog('无终身号 拒收快照正文|sid=' + String(sid).slice(-8), 'bad'); } catch(e){}
+    return;
+  }
+  ledgerStorePut(sid, s.title || (typeof curTitle === 'function' ? curTitle() : ''),
                  lbRoundsFromMsgs(s.msgs), {touch: true, uid: _fu});
 }
 
@@ -2892,30 +2972,6 @@ let _lbTempCleanAt = 0;
    单独记一条副本数），并在页面提示一次。 */
 const LS_LB_MERGED_214 = 'trae_webm_lb_merged_214';
 let _lbMergedAt = 0;
-function lbMergeKeyOf(rec){
-  const r = rec || {};
-  let u = lbUidAuth(r.uid);
-  if (!u){
-    try {
-      const cu = S.convUids || {};
-      u = lbUidAuth(cu[r.sid]) || lbUidAuth(cu[r.title]);
-    } catch(e){ u = ''; }
-  }
-  if (u) return lbStoreKey(u, lbNormTitle(r.title));
-  const n = lbUidName(r.uid) || lbNormTitle(r.title);
-  if (n) return lbStoreKey('', n);
-  return String(r.sk || '');
-}
-function _snapMergeKey(rec){
-  const r = rec || {};
-  const srv = String(r.srv || '');
-  const u = lbUidAuth(r.uid);
-  if (u) return srv + '|u:' + u;
-  const n = lbUidName(r.uid) || lbNormTitle(r.title);
-  if (n) return srv + '|t:' + n;
-  const s = String(r.sid || '').trim();
-  return srv + '|s:' + (s || String(r.sk || ''));
-}
 function _lbMergeRows(a, b){
   /* mid 去重合并（同 mid：默认保留更厚的那条）；无 mid 仅按整行相同判重。 */
   const A = (a || []).map(m => Array.isArray(m) ? m.slice() : m);
