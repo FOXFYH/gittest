@@ -292,10 +292,11 @@ function lbScreenMsgs(sid, title){
         const ot = String(out[i][1] || ''), nt = String(m[1] || '');
         const ok = String((out[i].length > 8 && out[i][8]) || '').toLowerCase();
         const nk = String((m.length > 8 && m[8]) || '').toLowerCase();
-        if (nk === 'a' && ok !== 'a'){ out[i] = m.slice(); return; }
-        if (ok === 'a' && nk === 'a'){
-          if (lbCharN(m[1] || '') !== lbCharN(out[i][1] || '')) out[i] = m.slice();
-          return;
+        /* 2026-12-09（老板令）：类型只认服务器——后面的组是服务端定稿，
+           同一 mid 若类型不同，以服务端非空类型为准，不再偏袒 'a'。 */
+        if (nk && nk !== ok){ out[i] = m.slice(); return; }
+        if (nk === ok && lbCharN(m[1] || '') !== lbCharN(out[i][1] || '')){
+          out[i] = m.slice(); return;
         }
         if (nt.length > ot.length) out[i] = m.slice();
       }));
@@ -721,38 +722,25 @@ function _lbFakeLedgerRec(rec){
   return false;
 }
 function lbPureThink(m){
+  /* 2026-12-09（老板令）：只认服务器类型字段——index8 为 th/think/snap 即思维流。
+     前端不再按正文内容/终答推断。 */
   if (!Array.isArray(m)) return false;
   const _k = String((m.length > 8 && m[8]) || '').toLowerCase();
-  if (_k === 'a' || _k === 'final' || _k === 'patched') return false;
-  if (String((m.length > 7 && m[7]) || '').trim()
-      && String((m.length > 7 && m[7]) || '').trim() !== '补记'
-      && String((m.length > 7 && m[7]) || '').trim() !== '提前终极') return false;
-  const lines = String(m[1] == null ? '' : m[1]).split(/\r?\n/)
-    .map(s => s.trim()).filter(s => s);
-  if (!lines.length) return false;
-  const i = (lines[0] === 'TraeWork' || lines[0] === 'Trae Work') ? 1 : 0;
-  if (i >= lines.length) return false;
-  return /^(?:思考过程|思考中|正在思考|已深度思考)(?:$|[\s:：])/.test(lines[i]);
+  return _k === 'th' || _k === 'think' || _k === 'snap';
 }
+function _lbKindIsFinal(k){ return k === 'a' || k === 'patched'; }
 function lbIsFinalRow(m){
+  /* 2026-12-09（老板令）：终极回复只认服务器字段 index8（a / 服务端补记 patched），
+     前端不推断。 */
   if (!Array.isArray(m)) return false;
   if (String(m[0] || '').toLowerCase() !== 'a') return false;
-  if (/^th:/i.test(String(m[6] || ''))) return false;
-  if (lbPureThink(m)) return false;
-  const k = String((m.length > 8 && m[8]) || '').toLowerCase();
-  if (k === 'a' || k === 'final' || k === 'patched') return true;
-  if (lbPatchMarked(m)) return true;
-  return String((m.length > 7 && m[7]) || '').trim() !== '';
+  return _lbKindIsFinal(String((m.length > 8 && m[8]) || '').toLowerCase());
 }
 function lbFinalHard(m){
+  /* 2026-12-09（老板令）：同 lbIsFinalRow，只认服务器字段。 */
   if (!Array.isArray(m)) return false;
   if (String(m[0] || '').toLowerCase() !== 'a') return false;
-  if (/^th:/i.test(String(m[6] || ''))) return false;
-  if (lbPureThink(m)) return false;
-  const k = String((m.length > 8 && m[8]) || '').toLowerCase();
-  if (k === 'a' || k === 'final' || k === 'patched') return true;
-  if (lbPatchMarked(m)) return true;
-  return false;                       /* 模糊 fin：不算硬终极 */
+  return _lbKindIsFinal(String((m.length > 8 && m[8]) || '').toLowerCase());
 }
 const LB_PATCH_KEYS = ['patched', 'fin_patch', 'final_patch', 'interrupt_final',
                        'terminal_patch', 'recovered', '补记'];
@@ -1899,7 +1887,8 @@ function _lbKeepRow(m){
   }
   const row = m.slice();
   row[0] = role;                       /* 角色也归一为小写 u/a */
-  row[8] = (role === 'u') ? 'u' : 'a'; /* 类型归一，消除「类型未知」 */
+  /* 2026-12-09（老板令）：不再改写行类型——index8 原样保留服务器下发值，
+     前端不把 role=a 一律写成 'a'（那是擅自宣布终极）。 */
   return row;
 }
 function _lbMirrorKeepRow(m){
