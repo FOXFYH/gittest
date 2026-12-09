@@ -1333,7 +1333,8 @@ function lbKeepApply(d){
       ? d.del.map(x => String(x || '')).filter(Boolean) : [];
     if (!del.length) return;
     const sid = String(d.sid || '').trim();
-    if (!sid) return;
+    const _u = String(d.uid || d['终身号'] || '').trim();
+    if (!sid && !_u) return;
     const _del = new Set(del);
     _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
       const puts = [];
@@ -1341,8 +1342,9 @@ function lbKeepApply(d){
         try{
           if (!rec || !rec.frame || !Array.isArray(rec.frame.msgs)) return;
           const rs = String(rec.sid || ''), ru = String(rec.uid || '');
-          const rt = String(rec.title || '');
-          if (sid !== rs && sid !== ru && sid !== rt) return;
+          /* 2026-12-09（老板令·严格两维）：终身号优先；无终身号只认 sid。
+             绝不再拿标题、也绝不拿 sid 去撞别人的 uid。 */
+          if (_u ? (ru !== _u) : (rs !== sid)) return;
           const kept = [];
           let hit = 0;
           rec.frame.msgs.forEach(m => {
@@ -1410,9 +1412,11 @@ function lbSyncApply(d){
           if (!rec || !rec.frame || !Array.isArray(rec.frame.msgs)) return;
           const rs = String(rec.sid || ''), ru = String(rec.uid || '');
           const rt = String(rec.title || '');
-          /* 三法命中：sid / uid / title 任一相等（同 lbKeepApply :928-930） */
-          const hit = (sid && (sid === rs || sid === ru || sid === rt))
-            || (wantUid && wantUid === ru) || (wantTitle && wantTitle === rt);
+          /* 2026-12-09（老板令·严格两维）：只按终身号/sid 命中，绝不按标题
+             ——标题相同不等于同一会话，按标题会把别会话的账改掉。 */
+          const hit = wantUid
+            ? (wantUid === ru || wantUid === rs)
+            : (!!sid && (sid === rs || sid === ru));
           if (!hit) return;
           const localMap = new Map();
           rec.frame.msgs.forEach(m => {
