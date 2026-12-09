@@ -7,7 +7,7 @@
    ③ 整段再无 `(@f` ⇒ 取头标之后【第一个空行】断句收尾（不再吞到消息末尾）；
    ④ 连空行都没有（单行到底）⇒ 不识别为卡片（当普通正文）并记一条告警。
    开头标记须写全（如 `(@fox-play1)`）。 */
-const _FOX_ALL_HEAD = '\\(@fox-(?:play1|ask1|sys1|usr1|co1)\\s*\\)';
+const _FOX_ALL_HEAD = '\\(@fox-(?:play1|ask1|sys1|usr1|co1|ai1|lib1)\\s*\\)';
 function _foxAllHeadRe(){ return new RegExp(_FOX_ALL_HEAD, 'g'); }
 /* 未识别告警（10s 节流）：console + 诊断日志 + 一次性横幅，让问题立刻可见。 */
 const _foxWarnT = {};
@@ -98,7 +98,7 @@ function foxAskCards(txt, out){
    公司 (@fox-co1)…(@fox-co2)。网页端把三段合成**一张折叠小卡片**：平时只显示一排
    小标签（系统 ▸ / 用户 ▸ / 公司 ▸），点一个标签就展开该段内容、再点收起。
    2.107：三段各自按与语音卡/提问卡相同的收尾判定摘取（标记名不同，互不干扰）。 */
-const FH_HEADS = ['(@fox-sys1', '(@fox-usr1', '(@fox-co1', '(@fox-ai1'];
+const FH_HEADS = ['(@fox-sys1', '(@fox-usr1', '(@fox-co1', '(@fox-ai1', '(@fox-lib1'];
 /* 卡片开合状态 + 内容登记：快照每秒重画，开合要撑过重画 → 记在模块级表里（键＝三段内容指纹） */
 const _fh_state = {};      /* key -> {open:bool, which:'sys'|'usr'|'co'|''} */
 const _fh_data = {};       /* key -> {sys,usr,co,ai} */
@@ -123,13 +123,31 @@ function foxHintCards(txt, out){
   grab(/\(@fox-usr1\s*\)/g, 'usr');
   grab(/\(@fox-co1\s*\)/g, 'co');
   grab(/\(@fox-ai1\s*\)/g, 'ai');
+  /* 2.291（老板 2026-11-25 14:50 令）：服务端下发正文只夹「代码标记」
+     (@fox-lib1)Q0001,Q0002(@fox-lib2)，不再重传提示词全文。这里只取代码，
+     到本机提示词仓库镜像（提示词库.js）按码领取全文，拼回同一张折叠卡；
+     内联四段（历史消息）优先，代码段只补空缺，绝不画两遍。 */
+  const libCodes = [];
+  {
+    const rl = _foxScanCards(t, /\(@fox-lib1\s*\)/g, seg => { libCodes.push(seg); return ''; });
+    if (rl.unclosed) unclosed = true;
+    t = rl.text;
+  }
   const hz = {sys: segs.sys.length ? segs.sys[segs.sys.length - 1] : '',
               usr: segs.usr.length ? segs.usr[segs.usr.length - 1] : '',
               co:  segs.co.length  ? segs.co[segs.co.length - 1]  : '',
               ai:  segs.ai.length  ? segs.ai[segs.ai.length - 1]  : ''};
+  if (libCodes.length && typeof window.plibHintByCodes === 'function'){
+    try{
+      const h2 = window.plibHintByCodes(libCodes[libCodes.length - 1]);
+      if (h2) ['sys', 'usr', 'co', 'ai'].forEach(k => { if (!hz[k] && h2[k]) hz[k] = h2[k]; });
+    }catch(e){}
+  }
   if (unclosed && !hz.sys && !hz.usr && !hz.co && !hz.ai)
     foxClosedWarn('hint', '(@fox-sys1/@fox-usr1/@fox-co1)', '(@f / 空行');
-  if (!hz.sys && !hz.usr && !hz.co && !hz.ai) return s0;  /* 只有残标、无有效内容 → 原样 */
+  /* 2.292：只有代码标记、本机镜像暂无全文（刚 plib_get 还在路上）→ 也不能把
+     Q 代码露给用户：先把 lib 段整段摘掉，等全文到齐 redrawMsgs 重画出按钮。 */
+  if (!hz.sys && !hz.usr && !hz.co && !hz.ai) return s0.replace(FLIB_ANY, '').replace(/\(@fox-lib1\s*\)?/g, '');
   out.push(hz);
   const h = head.replace(/\s+$/, '');
   return (h ? h + '\n' : '') + '@@FHC' + (out.length - 1) + '@@';
@@ -189,9 +207,72 @@ function stripHintMarks(txt){
   s = _foxScanCards(s, /\(@fox-usr1\s*\)/g, () => '').text;
   s = _foxScanCards(s, /\(@fox-co1\s*\)/g, () => '').text;
   s = _foxScanCards(s, /\(@fox-ai1\s*\)/g, () => '').text;
+  /* 2.291：代码标记段整段删（连代码一起），绝不把 Q0001 留在正文里。 */
+  s = _foxScanCards(s, /\(@fox-lib1\s*\)/g, () => '').text;
   return s
-    .replace(/\(@fox-(?:sys|usr|co|ai)\d?\s*\)/g, '')
+    .replace(/\(@fox-(?:sys|usr|co|ai|lib)\d?\s*\)/g, '')
     .replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
+}
+/* 2.164（老板 2026-11-15）：「我从手机发出去的文本，不管那边你怎么给我加小尾巴，
+   我手机需要重新让它展示在输入框的时候，这些都要剥离掉」——
+   凡是「文本要回到手机输入框 / 剪贴板 / 待办卡」的出口，一律先过 foxStripTail：
+     ① play/ask 卡片标记：只摘标记、内容保留（那是 AI 说的话）；
+     ② 四段专属提示词（sys/usr/co/ai）：连被包住的正文一起删；
+     ③ 只在「四段删完后只剩空白」时才认定是服务端拼的尾巴——正文后面还有真内容
+        （用户自己写了 (@fox-sys1)…(@fox-sys2)）就只摘标记、留内容；
+     ④ 整条以段头开头（前面一个字都没有）＝用户自己写的，原样不动；
+     ⑤ 未闭合的段（只有 (@fox-sys1) 没有收尾）按「吞到文末」处理——TR-19 那种
+        残标必须连提示词正文一起吃干净（旧实现只删标记、把正文留下）；
+     ⑥ 没有 '(@fox-' 的文本原样返回，一个字都不动。 */
+const FSC_ANY = /\(@fox-sys1\s*\)([\s\S]*?)(?:\(@fox-sys2\s*\)|$)/g;
+const FUC_ANY = /\(@fox-usr1\s*\)([\s\S]*?)(?:\(@fox-usr2\s*\)|$)/g;
+const FCC_ANY = /\(@fox-co1\s*\)([\s\S]*?)(?:\(@fox-co2\s*\)|$)/g;
+const FAI_ANY = /\(@fox-ai1\s*\)([\s\S]*?)(?:\(@fox-ai2\s*\)|$)/g;
+/* 2.291：提示词代码段（服务端只下发代码）——整段连代码一起删，绝不让
+   「Q0001,Q0002」这种代码串回到输入框/剪贴板/待办卡。 */
+const FLIB_ANY = /\(@fox-lib1\s*\)([\s\S]*?)(?:\(@fox-lib2\s*\)|$)/g;
+const FPLAY_ANY = /\(@fox-play\d?\s*\)/g;
+const FASK_ANY  = /\(@fox-ask\d?\s*\)/g;
+const FH_ANY    = /\(@fox-(?:sys|usr|co|ai|lib)\d?\s*\)/g;
+/* 2.168（老板 2026-11-17）：「自报家门」头两行——凡总管命令投递都会强制带上，
+   回填输入框/复制时必须剥掉，绝不让它跑到老板眼前。
+   只认行首固定标记，避免误伤正文里自己写的【来自…】。 */
+function _stripFromHead(txt){
+  let t = String(txt == null ? '' : txt);
+  if (!/^\s*【来自(?:·仿微信)?】/.test(t)) return t;
+  t = t.replace(/^\s*【来自(?:·仿微信)?】[^\n]*\n/, '');
+  t = t.replace(/^\s*【回信用】[^\n]*\n?/, '');
+  t = t.replace(/^\s*\n/, '');
+  return t;
+}
+function foxStripTail(txt){
+  let s = String(_stripFromHead(txt) == null ? '' : _stripFromHead(txt));
+  if (s.indexOf('(@fox-') < 0) return s;
+  const raw = s;
+  s = s.replace(FPLAY_ANY, '').replace(FASK_ANY, '').replace(FLIB_ANY, '');
+  let idx = -1;
+  FH_HEADS.forEach(p => { const i = s.indexOf(p); if (i >= 0 && (idx < 0 || i < idx)) idx = i; });
+  if (idx > 0){
+    const head = s.slice(0, idx), tail = s.slice(idx);
+    /* 2.309（老板 20:57 令）：账本抓回来的正文末尾常多一行「展示更多」（TRAE 界面
+       按钮文字被一起抓进正文）。旧逻辑把这点噪声当「用户自己写的内容」，于是判成
+       「不是你写的尾巴」→ 整段专属提示词原样留在剪贴板。判定前先剔掉这类界面噪声行。 */
+    const NOISE = /(?:^|\n)[ \t]*(?:展示更多|显示更多)[ \t]*(?=\n|$)/g;
+    const cut = tail.replace(FSC_ANY, '').replace(FUC_ANY, '')
+                    .replace(FCC_ANY, '').replace(FAI_ANY, '').replace(FH_ANY, '')
+                    .replace(NOISE, '');
+    /* 四段删完还剩真内容 ⇒ 这对标记是用户自己写在正文里的，只摘标记、内容全留；
+       一点不剩（只剩空白/界面噪声）⇒ 确属服务端追加的尾巴，连内容整段砍。 */
+    s = cut.trim() ? (head + tail.replace(FH_ANY, '').replace(NOISE, '')) : head;
+  }
+  s = s.replace(/\r\n?/g, '\n')
+       .replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
+  if (!s && raw.trim()){
+    s = raw.replace(FPLAY_ANY, '').replace(FASK_ANY, '').replace(FLIB_ANY, '')
+           .replace(FH_ANY, '')
+           .replace(/\n{3,}/g, '\n\n').trim();
+  }
+  return s;
 }
 /* 2.118（老板 2026-10-22 09:37/09:38）：「这里有不少卡片有提供一个复制按钮…复制都要剥离
    那些小尾巴」「涉及了人类的发言…被进入输入框的时候可能会加前后缀，点击复制的时候不需要
@@ -203,6 +284,7 @@ function stripHintMarks(txt){
    实现＝先 stripHintMarks（吃三段前后缀、含残标），再 stripFoxMarks（吃 play/ask 标记留正文）。 */
 function stripFoxMarks(txt){
   return String(txt == null ? '' : txt)
+    .replace(FLIB_ANY, '')                              /* 2.291：代码段连代码一起删 */
     .replace(/\(@fox-(?:play|ask)[12]\s*\)?/gi, '')      /* play/ask 前后标（容错缺右括号） */
     .replace(/\(@fox-[a-z]+\d?\s*\)?/gi, '')             /* 其余 FOX 标记兜底 */
     .replace(/\(@f[a-z\-]*\d?\s*\)?/gi, '')              /* 半截残标 `(@f…` */
@@ -231,6 +313,9 @@ function stripSysWrapper(txt){
 /* 复制/取回统一入口：isUser=true 时先剥系统外壳、首行 DID 与三段专属词，再剥 FOX 标记。 */
 function copyPlain(txt, isUser){
   let s = String(txt == null ? '' : txt);
+  /* 2.164：先吃尾部四段（必须在 stripHintMarks 之前——后者按「有没有收尾」判卡，
+     未闭合段它只删标记、提示词正文会留下；这里在原文上按「吞到文末」处理） */
+  s = foxStripTail(s);
   if (isUser){
     s = stripSysWrapper(s);
     s = stripHeadDid(s);
@@ -404,11 +489,12 @@ function foxPlay(seg){
     if (_sent || !_tts_pend[id]) return;
     _sent = true;
     if (ttsRoute(id, seg, payload)){
-      ttsStage(seg, '任务已提交', 'var(--blue)');
+      ttsStage(seg, '任务已提交，等 TTS 接收…', 'var(--blue)');
       flash('🔈 任务已提交，等 TTS 接收…', 'var(--blue)');
     } else {
-      ttsStage(seg, '直连未就绪，30 秒内未连通将自动回落服务端…', 'var(--orange)');
-      flash('🔈 直连未就绪，稍后自动回落服务端…', 'var(--orange)');
+      /* 2.159：WS 没在线时别只写"未就绪"，直接说正在连——老板要知道当前在哪个阶段 */
+      ttsStage(seg, 'WS 链接中…（最多 30 秒，不通用服务端中转）', 'var(--orange)');
+      flash('🔈 WS 链接中…（最多 30 秒，不通用服务端中转）', 'var(--orange)');
     }
   };
   requestAnimationFrame(() => requestAnimationFrame(doSend));

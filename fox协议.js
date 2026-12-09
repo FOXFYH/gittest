@@ -35,7 +35,14 @@ function rnd8(){
   return s;
 }
 function foxNewMid(){
-  const ts = new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14);
+  /* 2.311（2026-11-25 老板令）：FOXID 头 14 位时间戳一律写【北京时间】。
+     旧写法 new Date().toISOString() 是 UTC，比北京时间慢 8 小时，测试器
+     「传输时间」列因此算不出、只能显示「—」。这里用 epoch+8h 取 UTC 字段，
+     与本机时区无关，恒等于北京墙钟。 */
+  const b = new Date(Date.now() + 8 * 3600 * 1000);
+  const p2 = n => (n < 10 ? '0' : '') + n;
+  const ts = '' + b.getUTCFullYear() + p2(b.getUTCMonth() + 1) + p2(b.getUTCDate())
+           + p2(b.getUTCHours()) + p2(b.getUTCMinutes()) + p2(b.getUTCSeconds());
   return ts + rnd8();
 }
 function foxSliceBytes(raw, cap){  // v2.1 原语：可切成 ≤cap 的字节片（回退边界）
@@ -181,13 +188,33 @@ const FoxIn = {
 /* ───── FOX v2.1 发送侧：分批结算 + 留底(LRU) + 催问 + 降级补发 + FAIL ───── */
 const FoxOut = {
   sent: {},                        // mid -> {segments:[Uint8Array], ts}
-  batches: {},                     // mid -> {batch,lo,hi,qry,repair,timer,done}
+  batches: {},                     // mid -> {batch,lo,hi,qry,repair,timer,done,sel0}
+  deferred: [],                    // 2.260：切集群打断的长消息原文——新线打开后整条重发
+  /* 2.260：批次必须绑集群——开始发送时记住 curSel()，切集群后任何一段都不许再发。 */
+  _defer(mid){
+    const buf = this.sent[mid];
+    let text = '';
+    if (buf) text = buf.segments.map(s => DEC.decode(s)).join('');
+    const st = this.batches[mid];
+    if (st && st.timer) clearTimeout(st.timer);
+    delete this.batches[mid];
+    delete this.sent[mid];
+    if (!text) return;
+    this.deferred.push(text);
+    /* 新线可能正在 CONNECTING：稍后自检一次，连上即重发（onopen 也会再调）。 */
+    setTimeout(() => { try { this.resumeDeferred(); } catch(e){} }, 1500);
+  },
+  resumeDeferred(){
+    if (!this.deferred.length) return;
+    if (!S.ws || S.ws.readyState !== 1) return;
+    const list = this.deferred; this.deferred = [];
+    list.forEach(t => { try { this.send(t); } catch(e){} });
+  },
   send(text){
-    if (!ws || ws.readyState !== 1) return;   /* 未连接不发 */
+    if (!ws || ws.readyState !== 1) return false;   /* 未连接不发 */
     const segs = foxSliceBytes(ENC.encode(text), FOX_MAX);
     if (segs.length <= 1){
-      foxSendRaw('【FOXID:' + foxNewMid() + MY_ID + '=cut(001/001)】' + text);
-      return;
+      return foxSendRaw('【FOXID:' + foxNewMid() + MY_ID + '=cut(001/001)】' + text);
     }
     const mid = foxNewMid();
     this.sent[mid] = {segments: segs, ts: Date.now()};
@@ -197,20 +224,25 @@ const FoxOut = {
       while (ks.length > FOX_SENT_KEEP) delete this.sent[ks.shift()];
     }
     this.sendBatch(mid, 1);
+    return true;
   },
   async sendBatch(mid, batch){
     const buf = this.sent[mid];
     if (!buf) return;
+    const sel0 = curSel();                        /* 2.260：本批次所属集群 */
     const total = buf.segments.length;
     const lo = (batch - 1) * FOX_BATCH_SIZE + 1;
     const hi = Math.min(batch * FOX_BATCH_SIZE, total);
     /* 铁律：先登记批次状态、再逐段发送——接收方在本批末段到达时同步回送
        报告；登记晚于发送会把该报告当未知批次丢弃、多批传输卡死在第 1 批。 */
     const st = {batch: batch, lo: lo, hi: hi, qry: 0, repair: 0,
-                timer: null, done: false};
+                timer: null, done: false, sel0: sel0};
     this.batches[mid] = st;
     this._armBatch(mid);
     for (let idx = lo; idx <= hi; idx++){
+      /* 2.260：每段发送前校验仍是同一集群；已切集群 → 整条放回待重发队列，
+         绝不让半段发旧线、半段发新线。 */
+      if (curSel() !== sel0){ this._defer(mid); return; }
       foxSendRaw('【FOXID:' + mid + MY_ID + '=cut(' + pad3(idx) + '/'
         + pad3(total) + ')】' + DEC.decode(buf.segments[idx - 1]));
       if (idx < hi) await new Promise(r => setTimeout(r, 200));   /* ≥0.2s */
@@ -225,6 +257,8 @@ const FoxOut = {
   _onTick(mid){                    // 等报告超时：先催问 1 次，仍无 → FAIL
     const st = this.batches[mid];
     if (!st) return;
+    /* 2.260：等报告期间已切集群 → 旧批次作废，整条放回待重发，绝不向新线发旧 QRY。 */
+    if (curSel() !== st.sel0){ this._defer(mid); return; }
     if (st.qry < FOX_BATCH_QRY_MAX){
       st.qry++;
       foxSendRaw('【FOXQRY:' + mid + '=batch(' + pad3(st.batch) + '):range('
@@ -260,6 +294,7 @@ const FoxOut = {
   async _resend(mid, miss, size, rnd){   // 缺段按尺寸重切重发（RSN）
     const buf = this.sent[mid];
     if (!buf) return;
+    const sel0 = curSel();                 /* 2.260：补发所属集群 */
     const cap = size - FOX_RSN_HDR;
     for (const segIdx of miss){
       const seg = buf.segments[segIdx - 1];
@@ -267,6 +302,8 @@ const FoxOut = {
       const pieces = foxSliceBytes(seg, cap);
       let off = 0;
       for (let pi = 1; pi <= pieces.length; pi++){
+        /* 2.260：补发途中切集群 → 中止本批，整条放回待重发。 */
+        if (curSel() !== sel0){ this._defer(mid); return; }
         foxSendRaw('【FOXRSN:' + mid + '=r' + String(rnd).padStart(2, '0')
           + ':seg(' + pad3(segIdx) + '):len(' + pad6(seg.length)
           + '):cut(' + pad3(pi) + '/' + pad3(pieces.length) + ')@'
@@ -289,7 +326,7 @@ const FoxOut = {
 };
 
 function foxSend(text){            // 对外统一入口（单段直发 / 多段分批结算）
-  FoxOut.send(text);
+  return FoxOut.send(text);        /* 2.260：返回是否真正交给已打开 socket */
 }
 function sendJson(d){
   /* 1.12：报文自动定向到当前操控的服务端（多服务端同频道）
@@ -304,7 +341,14 @@ function sendJson(d){
      login/hb 已显式带 nick，此处仅兜底其余帧（ctl/req/tts/chk/act/cmd/
      switch_box 等均经本函数）。 */
   if (d && typeof d === 'object' && d.nick === undefined) d.nick = nickGet();
-  foxSend(JSON.stringify(d));
+  /* 2.162（老板令）：**完全静默＝正常态，不算任何故障**。服务端本来就是
+     「变了才发」，页面安静不代表出问题。只有「我主动发了要回应的动作」
+     才开计时；20 秒没回音才判服务器有毛病（判据在 renderLink）。 */
+  if (d && (d.t === 'cmd' || d.t === 'req')){
+    S.waitT = Date.now(); S.waitN = 0; S.waitLast = 0;
+  }
+  /* 2.260：返回是否真正交给已打开 socket——动作类节流/去重以此为准。 */
+  return foxSend(JSON.stringify(d));
 }
 /* 1.88：10 位随机数字对话 ID——客户端发出的发送/插话自带一个
    仅用于小卡片核对（消卡回执）的随机 ID，随协议字段 did 发送，
@@ -329,14 +373,15 @@ function didNow(){
    （switch/route_send 目标本就在 arg 里，且已由调用方传 convSid，不在此表内。） */
 const SESS_CMDS = { stop_gen:1, rewind:1, del_msg:1, 'del':1, pend_del:1, pend_edit:1, pend_sendnow:1,
   ask_pick:1, ask_other:1, ask_submit:1, ask_cancel:1, ask_prev:1, pick_opt:1,
-  input_take:1, attach_rm:1 };
+  input_take:1 };
 const SESS_CMDS_ARG = { conv_del:1, conv_pin:1, conv_rename:1, note_set:1 };
 function _sessSid(arg, convSid){
   if (convSid) return convSid;
   if (Array.isArray(arg))
     for (const x of arg)
       if (typeof x === 'string' && /^[0-9A-Za-z_-]{8,}$/.test(x)) return x;
-  return (typeof curSid === 'function' ? curSid() : '') || S.anchorFull || '';
+  /* 2.366：锚定优先——切换在途时 curSid() 还是旧会话，绝不能拿它当动作目标 */
+  return S.anchorFull || (typeof curSid === 'function' ? curSid() : '') || '';
 }
 function sendCmd(c, a, did, convSid, id){
   /* 2.17：发送/插话统一改走「会话路由器」——带着目标会话稳定 sid 自动
@@ -350,7 +395,11 @@ function sendCmd(c, a, did, convSid, id){
      提醒」回执（t:'rcpt'）按同 id 回 accepted/running/done/fail，前端据此
      补 ③④（见 通用工具.js srvOpSend / 事件总线.js onRcpt）。旧服务端忽略。 */
   if (c === 'send' || c === 'interject'){
-    const sid = convSid || curSid() || '';
+    /* 2.366（老板令·选中即死信号）：发送目标以【网页版锚定】为准，不能取
+       curSid()——切换在途时快照还停在旧会话，会把握手期间发出的正文投给旧会话。
+       锚定为空（没点过/新开页）才回退到快照当前会话。 */
+    const sid = convSid || S.anchorFull
+                || (typeof curSid === 'function' ? curSid() : '') || '';
     /* 2.18：附带网页版【锚定】的 sid——服务端路由若临时把桌面挪去别处
        发消息，结束时按"网页版为尊"归还到锚定会话（见 会话路由器.anchor）。
        2026-10-16：归还目标须是**完整 sid**（服务端按真 sid 定位会话），
