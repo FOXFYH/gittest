@@ -462,6 +462,15 @@
            没有 srv 的老记录照实落「未标服务器」组，绝不改挂到别的服务器名下
            （跨服串显仍是红线：只标记、不猜测）。 */
         var hidden = 0, list = all;
+        /* 2026-12-09（老板令·小账本不要抽屉）：没有一条带 mid 的消息就不算账本，
+           缓存记录一律不列——有消息才有账本，空壳在结构上不允许显示。 */
+        list = all.filter(function(x){
+          var ms = (x && x.msgs) || [];
+          for (var i = 0; i < ms.length; i++){
+            if (Array.isArray(ms[i]) && String(ms[i][6] || '').trim()) return true;
+          }
+          return false;
+        });
         /* 2.209：会话列表「最近时间」一律取该会话最后一条消息的 ID 时间
            （mid 前 8 位 hex），不再用落盘时间 ts 排序；2.228 起无 mid 的记录
            退回落盘 ts（秒）参与排序，保证「最后更新越新越靠前」不落空。 */
@@ -631,12 +640,15 @@
          本服务器置顶，组内按「最后更新时间」倒序（越新越前，无 mid 退回落盘 ts）；
          未标 srv 的老记录单独落「未标服务器」组，绝不改挂到任一服务器名下。 */
       function _lm(x){
-        var ms = (x && x.msgs) || [];
-        for (var i = ms.length - 1; i >= 0; i--){
+        /* 2026-12-09（老板令·按 ID 排）：取这一帧所有消息里最大的 mid 秒，
+           不再「倒着找最后一条」——缓存里的数组顺序不再当时间依据。 */
+        var ms = (x && x.msgs) || [], mx = 0;
+        for (var i = 0; i < ms.length; i++){
           var m = ms[i];
           var v = (Array.isArray(m) && typeof midSec === 'function') ? midSec(m[6]) : NaN;
-          if (isFinite(v)) return v;
+          if (isFinite(v) && v > mx) mx = v;
         }
+        if (mx) return mx;
         return (x && x.ts) ? (Math.floor(Number(x.ts) / 1000) || 0) : 0;
       }
       /* 2026-12-08（老板令）：小账本强制按「服务器ID + 终身号」两维分类，不做名称兜底。
@@ -698,6 +710,27 @@
          垃圾我自己看到了该删除就删除」）：同一会话的多份缓存副本**不再静默
          吞掉**——按身份去重时留下的那份记进 dups，稍后单列「重复副本」区，
          每张卡自带 🗑，可逐条删。 */
+      /* 2026-12-09（老板令·名称取最新一条所在帧）：同一终身号有多份缓存帧时，
+         判「谁更新」只看这一帧里最新那条消息的 ID（秒→人类优先→完整mid），
+         不再按条数多少留帧——留条数多的旧帧会把会话名也留成旧名。 */
+      function _newestMidKey(x){
+        var ms = (x && x.msgs) || [], best = '';
+        for (var i = 0; i < ms.length; i++){
+          var m = ms[i];
+          if (!Array.isArray(m)) continue;
+          var mid = String(m[6] || '').toLowerCase();
+          if (!/^[0-9a-f]{8}/.test(mid)) continue;
+          var sec = parseInt(mid.slice(0, 8), 16);
+          if (isNaN(sec)) continue;
+          var k = ('0000000000' + sec).slice(-10) + '|'
+                + (String(m[0] || '').toLowerCase() === 'u' ? '0' : '1') + '|' + mid;
+          if (k > best) best = k;
+        }
+        if (best) return best;
+        return (x && x.ts)
+          ? (('0000000000' + Math.floor(Number(x.ts) / 1000)).slice(-10) + '|9|')
+          : '';
+      }
       var dups = [];
       gorder.forEach(function(k){
         var arr = gmap[k], _byKey = {}, _order = [];
@@ -706,7 +739,7 @@
           if (!key){ _byKey['sk:' + it.sk] = it; _order.push('sk:' + it.sk); return; }
           var prev = _byKey[key];
           if (!prev){ _byKey[key] = it; _order.push(key); return; }
-          if ((it.n || 0) > (prev.n || 0)){ dups.push(prev); _byKey[key] = it; }
+          if (_newestMidKey(it) > _newestMidKey(prev)){ dups.push(prev); _byKey[key] = it; }
           else { dups.push(it); }
         });
         arr = _order.map(function(x){ return _byKey[x]; });
@@ -950,6 +983,8 @@
       } catch(e){ _myL = ''; _extra = ''; }
       var _rv = (function(ms, idle, n, extra){
         var rows = (ms || []).filter(function(m){ return Array.isArray(m); });
+        /* 2026-12-09（老板令·按 ID 排）：明细顺序＝mid秒 → 同秒人类在前 → 完整mid */
+        if (typeof lbSortMsgs === 'function') rows = lbSortMsgs(rows);
         var rounds = [];
         rows.forEach(function(m){
           if (String(m[0] || '').toLowerCase() === 'u') rounds.push({u: m, ai: []});

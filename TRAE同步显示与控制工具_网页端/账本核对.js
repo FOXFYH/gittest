@@ -38,8 +38,41 @@ function lbRepaint(delay){
     }, d);
   }catch(e){}
 }
-function lbRowsPut(uid, title, rounds, full){
+/* 2026-12-09（老板令·唯一排序口径，与服务端 按ID时间排序 同源）：
+   mid 前 8 位十六进制＝Unix 秒升序；同一秒人类(u)在前、AI(a)在后；
+   同一秒同角色再按完整 mid；无 mid 的行沿用前一条的排序键（原位保留）。 */
+function lbSortMsgs(msgs){
   try{
+    const src = Array.isArray(msgs) ? msgs : [];
+    const keyOf = m => {
+      if (!Array.isArray(m)) return null;
+      const mid = String(m[6] || '').toLowerCase();
+      if (!/^[0-9a-f]{8}/.test(mid)) return null;
+      const sec = parseInt(mid.slice(0, 8), 16);
+      if (isNaN(sec)) return null;
+      const role = String(m[0] || '').toLowerCase() === 'u' ? 0 : 1;
+      return [sec, role, mid];
+    };
+    const idx = [];
+    let prev = null;
+    src.forEach((m, i) => {
+      const k = keyOf(m);
+      if (k) prev = k;
+      idx.push({m: m, i: i, k: k || prev});
+    });
+    idx.sort((a, b) => {
+      const x = a.k || [-1, 0, ''], y = b.k || [-1, 0, ''];
+      for (let j = 0; j < 3; j++){
+        if (x[j] < y[j]) return -1;
+        if (x[j] > y[j]) return 1;
+      }
+      return a.i - b.i;
+    });
+    return idx.map(x => x.m);
+  }catch(e){ return Array.isArray(msgs) ? msgs.slice() : []; }
+}
+if (typeof window !== 'undefined') window.lbSortMsgs = lbSortMsgs;
+function lbRowsPut(uid, title, rounds, full){  try{
     if (!Array.isArray(rounds) || !rounds.length) return;
     const u = String(uid || '').trim(), t = String(title || '').trim();
     const _hasAI = arr => (arr || []).some(r => Array.isArray(r)
