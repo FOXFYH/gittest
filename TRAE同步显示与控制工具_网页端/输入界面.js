@@ -327,29 +327,18 @@ function _curConvLight(){
   }
   if (!row) return '';                       /* 取不到锚点 → 闲置，禁止首行顶替 */
   const sid = row[4] || '', stable = _行稳定(row);
-  /* 2026-12-08（老板：人类已上屏、灯却没同步亮）：本会话有未定稿思维流卡 ⇒
-     按 busy 亮。sig 灯按快照拍下发，思维流卡/人类行是变化即发，卡到灯未到
-     时会被误判闲置，进而把刚到的思维流卡判死（闪一下就关）。 */
-  const _thinkBusy = () => {
-    try {
-      const c = (typeof thinkCardGet === 'function')
-        ? thinkCardGet(sid, String(row[1] || '')) : null;
-      return !!(c && !c.done);
-    } catch(e){ return false; }
-  };
+  /* 老板 2026-12-09：灯只认服务器——convs_full.status.light 优先，旧裸帧回退行 r[3]。
+     「输出中」＝灯的第二张皮，此处不再做任何客户端判断，纯短路返回灯值；
+     服务器没亮灯就如实返回（不再用「思维卡未完成」替它补忙）。 */
   for (const o of cf){
     if (!o) continue;
     if ((sid && o.sid === sid) || (stable && o.stable === stable)){
       const L = (o.status && o.status.light) || '';
-      const _L = (L === 'run' ? 'busy' : L);
-      if (_L !== 'busy' && _thinkBusy()) return 'busy';
-      return _L;
+      return (L === 'run' ? 'busy' : L);
     }
   }
   const st = row[3] || '';
-  const _st = (st === 'run' ? 'busy' : st);
-  if (_st !== 'busy' && _thinkBusy()) return 'busy';
-  return _st;
+  return (st === 'run' ? 'busy' : st);
 }
 
 function renderState(snap){
