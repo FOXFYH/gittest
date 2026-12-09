@@ -202,17 +202,8 @@ function renderMsgs(msgs, finish, opts, ask, pend){
   key += '#lbf:' + (S.lb_foldRounds || 0);
   let _think = (typeof thinkCardNow === 'function') ? thinkCardNow(msgs) : null;
   let _lightNow = (typeof _curConvLight === 'function') ? _curConvLight() : '';
-  /* 人类消息即发帧不带会话灯：最后一条是人类行且 30 秒内发出 ⇒ 乐观按 busy，
-     让思维灯与正文一起上屏；真实灯/思维流帧到达后自然覆盖 */
-  if (_lightNow !== 'busy' && !_lbLastRoundFinal(msgs)
-      && Array.isArray(msgs) && msgs.length){
-    const _lrow = msgs[msgs.length - 1];
-    if (Array.isArray(_lrow) && _lrow[0] === 'u'){
-      const _hx = String(_lrow.length > 6 ? (_lrow[6] || '') : '');
-      const _mt = parseInt(_hx.slice(0, 8), 16);
-      if (_mt && (Date.now() / 1000 - _mt) < 30) _lightNow = 'busy';
-    }
-  }
+  /* 老板 2026-12-09：手机端绝不自猜思维灯——灯只认服务器下发的值（_curConvLight）。
+     已删除原「最后一条是人类行且 30 秒内发出 ⇒ 乐观按 busy」的客户端猜测。 */
   if (!_think && _lightNow === 'busy' && !_lbLastRoundFinal(msgs)){
     _think = {placeholder: true, thinkId: '', time: '', thinkVer: 0,
               title: String((typeof curTitle === 'function' ? curTitle() : '') || ''),
