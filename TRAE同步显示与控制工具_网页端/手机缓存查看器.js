@@ -520,23 +520,12 @@
     return /^(?:思考过程|思考中|正在思考|已深度思考)(?:$|[\s:：])/.test(ls[i]);
   }
   function kindOf(m){
-    /* 2.213（前端零拦截）：类型只认后端下发——行 index8（u/a/th）或对象 kind/type；
-       缺字段一律 ''，显示「类型未知」；前端不再按角色/完成卡自己推断。 */
+    /* 2026-12-09（老板令）：类型只认服务器下发字段——行 index8（u/a/th）或
+       对象 kind/type；前端不做任何推断（不再看 th: 前缀、正文、m[7] 终答翻案）。
+       缺字段一律 ''，显示「类型未知」。 */
     if (!m || typeof m !== 'object') return '';
-    /* 2.287（老板 2026-11-25 12:47 令）：思维流专属 ID（th: 前缀）＝思维流，铁定
-       不是终极回复——先于下面 2.249「带终答就认终极」的规则，防止历史脏数据翻案。 */
-    if (Array.isArray(m) && /^th:/i.test(String(m[6] || ''))) return 'think';
-    /* 2.252：纯思维块（没带 th: 前缀的历史行）同样先判思维流，不翻案。 */
-    if (Array.isArray(m) && m[0] === 'a' && _pureThinkText(m[1])) return 'think';
     var k = Array.isArray(m) ? _kindNorm(m[8])
                              : _kindNorm(m.kind != null ? m.kind : m.type);
-    /* 2.249（老板 2026-11-21 11:37）：TRAE 思维流与终极回复同号，后端有时把
-       「带终答的 AI 行」也标成 th —— 只要该行有真终答（index7 非空且非来源标记），
-       一律按 AI 终极回复认，不让它被当成思维流折叠吞掉。 */
-    if (k === 'think' && Array.isArray(m) && m[0] === 'a'){
-      var fin = String(m[7] || '').trim();
-      if (fin && fin !== '补记' && fin !== '提前终极') return 'final';
-    }
     return k;
   }
   function kindText(m){
