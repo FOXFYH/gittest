@@ -1438,6 +1438,14 @@ function lbSyncApply(d){
               const _rr = lbMirrorMode()
                 ? _raw
                 : ((typeof _lbKeepRow === 'function') ? _lbKeepRow(_raw) : _raw);
+              /* 2026-12-09（老板令）：增量行自带别的终身号＝跨会话串入，
+                 直接拒收；没带则补本帧终身号，保证每条落账行都有身份。 */
+              if (_rr && wantUid && Array.isArray(_rr)){
+                const _ru = String((_rr.length > 12 && _rr[12]) || '').trim();
+                if (_ru && _ru !== wantUid) return;
+                while (_rr.length <= 12) _rr.push('');
+                if (!String(_rr[12] || '').trim()) _rr[12] = wantUid;
+              }
               if (_rr){ kept.push(_rr); 补++; }
               return;
             }
