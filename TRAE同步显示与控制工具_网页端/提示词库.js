@@ -110,6 +110,7 @@
   /* —— 与服务端对账：平时只拿代码+版本 —— */
   function sync(manual){
     if (typeof srvNeedOnline === 'function' && srvNeedOnline('提示词库')) return;
+    if (manual) window.__plibManual = 1;
     if (manual && typeof srvOpSend === 'function'){
       srvOpSend('plib_idx', null, '提示词库对账');
     } else if (typeof cmd === 'function'){
@@ -125,6 +126,12 @@
     }
     const idx = Array.isArray(v.idx) ? v.idx : [];
     const conv = Array.isArray(v.conv) ? v.conv : [];
+    /* 老板 2026-12-09：真有变化才提示——例行核对（含每 4 分钟那次）静默；
+       只有条目签名变了、或用户手动点「对账」时才弹那条提醒。 */
+    const _sig = idx.map(function(e){ return String(e.c) + ':' + String(e.v); }).join('|');
+    const _prevSig = L._sig;
+    const _manual = !!window.__plibManual; window.__plibManual = 0;
+    const _changed = (_prevSig != null && _prevSig !== _sig);
     /* 缓存只留当前仍在用的代码（改过的旧码清掉，省空间也防串版本） */
     const txt = {}, ver = {};
     idx.forEach(e => {
@@ -133,7 +140,7 @@
       }
     });
     L = {idx: idx, conv: conv, n: v.n || idx.length, ts: v.ts || '',
-         txt: txt, ver: ver};
+         txt: txt, ver: ver, _sig: _sig};
     save();
     const miss = idx.filter(e => ver[e.c] !== e.v).map(e => e.c);
     render();
@@ -142,7 +149,8 @@
       requestCodes(miss);
     } else {
       setStat((v.n || idx.length) + '条·全缓存✓');
-      flash('提示词库已是最新（' + (v.n || idx.length) + ' 条）', 'var(--green)');
+      if (_changed || _manual)
+        flash('提示词库已是最新（' + (v.n || idx.length) + ' 条）', 'var(--green)');
     }
   }
 
