@@ -633,6 +633,8 @@
   }
   /* ---------- ① 会话预备画面：全服务器小账本，本机顶置 ---------- */
   function renderPreview(host){
+    /* 2026-12-09（老板令）：一打开小账本先合并同号重复记录，不等 30 秒节流 */
+    try { if (typeof lbPurgeUidDup === 'function') lbPurgeUidDup(true); } catch(e){}
     host.innerHTML = '';
     if (view === 'detail' && detailItem){ renderDetail(host, detailItem); return; }
     /* 2.190：① 只留卡片网格（唯一小账本）；「预备账册参数」已挪到 ③ 配套调控区。 */

@@ -72,8 +72,42 @@ function lbSortMsgs(msgs){
   }catch(e){ return Array.isArray(msgs) ? msgs.slice() : []; }
 }
 if (typeof window !== 'undefined') window.lbSortMsgs = lbSortMsgs;
-function lbRowsPut(uid, title, rounds, full){  try{
+function lbRowsPut(uid, title, rounds, full){
+  try{
     if (!Array.isArray(rounds) || !rounds.length) return;
+    /* 2026-12-09（老板令·思维流用完就扔、落盘只留最新一条）：th: 行一律收敛为
+       最新一条；同一 mid 已有正式行时，th: 副本直接丢掉，避免三条并列。 */
+    try{
+      const _thSec = id => parseInt(String(id).slice(3, 11), 16) || 0;
+      let _best = null;
+      rounds.forEach(r => (Array.isArray(r) ? r : []).forEach(m => {
+        if (!Array.isArray(m)) return;
+        const id = String(m[6] || '');
+        if (!/^th:/i.test(id)) return;
+        if (!_best || _thSec(id) > _thSec(String(_best[6] || ''))) _best = m;
+      }));
+      const _real = new Set();
+      rounds.forEach(r => (Array.isArray(r) ? r : []).forEach(m => {
+        if (Array.isArray(m) && m[6] && !/^th:/i.test(String(m[6])))
+          _real.add(String(m[6]));
+      }));
+      const _clean = rounds.map(r => (Array.isArray(r) ? r : []).filter(m => {
+        if (!Array.isArray(m)) return false;
+        const id = String(m[6] || '');
+        if (!/^th:/i.test(id)) return true;
+        if (_real.has(id.slice(3))) return false;
+        return !!(_best && m === _best);
+      })).filter(r => r.length);
+      rounds = _clean;
+      if (_best && !_real.has(String(_best[6] || '').slice(3))){
+        const _id = String(_best[6] || '');
+        const _kept = rounds.some(r => r.some(m => String(m[6] || '') === _id));
+        if (!_kept){
+          if (rounds.length) rounds[rounds.length - 1].push(_best);
+          else rounds.push([_best]);
+        }
+      }
+    }catch(e){}
     const u = String(uid || '').trim(), t = String(title || '').trim();
     const _hasAI = arr => (arr || []).some(r => Array.isArray(r)
       && r.some(m => Array.isArray(m) && String(m[0] || '') !== 'u'));
@@ -2577,13 +2611,13 @@ function _lbUnextLog(a){
   try { diagLog('未认证终极 弃收 mid=' + String((a && a[6]) || ''), 'bad'); } catch(e){}
 }
 let _lbDupPurgeAt = 0;
-function lbPurgeUidDup(){
+function lbPurgeUidDup(force){
   /* 2026-12-09（老板实测·同号两本）：同一个会话终身号只允许一本。
      历史记录的 uid 写法可能不同（0047 / 24hex / 名称），必须先归一化再判重；
      合并而不是丢行：取最新消息那帧的标题做主本，消息按 mid 取并集、按 ID 排序，
-     超 N×2 自裁；其余同号记录删除。 */
+     超 N×2 自裁；其余同号记录删除。force＝打开小账本时立即跑一次。 */
   try{
-    if (Date.now() - _lbDupPurgeAt < 30000) return;
+    if (!force && Date.now() - _lbDupPurgeAt < 30000) return;
     _lbDupPurgeAt = Date.now();
     const tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : '';
     const N = (typeof lbRounds === 'function') ? Math.max(1, lbRounds()) : 5;
@@ -2621,15 +2655,28 @@ function lbPurgeUidDup(){
         if (arr.length < 2) return;
         arr.sort((a, b) => (_newestKey(b) > _newestKey(a) ? 1 : -1));
         const base = arr[0];
-        const byMid = {};
+        const byMid = {}, thRows = {};
+        const _thSec = id => parseInt(String(id).slice(3, 11), 16) || 0;
         arr.forEach(rec => {
           (rec.frame.msgs || []).forEach(m => {
             if (!Array.isArray(m) || !m[6]) return;
-            const k = String(m[6]);
-            const old = byMid[k];
+            const mid = String(m[6]);
+            if (/^th:/i.test(mid)){
+              /* 老板令：思维流落盘只留最新一条；同一 mid 已有正式行则不重复存 */
+              const base = mid.slice(3);
+              if (!base || byMid[base]) return;
+              if (!thRows[base]
+                  || _thSec(mid) > _thSec(String((thRows[base] || [])[6] || '')))
+                thRows[base] = m;
+              return;
+            }
+            const old = byMid[mid];
             if (!old || String(m[1] || '').length >= String(old[1] || '').length)
-              byMid[k] = m;
+              byMid[mid] = m;
           });
+        });
+        Object.keys(thRows).forEach(base => {
+          if (!byMid[base]) byMid[base] = thRows[base];
         });
         let merged = Object.keys(byMid).map(k => byMid[k]);
         if (typeof lbSortMsgs === 'function') merged = lbSortMsgs(merged);
