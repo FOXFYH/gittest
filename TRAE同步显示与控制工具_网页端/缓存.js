@@ -151,8 +151,11 @@ function srvPackRestore(box, port){
     try { if (d.points && d.points !== '—' && d.points !== '读取失败'){
             S.points = String(d.points);
             if (el.points) el.points.textContent = '积分 ' + S.points; } } catch(e){}
-    /* 锚定：切回这台服务器＝回到它上次看的会话，立刻用该会话存帧铺满 */
-    if (p.anchor && p.anchor.sid){
+    /* 锚定：切回这台服务器＝回到它上次看的会话，立刻用该会话存帧铺满。
+       2026-12-09（老板令：网页端选中的会话最大，切换没成功也不许退回）：
+       本次刷新/重连已从 LS_ANCHOR 恢复用户选中的锚定时，绝不被该服务器
+       固态包里的旧锚定覆盖（旧包是点会话前落盘的，刷新后会把选择退回上一个）。 */
+    if (!S.anchorSid && p.anchor && p.anchor.sid){
       S.anchorSid = p.anchor.sid; S.anchorTitle = p.anchor.title || '';
       S.anchorFull = p.anchor.full || '';
     }
