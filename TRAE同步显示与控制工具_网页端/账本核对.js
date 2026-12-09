@@ -626,7 +626,25 @@ function lbSumSet(sid, title, rounds){
     if (!t) return;
     let u = '';
     try { u = (typeof lbUidPick === 'function') ? lbUidPick(null, s, t) : ''; } catch(e){ u = ''; }
-    LB.lbSum[u || t] = lbSumOf(rounds);
+    const sum = lbSumOf(rounds);
+    /* 2026-12-09（老板令·小账本＝消息按终身号聚合，不是先建抽屉）：
+       0 条消息绝不产生账本条目；顺手把历史遗留的空条目清掉。
+       旧实现无条件 LB.lbSum[...]＝空记录迁移/空快照也会凭空多出一个
+       「同终身号、内容为空」的账本，选中它就一片空白。 */
+    if (!sum || !(Number(sum.rounds) > 0)){
+      try { delete LB.lbSum[u || t]; } catch(e){}
+      try { Object.keys(LB.lbSum || {}).forEach(k => {
+        const v = LB.lbSum[k];
+        if (!v || !(Number(v.rounds) > 0)) delete LB.lbSum[k];
+      }); } catch(e){}
+      return;
+    }
+    LB.lbSum[u || t] = sum;
+    /* 自愈：其它 0 轮残条一并清掉（含旧版迁移留下的空抽屉） */
+    try { Object.keys(LB.lbSum).forEach(k => {
+      const v = LB.lbSum[k];
+      if (!v || !(Number(v.rounds) > 0)) delete LB.lbSum[k];
+    }); } catch(e){}
   } catch(e){}
 }
 function lbVerSave(){
@@ -2459,9 +2477,12 @@ function lbMigrateTitle(sid, title){
             tmpTitles.forEach(tt => { try { delete LB.lbSum[tt]; } catch(e){} });
             try { delete LB.lbSum[(cur && cur.title) || '']; } catch(e){}
             try { if (s) delete LB.lbSum[s]; } catch(e){}
-            lbSumSet(s, t, out);
-            LB.lbHave.add(_mu || s);
-            lbWriteBackSnap(s, t, out);              /* 秒显写正式键 */
+            /* 2026-12-09（老板令）：空记录只清临时键，绝不建空抽屉、绝不写空缓存 */
+            if (out.length){
+              lbSumSet(s, t, out);
+              LB.lbHave.add(_mu || s);
+              lbWriteBackSnap(s, t, out);            /* 秒显写正式键 */
+            }
             /* 秒显临时键（旧名的名称键）删掉：内存槽 + IDB，防同一会话两份秒显。
                2.214：现名 t 的秒显刚写回，绝不删（旧实现会把刚写的这份一起删）。 */
             try {
