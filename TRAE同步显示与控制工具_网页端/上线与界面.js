@@ -219,7 +219,16 @@ function cmd(c, a, convSid){
     const pp = pendAdd(c, a);
     if (pp){ pp.did = did;
       pp.opId = opId;
-      if (convSid) pp.convSid = convSid; }
+      if (convSid){
+        pp.convSid = convSid;
+        /* 2026-12-11（老板令·卡必须带终身号）：投递目标若不是当前锚定会话，
+           终身号也要跟着目标走——卡的身份＝这条消息真正发往的那个会话。 */
+        try {
+          if (typeof _sidUid === 'function')
+            pp.uid = String(_sidUid(convSid) || '') || pp.uid;
+        } catch(e){}
+      }
+    }
     /* 记下「自己刚发过的文本」（含首行 DID）——服务端稍后回显 pend 时不再
        重复建卡（占位卡只由本端 cmd 建）。 */
     if (!S.sentGuard) S.sentGuard = {};
