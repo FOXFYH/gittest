@@ -162,9 +162,17 @@ function renderPending(){
     /* 2026-12-11（老板令·卡记服务器）：来自别台服务器的卡一律不显示——
        切服务器不会把上一台的卡挂到这一台。 */
     if (p.srv && srvNow && p.srv !== srvNow) return false;
-    /* 终身号优先：两边都有终身号 ⇒ 只认终身号（切到别的会话立即不显示） */
-    if (p.uid && uidNow) return p.uid === uidNow;
-    if (p.convSid) return !!sidNow && p.convSid === sidNow;
+    let sameSid = false;
+    if (p.convSid && sidNow){
+      sameSid = (String(p.convSid) === String(sidNow));
+      if (!sameSid && typeof 稳定键 === 'function'){
+        try { sameSid = (String(稳定键(p.convSid, '') || '')
+                         === String(稳定键(sidNow, '') || '')); } catch(e){ sameSid = false; }
+      }
+    }
+    /* 终身号可能从「临时」换成标准号：uid 不等但 sid 同一本，仍算本会话。 */
+    if (p.uid && uidNow) return (p.uid === uidNow) || sameSid;
+    if (p.convSid) return sameSid;
     return !p.conv || p.conv === cv || p.conv === '当前会话';
   });
   if (!shown.length && S.pending.length){
@@ -320,6 +328,11 @@ function _pendOnScreen(p){
     const pd = (S.snap && Array.isArray(S.snap.pend)) ? S.snap.pend : [];
     for (const it of pd){
       if (!it) continue;
+      /* 2026-12-11（老板令·排队条记服务器）：别台服务器的排队项不参与销卡。 */
+      const itsrvSid = String((it && it.srv_sid) || '');
+      if (itsrvSid && S.curSid && itsrvSid !== String(S.curSid)) continue;
+      const itsrv = String((it && it.srv) || '');
+      if (itsrv && S.cur && itsrv !== String(S.cur)) continue;
       const itsid = String((it && it.sid) || '');
       const ituid = String((it && (it.uid || it['终身号'])) || '') || _sidUid(itsid);
       /* 严格锚定：两边都有终身号 ⇒ 只认终身号；否则退回 sid/稳定键 */
