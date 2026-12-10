@@ -16,12 +16,20 @@ function askFp(a){
    下发/服务端会话表反查，绝不按标题猜。取不到返回 ''。 */
 function _curUid(){
   try{
+    let u = '';
     if (typeof lbUidPick === 'function'){
-      return String(lbUidPick(
+      u = String(lbUidPick(
         null,
         String((typeof curSid === 'function' ? curSid() : '') || ''),
         String((typeof curTitle === 'function' ? curTitle() : '') || '')) || '');
     }
+    /* 2026-12-11（老板令·严格锚定兜底）：会话表还没回填 uid 时，直接读当前
+       服务端快照帧自带的「终身号」——建卡/显示/销卡都认它，绝不因 uid 空
+       而把卡藏掉或串会话。 */
+    if (!u && typeof lbFrameUid === 'function'){
+      try { u = String(lbFrameUid(S.snap) || ''); } catch(e){ u = ''; }
+    }
+    return u;
   }catch(e){}
   return '';
 }
@@ -40,12 +48,20 @@ function pendAdd(kind, text, sid){
      正文首行是 14 位 DID（网页版发送时自动插入）；AI 借输入框发的消息不带
      DID，绝不出卡（根治现状混乱点）。 */
   const _did = firstLineDid(text);
-  if (!_did) return null;
+  if (!_did){
+    try { if (typeof diagLog === 'function')
+      diagLog('建卡失败|首行无14位DID|head=' + String(text || '').slice(0, 14), 'bad'); } catch(e){}
+    return null;
+  }
   /* v2.84（老板实测 · Bug C）：卡上只显示【真实会话内容】——剥掉首行 DID
      （它只是内部时间标记，非正文）；剥净后为空（只剩号码）⇒ 不建卡，杜绝
      「只有号码的单行卡」。 */
   const _body = stripHeadDid(text);
-  if (!_body.trim()) return null;
+  if (!_body.trim()){
+    try { if (typeof diagLog === 'function')
+      diagLog('建卡失败|剥DID后正文为空|did=' + _did, 'bad'); } catch(e){}
+    return null;
+  }
   const same = S.pending.find(p => p.text === text
       && (!sid || !p.convSid || p.convSid === sid));
   if (same) return same;               // 同文本已在册（服务端 pend 回显）
@@ -62,6 +78,9 @@ function pendAdd(kind, text, sid){
              convSid: _convSid,
              uid: _sidUid(_convSid) || _curUid()};
   S.pending.push(p);
+  try { if (typeof diagLog === 'function')
+    diagLog('建卡|did=' + _did + '|uid=' + (p.uid || '-')
+      + '|sid=' + String(p.convSid || '').slice(-6), 'ok'); } catch(e){}
   return p;
 }
 /* v2.84：占位卡展示/复制/改写用的【纯正文】——优先取建卡时剥好的 body 字段，
@@ -126,6 +145,16 @@ function renderPending(){
     if (p.convSid) return !!sidNow && p.convSid === sidNow;
     return !p.conv || p.conv === cv || p.conv === '当前会话';
   });
+  if (!shown.length && S.pending.length){
+    try { if (typeof diagLog === 'function'){
+      const _p0 = S.pending[S.pending.length - 1];
+      diagLog('卡被藏|pending=' + S.pending.length
+        + '|uid卡=' + String(_p0.uid || '-')
+        + '|uid当前=' + String(uidNow || '-')
+        + '|sid卡=' + String(_p0.convSid || '').slice(-6)
+        + '|sid当前=' + String(sidNow || '').slice(-6), 'warn');
+    } } catch(e){}
+  }
   if (!shown.length) return;
   const wrap = document.createElement('div');
   wrap.id = 'pendbox';
@@ -304,9 +333,19 @@ function pendClearByDid(did, conv, src){
     if (!(p.did && p.did === did)){ keep.push(p); return; }
     /* 老板令唯一免检：池子信号 + 卡龄超过 2 分钟 ⇒ 直接撤 */
     if (src === 'pool' && (now - (p.ts || now)) > PEND_POOL_SKIP_MS){
+      try { if (typeof diagLog === 'function')
+        diagLog('撤卡|src=pool|免检·卡龄' + Math.round((now - (p.ts || now)) / 1000)
+          + 's|did=' + did, 'ok'); } catch(e){}
       changed = true; return;
     }
-    if (_pendOnScreen(p)){ changed = true; return; }   /* 已上屏 ⇒ 撤 */
+    if (_pendOnScreen(p)){
+      try { if (typeof diagLog === 'function')
+        diagLog('撤卡|src=' + String(src || '?') + '|已上屏|did=' + did, 'ok'); } catch(e){}
+      changed = true; return;
+    }
+    try { if (typeof diagLog === 'function')
+      diagLog('留卡|src=' + String(src || '?') + '|未上屏|卡龄'
+        + Math.round((now - (p.ts || now)) / 1000) + 's|did=' + did, 'warn'); } catch(e){}
     /* 没上屏：卡留着；池子先到时如实升级为「已执行，等待聊天记录浮现」 */
     if (src === 'pool' && p.state !== 'sent' && p.state !== 'done'
         && p.state !== 'fail' && p.state !== 'timeout'){
