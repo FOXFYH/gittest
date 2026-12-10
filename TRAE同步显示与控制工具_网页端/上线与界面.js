@@ -77,6 +77,9 @@ function applySwitch(box, port){
   S.box = box; S.port = port;
   exitFmsg();                  /* 换目标先退出历史全屏 */
   S.snap = {}; S.convs_key = null; S.msgs_key = null;
+  /* 2026-12-11（老板令·切服务器不串账）：小账本汇总按终身号存，两台服务器
+     会有同号（如 0047）——换服务器先清空本页汇总，等新服帧/核对重建。 */
+  try { LB.lbSum = {}; } catch(e){}
   S.model_busy = false;
   /* 2026-12-11（老板令·撤卡统一）：换服务端不再整批清占位卡——卡只按
      「上屏才撤」原则销，别处不许多一条清卡路径。switchAbort 照旧。 */
@@ -334,8 +337,15 @@ el.ent.addEventListener('blur', () => {
    退出浏览器再回来/切换会话都恢复；点发送才清空。键按会话分开存。 */
 const LS_DRAFT = 'trae_webm_draft_v1';
 function _draftKey(){
-  try { return String(S.anchorSid
-        || (typeof curSid === 'function' ? curSid() : '') || 'default'); }
+  /* 2026-12-11（老板令·人/服务器都要分清）：草稿键＝服务器tag|sid，
+     切服务器不会把 A 台输入到一半的话塞进 B 台同一会话。 */
+  try {
+    let _tag = '';
+    try { _tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : ''; } catch(e){ _tag = ''; }
+    return (_tag || String(S.cur || '') || '默认') + '|'
+      + String(S.anchorSid
+          || (typeof curSid === 'function' ? curSid() : '') || 'default');
+  }
   catch(e){ return 'default'; }
 }
 function _draftLoad(){

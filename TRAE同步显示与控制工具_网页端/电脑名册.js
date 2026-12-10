@@ -105,6 +105,8 @@ function switchSrv(nm){
   S.curSid = '';
   /* 换操控对象：旧目标的界面状态全部作废 */
   S.snap = {}; S.convs_key = null; S.msgs_key = null;
+  /* 2026-12-11（老板令·切服务器不串账）：清空按终身号聚合的小账本汇总。 */
+  try { LB.lbSum = {}; } catch(e){}
   S.convs_srv_id = ''; S.convs_shrink_n = 0; S.convs_empty_n = 0;
   S.convs_stale_hint = 0;
   try { renderConvs([]); } catch(e){}

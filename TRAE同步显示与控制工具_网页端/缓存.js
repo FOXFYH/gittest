@@ -720,7 +720,14 @@ const _idbLastAtBy = {}, _idbLastFpBy = {};
    2.130：新增标题索引 _frameMemByTitle（键＝cacheKey|标题）——存帧里 sid 与点击时的
    稳定键对不上（改名/非数字 SID）时仍能同步命中；并在打开页面时全量预读进内存。 */
 const _frameMem = {}, _frameMemByTitle = {};
-function _frameMemKey(sid){ return frameKey() + '|' + sid; }
+function _frameMemKey(sid){
+  /* 2026-12-11（老板令·存帧也要带服务器）：键＝frame|服务器tag|sid。
+     旧键 frame|sid 会让两台服务器的同一 sid/终身号抢同一个存帧槽、互相覆盖
+     ——切服务器就丢缓存甚至串画面。服务器 tag 取 lbSrvTag()（FOX 号优先）。 */
+  let _tag = '';
+  try { _tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : ''; } catch(e){ _tag = ''; }
+  return frameKey() + '|' + (_tag || '默认') + '|' + sid;
+}
 function _frameTitleKey(title){
   const t = String(title || '').trim();
   return t ? frameKey() + '|' + t : '';
