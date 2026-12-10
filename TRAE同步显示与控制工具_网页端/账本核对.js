@@ -959,6 +959,7 @@ function lbConv12Report(sid, title){
     const s = String(sid || ''), t = String(title || '').trim();
     if (!s && !t) return null;
     const out = [];
+    const codes = [];
     const rows = (typeof lbScreenMsgs === 'function') ? lbScreenMsgs(s, t) : [];
     const chat = [];
     (Array.isArray(rows) ? rows : []).forEach(m => {
@@ -967,7 +968,17 @@ function lbConv12Report(sid, title){
       if (r !== 'u' && r !== 'a') return;
       if (r === 'a' && (/^th:/i.test(String(m[6] || '')) || lbPureThink(m))) return;
       const mid = String(m[6] || '');
-      if (mid) chat.push(mid);
+      if (mid){
+        chat.push(mid);
+        /* 2026-12-10（老板令）：上报必须带字符数——每条都带 {mid,fin,n}，
+           服务端以「mid+fin+n」三项同版才算无需更新。 */
+        let n = 0;
+        try { n = (typeof lbCharN === 'function')
+          ? lbCharN(m[1] || '') : String(m[1] || '').length; } catch(e){ n = 0; }
+        codes.push({mid: mid,
+                    fin: (r === 'u') ? 1 : (String(m[7] || '').trim() ? 1 : 0),
+                    n: n});
+      }
     });
     chat.slice(-10).forEach(x => out.push(x));
     const _th = (typeof thinkCardsReport === 'function') ? thinkCardsReport() : null;
@@ -984,7 +995,7 @@ function lbConv12Report(sid, title){
     let key = '';
     try { key = (typeof lbUidPick === 'function')
       ? String(lbUidPick(null, s, t) || '') : ''; } catch(e){ key = ''; }
-    return {sid: s, key: (key || t || s), ids: out};
+    return {sid: s, key: (key || t || s), ids: out, codes: codes.slice(-10)};
   }catch(e){ return null; }
 }
 function ledgerVcheckBuild(act, sid){
