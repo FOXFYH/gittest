@@ -1528,6 +1528,7 @@ function lbSyncApply(d){
       .map(x => String(x || '')).filter(Boolean));
     _idbReq('snap_conv', 'readonly', st => st.getAll()).then(rows => {
       const puts = [];
+      let _hitAny = false;
       (rows || []).forEach(rec => {
         try{
           if (!rec || !rec.frame || !Array.isArray(rec.frame.msgs)) return;
@@ -1539,6 +1540,7 @@ function lbSyncApply(d){
             ? (wantUid === ru || wantUid === rs)
             : (!!sid && (sid === rs || sid === ru));
           if (!hit) return;
+          _hitAny = true;
           const localMap = new Map();
           rec.frame.msgs.forEach(m => {
             if (Array.isArray(m) && m[6]) localMap.set(String(m[6]), m);
@@ -1628,6 +1630,61 @@ function lbSyncApply(d){
             + '|rounds=' + (parseInt(d.rounds) || 0), 'ok'); } catch(e){}
         }catch(e){}
       });
+      /* 2026-12-11（老板令·一个大抽屉）：本地**没有**这个会话的账，也必须收。
+         旧实现只遍历已存在的 snap_conv 记录去改——没有「抽屉」就一条都放不进，
+         核对说成功、界面却空白。现在按本帧 uid/order/add 直接建一本：
+         键＝终身号，来了就记，不再要求先有抽屉。 */
+      try{
+        if (!_hitAny && wantUid && addMap.size){
+          const _by = new Map();
+          addMap.forEach((raw, mid) => {
+            if (unfin.has(mid) || dropSet.has(mid)) return;
+            let _rr = lbMirrorMode()
+              ? raw
+              : ((typeof _lbKeepRow === 'function') ? _lbKeepRow(raw) : raw);
+            if (!_rr || !Array.isArray(_rr)) return;
+            const _ru = String((_rr.length > 12 && _rr[12]) || '').trim();
+            if (_ru && _ru !== wantUid) return;
+            while (_rr.length <= 12) _rr.push('');
+            if (!String(_rr[12] || '').trim()) _rr[12] = wantUid;
+            _by.set(mid, _rr);
+          });
+          let _kp = Array.from(_by.values());
+          if (_kp.length){
+            if (typeof lbSortMsgs === 'function') _kp = lbSortMsgs(_kp);
+            const _N3 = (typeof lbRounds === 'function') ? Math.max(1, lbRounds()) : 5;
+            const _keep3 = lbMirrorMode() ? 0 : _N3 * 2;
+            if (_keep3 > 0 && _kp.length > _keep3) _kp = _kp.slice(-_keep3);
+            const _rounds3 = lbMirrorMode()
+              ? lbMirrorRounds(_kp) : lbRoundsFromMsgs(_kp);
+            try { lbSumSet(wantUid, wantTitle, _rounds3); } catch(e){}
+            try { lbRowsPut(wantUid, wantTitle, _rounds3, true); } catch(e){}
+            const _sk3 = (typeof snapKeyOf === 'function')
+              ? snapKeyOf(sid, wantTitle) : '';
+            const _nr3 = {sk: _sk3, sid: sid, uid: wantUid,
+                          title: wantTitle, ts: Date.now(),
+                          frame: {msgs: _kp, finish: null, tail: '',
+                                  sendIdle: true,
+                                  online: !!(S.snap && S.snap.online),
+                                  login: !!(S.snap && S.snap.login)}};
+            try{
+              if (_sk3){
+                _frameMem[_sk3] = {
+                  online: !!(S.snap && S.snap.online),
+                  login: !!(S.snap && S.snap.login),
+                  msgs: _kp.map(m => m.slice()), finish: null, tail: '',
+                  sendIdle: true, inputText: '', opts: [], ask: null,
+                  pend: [], model: '',
+                  _srv: (typeof lbSrvTag === 'function') ? String(lbSrvTag()) : ''};
+              }
+            }catch(e){}
+            puts.push(_idbReq('snap_conv', 'readwrite',
+              st => st.put(_nr3)).catch(() => {}));
+            try { diagLog('lbsync 建账|uid=' + wantUid + '|行=' + _kp.length
+              + '|title=' + wantTitle, 'ok'); } catch(e){}
+          }
+        }
+      }catch(e){}
       return Promise.all(puts).then(() => { try { lbRepaint(); } catch(e){} });
     }).catch(() => {});
   }catch(e){}
