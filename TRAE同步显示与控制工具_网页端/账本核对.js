@@ -1932,9 +1932,15 @@ function thinkCardsReport(){
 function pendItemMine(it){
   if (!it || typeof it !== 'object') return null;
   if (it.sid == null || String(it.sid).trim() === '') return null;
+  const s = String(it.sid);
+  /* 2026-12-11（老板令·严格锚定终身号）：两边都有终身号 ⇒ 只认终身号，
+     切到别的会话时旧会话的排队项立刻判出去，绝不串显。 */
+  const cu = (typeof _curUid === 'function') ? String(_curUid() || '') : '';
+  const iu = String(it.uid || it['终身号'] || '')
+    || ((typeof _sidUid === 'function') ? String(_sidUid(s) || '') : '');
+  if (cu && iu) return iu === cu;
   const cs = String((typeof curSid === 'function' ? curSid() : '') || '');
   if (!cs) return null;
-  const s = String(it.sid);
   if (s === cs) return true;
   return !!(typeof 稳定键 === 'function' && 稳定键(s, '') === 稳定键(cs, ''));
 }

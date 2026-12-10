@@ -12,6 +12,28 @@ function askFp(a){
   ).join('|') + '#' + (a.btn || '');
 }
 
+/* 2026-12-11（老板令·严格锚定终身号）：当前会话的权威终身号——只认服务端
+   下发/服务端会话表反查，绝不按标题猜。取不到返回 ''。 */
+function _curUid(){
+  try{
+    if (typeof lbUidPick === 'function'){
+      return String(lbUidPick(
+        null,
+        String((typeof curSid === 'function' ? curSid() : '') || ''),
+        String((typeof curTitle === 'function' ? curTitle() : '') || '')) || '');
+    }
+  }catch(e){}
+  return '';
+}
+function _sidUid(s){
+  try{
+    if (typeof lbUidPick === 'function'){
+      return String(lbUidPick(null, String(s || ''), '') || '');
+    }
+  }catch(e){}
+  return '';
+}
+
 function pendAdd(kind, text, sid){
   if (!text || kind === 'switch') return null;   /* 1.10：切换走提示条，绝不进气泡 */
   /* v2.82（老板口径）：**只有网页版发出的消息才在网页版出占位卡**——判据＝
@@ -30,15 +52,15 @@ function pendAdd(kind, text, sid){
   S.pend_seq++;
   /* 1.27：占位挂到发起时的会话上——插话/发送只对当时那个对话有效，
      切到别的对话期间不再显示（切回来仍可见，落地后照常撤下） */
+  const _convSid = sid || S.anchorFull || curSid();
   const p = {id: S.pend_seq, kind: kind, text: text, body: _body, did: _did,
              state: 'sending', ts: Date.now(),
              conv: sid ? '' : curTitle(),
-             /* 2.16：记稳定 sid（改名/重排不变）。本专项 C1：以【锚定 sid】
-                为准——发起时网页版锚定哪个会话，卡就挂哪个会话（绝不按标题猜）。
-                2026-12-07：服务端 pend 广播带目标 sid 时以它为准（借框发送
-                可能发往别的会话，卡不能挂手机当前会话）。 */
-             /* 2.366：锚定优先——切换在途快照仍是旧会话，卡片不能挂到旧会话 */
-             convSid: sid || S.anchorFull || curSid()};
+             /* 2.16：记稳定 sid；2.366 锚定优先（切换在途快照仍是旧会话）。
+                2026-12-11（老板令·严格锚定）：再记【终身号】——切会话/重开
+                换了 sid，也认得出是同一本会话，卡绝不串到别人会话里。 */
+             convSid: _convSid,
+             uid: _sidUid(_convSid) || _curUid()};
   S.pending.push(p);
   return p;
 }
@@ -96,7 +118,11 @@ function renderPending(){
   /* 2.16：能拿到 sid 就按稳定 ID 比（改名/重排不丢卡）；拿不到 sid 的
      旧卡片回退原「标题 / 当前会话 / 无 conv」逻辑，不判死旧数据 */
   const sidNow = curSid();   /* 本专项 C2：锚定 sid 为准 */
+  const uidNow = _curUid();
   const shown = S.pending.filter(p => {
+    /* 2026-12-11（老板令·严格锚定终身号）：两边都有终身号 ⇒ 只认终身号；
+       切到别的会话，旧会话的卡立刻不显示（仍留在册，切回来再显示）。 */
+    if (p.uid && uidNow) return p.uid === uidNow;
     if (p.convSid) return !!sidNow && p.convSid === sidNow;
     return !p.conv || p.conv === cv || p.conv === '当前会话';
   });
@@ -208,15 +234,20 @@ function _pendOnScreen(p){
     const sid = String((p && p.convSid) || '');
     const t = String((p && p.conv) || '');
     const cs = String((typeof curSid === 'function' ? curSid() : '') || '');
-    /* 不是当前会话 ⇒ 主界面没显示它，绝不能销卡（切回来再验） */
-    if (sid && cs){
-      let same = (sid === cs);
-      if (!same && typeof 稳定键 === 'function'){
-        try { same = (String(稳定键(sid, '') || '')
-                      === String(稳定键(cs, '') || '')); } catch(e){ same = false; }
+    const uidNow = _curUid();
+    const uidCard = String((p && p.uid) || '');
+    /* 2026-12-11（老板令·严格锚定终身号）：优先用终身号认会话；没有终身号
+       才退回 sid。不是当前会话 ⇒ 主界面没显示它，绝不能销卡。 */
+    let sameConv = false;
+    if (uidCard && uidNow) sameConv = (uidCard === uidNow);
+    if (!sameConv && sid && cs){
+      sameConv = (sid === cs);
+      if (!sameConv && typeof 稳定键 === 'function'){
+        try { sameConv = (String(稳定键(sid, '') || '')
+                          === String(稳定键(cs, '') || '')); } catch(e){ sameConv = false; }
       }
-      if (!same) return false;
     }
+    if (!sameConv && (uidCard || sid)) return false;
     let rows = null;
     try{
       if (typeof lbScreenMsgs === 'function') rows = lbScreenMsgs(sid, t);
@@ -236,7 +267,16 @@ function _pendOnScreen(p){
     for (const it of pd){
       if (!it) continue;
       const itsid = String((it && it.sid) || '');
-      if (itsid && sid && itsid !== sid) continue;   /* 别会话的排队项不算 */
+      const ituid = String((it && (it.uid || it['终身号'])) || '') || _sidUid(itsid);
+      /* 严格锚定：两边都有终身号 ⇒ 只认终身号；否则退回 sid/稳定键 */
+      if (uidCard && ituid){
+        if (ituid !== uidCard) continue;
+      } else if (itsid && sid && itsid !== sid){
+        let sameS = false;
+        try { sameS = !!(typeof 稳定键 === 'function'
+                         && 稳定键(itsid, '') === 稳定键(sid, '')); } catch(e){ sameS = false; }
+        if (!sameS) continue;                    /* 别会话的排队项不算 */
+      }
       const d = (typeof pendDidOf === 'function')
         ? pendDidOf((it.text != null) ? it.text : it.t) : '';
       const did2 = d || String((it && it.id) || '');
@@ -697,6 +737,7 @@ function confirmFulls(msg, onOk, okLabel){   /* 本专项 C3：主按钮文案�
 function pendIdbSync(){
   const rows = (S.pending || []).filter(p => p.did).map(p => ({
     did: String(p.did), convSid: p.convSid || '', conv: p.conv || '',
+    uid: p.uid || '',
     text: p.text || '', state: p.state || 'sending', ts: p.ts || Date.now()
   }));
   _idbReq('snap_pend', 'readwrite', st => {
@@ -714,6 +755,7 @@ function pendIdbLoad(){
       S.pending.push({id: S.pend_seq, kind: 'send', text: r.text || '',
                       state: r.state || 'sending', ts: r.ts || Date.now(),
                       conv: r.conv || '', convSid: r.convSid || '',
+                      uid: r.uid || _sidUid(r.convSid) || '',
                       did: r.did});
     });
     if (S.pending.length) renderAll();
