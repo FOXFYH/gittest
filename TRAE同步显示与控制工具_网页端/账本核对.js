@@ -2651,7 +2651,7 @@ function lbPurgeUidDup(force){
         if (fx === tag || (sn && _myName && sn === _myName)) return tag;
         return k;
       };
-      const by = {}, order = [];
+      const by = {}, order = [], fixes = [];
       (rows || []).forEach(r => {
         if (!r || !r.frame || !Array.isArray(r.frame.msgs) || !r.frame.msgs.length) return;
         const _sk = _srvOf(r);
@@ -2659,10 +2659,29 @@ function lbPurgeUidDup(force){
         let u = '';
         try { u = lbUidAny(r.uid) || lbUidAuth(r.uid) || lbUidName(r.uid) || ''; } catch(e){ u = ''; }
         if (!u) return;
+        /* 2026-12-10（老板实测·终答消失）：键尾号与记录终身号不一致
+           （实测 frame|0047 里存了 0004 的行）⇒ 按行内权威终身号归键：
+           写回正确键、删旧键，随后照常参与合并。 */
+        const _pp = String(r.sk || '').split('|');
+        const _skTail = _pp[_pp.length - 1] || '';
+        if (/^\d{4}$/.test(u) && /^\d{4}$/.test(_skTail) && _skTail !== u){
+          const _newSk = _pp.slice(0, -1).join('|') + '|' + u;
+          fixes.push({from: String(r.sk || ''),
+                      nv: Object.assign({}, r, {sk: _newSk, uid: u})});
+          r.sk = _newSk;
+        }
         if (!by[u]){ by[u] = []; order.push(u); }
         by[u].push(r);
       });
       const del = [], puts = [];
+      /* 先按行内终身号把「错键记录」归位；旧键删除，但旧键若正好是新键则保留 */
+      const _newSkSet = {};
+      fixes.forEach(f => { _newSkSet[f.nv.sk] = 1; });
+      fixes.forEach(f => {
+        puts.push(_idbReq('snap_conv', 'readwrite',
+          st => st.put(f.nv)).catch(() => {}));
+        if (!_newSkSet[f.from]) del.push(f.from);
+      });
       order.forEach(u => {
         const arr = by[u];
         if (arr.length < 2) return;

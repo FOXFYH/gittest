@@ -1036,6 +1036,28 @@ function _frameCommit(sk, frame, meta, onOk, memNow, force){
      会以「条数更多」把裁后的 5 轮新帧判成旧帧拒收。 */
   if (frame && Array.isArray(frame.msgs)) frame.msgs = _frameTrimN(frame.msgs, sk, false);
   const _put = () => {
+    /* 2026-12-10（老板实测·终极回复进小账本又消失）：存帧键与帧内终身号必须一致。
+       实测 frame|0047 里存进了 0004 的行——切换瞬间的旧帧被当成本会话正文落盘，
+       0047 的账本随后被别会话内容盖掉，看起来就是「刚进的终答没了」。
+       行内 index12 有权威终身号且与键不符 ⇒ 整帧拒收，等下一拍正确帧。 */
+    try{
+      const _parts = String(sk || '').split('|');
+      const _skUid = _parts[_parts.length - 1] || '';
+      if (/^\d{4}$/.test(_skUid) && Array.isArray(frame && frame.msgs)){
+        const _vote = {};
+        frame.msgs.forEach(m => {
+          if (!Array.isArray(m)) return;
+          const u = String((m.length > 12 && m[12]) || '').trim();
+          if (/^\d{4}$/.test(u)) _vote[u] = (_vote[u] || 0) + 1;
+        });
+        const _ks = Object.keys(_vote);
+        if (_ks.length && !_vote[_skUid]){
+          _ks.sort((a, b) => _vote[b] - _vote[a]);
+          try { diagLog('存帧拒收|键=' + sk + '|帧终身号=' + _ks[0] + '|与键不符', 'bad'); } catch(e){}
+          return;
+        }
+      }
+    }catch(e){}
     /* 2.286（老板 2026-11-25 12:10 实测：账本 10 条→7 条→3 条，越切越少）：
        片段帧（pane/ledger 只带最后 1~3 轮）尾 mid 更新就把整本覆盖掉。落笔前
        先把旧帧里比新帧更早的行补回（_framePrefixFill），force 强制覆盖除外。 */
