@@ -321,6 +321,30 @@ function lbScreenMsgs(sid, title){
               }
             }
           }catch(e){}
+          /* 2026-12-11（老板令）：同一 mid＋角色 只留一条——快照的 th 短版与
+             账本的 a 终答版并存时，优先终答 a、其次正文更长；再按 ID 时间排序。
+             否则 th 被渲染层跳过、a 又排在错轮，主界面就成「连续人类之间无 AI」。 */
+          try{
+            const _seen9 = {}, _u9 = [];
+            const _k89 = x => String((Array.isArray(x) && x.length > 8 && x[8]) || '').toLowerCase();
+            _m3.forEach(m => {
+              const id = String((Array.isArray(m) && m[6]) || '');
+              const rk = /^[0-9a-fA-F]{8}/.test(id)
+                ? (id + '\u0002' + String((m && m[0]) || '').toLowerCase()) : '';
+              if (!rk){ _u9.push(m); return; }
+              const i = _seen9[rk];
+              if (i === undefined){ _seen9[rk] = _u9.length; _u9.push(m); return; }
+              const o = _u9[i];
+              const _ko = _k89(o), _kn = _k89(m);
+              if ((_kn === 'a' && _ko !== 'a')
+                  || (_kn === _ko
+                      && String((m && m[1]) || '').length
+                         > String((o && o[1]) || '').length)) _u9[i] = m;
+            });
+            _m3.length = 0;
+            (typeof lbSortMsgs === 'function' ? lbSortMsgs(_u9) : _u9)
+              .forEach(m => _m3.push(m));
+          }catch(e){}
           if (_ledN >= 3 && _m3.length > _ledN) return _m3.slice(-_ledN);
           return _m3;
         }

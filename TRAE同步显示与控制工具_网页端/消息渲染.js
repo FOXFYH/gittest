@@ -183,6 +183,36 @@ function guideBoot(){
 function renderMsgs(msgs, finish, opts, ask, pend){
   opts = opts || [];
   if (!_pendOwnerOk(pend)) pend = [];
+  /* 2026-12-11（老板令·彻查“连续人类之间无 AI”）：同一 mid＋角色 可能同时
+     混进两条——快照的 th 短版 与 账本的 a 终答版。th 会被下面跳过，a 若排在
+     错位又被轮次吃掉，主界面就成了「两条人类之间什么都没有」。这里先按
+     mid＋角色 收成一条（优先终答 a、其次正文更长），再按 ID 时间重排。 */
+  try{
+    if (Array.isArray(msgs) && msgs.length){
+      const _seen = {}, _out = [];
+      const _k8 = x => String((Array.isArray(x) && x.length > 8 && x[8]) || '').toLowerCase();
+      const _rk = m => {
+        const id = String((Array.isArray(m) && m[6]) || '');
+        if (!/^[0-9a-fA-F]{8}/.test(id)) return '';   /* 无正式 mid 不参与去重 */
+        return id + '\u0002' + String((m && m[0]) || '').toLowerCase();
+      };
+      for (const m of msgs){
+        const k = _rk(m);
+        if (!k){ _out.push(m); continue; }
+        const i = _seen[k];
+        if (i === undefined){ _seen[k] = _out.length; _out.push(m); continue; }
+        const o = _out[i];
+        const _ko = _k8(o), _kn = _k8(m);
+        const _prefer = (_kn === 'a' && _ko !== 'a')
+          || (_kn === _ko
+              && String((m && m[1]) || '').length
+                 > String((o && o[1]) || '').length);
+        if (_prefer) _out[i] = m;
+      }
+      msgs = _out;
+      if (typeof orderMsgs === 'function') msgs = orderMsgs(msgs);
+    }
+  }catch(e){}
   S.msgs_last = [msgs, finish, opts, ask, pend];
   try { if (typeof pendLandingScan === 'function') pendLandingScan(msgs, pend || []); } catch(e){}
   let key = msgs.map(m => m[0] + ':' + m[1] + ':' + (m[3] || 0)
