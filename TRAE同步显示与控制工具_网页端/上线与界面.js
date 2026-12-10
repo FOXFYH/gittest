@@ -236,6 +236,7 @@ function cmd(c, a, convSid){
   if (c === 'send' || c === 'interject') actSend('send');
   if (c === 'send' || c === 'interject'){
     el.ent.value = '';
+    try { _draftSave(''); } catch(e){}   /* 点了发送才清掉落盘草稿 */
     renderAll();
   }
 }
@@ -318,7 +319,39 @@ el.ent.addEventListener('blur', () => {
   el.ent.style.height = '34px';
   entPin();           /* 缩回单行 → 停在开头，看得到第一个字 */
 });
-el.ent.addEventListener('input', () => { refreshSendBtn(); entFit();
+/* 2026-12-10（老板令）：输入框内容自动落盘——只要没点发送就一直记着，
+   退出浏览器再回来/切换会话都恢复；点发送才清空。键按会话分开存。 */
+const LS_DRAFT = 'trae_webm_draft_v1';
+function _draftKey(){
+  try { return String(S.anchorSid
+        || (typeof curSid === 'function' ? curSid() : '') || 'default'); }
+  catch(e){ return 'default'; }
+}
+function _draftLoad(){
+  try { const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
+        return String(o[_draftKey()] || ''); } catch(e){ return ''; }
+}
+function _draftSave(v){
+  try { const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
+        const k = _draftKey();
+        if (String(v == null ? '' : v).trim()) o[k] = String(v);
+        else delete o[k];
+        localStorage.setItem(LS_DRAFT, JSON.stringify(o)); } catch(e){}
+}
+function _draftRestore(){
+  try { if (el.ent.value.trim()) return;
+        const d = _draftLoad();
+        if (d){ el.ent.value = d;
+                if (typeof refreshSendBtn === 'function') refreshSendBtn();
+                entFit(); } } catch(e){}
+}
+let _draftAnchor = '';
+setInterval(() => {
+  try { const k = _draftKey();
+        if (k !== _draftAnchor){ _draftAnchor = k; _draftRestore(); } } catch(e){}
+}, 800);
+el.ent.addEventListener('input', () => { _draftSave(el.ent.value);
+  refreshSendBtn(); entFit();
   entPin(); });
 const _softKb = window.matchMedia
   ? window.matchMedia('(pointer: coarse)').matches
