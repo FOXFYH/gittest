@@ -1400,7 +1400,7 @@ function ledgerMod(d){
     case 'didp': {                         /* 销卡池子（F5 补销渠道） */
       const pool = (body && body.pool) || [];
       let ch = false;
-      pool.forEach(did => { if (pendClearByDid(did, '')) ch = true; });
+      pool.forEach(did => { if (pendClearByDid(did, '', 'pool')) ch = true; });
       if (ch) renderAll();
       break;
     }
@@ -2957,7 +2957,7 @@ function ledgerHumanApply(sid, title, rec, opt){
   let cleared = false;
   try {
     if (_r.did && typeof pendClearByDid === 'function')
-      cleared = !!pendClearByDid(_r.did, _t);
+      cleared = !!pendClearByDid(_r.did, _t, 'landing');
   } catch(e){}
   let shown = false;
   try {

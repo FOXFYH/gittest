@@ -20,7 +20,7 @@ function onEv(kind, v){
       if (Array.isArray(dp.dids) && dp.dids.length){
         let ch = false;
         dp.dids.forEach(d => {
-          if (pendClearByDid(d, dp['会话名'] || '')) ch = true;
+          if (pendClearByDid(d, dp['会话名'] || '', 'pool')) ch = true;
         });
         if (ch) renderAll();
       }
@@ -218,13 +218,13 @@ function onEv(kind, v){
       (v.msgs || []).forEach(m => {          /* ① 只扫人类发言 */
         if (!m || m[0] !== 'u') return;
         const _d = pendDidOf(m[1]);
-        if (_d) pendClearByDid(_d, _ct);
+        if (_d) pendClearByDid(_d, _ct, 'landing');
       });
       if (_penMine) (v.pend || []).forEach(it => {   /* ③ 官方排队条（限本会话） */
         /* 账本V1.0（N3）：新格式条目身份标识在 id 字段（界面隐藏不展示），
            旧格式仍从文本首行取 DID——两形态都进销卡渠道③。 */
         const _d = pendDidOf(it && it.t) || (it && it.id) || '';
-        if (_d) pendClearByDid(_d, _ct);
+        if (_d) pendClearByDid(_d, _ct, 'pend');
       });
       pendReconcile(v.msgs || []);           // 撤下已落地的占位
       if (S.qedit !== null && S.qedit !== undefined){

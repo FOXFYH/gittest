@@ -195,10 +195,52 @@ const PEND_DID_TMO = 24 * 3600 * 1000;
    pendLandingScan 照常销卡，灰态只是降级显示、不改销卡判据。 */
 const PEND_DONE_STALE_MS = 15000;
 
-/* v2.82：按 DID 撤卡——命中本卡 did 即撤（可选按会话名 conv 收紧，防跨会话
-   误销）。返回 true 表示有变化需重画。 */
-function pendClearByDid(did, conv){
+/* 2026-12-11（老板令·上屏才撤）：三条来流信号只证明「已进流」，不证明
+   「已上屏」。销卡前必须确认这句话已经出现在网页版主界面真正渲染的
+   消息里（同 DID 或同 mid 的人类行）；没上屏就留卡，绝不提前消失。
+   唯一免检：池子信号到达、且卡已超过 2 分钟 ⇒ 直接撤（老板定的例外）。 */
+const PEND_POOL_SKIP_MS = 2 * 60 * 1000;
+
+function _pendOnScreen(p){
+  try{
+    const did = String((p && p.did) || '');
+    if (!did) return false;
+    const sid = String((p && p.convSid) || '');
+    const t = String((p && p.conv) || '');
+    const cs = String((typeof curSid === 'function' ? curSid() : '') || '');
+    /* 不是当前会话 ⇒ 主界面没显示它，绝不能销卡（切回来再验） */
+    if (sid && cs){
+      let same = (sid === cs);
+      if (!same && typeof 稳定键 === 'function'){
+        try { same = (String(稳定键(sid, '') || '')
+                      === String(稳定键(cs, '') || '')); } catch(e){ same = false; }
+      }
+      if (!same) return false;
+    }
+    let rows = null;
+    try{
+      if (typeof lbScreenMsgs === 'function') rows = lbScreenMsgs(sid, t);
+    }catch(e){ rows = null; }
+    if (!Array.isArray(rows)){
+      rows = (S.snap && Array.isArray(S.snap.msgs)) ? S.snap.msgs : [];
+    }
+    for (const m of (rows || [])){
+      if (!Array.isArray(m)) continue;
+      if (String(m[0] || '').toLowerCase() !== 'u') continue;
+      const d = (typeof pendDidOf === 'function') ? pendDidOf(m[1]) : '';
+      if (d === did || String(m[9] || '') === did) return true;
+    }
+    return false;
+  }catch(e){ return false; }
+}
+
+/* v2.82：按 DID 撤卡——命中本卡 did 才处理（可选按会话名 conv 收紧，防跨会话
+   误销）。2026-12-11：src＝来流渠道（pool/landing/pend）；除「池子＋卡龄
+   >2 分钟」外，一律先验上屏（_pendOnScreen），没上屏只升级状态、不删卡。
+   返回 true 表示有变化需重画。 */
+function pendClearByDid(did, conv, src){
   if (!did) return false;
+  const now = Date.now();
   let changed = false;
   const keep = [];
   S.pending.forEach(p => {
@@ -207,7 +249,18 @@ function pendClearByDid(did, conv){
        随后会自动改会话名，名字一变，即便 DID 已命中也不撤（老板最在意的现象）。
        conv 参数保留只为兼容旧调用点；「DID 没命中、靠会话名兜底」的路径在
        pendReconcile（本函数只负责 DID 命中即撤）。 */
-    if (p.did && p.did === did){ changed = true; return; }    /* 命中即撤 */
+    if (!(p.did && p.did === did)){ keep.push(p); return; }
+    /* 老板令唯一免检：池子信号 + 卡龄超过 2 分钟 ⇒ 直接撤 */
+    if (src === 'pool' && (now - (p.ts || now)) > PEND_POOL_SKIP_MS){
+      changed = true; return;
+    }
+    if (_pendOnScreen(p)){ changed = true; return; }   /* 已上屏 ⇒ 撤 */
+    /* 没上屏：卡留着；池子先到时如实升级为「已执行，等待聊天记录浮现」 */
+    if (src === 'pool' && p.state !== 'sent' && p.state !== 'done'
+        && p.state !== 'fail' && p.state !== 'timeout'){
+      p.state = 'sent';
+      changed = true;
+    }
     keep.push(p);
   });
   if (changed) S.pending = keep;
@@ -225,11 +278,11 @@ function pendLandingScan(msgs, pendArr){
   (msgs || []).forEach(m => {                /* ① 只扫人类发言（role=u） */
     if (!m || m[0] !== 'u') return;
     const d = pendDidOf(m[1]);
-    if (d && pendClearByDid(d, '')) ch = true;
+    if (d && pendClearByDid(d, '', 'landing')) ch = true;
   });
   (pendArr || []).forEach(it => {            /* ③ 官方排队条 */
     const d = pendDidOf(it && it.t) || (it && it.id) || '';
-    if (d && pendClearByDid(d, '')) ch = true;
+    if (d && pendClearByDid(d, '', 'pend')) ch = true;
   });
   return ch;
 }
