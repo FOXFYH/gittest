@@ -230,6 +230,18 @@ function _pendOnScreen(p){
       const d = (typeof pendDidOf === 'function') ? pendDidOf(m[1]) : '';
       if (d === did || String(m[9] || '') === did) return true;
     }
+    /* 2026-12-11（老板令）：上屏＝主界面**或**官方排队条。消息进了 TRAE
+       官方排队条（S.snap.pend，带本会话 sid 的项）也算已上屏。 */
+    const pd = (S.snap && Array.isArray(S.snap.pend)) ? S.snap.pend : [];
+    for (const it of pd){
+      if (!it) continue;
+      const itsid = String((it && it.sid) || '');
+      if (itsid && sid && itsid !== sid) continue;   /* 别会话的排队项不算 */
+      const d = (typeof pendDidOf === 'function')
+        ? pendDidOf((it.text != null) ? it.text : it.t) : '';
+      const did2 = d || String((it && it.id) || '');
+      if (did2 && did2 === did) return true;
+    }
     return false;
   }catch(e){ return false; }
 }
