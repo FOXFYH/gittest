@@ -78,7 +78,9 @@ function applySwitch(box, port){
   exitFmsg();                  /* 换目标先退出历史全屏 */
   S.snap = {}; S.convs_key = null; S.msgs_key = null;
   S.model_busy = false;
-  S.pending = []; switchAbort();
+  /* 2026-12-11（老板令·撤卡统一）：换服务端不再整批清占位卡——卡只按
+     「上屏才撤」原则销，别处不许多一条清卡路径。switchAbort 照旧。 */
+  switchAbort();
   S.busy = false;      // 远程拉起/重启成功经 switched 到此——
                        // 原不重置，boot 一次 S.busy 永卡 true 锁死目标切换
   el.box.value = box;

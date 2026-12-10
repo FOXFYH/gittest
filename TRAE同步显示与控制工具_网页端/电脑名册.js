@@ -108,7 +108,8 @@ function switchSrv(nm){
   S.convs_srv_id = ''; S.convs_shrink_n = 0; S.convs_empty_n = 0;
   S.convs_stale_hint = 0;
   try { renderConvs([]); } catch(e){}
-  S.pending = []; switchAbort();
+  /* 2026-12-11（老板令·撤卡统一）：换操控对象不再整批清占位卡。 */
+  switchAbort();
   S.anchorSid = ''; S.anchorTitle = ''; S.anchorFull = ''; S.anchor_gone = '';
   anchorReport();              /* T16——锚定被清空（换服务端）→ 上报 sid:''（=取消） */
   S.histConv = ''; S.histRaw = []; S.histPrevRaw = [];

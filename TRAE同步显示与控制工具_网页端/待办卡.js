@@ -310,11 +310,9 @@ function pendReconcile(_msgs){
   let changed = false;
   const keep = [];
   S.pending.forEach(p => {
-    if (p.kind === 'switch'){          /* 1.10：切换占位不进气泡，
-        旧版误入的残留直接清掉（文本匹配永远失败） */
-      changed = true;
-      return;
-    }
+    /* 2026-12-11（老板令·撤卡统一）：这里不再有任何「顺手清卡」分支——
+       卡只能由 pendClearByDid 按「上屏才撤（池子+>2分钟免检）」销。
+       本函数只做状态文案降级，绝不删卡。 */
     /* v2.82：≥24h 仍未销卡 → 标「可能未送达」。卡片绝不早撤。 */
     const _age = now - (p.ts || now);
     if (p.state !== 'timeout' && _age > PEND_DID_TMO){
