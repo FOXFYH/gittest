@@ -41,6 +41,22 @@ function _sidUid(s){
   }catch(e){}
   return '';
 }
+/* 2026-12-11（老板令·卡要记全身份）：会话标题（按 sid 从会话表反查）＋
+   服务器身份（沿用网页端统一的服务器 tag）。切换服务器时据此把别服的卡挡在外面。 */
+function _titleOfSid(sid){
+  try{
+    const rs = ((S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : []);
+    for (const r of rs){
+      if (Array.isArray(r) && String(r[4] || '') === String(sid || ''))
+        return String(r[1] || '');
+    }
+  }catch(e){}
+  return '';
+}
+function _srvTagNow(){
+  try{ if (typeof lbSrvTag === 'function') return String(lbSrvTag() || ''); }catch(e){}
+  return String(S.cur || '') + '|' + String(S.box || '') + '|' + String(S.port || '');
+}
 
 function pendAdd(kind, text, sid){
   if (!text || kind === 'switch') return null;   /* 1.10：切换走提示条，绝不进气泡 */
@@ -71,16 +87,19 @@ function pendAdd(kind, text, sid){
   const _convSid = sid || S.anchorFull || curSid();
   const p = {id: S.pend_seq, kind: kind, text: text, body: _body, did: _did,
              state: 'sending', ts: Date.now(),
-             conv: sid ? '' : curTitle(),
-             /* 2.16：记稳定 sid；2.366 锚定优先（切换在途快照仍是旧会话）。
-                2026-12-11（老板令·严格锚定）：再记【终身号】——切会话/重开
-                换了 sid，也认得出是同一本会话，卡绝不串到别人会话里。 */
+             /* 2026-12-11（老板令·卡要记全身份）：会话标题＋sid＋终身号，
+                再加服务器 tag/盒子/端口——切服务器、切会话都不会挂错。 */
+             conv: sid ? _titleOfSid(sid) : curTitle(),
              convSid: _convSid,
-             uid: _sidUid(_convSid) || _curUid()};
+             uid: _sidUid(_convSid) || _curUid(),
+             srv: _srvTagNow(),
+             box: String(S.box || ''),
+             port: S.port};
   S.pending.push(p);
   try { if (typeof diagLog === 'function')
     diagLog('建卡|did=' + _did + '|uid=' + (p.uid || '-')
-      + '|sid=' + String(p.convSid || '').slice(-6), 'ok'); } catch(e){}
+      + '|sid=' + String(p.convSid || '').slice(-6)
+      + '|srv=' + String(p.srv || '-').slice(-14), 'ok'); } catch(e){}
   return p;
 }
 /* v2.84：占位卡展示/复制/改写用的【纯正文】——优先取建卡时剥好的 body 字段，
@@ -138,9 +157,12 @@ function renderPending(){
      旧卡片回退原「标题 / 当前会话 / 无 conv」逻辑，不判死旧数据 */
   const sidNow = curSid();   /* 本专项 C2：锚定 sid 为准 */
   const uidNow = _curUid();
+  const srvNow = _srvTagNow();
   const shown = S.pending.filter(p => {
-    /* 2026-12-11（老板令·严格锚定终身号）：两边都有终身号 ⇒ 只认终身号；
-       切到别的会话，旧会话的卡立刻不显示（仍留在册，切回来再显示）。 */
+    /* 2026-12-11（老板令·卡记服务器）：来自别台服务器的卡一律不显示——
+       切服务器不会把上一台的卡挂到这一台。 */
+    if (p.srv && srvNow && p.srv !== srvNow) return false;
+    /* 终身号优先：两边都有终身号 ⇒ 只认终身号（切到别的会话立即不显示） */
     if (p.uid && uidNow) return p.uid === uidNow;
     if (p.convSid) return !!sidNow && p.convSid === sidNow;
     return !p.conv || p.conv === cv || p.conv === '当前会话';
@@ -265,6 +287,9 @@ function _pendOnScreen(p){
     const cs = String((typeof curSid === 'function' ? curSid() : '') || '');
     const uidNow = _curUid();
     const uidCard = String((p && p.uid) || '');
+    /* 2026-12-11（老板令·卡记服务器）：别台服务器的卡，本台不验上屏、不销卡。 */
+    const srvNow = _srvTagNow();
+    if (p && p.srv && srvNow && p.srv !== srvNow) return false;
     /* 2026-12-11（老板令·严格锚定终身号）：优先用终身号认会话；没有终身号
        才退回 sid。不是当前会话 ⇒ 主界面没显示它，绝不能销卡。 */
     let sameConv = false;
@@ -795,6 +820,7 @@ function pendIdbLoad(){
                       state: r.state || 'sending', ts: r.ts || Date.now(),
                       conv: r.conv || '', convSid: r.convSid || '',
                       uid: r.uid || _sidUid(r.convSid) || '',
+                      srv: r.srv || '', box: r.box || '', port: r.port || '',
                       did: r.did});
     });
     if (S.pending.length) renderAll();
