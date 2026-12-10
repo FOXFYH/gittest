@@ -1745,14 +1745,7 @@ function thinkCardSet(body, sidHint){
       if (Array.isArray(arr[i]) && arr[i][0] === 'u'){ _ai = i; break; }
     }
   }
-  let _roundDone = false;
-  for (let i = _ai + 1; i < arr.length; i++){
-    if (Array.isArray(arr[i]) && lbIsFinalRow(arr[i])){ _roundDone = true; break; }
-  }
-  if (_roundDone){
-    if (old) delete THINK_CARDS[key];          /* final 为准：think 版作废 */
-    return !!old;
-  }
+  /* 2026-12-10（老板令）：思维卡去留只认灯，不再因“本轮已有终答”删卡。 */
   let txt = '', textMid = '';
   for (let i = arr.length - 1; i > _ai; i--){
     const m = arr[i];
@@ -1862,7 +1855,8 @@ function thinkCardNow(msgs){
     /* 2026-12-08（老板：思维流闪一下又关掉）：灯帧按快照拍下发，思维流卡是
        变化即发——卡常比灯先到。未定稿的卡不许被「灯还没亮」判死；真让位仍由
        下面的终极回复/灯灭规则完成。 */
-    if (_L0 !== 'busy' && !(!c.done && c.anchorMid)) return null;
+    /* 2026-12-10（老板令）：虚线思维卡只认灯——灯不亮一律不显示。 */
+    if (_L0 !== 'busy') return null;
     if (c.srv && c.srv !== String((typeof lbSrvKey === 'function' ? lbSrvKey() : '')))
       return null;                                     /* ①服务器匹配 */
     if (!c.title || !_thinkTitleEq(c.title, ct)) return null;   /* ②会话名匹配 */
@@ -1885,20 +1879,7 @@ function thinkCardNow(msgs){
       }
       if (!_anchInView) return null;
     }
-    if (c.textMid){
-      for (let i = 0; i < arr.length; i++){
-        const m = arr[i];
-        if (Array.isArray(m) && (typeof lbFinalHard === 'function'
-            ? lbFinalHard(m) : lbIsFinalRow(m))
-            && String((m.length > 6 && m[6]) || '') === c.textMid) return null;
-      }
-    }
-    for (let i = hi + 1; i < arr.length; i++){
-      const m = arr[i];
-      if (!Array.isArray(m) || m[0] !== 'a') continue;
-      if ((typeof lbFinalHard === 'function' ? lbFinalHard(m) : lbIsFinalRow(m)))
-        return null;   /* ⑩终极回复优先（含提前终极）：立刻撤卡 */
-    }
+    /* 2026-12-10（老板令）：虚线卡去留只认灯，不再因“来了终答”撤卡。 */
     if (!String(c.text || '').trim()){
       let _ai = -1;
       for (let i = arr.length - 1; i >= 0; i--){

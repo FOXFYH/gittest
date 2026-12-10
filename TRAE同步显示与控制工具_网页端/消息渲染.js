@@ -204,7 +204,8 @@ function renderMsgs(msgs, finish, opts, ask, pend){
   let _lightNow = (typeof _curConvLight === 'function') ? _curConvLight() : '';
   /* 老板 2026-12-09：手机端绝不自猜思维灯——灯只认服务器下发的值（_curConvLight）。
      已删除原「最后一条是人类行且 30 秒内发出 ⇒ 乐观按 busy」的客户端猜测。 */
-  if (!_think && _lightNow === 'busy' && !_lbLastRoundFinal(msgs)){
+  /* 2026-12-10（老板令）：虚线占位只认灯——灯亮就显示，来了终答也不撤。 */
+  if (!_think && _lightNow === 'busy'){
     _think = {placeholder: true, thinkId: '', time: '', thinkVer: 0,
               title: String((typeof curTitle === 'function' ? curTitle() : '') || ''),
               text: '正在获取思维流'};
