@@ -1661,7 +1661,16 @@ function lbSyncApply(d){
             try { lbRowsPut(wantUid, wantTitle, _rounds3, true); } catch(e){}
             const _sk3 = (typeof snapKeyOf === 'function')
               ? snapKeyOf(sid, wantTitle) : '';
-            const _nr3 = {sk: _sk3, sid: sid, uid: wantUid,
+            /* 2026-12-11（老板令·落笔必须带服务器）：2.422「没有抽屉就建
+               一本」分支直接 st.put(_nr3)，对象里漏了 srv/srvName/srvFox，
+               查看器只能把它归进「不可分类」。这里补齐，与 _frameCommit 同源。 */
+            const _srvT3 = (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : '';
+            const _srvN3 = (typeof lbSrvName === 'function') ? String(lbSrvName() || '') : '';
+            const _srvF3 = (typeof lbSrvFox === 'function') ? String(lbSrvFox() || '') : '';
+            const _nr3 = {sk: _sk3, key: String(wantTitle || ''),
+                          port: (S.snap && S.snap._port) || 0,
+                          sid: sid, uid: wantUid,
+                          srv: _srvT3, srvName: _srvN3, srvFox: _srvF3,
                           title: wantTitle, ts: Date.now(),
                           frame: {msgs: _kp, finish: null, tail: '',
                                   sendIdle: true,
