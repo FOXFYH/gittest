@@ -654,6 +654,22 @@ function curMsgs(){
     ? lbScreenMsgs((typeof curSid === 'function' ? curSid() : ''),
                    (typeof curTitle === 'function' ? curTitle() : ''))
     : [];
+  /* 2026-12-11（老板令·小账本明明存在却吃不进来）：账本读空时按当前会话
+     从 IDB 强制重读一次（同会话 10 秒节流）；读到即写 LB.rows 并重画。
+     这里仍不回落直推单条——保持 2.265「正文只认小账本」铁律，只等账本。 */
+  if (!snapMsgs.length && typeof lbForceReload === 'function'){
+    try{
+      const _fsid = (typeof curSid === 'function' ? String(curSid() || '') : '');
+      const _ftit = (typeof curTitle === 'function' ? String(curTitle() || '') : '');
+      const _fk = _fsid + '|' + _ftit;
+      const _fnow = Date.now();
+      S._lbForceAt = S._lbForceAt || {};
+      if (_fk && !(Number(S._lbForceAt[_fk] || 0) > _fnow - 10000)){
+        S._lbForceAt[_fk] = _fnow;
+        Promise.resolve(lbForceReload(_fsid, _ftit)).catch(function(){});
+      }
+    }catch(e){}
+  }
   /* 1.064（老板 2026-11-26 09:54 令「小账本没有的东西要撤下来」）：翻页历史必须
      属于当前会话。切换在途 ensureHist 还没跑到，上一会话的 histPrevRaw 若照旧
      并进来，就会把 A 会话的记录渲染到 B 会话主界面（B 小账本里当然没有它）。
