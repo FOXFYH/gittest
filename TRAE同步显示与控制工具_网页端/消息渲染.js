@@ -490,6 +490,7 @@ function renderMsgs(msgs, finish, opts, ask, pend){
     const _seenQ = new Set();
     pend.forEach((p, i) => {
       const mine = (typeof pendItemMine === 'function') ? pendItemMine(p) : null;
+      if (typeof pendDidOnScreen === 'function' && pendDidOnScreen(p, msgs)) return;
       if (mine === false
           && !(typeof pendDidOwn === 'function' && pendDidOwn(p))) return;
       const _pk = (typeof pendTxtKey === 'function') ? pendTxtKey(p) : '';
@@ -617,6 +618,24 @@ const QSENT_TMO = 90000;
 function qsentKey(p){
   return (p && p.id != null) ? String(p.id) : '';
 }
+/* 2026-12-11（老板令·手机端唯一兜底）：服务器抓的排队条永远正确，不判断；
+   只有一种情况手机自己提前撤——这条排队项带我们自己的 DID，且该 DID 的
+   消息已经真实出现在手机主界面（对话流 u 行首），说明它已上屏，
+   不等服务器下一拍，先把这条排队项从显示里撤掉。只认 DID，不猜正文。 */
+function pendDidOnScreen(it, msgs){
+  try{
+    const did = String((it && it.id) || '');
+    if (!/^\d{14}$/.test(did)) return false;
+    const arr = Array.isArray(msgs) ? msgs
+      : ((S.snap && Array.isArray(S.snap.msgs)) ? S.snap.msgs : []);
+    for (let i = arr.length - 1, n = 0; i >= 0 && n < 24; i--, n++){
+      const m = arr[i];
+      if (Array.isArray(m) && String(m[1] || '').indexOf(did) === 0) return true;
+    }
+  }catch(e){}
+  return false;
+}
+
 function qsentLatchSync(pend){
   const L = S.qsent || (S.qsent = {});
   const now = Date.now();
