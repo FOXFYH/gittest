@@ -1946,7 +1946,7 @@ function thinkCardSet(body, sidHint){
     srv: (typeof lbSrvKey === 'function' ? lbSrvKey() : ''),
     sid: sid, title: String(b.title || ''), uid: String(b.uid || ''),
     thinkId: tid, thinkVer: ver, anchorMid: anchor, time: tm,
-    text: txt, textMid: textMid,
+    text: txt, textMid: textMid, placeholder: !!b.placeholder,
     ts: Date.now()
   };
   return true;
@@ -1972,7 +1972,7 @@ function thinkCardThinSet(body, sidHint){
     srv: (typeof lbSrvKey === 'function' ? lbSrvKey() : ''),
     sid: sid, title: String(b.title || ''), uid: String(b.uid || ''),
     thinkId: tid, thinkVer: ver, anchorMid: anchor, time: tm,
-    text: txt, textMid: (old && old.textMid) || '',
+    text: txt, textMid: (old && old.textMid) || '', placeholder: !!b.placeholder,
     ts: Date.now()
   };
   return true;
@@ -2038,7 +2038,7 @@ function thinkCardNow(msgs){
     if (c.srv && c.srv !== String((typeof lbSrvKey === 'function' ? lbSrvKey() : '')))
       return null;                                     /* ①服务器匹配 */
     if (!c.title || !_thinkTitleEq(c.title, ct)) return null;   /* ②会话名匹配 */
-    if (!c.anchorMid) return null;
+    if (!c.anchorMid && !c.placeholder) return null;
     const arr = Array.isArray(msgs) ? msgs : [];
     let hi = -1;
     for (let i = arr.length - 1; i >= 0; i--){
@@ -2055,7 +2055,7 @@ function thinkCardNow(msgs){
           _anchInView = true; break;
         }
       }
-      if (!_anchInView) return null;
+      if (!_anchInView && !c.placeholder) return null;
     }
     /* 2026-12-10（老板令）：虚线卡去留只认灯，不再因“来了终答”撤卡。 */
     if (!String(c.text || '').trim()){
