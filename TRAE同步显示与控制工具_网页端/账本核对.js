@@ -1,5 +1,5 @@
 'use strict';
- /* 账本核对.js（网页端）  版本 1.079  日期 2026-11-30 */
+ /* 账本核对.js（网页端）  版本 1.080  日期 2026-11-30 */
 const LS_LBVER = 'trae_webm_lbver';          /* 版本底账落盘（按服务端隔离） */
 let LB = {reqSeq: 0, timerAt: 0, push: 0, checking: false, mods: {},
           lastTimerSig: '',
@@ -292,11 +292,32 @@ function lbScreenMsgs(sid, title){
             const _kT9 = t ? _lbRowsKey('', t) : '';
             if (_kU9 && Array.isArray(LB.rows[_kU9]) && LB.rows[_kU9].length) _led9 = LB.rows[_kU9];
             else if (_kT9 && Array.isArray(LB.rows[_kT9])) _led9 = LB.rows[_kT9];
+            /* 2026-12-11（老板令·薄帧不得吃掉整本账）：服务器标签/名称兜底
+               对不上时，按 uid/title 扫全部账本键（忽略服务器标签前缀）。 */
+            if (!(_led9 && _led9.length)){
+              const _wantU9 = String(u || '').trim();
+              const _wantT9 = String(t || '').trim();
+              for (const _kk9 of Object.keys(LB.rows || {})){
+                const _tail9 = String(_kk9).indexOf('|') >= 0
+                  ? String(_kk9).slice(String(_kk9).indexOf('|') + 1) : String(_kk9);
+                if ((_wantU9 && _tail9 === _wantU9)
+                    || (_wantT9 && _tail9 === _wantT9)){
+                  const _rr9 = LB.rows[_kk9];
+                  if (Array.isArray(_rr9) && _rr9.length){ _led9 = _rr9; break; }
+                }
+              }
+            }
             (_led9 || []).forEach(r => { _ledN += (r || []).length; });
           }catch(e){ _led9 = []; _ledN = 0; }
           try{
             let _fmMin = '', _fmMax = '';
             const _have9 = {};
+            /* 2026-12-11（老板令·薄帧不得吃掉整本账）：当前帧若只有思维流/
+               片段、没有人类行，就不能用它的最小 mid 当门槛——否则账本里
+               更早的整本对话会被全部滤掉，主界面只剩思维流和排队条。
+               无人类行＝薄帧，账本行全量并回；有＝正常帧，只补更新的行。 */
+            const _fmHasHuman = _m3.some(m => Array.isArray(m)
+              && String((m && m[0]) || '').toLowerCase() === 'u');
             _m3.forEach(m => {
               const d = String(m[6] || '');
               if (!d) return;
@@ -310,7 +331,7 @@ function lbScreenMsgs(sid, title){
                 if (!Array.isArray(m)) return;
                 const d = String(m[6] || '');
                 if (!d || _have9[d]) return;
-                if (d >= _fmMin){ _have9[d] = 1; _extra9.push(m.slice()); }
+                if (!_fmHasHuman || d >= _fmMin){ _have9[d] = 1; _extra9.push(m.slice()); }
               }));
               if (_extra9.length){
                 _extra9.forEach(m => _m3.push(m));
@@ -345,7 +366,21 @@ function lbScreenMsgs(sid, title){
             (typeof lbSortMsgs === 'function' ? lbSortMsgs(_u9) : _u9)
               .forEach(m => _m3.push(m));
           }catch(e){}
-          if (_ledN >= 3 && _m3.length > _ledN) return _m3.slice(-_ledN);
+          /* 2026-12-11：思维流/快照薄行不占账本窗口——裁剪只数 u/a 行，
+             否则薄帧多带一条 th 就会把账本最老的一行挤掉（主界面少一条人类）。 */
+          if (_ledN >= 3 && _m3.length > _ledN){
+            const _isThin = m => {
+              const k = String((m && m.length > 8 && m[8]) || '').toLowerCase();
+              return k === 'th' || k === 'think' || k === 'snap';
+            };
+            const _thin9 = _m3.filter(_isThin);
+            const _real9 = _m3.filter(m => !_isThin(m));
+            if (_real9.length > _ledN){
+              const _out9 = _real9.slice(-_ledN);
+              _thin9.forEach(m => _out9.push(m));
+              return _out9;
+            }
+          }
           return _m3;
         }
       }
