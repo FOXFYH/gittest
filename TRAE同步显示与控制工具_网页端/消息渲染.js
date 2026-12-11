@@ -490,7 +490,6 @@ function renderMsgs(msgs, finish, opts, ask, pend){
     const _seenQ = new Set();
     pend.forEach((p, i) => {
       const mine = (typeof pendItemMine === 'function') ? pendItemMine(p) : null;
-      if (typeof pendDidInFlow === 'function' && pendDidInFlow(p)) return;
       if (mine === false
           && !(typeof pendDidOwn === 'function' && pendDidOwn(p))) return;
       const _pk = (typeof pendTxtKey === 'function') ? pendTxtKey(p) : '';
@@ -618,33 +617,6 @@ const QSENT_TMO = 90000;
 function qsentKey(p){
   return (p && p.id != null) ? String(p.id) : '';
 }
-/* 2026-12-11（老板令·已进对话流就撤排队条）：排队项带 DID 且该 DID 已出现在
-   本会话对话流（u 行首），或没 DID 但正文与最近 u 行同文——一律不再显示。
-   服务端 5.14 也会剔除；这里再兜一道，桌面排队条残留也绝不会挂在手机上。 */
-function pendDidInFlow(it, msgs){
-  try{
-    const did = String((it && it.id) || '')
-      || ((typeof pendDidOf === 'function')
-          ? pendDidOf(String((it && (it.text != null ? it.text : it.t)) || '')) : '');
-    const arr = Array.isArray(msgs) ? msgs
-      : ((S.snap && Array.isArray(S.snap.msgs)) ? S.snap.msgs : []);
-    if (!arr.length) return false;
-    const body = String((it && (it.text != null ? it.text : it.t)) || '')
-      .replace(/^\s*\d{14}\s*/, '').trim();
-    for (let i = arr.length - 1; i >= 0 && i >= arr.length - 16; i--){
-      const m = arr[i];
-      let t = '';
-      if (Array.isArray(m)) t = String(m[1] || '');
-      else if (m && typeof m === 'object') t = String(m.text || m.t || '');
-      if (!t) continue;
-      if (did && t.indexOf(did) === 0) return true;
-      if (!did && body && t.replace(/^\s*\d{14}\s*/, '').trim()
-                          .indexOf(body.slice(0, 20)) === 0) return true;
-    }
-  }catch(e){}
-  return false;
-}
-
 function qsentLatchSync(pend){
   const L = S.qsent || (S.qsent = {});
   const now = Date.now();
