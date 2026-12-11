@@ -14,6 +14,14 @@ self.addEventListener('activate', function (e) {
     return Promise.all(keys.filter(function (k) {
       return k.indexOf(PREFIX) === 0 && k !== CACHE;
     }).map(function (k) { return caches.delete(k); }));
+  }).then(function () {
+    return caches.open(CACHE).then(function (c) {
+      return c.keys().then(function (reqs) {
+        return Promise.all(reqs.filter(function (r) {
+          return r.url.indexOf('版本.txt') >= 0;
+        }).map(function (r) { return c.delete(r); }));
+      });
+    });
   }).then(function () { return self.clients.claim(); }));
 });
 
@@ -22,6 +30,8 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var u = new URL(req.url);
   if (u.origin !== self.location.origin) return;
+  /* 版本探测请求每次带时间戳，不能进缓存，否则会无限增长。 */
+  if (u.pathname.indexOf('版本.txt') >= 0) return;
 
   /* HTML 走网络优先，保证版本升级能拿到新页面；断网时回退缓存。 */
   if (req.mode === 'navigate' || /\.html($|\?)/.test(u.pathname)) {
