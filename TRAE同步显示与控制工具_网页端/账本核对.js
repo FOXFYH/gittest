@@ -1449,6 +1449,24 @@ function ledgerMod(d){
                   delete THINK_CARDS[k];
               });
             }catch(e){}
+            /* 草稿键也只留当前会话（同一服务器内）；别服草稿不碰。 */
+            try{
+              const _dk = (typeof lbSrvTag === 'function')
+                ? String(lbSrvTag() || '') : '';
+              if (_dk){
+                const _raw = localStorage.getItem('trae_webm_draft_v1') || '{}';
+                const _o = JSON.parse(_raw);
+                let _ch = false;
+                Object.keys(_o).forEach(k => {
+                  if (k.indexOf(_dk + '|') === 0){
+                    const _sid = k.slice(_dk.length + 1);
+                    if (!_sids.has(_sid)){ delete _o[k]; _ch = true; }
+                  }
+                });
+                if (_ch) localStorage.setItem('trae_webm_draft_v1',
+                                             JSON.stringify(_o));
+              }
+            }catch(e){}
           }
         }catch(e){}
         S.convs_key = null;
