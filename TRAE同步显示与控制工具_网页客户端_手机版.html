@@ -372,5 +372,10 @@
   }catch(e){}
 })();
 </script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js?v=2.435', {scope:'./'}).catch(function(){});
+}
+</script>
 </body>
 </html>
