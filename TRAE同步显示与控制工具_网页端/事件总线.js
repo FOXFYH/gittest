@@ -109,6 +109,8 @@ function onEv(kind, v){
            桌面选中/锚定可能还没对齐，整批剥掉会让这张卡销不掉（老板实测）。
            渲染层仍按 pendItemMine 逐条过滤，跨会话绝不串显。 */
         v.pend = _penArr.filter(it => {
+          if (typeof pendDidInFlow === 'function'
+              && pendDidInFlow(it, v.msgs)) return false;
           const _m = pendItemMine(it);
           if (_m === true) return true;
           if (typeof pendDidOwn === 'function' && pendDidOwn(it)) return true;
