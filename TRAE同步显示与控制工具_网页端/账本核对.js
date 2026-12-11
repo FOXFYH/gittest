@@ -1341,7 +1341,9 @@ function ledgerMod(d){
       const arr = (body && body.convs) || [];
       /* 2026-12-09（老板）：灯的唯一信号源——sig 模块落独立 store，全站用灯只读它，
          不再受 convs 整段覆盖影响（根治「灯被冲灭」）。 */
-      if (!S.sigLight) S.sigLight = {};
+      /* 2026-12-11（老板令·SID 只留当前）：服务端 sig 每拍是全量当前会话，
+         这里整表重建，历史 sid 的灯不再留在本地。 */
+      S.sigLight = {};
       arr.forEach(o => { if (o && o.sid && o.light !== undefined){
         const _L0 = String(o.light || '');
         S.sigLight[String(o.sid)] = (_L0 === 'run' ? 'busy' : _L0);
@@ -1416,6 +1418,39 @@ function ledgerMod(d){
             if (r[1]) S.convUids[String(r[1])] = u;
           });
         } catch(e){}
+        /* 2026-12-11（老板令·SID 只留当前）：会话行之外的 sid 一律清掉——
+           convUids / 账本模块版本 / 思维卡都只留当前会话。 */
+        try{
+          const _sids = new Set(), _ts = new Set();
+          (Array.isArray(body.convs) ? body.convs : []).forEach(r => {
+            if (Array.isArray(r) && r[0] === 'c'){
+              if (r[4]) _sids.add(String(r[4]));
+              if (r[1]) _ts.add(String(r[1]));
+            }
+          });
+          if (_sids.size){
+            Object.keys(S.convUids || {}).forEach(k => {
+              if (!_sids.has(String(k)) && !_ts.has(String(k)))
+                delete S.convUids[k];
+            });
+            if (LB.mods && LB.mods.ledger){
+              let _ch = false;
+              Object.keys(LB.mods.ledger).forEach(k => {
+                if (!_sids.has(String(k))){
+                  delete LB.mods.ledger[k]; _ch = true;
+                }
+              });
+              if (_ch){ try { lbVerSave(); } catch(e){} }
+            }
+            try{
+              Object.keys(THINK_CARDS || {}).forEach(k => {
+                const c = THINK_CARDS[k];
+                if (c && c.sid && !_sids.has(String(c.sid)))
+                  delete THINK_CARDS[k];
+              });
+            }catch(e){}
+          }
+        }catch(e){}
         S.convs_key = null;
         renderAll();
       }
