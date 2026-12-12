@@ -209,57 +209,48 @@ function lbPoolListView(){
   try{
     const rows = LB.rows || {};
     const nowTag = String((typeof lbSrvTag === 'function') ? lbSrvTag() : '');
-    const group = {}, order = [];
-    const titleUid = function(t){
-      try{
-        const cs = Array.isArray(S.convs) ? S.convs : [];
-        for (let i = 0; i < cs.length; i++){
-          const r = cs[i];
-          if (!r || String(r[1] || '').trim() !== t) continue;
-          let u = '';
-          try { u = String(lbUidPick(null, r[4], r[1]) || ''); } catch(e){ u = ''; }
-          if (u) return u;
-        }
-      }catch(e){}
-      return '';
-    };
+    const groups = [], midOwner = {};
     Object.keys(rows).forEach(k => {
-      const arr = _lbPoolTrimRows(rows[k]);
-      if (!arr.length) return;
+      const rounds = _lbPoolTrimRows(rows[k]);
+      if (!rounds.length) return;
+      const flat = [];
+      rounds.forEach(r => (r || []).forEach(m => { if (Array.isArray(m)) flat.push(m); }));
+      if (!flat.length) return;
       const cut = k.indexOf('|');
       const tag = cut >= 0 ? k.slice(0, cut) : nowTag;
       const tail = cut >= 0 ? k.slice(cut + 1) : k;
-      let uid = /^\d{4}$/.test(tail) ? tail : '';
-      let title = uid ? '' : tail;
-      if (!uid && title) uid = titleUid(title);
-      const gid = uid ? ('u:' + tag + ':' + uid) : ('t:' + tag + ':' + title);
-      let g = group[gid];
-      if (!g){
-        g = group[gid] = {srv: tag,
-                          srvName: (tag === nowTag && typeof lbSrvName === 'function') ? lbSrvName() : '',
-                          srvFox: (tag === nowTag && typeof lbSrvFox === 'function') ? lbSrvFox() : '',
-                          uid: uid, title: title, rows: [], seen: {}};
-        order.push(gid);
+      const uid = /^\d{4}$/.test(tail) ? tail : '';
+      const title = uid ? '' : tail;
+      let gi = -1;
+      flat.forEach(m => {
+        const id = String(m[6] || '');
+        if (id && gi < 0 && midOwner[id] != null) gi = midOwner[id];
+      });
+      if (gi < 0){
+        gi = groups.length;
+        groups.push({srv: tag, uid: '', title: '', rows: [], seen: {}});
       }
-      if (title && !g.title) g.title = title;
-      arr.forEach(r => (r || []).forEach(m => {
-        if (!Array.isArray(m)) return;
+      const g = groups[gi];
+      if (!g.uid && uid) g.uid = uid;
+      if (!g.title && title) g.title = title;
+      flat.forEach(m => {
         const id = String(m[6] || '');
         const kk = id || ('!' + String(m[0] || '') + '|' + String(m[1] || '').slice(0, 32));
+        if (id) midOwner[id] = gi;
         if (g.seen[kk]) return;
         g.seen[kk] = 1; g.rows.push(m);
-      }));
+      });
     });
-    const out = [];
-    order.forEach(gid => {
-      const g = group[gid];
+    return groups.filter(g => g.rows.length).map(g => {
       let arr = (typeof lbSortMsgs === 'function') ? lbSortMsgs(g.rows) : g.rows;
-      arr = _lbPoolTrimRows([arr]);
-      if (!arr.length) return;
-      out.push({sk: '', sid: '', srv: g.srv, srvName: g.srvName, srvFox: g.srvFox,
-                uid: (g.uid || g.title), title: g.title, msgs: arr, ts: Date.now()});
+      const rr = _lbPoolTrimRows([arr]);
+      const flat = [];
+      rr.forEach(r => (r || []).forEach(m => { if (Array.isArray(m)) flat.push(m); }));
+      return {sk: '', sid: '', srv: g.srv,
+              srvName: (g.srv === nowTag && typeof lbSrvName === 'function') ? lbSrvName() : '',
+              srvFox: (g.srv === nowTag && typeof lbSrvFox === 'function') ? lbSrvFox() : '',
+              uid: (g.uid || g.title), title: g.title, msgs: flat, ts: Date.now()};
     });
-    return out;
   }catch(e){ return []; }
 }
 function lbRowsPut(uid, title, rounds, full){
