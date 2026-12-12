@@ -6997,7 +6997,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.13';   /* 3.13 小账本瞬间显示：键前缀漂移兜底（snapCacheGet/idbGetSnapAny）＋开机预热 warmSnapCache＋查盘期间不喊「从服务器下载」＋首次真快照立即落盘（2026-12-07 老板：明明有小账本却显示加载中/下载） */
+const VER = '3.14';   /* 3.14 服务器号锚定：收帧归属无条件按实例号（不再以「名字不同」为前提）＋换台清思维流/折叠/plans 缓存＋删失效 _port 判据（2026-12-12 老板：切服务器看到思维流串台） */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7783,7 +7783,10 @@ function handleBody(body){
      ev 载荷顶层 srv（实例号，snap 顶层由服务端焊 _sid）；绝不按名称归属。
      名称匹配保留做旧服务端（未重启、无 srid）兼容；两侧都有实例号时以号为准——
      服务端改名中途换名，旧名名册条目没换新，靠号仍能认出同一台（不丢帧）。 */
-  if (nm !== S.cur){
+  /* 3.10x（2026-12-12 老板令：服务器号/对话号/消息号都要锚定）：不再以
+     「两台服务器名字不同」为前提——名字相同也一律按实例号认人，别台业务帧
+     直接丢；只有号不全（旧服务端 / 名册还没记到号）才退回按名字判。 */
+  {
     const _fid = (function(dd){
       try{
         var v = String(dd.srid || '');
@@ -7795,7 +7798,11 @@ function handleBody(body){
     })(d);
     const _cs = S.cur && S.servers && S.servers[S.cur];
     const _cid = String((_cs && (_cs.srid || _cs.sid || _cs.isid)) || '');
-    if (!(_fid && /^\d{6,}$/.test(_cid) && _fid === _cid)) return;   // 非当前操控对象：忽略
+    if (_fid && /^\d{6,}$/.test(_cid)){
+      if (_fid !== _cid) return;          /* 别台业务帧：丢（与名字是否相同无关） */
+    } else if (nm !== S.cur){
+      return;                             /* 号不全：退回名字判（旧服务端兼容） */
+    }
   }
   /* 1.13：操控互斥——目标拒绝（正被其他客户端占用） */
   if (d.t === 'deny'){
@@ -7998,6 +8005,12 @@ function switchSrv(nm){
      只以 sid 为键，两台服务端同名/同 sid 的会话会互相顶掉——换台必须整清，
      否则一进来就把上一台的账当成这台的铺上去。 */
   S.snapCache = {}; S.prepMsgs = null; S.prepSid = ''; S.prepEmptyAt = 0;
+  /* 3.10x（2026-12-12 老板令·锚定）：换台必须清「思维流/折叠气泡」本地缓存——
+     它们只按该轮 seq 做键，两台服务器的 seq 都从 1 数起，不清就把上一台
+     的思维流当这一台的显示（串台）。plansCache 是本轮思维流全文，同理。 */
+  S.thinkHist = {}; S.thinkHistOpen = {}; S.thinkHistWait = {};
+  S.foldOpen = {}; S.foldData = {}; S.foldWait = {};
+  S.plansCache = null;
   /* 2.56：换台也先铺「这台上次的小账本」，等它的首帧到达再换（老板：任何情况不许白） */
   setTimeout(prepaintFromIDB, 120);
   S.pending = []; switchEnd(); S._swFail = null;   /* 1.82：连带清在途定时器 */
@@ -8155,7 +8168,8 @@ function onEv(kind, v){
     case 'turncast':                   /* 2.10：轮播轻广播（旧服务端兼容路） */
       /* 3.21 定向：只认本服务端 + 本会话的思维卡；别台的/别会话的一律丢，
          防止手机看着 A 会话却把 B 会话的思维卡记进账（多服务端/切换在途会串）。 */
-      if (v && v._port && v._port !== S.port) return;
+      /* 3.10x：原 _port 判断已删——_port 恒为 CLI_PORT(7001)，各台都一样，
+         挡不住别台；服务器归属由 handleBody 的实例号闸门先行判定。 */
       if (v && v.sid && String(v.sid) !== String(curConvId())) return;
       onTurncast(v);
       return;
@@ -8165,7 +8179,8 @@ function onEv(kind, v){
       if (v && v.send) S.pend_send = Math.max(5, v.send | 0) * 1000;
       return;
     case 'snap': {
-      if (v._port !== S.port) return;        // 旧目标迟到快照，丢弃防串台
+      /* 3.10x：_port 恒为 7001，各台相同，不再作归属判据——服务器归属由
+         handleBody 的实例号闸门先行判定（别台快照已在那一步丢弃）。 */
       /* 1.78：本拍是否真带正文——撤占位卡只认「带正文且已落地」的快照
          （见 pendReconcile；骨架快照无 msgs，不可据此撤卡）。
          ★2.53（老板 2026-11-15：「切着换成功的时候，这里显示空闲，然后什么聊天记录都没有，
