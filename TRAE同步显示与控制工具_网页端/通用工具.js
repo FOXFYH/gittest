@@ -885,6 +885,9 @@ function adoptSnap(v){
   v.ask = old.ask || null;
   v.tail = old.tail;
   v.sendIdle = old.sendIdle;
+  /* 2026-12-12（防串台）：模型是「按会话」的——桌面被挪去别的会话时，模型下拉
+     也沿用锚定会话的，绝不把别人会话的模型名显示到当前会话上。 */
+  v.model = old.model || '';
   /* 2.132：锚定冻结期不沿用上一会话排队条（残影根因）——本拍 pend 属桌面选中会话，一律清空 */
   v.pend = []; v.pend_sid = '';
   v.opts = old.opts || [];
