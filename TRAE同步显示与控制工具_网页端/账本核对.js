@@ -90,7 +90,16 @@ function lbRowsIngestFrame(sid, title, msgs){
     if (!rounds.length) return;
     const u = (typeof lbUidPick === 'function')
       ? String(lbUidPick(null, sid, title) || '') : '';
-    lbRowsPut(u, title, rounds);
+    /* 2026-12-12（老板令·防串台）：帧/行自带终身号时以它为准——
+       绝不在会话表还没到时先按名称落桶，避免换号后同名串旧账。 */
+    let _u = u;
+    if (!_u){
+      for (const m of rows){
+        const _x = (typeof lbMsgUid === 'function') ? lbMsgUid(m) : '';
+        if (_x){ _u = String(_x); break; }
+      }
+    }
+    lbRowsPut(_u, title, rounds);
   }catch(e){}
 }
 function _lbPoolTrimRows(rounds){
@@ -297,6 +306,15 @@ function lbRowsPut(uid, title, rounds, full){
     )).filter(r => r.length);
     if (!rounds.length) return;
     const u = String(uid || '').trim(), t = String(title || '').trim();
+    /* 2026-12-12（老板令·防串台）：行自带终身号且与本会话不符的，直接丢——
+       绝不把 A 会话的行落到 B 的桶里。无终身号的旧行保留（由名称桶隔离）。 */
+    if (u){
+      rounds = rounds.map(r => (Array.isArray(r) ? r : []).filter(m => {
+        const _x = (typeof lbMsgUid === 'function') ? lbMsgUid(m) : '';
+        return !(_x && String(_x) !== u);
+      })).filter(r => r.length);
+      if (!rounds.length) return;
+    }
     const _hasAI = arr => (arr || []).some(r => Array.isArray(r)
       && r.some(m => Array.isArray(m) && String(m[0] || '') !== 'u'));
     const _secOf = id => {
@@ -444,8 +462,10 @@ function lbScreenMsgs(sid, title){
     const u = (typeof lbUidPick === 'function')
       ? String(lbUidPick(null, sid, t) || '') : '';
     const keys = [];
+    /* 2026-12-12（老板令·严格两维防串台）：有终身号时只认 srv|终身号，
+       绝不再把 srv|名称 桶并进来——换号后同名会话不许带出旧账。 */
     if (u) keys.push(_lbRowsKey(u, ''));
-    if (t) keys.push(_lbRowsKey('', t));
+    else if (t) keys.push(_lbRowsKey('', t));
     const groups = [];
     let _fr = null;                  /* 镜像分支在 try 外也要用，声明提到外面 */
     try{
@@ -457,7 +477,8 @@ function lbScreenMsgs(sid, title){
         if (!_fr && sid && typeof _frameMemKey === 'function'
             && _frameMemKey(sid) !== _mk && _frameMem[_frameMemKey(sid)])
           _fr = _frameMem[_frameMemKey(sid)];
-        if (!_fr && t && typeof _frameTitleKey === 'function'){
+        /* 名称回退只给「确实没有终身号」的旧数据用；有终身号时绝不按名取帧。 */
+        if (!_fr && !u && t && typeof _frameTitleKey === 'function'){
           const _tk = _frameTitleKey(t);
           if (_tk && _frameMemByTitle && _frameMemByTitle[_tk]) _fr = _frameMemByTitle[_tk];
         }
@@ -465,8 +486,11 @@ function lbScreenMsgs(sid, title){
       if (_fr && Array.isArray(_fr.msgs) && _fr.msgs.length){
         const _fs = String(_fr._srv || '');
         try{
+          const _fuid = String(_fr._uid || (typeof lbFrameUid === 'function'
+            ? (lbFrameUid(_fr) || '') : ''));
+          if (u && _fuid && u !== _fuid) _fr = null;   /* 终身号不符：整帧不要 */
           const _fsid = String(_fr._sid || '');
-          if (_fsid){
+          if (_fr && _fsid){
             let _same = (_fsid === String(sid || ''));
             if (!_same && typeof 稳定键 === 'function')
               _same = (String(稳定键(_fsid, '') || '')
@@ -475,7 +499,7 @@ function lbScreenMsgs(sid, title){
             /* 有 sid 时**不再比 title**：存帧的 title 常是内部会话名（如 '0047'），
                而这里 t 是显示名（如 'WB+TR整改专员 ST'），比 title 会误杀本会话帧
                （2.327 实测：0047 存帧被整份丢掉，AI 行又不见）。 */
-          } else {
+          } else if (_fr){
             const _ftitle = String(_fr._title || '');
             if (_ftitle && t && _ftitle !== t) _fr = null;
           }
@@ -483,6 +507,9 @@ function lbScreenMsgs(sid, title){
         if (_fr && !(_tag && _fs && _tag !== _fs)){
           const _rows = [];
           _fr.msgs.forEach(m => {
+            /* 2026-12-12（防串台）：存帧里行级终身号与本会话不符的，整行不上屏。 */
+            const _x = (typeof lbMsgUid === 'function') ? lbMsgUid(m) : '';
+            if (u && _x && String(_x) !== u) return;
             const k = (typeof _lbKeepRow === 'function') ? _lbKeepRow(m) : m;
             if (k) _rows.push([k]);
           });
@@ -507,19 +534,20 @@ function lbScreenMsgs(sid, title){
           let _led9 = [], _ledN = 0;
           try{
             const _kU9 = u ? _lbRowsKey(u, '') : '';
-            const _kT9 = t ? _lbRowsKey('', t) : '';
+            const _kT9 = (!u && t) ? _lbRowsKey('', t) : '';
             if (_kU9 && Array.isArray(LB.rows[_kU9]) && LB.rows[_kU9].length) _led9 = LB.rows[_kU9];
             else if (_kT9 && Array.isArray(LB.rows[_kT9])) _led9 = LB.rows[_kT9];
-            /* 2026-12-11（老板令·薄帧不得吃掉整本账）：服务器标签/名称兜底
-               对不上时，按 uid/title 扫全部账本键（忽略服务器标签前缀）。 */
-            if (!(_led9 && _led9.length)){
-              const _wantU9 = String(u || '').trim();
+            /* 2026-12-12（老板令·防串台）：只有确实没有终身号时才按名称兜底，
+               且只扫当前服务器标签下的键——绝不跨服务器、跨终身号捞账。 */
+            if (!u && !(_led9 && _led9.length)){
               const _wantT9 = String(t || '').trim();
+              const _pfx9 = (typeof lbSrvTag === 'function')
+                ? (String(lbSrvTag() || '') + '|') : '';
               for (const _kk9 of Object.keys(LB.rows || {})){
+                if (_pfx9 && String(_kk9).indexOf(_pfx9) !== 0) continue;
                 const _tail9 = String(_kk9).indexOf('|') >= 0
                   ? String(_kk9).slice(String(_kk9).indexOf('|') + 1) : String(_kk9);
-                if ((_wantU9 && _tail9 === _wantU9)
-                    || (_wantT9 && _tail9 === _wantT9)){
+                if (_wantT9 && _tail9 === _wantT9){
                   const _rr9 = LB.rows[_kk9];
                   if (Array.isArray(_rr9) && _rr9.length){ _led9 = _rr9; break; }
                 }
@@ -602,9 +630,10 @@ function lbScreenMsgs(sid, title){
           return _lbDropThinkRows(_m3);
         }
       }
-      /* 没存帧（刚开机/还没收到模块 3）→ 退回账本里的一份，绝不留白。 */
+      /* 没存帧（刚开机/还没收到模块 3）→ 退回账本里的一份，绝不留白。
+         2026-12-12：有终身号时只读 srv|终身号，名称桶绝不回掺。 */
       const _kU = u ? _lbRowsKey(u, '') : '';
-      const _kT = t ? _lbRowsKey('', t) : '';
+      const _kT = (!u && t) ? _lbRowsKey('', t) : '';
       let _src = [];
       if (_kU && Array.isArray(LB.rows[_kU]) && LB.rows[_kU].length) _src = LB.rows[_kU];
       else if (_kT && Array.isArray(LB.rows[_kT])) _src = LB.rows[_kT];
@@ -2256,6 +2285,13 @@ function thinkCardNow(msgs){
     if (c.srv && c.srv !== String((typeof lbSrvKey === 'function' ? lbSrvKey() : '')))
       return null;                                     /* ①服务器匹配 */
     if (!c.title || !_thinkTitleEq(c.title, ct)) return null;   /* ②会话名匹配 */
+    /* 2026-12-12（老板令·防串台）：卡与当前会话都有终身号时必须一致；
+       同名不同号（换号后）绝不把别人的思维流挂过来。 */
+    try{
+      const _cu = (typeof lbUidPick === 'function')
+        ? String(lbUidPick(null, cs, ct) || '') : '';
+      if (_cu && String(c.uid || '') !== _cu) return null;
+    }catch(e){}
     if (!c.anchorMid && !c.placeholder) return null;
     const arr = Array.isArray(msgs) ? msgs : [];
     let hi = -1;
