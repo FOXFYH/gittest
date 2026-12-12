@@ -2290,7 +2290,12 @@ function thinkCardNow(msgs){
     try{
       const _cu = (typeof lbUidPick === 'function')
         ? String(lbUidPick(null, cs, ct) || '') : '';
-      if (_cu && String(c.uid || '') !== _cu) return null;
+      if (_cu){
+        const _cardUid = String(c.uid || '');
+        if (_cardUid){ if (_cardUid !== _cu) return null; }
+        /* 卡没带终身号时，退到「精确会话 ID 相同」才认——同名不同号一律不挂。 */
+        else if (c.sid && String(c.sid) !== cs) return null;
+      }
     }catch(e){}
     if (!c.anchorMid && !c.placeholder) return null;
     const arr = Array.isArray(msgs) ? msgs : [];
