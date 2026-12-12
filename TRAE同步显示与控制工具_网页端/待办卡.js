@@ -85,13 +85,17 @@ function pendAdd(kind, text, sid){
   /* 1.27：占位挂到发起时的会话上——插话/发送只对当时那个对话有效，
      切到别的对话期间不再显示（切回来仍可见，落地后照常撤下） */
   const _convSid = sid || S.anchorFull || curSid();
+  /* 2026-12-12（防串台）：卡上的终身号只认「目标会话」自己的；查不到就留空，
+     绝不用当前会话的号顶替——否则发往别的会话的卡会被当成"本会话的"继续挂着。 */
+  const _curS = (typeof curSid === 'function') ? String(curSid() || '') : '';
   const p = {id: S.pend_seq, kind: kind, text: text, body: _body, did: _did,
              state: 'sending', ts: Date.now(),
              /* 2026-12-11（老板令·卡要记全身份）：会话标题＋sid＋终身号，
                 再加服务器 tag/盒子/端口——切服务器、切会话都不会挂错。 */
              conv: sid ? _titleOfSid(sid) : curTitle(),
              convSid: _convSid,
-             uid: _sidUid(_convSid) || _curUid(),
+             uid: _sidUid(_convSid)
+                  || ((_convSid && _convSid === _curS) ? _curUid() : ''),
              srv: _srvTagNow(),
              box: String(S.box || ''),
              port: S.port};
