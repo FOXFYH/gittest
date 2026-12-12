@@ -2836,6 +2836,12 @@ function lbThinkPut(sid, title, c){
     const sk = lbStoreKey(u, t);
     if (typeof LB === 'object' && LB){
       if (!LB.thinkBySk || typeof LB.thinkBySk !== 'object') LB.thinkBySk = {};
+      /* 2026-12-12（老板令·每会话只留最新一版）：终身号到手后清掉
+         先前的“按会话名”临时键，绝不让同一会话存出两条思维流。 */
+      if (u){
+        const _alt = lbStoreKey('', t);
+        if (_alt && _alt !== sk) { try { delete LB.thinkBySk[_alt]; } catch(e){} }
+      }
       LB.thinkBySk[sk] = row;
     }
     try { if (typeof window.cvLbDirty === 'function') window.cvLbDirty(); } catch(e){}
