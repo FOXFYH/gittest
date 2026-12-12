@@ -237,14 +237,19 @@ function onEv(kind, v){
       });
       pendReconcile(v.msgs || []);           // 撤下已落地的占位
       if (S.qedit !== null && S.qedit !== undefined){
+        const _qeSid = String(S.qeditSid || '');
         S.qedit = null;
-        const t = (v.inputText || '').trim();
+        /* 2026-12-12（防串台）：取出编辑发出后若已切到别的会话，绝不拿新会话的
+           输入框残留回填——只认发起时那个会话。 */
+        const _qeOk = (!_qeSid || _qeSid === String(
+            (typeof curSid === 'function' ? curSid() : '') || ''));
+        const t = _qeOk ? (v.inputText || '').trim() : '';
         if (t){
           el.ent.value = copyPlain(t, true);
           refreshSendBtn();
           try { el.ent.focus(); } catch(e2){}
           flash('已取出排队消息，可修改后重新发送', 'var(--blue)');
-        } else {
+        } else if (_qeOk){
           flash('取出失败（条目已变化）', 'var(--red)');
         }
       }
@@ -373,8 +378,14 @@ function onEv(kind, v){
       if (v && typeof v === 'object'){
         stage = v.stage || ''; text = v.text || '';
       } else if (typeof v === 'string') text = v;
-      const p = S.pending.find(x => (!text || x.text === text)
-                                    && x.state !== 'timeout');
+      /* 2026-12-12（防串台）：阶段回报只推进本服务器、本端建的卡；没带文本时
+         取最新一张，不再拿别的服务器/旧会话的卡顶替。 */
+      const _srvNow = (typeof _srvTagNow === 'function') ? String(_srvTagNow() || '') : '';
+      const _cand = S.pending.filter(x => x.state !== 'timeout'
+          && (!x.srv || !_srvNow || x.srv === _srvNow));
+      let p = null;
+      if (text) p = _cand.find(x => x.text === text) || null;
+      else if (_cand.length) p = _cand[_cand.length - 1];
       if (p){
         if (stage === 'queued') p.state = 'queued';
         else if (stage === 'clicked') p.state = 'sent';
