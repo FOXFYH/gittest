@@ -127,7 +127,33 @@ function lbRowsPut(uid, title, rounds, full){
     const put = k => {
       const old = LB.rows[k];
       if (!_hasAI(rounds) && Array.isArray(old) && old.length && _hasAI(old)){
-        try { diagLog('账本拒覆盖|键=' + k + '|新帧无AI|旧轮=' + old.length, 'warn'); } catch(e){}
+        /* 2026-12-12（老板令·AI 闲置时第一条不及时上屏）：人类行先到、AI 还没回，
+           旧逻辑整帧拒收 ⇒ 这条人类发言永远进不了小账本，网页上只剩占位卡。
+           改为并入：同 mid 的旧轮保留其 AI 行、只换人类行；无同 mid 就当「半轮」
+           追加到末尾；历史一轮不丢。 */
+        const merged = old.map(r => (Array.isArray(r) ? r.slice() : r));
+        (rounds || []).forEach(rr0 => {
+          const rr = Array.isArray(rr0) ? rr0.slice() : [];
+          const h = rr.find(m => Array.isArray(m) && String(m[0]) === 'u');
+          const hk = h && String(h[6] || '');
+          let hit = -1;
+          for (let i = 0; i < merged.length; i++){
+            const orr = Array.isArray(merged[i]) ? merged[i] : [];
+            const oh = orr.find(m => Array.isArray(m) && String(m[0]) === 'u');
+            if (hk && oh && String(oh[6] || '') === hk){ hit = i; break; }
+          }
+          if (hit >= 0){
+            const ai = merged[hit].filter(m => Array.isArray(m)
+              && String(m[0]) !== 'u');
+            ai.forEach(m => { if (rr.indexOf(m) < 0) rr.push(m); });
+            merged[hit] = rr;
+          } else {
+            merged.push(rr);
+          }
+        });
+        merged.sort((a, b) => _roundSec(a) - _roundSec(b));
+        LB.rows[k] = merged;
+        try { diagLog('人类行并入|键=' + k + '|合=' + merged.length, 'ok'); } catch(e){}
         return;
       }
       let rounds2 = rounds;
