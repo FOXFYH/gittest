@@ -72,42 +72,73 @@ function lbSortMsgs(msgs){
   }catch(e){ return Array.isArray(msgs) ? msgs.slice() : []; }
 }
 if (typeof window !== 'undefined') window.lbSortMsgs = lbSortMsgs;
+/* 2026-12-12（老板令·单池口径）：池里只留最新 5 条人类 + 5 条 AI 终极，
+   思维流不占这 10 条（单独由 LB.thinkBySk 保存最新一版）。 */
+function _lbDropThinkRows(msgs){
+  return (Array.isArray(msgs) ? msgs : []).filter(m => Array.isArray(m)
+    && !lbPureThink(m) && !/^th:/i.test(String(m[6] || '')));
+}
+/* 2026-12-12（老板令·单池）：快照里零星来的人类发言/AI 终极回复也直接入池，
+   思维流绝不从快照收（只认采集拆分器虚线框）。 */
+function lbRowsIngestFrame(sid, title, msgs){
+  try{
+    const rows = _lbDropThinkRows(msgs);
+    if (!rows.length) return;
+    const rounds = (typeof lbRoundsFromMsgs === 'function')
+      ? lbRoundsFromMsgs(rows) : [];
+    if (!rounds.length) return;
+    const u = (typeof lbUidPick === 'function')
+      ? String(lbUidPick(null, sid, title) || '') : '';
+    lbRowsPut(u, title, rounds);
+  }catch(e){}
+}
+function _lbPoolTrimRows(rounds){
+  try{
+    const flat = [];
+    (rounds || []).forEach(r => (Array.isArray(r) ? r : []).forEach(m => {
+      if (!Array.isArray(m)) return;
+      if (lbPureThink(m) || /^th:/i.test(String(m[6] || ''))) return;
+      const role = String(m[0] || '').toLowerCase();
+      if (role !== 'u' && role !== 'a') return;
+      flat.push(m);
+    }));
+    let arr = (typeof lbSortMsgs === 'function') ? lbSortMsgs(flat) : flat;
+    const seen = new Set(), uniq = [];
+    arr.forEach(m => {
+      const id = String(m[6] || '');
+      const k = id || ('!' + String(m[0] || '') + '|'
+                       + String(m[1] || '').slice(0, 32));
+      if (seen.has(k)) return;
+      seen.add(k); uniq.push(m);
+    });
+    const us = uniq.filter(m => String(m[0] || '').toLowerCase() === 'u').slice(-5);
+    const as = uniq.filter(m => String(m[0] || '').toLowerCase() === 'a').slice(-5);
+    let keep = us.concat(as);
+    if (typeof lbSortMsgs === 'function') keep = lbSortMsgs(keep);
+    const out = [];
+    let cur = null;
+    keep.forEach(m => {
+      if (String(m[0] || '').toLowerCase() === 'u'){
+        if (cur && cur.length) out.push(cur);
+        cur = [m];
+      } else if (cur){
+        cur.push(m);
+      } else {
+        out.push([m]);
+      }
+    });
+    if (cur && cur.length) out.push(cur);
+    return out;
+  }catch(e){ return Array.isArray(rounds) ? rounds : []; }
+}
 function lbRowsPut(uid, title, rounds, full){
   try{
     if (!Array.isArray(rounds) || !rounds.length) return;
-    /* 2026-12-09（老板令·思维流用完就扔、落盘只留最新一条）：th: 行一律收敛为
-       最新一条；同一 mid 已有正式行时，th: 副本直接丢掉，避免三条并列。 */
-    try{
-      const _thSec = id => parseInt(String(id).slice(3, 11), 16) || 0;
-      let _best = null;
-      rounds.forEach(r => (Array.isArray(r) ? r : []).forEach(m => {
-        if (!Array.isArray(m)) return;
-        const id = String(m[6] || '');
-        if (!/^th:/i.test(id)) return;
-        if (!_best || _thSec(id) > _thSec(String(_best[6] || ''))) _best = m;
-      }));
-      const _real = new Set();
-      rounds.forEach(r => (Array.isArray(r) ? r : []).forEach(m => {
-        if (Array.isArray(m) && m[6] && !/^th:/i.test(String(m[6])))
-          _real.add(String(m[6]));
-      }));
-      const _clean = rounds.map(r => (Array.isArray(r) ? r : []).filter(m => {
-        if (!Array.isArray(m)) return false;
-        const id = String(m[6] || '');
-        if (!/^th:/i.test(id)) return true;
-        if (_real.has(id.slice(3))) return false;
-        return !!(_best && m === _best);
-      })).filter(r => r.length);
-      rounds = _clean;
-      if (_best && !_real.has(String(_best[6] || '').slice(3))){
-        const _id = String(_best[6] || '');
-        const _kept = rounds.some(r => r.some(m => String(m[6] || '') === _id));
-        if (!_kept){
-          if (rounds.length) rounds[rounds.length - 1].push(_best);
-          else rounds.push([_best]);
-        }
-      }
-    }catch(e){}
+    /* 2026-12-12（老板令）：思维流不进正文池——th/think/snap 行全部剔除。 */
+    rounds = rounds.map(r => (Array.isArray(r) ? r : []).filter(m =>
+      Array.isArray(m) && !lbPureThink(m) && !/^th:/i.test(String(m[6] || ''))
+    )).filter(r => r.length);
+    if (!rounds.length) return;
     const u = String(uid || '').trim(), t = String(title || '').trim();
     const _hasAI = arr => (arr || []).some(r => Array.isArray(r)
       && r.some(m => Array.isArray(m) && String(m[0] || '') !== 'u'));
@@ -152,7 +183,7 @@ function lbRowsPut(uid, title, rounds, full){
           }
         });
         merged.sort((a, b) => _roundSec(a) - _roundSec(b));
-        LB.rows[k] = merged;
+        LB.rows[k] = _lbPoolTrimRows(merged);
         try { diagLog('人类行并入|键=' + k + '|合=' + merged.length, 'ok'); } catch(e){}
         return;
       }
@@ -210,7 +241,7 @@ function lbRowsPut(uid, title, rounds, full){
           if (!db) return -1;
           return da < db ? -1 : (da > db ? 1 : 0);
         });
-        LB.rows[k] = _incr;
+        LB.rows[k] = _lbPoolTrimRows(_incr);
         try { diagLog('镜像增量合并|键=' + k + '|旧轮=' + old.length
           + '|新轮=' + rounds2.length + '|合=' + _incr.length, 'ok'); } catch(e){}
         return;
@@ -239,7 +270,7 @@ function lbRowsPut(uid, title, rounds, full){
             + '|新帧轮=' + rounds2.length, 'warn'); } catch(e){}
         }
       }
-      LB.rows[k] = merged;
+      LB.rows[k] = _lbPoolTrimRows(merged);
     };
     if (u) put(_lbRowsKey(u, ''));
     if (t) put(_lbRowsKey('', t));
@@ -407,7 +438,7 @@ function lbScreenMsgs(sid, title){
               return _out9;
             }
           }
-          return _m3;
+          return _lbDropThinkRows(_m3);
         }
       }
       /* 没存帧（刚开机/还没收到模块 3）→ 退回账本里的一份，绝不留白。 */
@@ -450,7 +481,7 @@ function lbScreenMsgs(sid, title){
         if (nt.length > ot.length) out[i] = m.slice();
       }));
     }
-    return out;
+    return _lbDropThinkRows(out);
   }catch(e){ return []; }
 }
 function lbForceReload(sid, title){
@@ -2217,6 +2248,10 @@ function _lbMirrorKeepRow(m){
   if (!Array.isArray(m) || m.length < 2) return null;
   const role = String(m[0] == null ? '' : m[0]).toLowerCase();
   if (role !== 'u' && role !== 'a') return null;
+  /* 2026-12-12（老板令）：思维流只认采集拆分器虚线框里的最新一版；
+     快照/账本帧里的 th 行一律不入正文、不入池。 */
+  if (/^th:/i.test(String(m[6] || ''))) return null;
+  if (lbPureThink(m)) return null;
   const row = m.slice();
   row[0] = role;
   return row;

@@ -37,6 +37,9 @@ function onEv(kind, v){
       const pv = (v && typeof v === 'object') ? v : {};
       const psid = String(pv.sid || '');
       if (!psid || !Array.isArray(pv.msgs)) break;
+      /* 2026-12-12（单池）：零星帧里的人类发言/AI 终极回复先入池，th 行不收。 */
+      try { if (typeof lbRowsIngestFrame === 'function')
+        lbRowsIngestFrame(psid, pv.title || '', pv.msgs); } catch(e){}
       if (!_paneIsAnchor(psid, pv.title || '')){
         try { if (typeof paneFrameStore === 'function')
           paneFrameStore(psid, pv.title || '', pv); } catch(e){}
@@ -140,6 +143,10 @@ function onEv(kind, v){
       const _prevPend = (S.snap && Array.isArray(S.snap.pend)) ? S.snap.pend.slice() : [];
       const _prevPendSid = String((S.snap && S.snap.pend_sid) || '');
       S.snap = adoptSnap(v);   /* 锚定：拒收「别人把桌面挪走」的跟随 */
+      /* 2026-12-12（单池）：常规快照的人类/AI 终极行也入池，th 行不收。 */
+      try { if (typeof lbRowsIngestFrame === 'function'
+            && Array.isArray(v.msgs) && v.msgs.length)
+        lbRowsIngestFrame(liveSid, selTitleOf(v), v.msgs); } catch(e){}
       let _pv = [];
       const _seen2 = new Set();
       (Array.isArray(v.pend) ? v.pend : []).forEach(it => {
