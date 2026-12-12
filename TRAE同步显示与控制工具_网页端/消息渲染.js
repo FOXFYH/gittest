@@ -572,6 +572,9 @@ function renderMsgs(msgs, finish, opts, ask, pend){
         } else if (k === 'edit'){
           b.disabled = true;
           S.qedit = i;                     /* 快照回来后回填输入框 */
+          /* 2026-12-12（防串台）：记下发起时是哪个会话，等待期间切走就不回填。 */
+          S.qeditSid = (typeof curSid === 'function')
+            ? String(curSid() || '') : '';
           srvOpSend('pend_edit', i, '取出到输入框');   // ②＋rcpt ③④（pend_edit_out 另回填）
         } else {
           b.disabled = true;
@@ -581,7 +584,12 @@ function renderMsgs(msgs, finish, opts, ask, pend){
             const L = S.qsent || (S.qsent = {});
             L[_lk] = {ts: Date.now(),
                       text: stripPendTail((_lp.text != null)
-                              ? String(_lp.text || '') : stripHeadDid(_lp.t || ''))};
+                              ? String(_lp.text || '') : stripHeadDid(_lp.t || '')),
+                      /* 2026-12-12（防串台）：这条「发送中」记下所属会话与服务器，
+                         切到别的会话就不再挂出来。 */
+                      sid: (typeof curSid === 'function') ? String(curSid() || '') : '',
+                      uid: (typeof _curUid === 'function') ? String(_curUid() || '') : '',
+                      srv: (typeof _srvTagNow === 'function') ? String(_srvTagNow() || '') : ''};
           }
           srvOpSend('pend_sendnow', i, '立即发送');     // ②＋rcpt ③④
         }
@@ -654,8 +662,17 @@ function qsentList(pend){
   const L = S.qsent || {};
   const have = {};
   (pend || []).forEach(p => { const k = qsentKey(p); if (k) have[k] = 1; });
+  const sidNow = (typeof curSid === 'function') ? String(curSid() || '') : '';
+  const srvNow = (typeof _srvTagNow === 'function') ? String(_srvTagNow() || '') : '';
   const out = [];
-  for (const k in L) if (!have[k]) out.push({id: k, text: L[k].text, ts: L[k].ts});
+  for (const k in L){
+    if (have[k]) continue;
+    const e = L[k] || {};
+    /* 2026-12-12（防串台）：「发送中」小条只属于发起它的会话/服务器。 */
+    if (e.srv && srvNow && e.srv !== srvNow) continue;
+    if (e.sid && sidNow && e.sid !== sidNow) continue;
+    out.push({id: k, text: e.text, ts: e.ts});
+  }
   return out;
 }
 
