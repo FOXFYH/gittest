@@ -72,8 +72,9 @@ function lbSortMsgs(msgs){
   }catch(e){ return Array.isArray(msgs) ? msgs.slice() : []; }
 }
 if (typeof window !== 'undefined') window.lbSortMsgs = lbSortMsgs;
-/* 2026-12-12（老板令·单池口径）：池里只留最新 5 条人类 + 5 条 AI 终极，
-   思维流不占这 10 条（单独由 LB.thinkBySk 保存最新一版）。 */
+/* 2026-12-12（老板令·单池口径）：池里只留最新 N 条人类 + N 条 AI 终极
+   （N＝③ 账本调控「保留轮数」，默认 5），思维流不占这 2N 条
+   （单独由 LB.thinkBySk 保存最新一版）。 */
 function _lbDropThinkRows(msgs){
   return (Array.isArray(msgs) ? msgs : []).filter(m => Array.isArray(m)
     && !lbPureThink(m) && !/^th:/i.test(String(m[6] || '')));
@@ -111,8 +112,9 @@ function _lbPoolTrimRows(rounds){
       if (seen.has(k)) return;
       seen.add(k); uniq.push(m);
     });
-    const us = uniq.filter(m => String(m[0] || '').toLowerCase() === 'u').slice(-5);
-    const as = uniq.filter(m => String(m[0] || '').toLowerCase() === 'a').slice(-5);
+    const _N = (typeof lbRounds === 'function') ? lbRounds() : 5;
+    const us = uniq.filter(m => String(m[0] || '').toLowerCase() === 'u').slice(-_N);
+    const as = uniq.filter(m => String(m[0] || '').toLowerCase() === 'a').slice(-_N);
     let keep = us.concat(as);
     if (typeof lbSortMsgs === 'function') keep = lbSortMsgs(keep);
     const out = [];
@@ -131,8 +133,78 @@ function _lbPoolTrimRows(rounds){
     return out;
   }catch(e){ return Array.isArray(rounds) ? rounds : []; }
 }
+/* ===== 2026-12-12（老板令）：大池子定期落盘 =====
+   间隔＝③ 账本调控「大池子落盘间隔」（CFG.lb_pool_save，秒，默认 60）；
+   只在池子有变化时写；按服务端分区、最多留 3 台；启动/切服先还原，服务器帧到了照常覆盖。 */
+const LS_POOL = 'trae_webm_pool';
+let _poolDirty = false, _poolSavedAt = 0, _poolLoadTag = '';
+function _poolAllRead(){
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_POOL) || 'null');
+    return (o && typeof o === 'object') ? o : {};
+  } catch(e){ return {}; }
+}
+function lbPoolSave(force){
+  try{
+    const now = Date.now();
+    const iv = Math.max(5, parseInt(CFG.lb_pool_save) || 60) * 1000;
+    if (!force && (!_poolDirty || now - _poolSavedAt < iv)) return;
+    const rows = LB.rows || {};
+    const seen = {}, convs = [];
+    Object.keys(rows).forEach(k => {
+      const arr = rows[k];
+      if (!Array.isArray(arr) || !arr.length) return;
+      /* uid 键与名称键内容相同：按行签名去重，只存一份 */
+      const sig = arr.map(r => (r || []).map(m => String((m && m[6]) || '')
+        + String((m && m[0]) || '')).join(',')).join('|');
+      if (seen[sig]) return;
+      seen[sig] = 1;
+      const tail = k.indexOf('|') >= 0 ? k.slice(k.indexOf('|') + 1) : k;
+      const u = /^\d{4}$/.test(tail) ? tail : '';
+      const t = u ? '' : tail;
+      if (!u && !t) return;
+      convs.push({u: u, t: t, rows: arr});
+    });
+    if (!convs.length) return;
+    const all = _poolAllRead();
+    all[lbSrvTag()] = {ts: now, convs: convs};
+    const ks = Object.keys(all).sort((a, b) => (all[b].ts || 0) - (all[a].ts || 0));
+    ks.slice(3).forEach(x => { delete all[x]; });
+    localStorage.setItem(LS_POOL, JSON.stringify(all));
+    _poolDirty = false; _poolSavedAt = now;
+  }catch(e){}
+}
+function lbPoolRestore(){
+  try{
+    const tag = String(lbSrvTag() || '');
+    if (_poolLoadTag === tag) return;
+    _poolLoadTag = tag;
+    const pack = _poolAllRead()[tag];
+    if (!pack || !Array.isArray(pack.convs)) return;
+    pack.convs.forEach(c => {
+      if (!c || !Array.isArray(c.rows)) return;
+      const arr = _lbPoolTrimRows(c.rows);
+      if (!arr.length) return;
+      const ku = c.u ? _lbRowsKey(c.u, '') : '';
+      const kt = c.t ? _lbRowsKey('', c.t) : '';
+      const live = (ku && Array.isArray(LB.rows[ku]) && LB.rows[ku].length)
+        ? LB.rows[ku] : arr;
+      if (ku && !(Array.isArray(LB.rows[ku]) && LB.rows[ku].length)) LB.rows[ku] = arr;
+      if (kt && !(Array.isArray(LB.rows[kt]) && LB.rows[kt].length)) LB.rows[kt] = live;
+    });
+  }catch(e){}
+}
+function lbPoolRetrimAll(){
+  try{
+    Object.keys(LB.rows || {}).forEach(k => { LB.rows[k] = _lbPoolTrimRows(LB.rows[k]); });
+    _poolDirty = true;
+    lbPoolSave(true);
+    if (typeof lbRepaint === 'function') lbRepaint(0);
+  }catch(e){}
+}
 function lbRowsPut(uid, title, rounds, full){
   try{
+    lbPoolRestore();                 /* 启动/切服先还原上次落盘的大池子 */
     if (!Array.isArray(rounds) || !rounds.length) return;
     /* 2026-12-12（老板令）：思维流不进正文池——th/think/snap 行全部剔除。 */
     rounds = rounds.map(r => (Array.isArray(r) ? r : []).filter(m =>
@@ -184,6 +256,7 @@ function lbRowsPut(uid, title, rounds, full){
         });
         merged.sort((a, b) => _roundSec(a) - _roundSec(b));
         LB.rows[k] = _lbPoolTrimRows(merged);
+        _poolDirty = true;
         try { diagLog('人类行并入|键=' + k + '|合=' + merged.length, 'ok'); } catch(e){}
         return;
       }
@@ -242,6 +315,7 @@ function lbRowsPut(uid, title, rounds, full){
           return da < db ? -1 : (da > db ? 1 : 0);
         });
         LB.rows[k] = _lbPoolTrimRows(_incr);
+        _poolDirty = true;
         try { diagLog('镜像增量合并|键=' + k + '|旧轮=' + old.length
           + '|新轮=' + rounds2.length + '|合=' + _incr.length, 'ok'); } catch(e){}
         return;
@@ -271,6 +345,7 @@ function lbRowsPut(uid, title, rounds, full){
         }
       }
       LB.rows[k] = _lbPoolTrimRows(merged);
+      _poolDirty = true;
     };
     if (u) put(_lbRowsKey(u, ''));
     if (t) put(_lbRowsKey('', t));
@@ -279,6 +354,7 @@ function lbRowsPut(uid, title, rounds, full){
 }
 function lbScreenMsgs(sid, title){
   try{
+    lbPoolRestore();                 /* 冷启动/切服：先还原上次落盘的大池子 */
     const t = String(title || '').trim();
     const u = (typeof lbUidPick === 'function')
       ? String(lbUidPick(null, sid, t) || '') : '';
@@ -3580,3 +3656,9 @@ try { setTimeout(() => {
   } catch(e){}
 }, 2500); } catch(e){}
 try { setTimeout(() => { try { lbTimeBackfill(2); } catch(e){} }, 4000); } catch(e){}
+/* 2026-12-12（老板令·大池子定期落盘）：每 5 秒看一次是否到点；实际间隔由
+   ③ 账本调控「大池子落盘间隔」（CFG.lb_pool_save，默认 60 秒）决定，有变化才写。 */
+try {
+  setInterval(function(){ try { lbPoolSave(); } catch(e){} }, 5000);
+  window.addEventListener('pagehide', function(){ try { lbPoolSave(true); } catch(e){} });
+} catch(e){}

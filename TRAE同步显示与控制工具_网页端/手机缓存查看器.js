@@ -1350,6 +1350,8 @@
     try { if (typeof lbTrimAllSnaps === 'function') lbTrimAllSnaps(true); } catch(e){}
     /* 2.220：预备画面（snap_conv）与本地账本同一把尺子——改值当拍即按新 N 裁。 */
     try { if (typeof lbTrimAllSnaps === 'function') lbTrimAllSnaps(true); } catch(e){}
+    /* 2026-12-12（老板令）：大池子同一把尺子——改轮数立刻按新 N 重裁并落盘。 */
+    try { if (typeof lbPoolRetrimAll === 'function') lbPoolRetrimAll(); } catch(e){}
     try {
       var sid = (typeof S !== 'undefined' && S)
         ? (S.anchorFull || ((typeof curSid === 'function') ? curSid() : '')) : '';
@@ -1408,10 +1410,11 @@
       '<div class="cv_lbrow"><label>主动核对周期（秒）</label><input type="number" id="lb_in_period" min="15" max="3600"></div>' +
       '<div class="cv_lbhint">核对契机共 4 个：① 登录 / 打开网页版（login）② 手机切换会话（switch）③ 切换操控服务端（svr）④ 到点主动核对（timer，按本周期）。①②③ 由操作触发、立即发一次；④ 只在网页在线时按周期发。网页不在线 → 一律不发（0 WS）。</div>' +
       '<div class="cv_lbrow"><label>保留轮数（本地账本＝预备画面＝服务端默认同值）</label><input type="number" id="lb_in_rounds" min="1" max="50"></div>' +
+      '<div class="cv_lbrow"><label>大池子落盘间隔（秒，有变化才写）</label><input type="number" id="lb_in_poolsave" min="5" max="3600"></div>' +
       '<div class="cv_lbrow"><label>思维流直播帧间隔（秒，0＝不限频一变即发）</label><input type="number" id="lb_in_think" min="0" max="120"></div>' +
       '<div class="cv_lbrow"><label><input type="checkbox" id="lb_ck_idleout"> 离线倒计时启用（走完发下线信号）</label></div>' +
       '<div class="cv_lbrow"><label><input type="checkbox" id="lb_ck_bgout"> 切后台/切网页自动下线</label></div>' +
-      '<div class="cv_lbhint">以上为账本系统 V1.0 全部调控项（唯一集中入口）。小账本本体在「① 会话预备画面」，本页只放配套调控。统一单位＝轮（1 轮＝2 条）：本页「保留轮数」＝预备账册 N＝服务端补发窗口，改一处全同步；镜像模式下同样生效。</div>';
+      '<div class="cv_lbhint">以上为账本系统 V1.0 全部调控项（唯一集中入口）。小账本本体在「① 会话预备画面」，本页只放配套调控。统一单位＝轮（1 轮＝2 条）：本页「保留轮数」＝预备账册 N＝服务端补发窗口＝大池子保留的 N 条人类＋N 条 AI，改一处全同步；镜像模式下同样生效。大池子按「大池子落盘间隔」定期写本地（有变化才写，默认 60 秒）。</div>';
     host.appendChild(fs);
     var q = function(id){ return fs.querySelector('#' + id); };
     var save = function(){ try { if (typeof cfgSave === 'function') cfgSave(); } catch(e){} };
@@ -1422,6 +1425,7 @@
     q('lb_in_offline').value = (typeof lbOfflineSecs === 'function') ? lbOfflineSecs() : 120;
     q('lb_in_period').value = (typeof CFG !== 'undefined' && parseInt(CFG.lb_period)) || 90;
     q('lb_in_rounds').value = (typeof lbRounds === 'function') ? lbRounds() : 5;
+    q('lb_in_poolsave').value = (typeof CFG !== 'undefined' && parseInt(CFG.lb_pool_save)) || 60;
     q('lb_in_think').value = (typeof CFG !== 'undefined' && CFG.lb_think !== undefined) ? CFG.lb_think : 5;
     q('lb_ck_clean').onchange = function(){ CFG.lb_autoclean = this.checked ? 1 : 0; save(); };
     q('lb_ck_hud').onchange = function(){
@@ -1433,6 +1437,7 @@
     q('lb_in_offline').onchange = function(){ CFG.lb_offline = Math.max(15, parseInt(this.value, 10) || 120); this.value = CFG.lb_offline; save(); try { if (typeof lbLastAct !== 'undefined') lbLastAct = Date.now(); } catch(e){} };
     q('lb_in_period').onchange = function(){ CFG.lb_period = Math.max(15, parseInt(this.value, 10) || 90); this.value = CFG.lb_period; save(); };
     q('lb_in_rounds').onchange = function(){ CFG.lb_rounds = Math.min(50, Math.max(1, parseInt(this.value, 10) || 5)); this.value = CFG.lb_rounds; save(); try { localStorage.setItem('trae_webm_frame_n', String(CFG.lb_rounds)); } catch(e){} var n0 = document.getElementById('cv_n'); if (n0) n0.value = CFG.lb_rounds; lbRoundsApplied(); };
+    q('lb_in_poolsave').onchange = function(){ CFG.lb_pool_save = Math.max(5, parseInt(this.value, 10) || 60); this.value = CFG.lb_pool_save; save(); try { if (typeof lbPoolSave === 'function') lbPoolSave(true); } catch(e){} };
     q('lb_in_think').onchange = function(){
       CFG.lb_think = Math.max(0, parseInt(this.value, 10) || 0);
       this.value = CFG.lb_think; save();
