@@ -202,6 +202,66 @@ function lbPoolRetrimAll(){
     if (typeof lbRepaint === 'function') lbRepaint(0);
   }catch(e){}
 }
+/* 2026-12-12（老板令·小账本＝池子的即时演算）：把小账本页要显示的每个会话
+   直接从大池子现算出来——按（服务器,终身号）归并、只留 N 条人类＋N 条 AI、
+   不含任何思维流；没有 uid 的记录按会话名归并并标「按名称」。 */
+function lbPoolListView(){
+  try{
+    const rows = LB.rows || {};
+    const nowTag = String((typeof lbSrvTag === 'function') ? lbSrvTag() : '');
+    const group = {}, order = [];
+    const titleUid = function(t){
+      try{
+        const cs = Array.isArray(S.convs) ? S.convs : [];
+        for (let i = 0; i < cs.length; i++){
+          const r = cs[i];
+          if (!r || String(r[1] || '').trim() !== t) continue;
+          let u = '';
+          try { u = String(lbUidPick(null, r[4], r[1]) || ''); } catch(e){ u = ''; }
+          if (u) return u;
+        }
+      }catch(e){}
+      return '';
+    };
+    Object.keys(rows).forEach(k => {
+      const arr = _lbPoolTrimRows(rows[k]);
+      if (!arr.length) return;
+      const cut = k.indexOf('|');
+      const tag = cut >= 0 ? k.slice(0, cut) : nowTag;
+      const tail = cut >= 0 ? k.slice(cut + 1) : k;
+      let uid = /^\d{4}$/.test(tail) ? tail : '';
+      let title = uid ? '' : tail;
+      if (!uid && title) uid = titleUid(title);
+      const gid = uid ? ('u:' + tag + ':' + uid) : ('t:' + tag + ':' + title);
+      let g = group[gid];
+      if (!g){
+        g = group[gid] = {srv: tag,
+                          srvName: (tag === nowTag && typeof lbSrvName === 'function') ? lbSrvName() : '',
+                          srvFox: (tag === nowTag && typeof lbSrvFox === 'function') ? lbSrvFox() : '',
+                          uid: uid, title: title, rows: [], seen: {}};
+        order.push(gid);
+      }
+      if (title && !g.title) g.title = title;
+      arr.forEach(r => (r || []).forEach(m => {
+        if (!Array.isArray(m)) return;
+        const id = String(m[6] || '');
+        const kk = id || ('!' + String(m[0] || '') + '|' + String(m[1] || '').slice(0, 32));
+        if (g.seen[kk]) return;
+        g.seen[kk] = 1; g.rows.push(m);
+      }));
+    });
+    const out = [];
+    order.forEach(gid => {
+      const g = group[gid];
+      let arr = (typeof lbSortMsgs === 'function') ? lbSortMsgs(g.rows) : g.rows;
+      arr = _lbPoolTrimRows([arr]);
+      if (!arr.length) return;
+      out.push({sk: '', sid: '', srv: g.srv, srvName: g.srvName, srvFox: g.srvFox,
+                uid: (g.uid || g.title), title: g.title, msgs: arr, ts: Date.now()});
+    });
+    return out;
+  }catch(e){ return []; }
+}
 function lbRowsPut(uid, title, rounds, full){
   try{
     lbPoolRestore();                 /* 启动/切服先还原上次落盘的大池子 */

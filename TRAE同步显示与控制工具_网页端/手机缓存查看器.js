@@ -645,6 +645,29 @@
     readSnapConvs().then(function(r){
       var list = (r && r.list) || [], _hid = (r && r.hidden) || 0;
       var cur = String((r && r.cur) || '');
+      /* 2026-12-12（老板令·小账本＝池子现算）：池子里的会话以池子为准——
+         同终身号覆盖缓存帧正文；池里有、缓存没有的会话直接补卡显示。 */
+      try {
+        var _pv = (typeof lbPoolListView === 'function') ? lbPoolListView() : [];
+        _pv.forEach(function(p){
+          var hit = null;
+          for (var i = 0; i < list.length; i++){
+            var it = list[i];
+            var _iu = String((it && it.uid) || '').trim();
+            var _it2 = String((it && it.title) || '').trim();
+            if (p.uid && _iu === String(p.uid)){ hit = it; break; }
+            if (!p.uid && p.title && _it2 === String(p.title)){ hit = it; break; }
+          }
+          if (hit){
+            hit.msgs = p.msgs;
+            if (!String(hit.uid || '').trim() && p.uid) hit.uid = p.uid;
+            if (!String(hit.title || '').trim() && p.title) hit.title = p.title;
+          } else {
+            list.push({sk: '', srv: p.srv, srvName: p.srvName, srvFox: p.srvFox,
+                       sid: '', uid: p.uid, title: p.title, msgs: p.msgs, ts: p.ts});
+          }
+        });
+      } catch(e){}
       /* 2.228（老板 2026-11-20 21:37 亲令）：小账本全量展示——所有服务器的记录都列，
          本服务器置顶，组内按「最后更新时间」倒序（越新越前，无 mid 退回落盘 ts）；
          未标 srv 的老记录单独落「未标服务器」组，绝不改挂到任一服务器名下。 */
@@ -921,7 +944,7 @@
         };
         /* 2.192：🗑 挂在第二行最右（与「条数·更新于」同排），不撑高卡片 */
         var _r2 = card.querySelectorAll('.cv_r');
-        (_r2[1] || card).appendChild(del);
+        if (it.sk) (_r2[1] || card).appendChild(del);
         card.onclick = function(){
           detailItem = it; view = 'detail';
           renderPreview(host);
