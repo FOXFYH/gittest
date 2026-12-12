@@ -150,24 +150,58 @@ function lbPoolSave(force){
     const iv = Math.max(5, parseInt(CFG.lb_pool_save) || 60) * 1000;
     if (!force && (!_poolDirty || now - _poolSavedAt < iv)) return;
     const rows = LB.rows || {};
-    const seen = {}, convs = [];
+    const tag = String((typeof lbSrvTag === 'function') ? lbSrvTag() : '');
+    const midsOf = arr => {
+      const o = {};
+      (arr || []).forEach(r => (r || []).forEach(m => {
+        const id = String((m && m[6]) || '');
+        if (id) o[id] = 1;
+      }));
+      return o;
+    };
+    const items = [];
     Object.keys(rows).forEach(k => {
-      const arr = rows[k];
-      if (!Array.isArray(arr) || !arr.length) return;
-      /* uid 键与名称键内容相同：按行签名去重，只存一份 */
-      const sig = arr.map(r => (r || []).map(m => String((m && m[6]) || '')
-        + String((m && m[0]) || '')).join(',')).join('|');
-      if (seen[sig]) return;
-      seen[sig] = 1;
-      const tail = k.indexOf('|') >= 0 ? k.slice(k.indexOf('|') + 1) : k;
+      const arr = _lbPoolTrimRows(rows[k]);
+      if (!arr.length) return;
+      const cut = k.indexOf('|');
+      const tail = cut >= 0 ? k.slice(cut + 1) : k;
       const u = /^\d{4}$/.test(tail) ? tail : '';
       const t = u ? '' : tail;
       if (!u && !t) return;
-      convs.push({u: u, t: t, rows: arr});
+      items.push({u: u, t: t, rows: arr, mids: midsOf(arr)});
     });
+    /* 同一会话的 uid 键与名称键：有 mid 交集只留 uid 那份 */
+    const uids = items.filter(x => x.u);
+    const convs = items.filter(x => {
+      if (x.u) return true;
+      for (let i = 0; i < uids.length; i++){
+        for (const id in x.mids){ if (uids[i].mids[id]) return false; }
+      }
+      return true;
+    }).map(x => ({u: x.u, t: x.t, rows: x.rows}));
     if (!convs.length) return;
     const all = _poolAllRead();
-    all[lbSrvTag()] = {ts: now, convs: convs};
+    /* 与上次落盘合并：这次没见到的会话保留，绝不因一次刷新没收到就丢 */
+    const prev = (all[tag] && Array.isArray(all[tag].convs)) ? all[tag].convs : [];
+    const have = {};
+    convs.forEach(c => { have[c.u || ('t:' + c.t)] = 1; });
+    prev.forEach(c => {
+      if (!c || !Array.isArray(c.rows) || !c.rows.length) return;
+      const id = c.u || ('t:' + c.t);
+      if (!id || have[id]) return;
+      have[id] = 1; convs.push(c);
+    });
+    const allUids = convs.filter(c => c.u);
+    const finalConvs = convs.filter(c => {
+      if (c.u) return true;
+      const cm = midsOf(c.rows);
+      for (let i = 0; i < allUids.length; i++){
+        const ym = midsOf(allUids[i].rows);
+        for (const id in cm){ if (ym[id]) return false; }
+      }
+      return true;
+    });
+    all[tag] = {ts: now, convs: finalConvs};
     const ks = Object.keys(all).sort((a, b) => (all[b].ts || 0) - (all[a].ts || 0));
     ks.slice(3).forEach(x => { delete all[x]; });
     localStorage.setItem(LS_POOL, JSON.stringify(all));

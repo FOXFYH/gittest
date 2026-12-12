@@ -1,8 +1,8 @@
-/* 网页版静态资源复用缓存（2.441）
+/* 网页版静态资源复用缓存（2.442）
    首次访问下载并缓存 JS/CSS；以后刷新直接读本地。
    版本升级时只改 CACHE 版本号，新 SW 激活会删掉所有旧 trae-web-* 缓存。 */
 'use strict';
-var CACHE = 'trae-web-2441';
+var CACHE = 'trae-web-2442';
 var PREFIX = 'trae-web-';
 
 self.addEventListener('install', function (e) {
