@@ -336,27 +336,51 @@ el.ent.addEventListener('blur', () => {
 /* 2026-12-10（老板令）：输入框内容自动落盘——只要没点发送就一直记着，
    退出浏览器再回来/切换会话都恢复；点发送才清空。键按会话分开存。 */
 const LS_DRAFT = 'trae_webm_draft_v1';
+/* 2026-12-12（防串台）：草稿键＝服务器tag|完整会话ID。旧版第二段用「稳定键」
+   （通常就是会话名），同名不同号的两个会话会共用一份草稿；现改按 sid 分开，
+   并兼容读旧键——首次读到旧键即搬到新键，用户手里的草稿不丢。 */
+function _draftTag(){
+  try { return (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : ''; } catch(e){}
+  return '';
+}
 function _draftKey(){
-  /* 2026-12-11（老板令·人/服务器都要分清）：草稿键＝服务器tag|sid，
-     切服务器不会把 A 台输入到一半的话塞进 B 台同一会话。 */
   try {
-    let _tag = '';
-    try { _tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : ''; } catch(e){ _tag = ''; }
-    return (_tag || String(S.cur || '') || '默认') + '|'
-      + String(S.anchorSid
-          || (typeof curSid === 'function' ? curSid() : '') || 'default');
+    const tag = _draftTag() || String(S.cur || '') || '默认';
+    const full = String(S.anchorFull || '');
+    const sk = String(S.anchorSid
+        || (typeof curSid === 'function' ? curSid() : '') || '');
+    return tag + '|' + (full || sk || 'default');
+  }
+  catch(e){ return 'default'; }
+}
+function _draftKeyOld(){
+  try {
+    const tag = _draftTag() || String(S.cur || '') || '默认';
+    return tag + '|' + String(S.anchorSid
+        || (typeof curSid === 'function' ? curSid() : '') || 'default');
   }
   catch(e){ return 'default'; }
 }
 function _draftLoad(){
   try { const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
-        return String(o[_draftKey()] || ''); } catch(e){ return ''; }
+        const k = _draftKey();
+        if (o[k] != null) return String(o[k] || '');
+        const ko = _draftKeyOld();
+        if (ko !== k && o[ko] != null){
+          const v = String(o[ko] || '');
+          if (v){ o[k] = v; delete o[ko];
+                  localStorage.setItem(LS_DRAFT, JSON.stringify(o)); }
+          return v;
+        }
+        return '';
+  } catch(e){ return ''; }
 }
 function _draftSave(v){
   try { const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
-        const k = _draftKey();
+        const k = _draftKey(), ko = _draftKeyOld();
         if (String(v == null ? '' : v).trim()) o[k] = String(v);
         else delete o[k];
+        if (ko !== k) delete o[ko];      /* 新键生效后旧键不再留，防同名会话串读 */
         localStorage.setItem(LS_DRAFT, JSON.stringify(o)); } catch(e){}
 }
 function _draftRestore(){
