@@ -391,9 +391,28 @@ function _draftRestore(){
                 entFit(); } } catch(e){}
 }
 let _draftAnchor = '';
+function _draftWriteKey(k, v){
+  try { const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
+        if (String(v == null ? '' : v).trim()) o[k] = String(v);
+        else delete o[k];
+        localStorage.setItem(LS_DRAFT, JSON.stringify(o)); } catch(e){}
+}
 setInterval(() => {
-  try { const k = _draftKey();
-        if (k !== _draftAnchor){ _draftAnchor = k; _draftRestore(); } } catch(e){}
+  try {
+    const k = _draftKey();
+    if (k === _draftAnchor) return;
+    const prev = _draftAnchor;
+    _draftAnchor = k;
+    /* 2026-12-12（防串台）：切会话/切服务器时，框里剩下的字先归还给上一会话的
+       草稿，再清空输入框，最后铺当前会话自己的草稿——绝不把 A 的话带进 B 发送。 */
+    if (prev && prev !== 'default'){
+      if (String(el.ent.value || '').trim()) _draftWriteKey(prev, el.ent.value);
+      el.ent.value = '';
+      if (typeof refreshSendBtn === 'function') refreshSendBtn();
+      if (typeof entFit === 'function') entFit();
+    }
+    _draftRestore();
+  } catch(e){}
 }, 800);
 el.ent.addEventListener('input', () => { _draftSave(el.ent.value);
   refreshSendBtn(); entFit();
