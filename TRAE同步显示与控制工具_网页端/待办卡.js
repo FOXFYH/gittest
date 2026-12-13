@@ -688,6 +688,14 @@ function pendSwitchSet(title, sid, ref, opt){
     switchReArm();                      /* v2.67：重置补发/超时（ts0 只重排，绝不延长） */
     return;
   }
+  /* 2026-12-13（老板实测：切到下一个会话还看到上一会话的官方排队条）：
+     换目标这一刻先把旧排队条从屏上撤掉——过渡期宁可不画，等目标会话的快照
+     到了再画它自己的队列；绝不把 A 的队列顶着 B 的标题展示。 */
+  if (opt && opt.lockTarget && S.snap && typeof S.snap === 'object'){
+    S.snap.pend = [];
+    S.snap.pend_sid = '';
+    try { S.qopen = {}; } catch(e){}
+  }
   /* 2.89（老板 2026-10-20）：网页端自己点会话切换时带 opt——
        lockTarget=true：切换过渡期锁死目标（正文一律以目标帧为准，见 缓存.js
                         _liveLockOn / 事件总线.js）；
