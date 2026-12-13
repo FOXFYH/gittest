@@ -2717,7 +2717,7 @@ function histThinkHtml(m, i, msgs){
   const rc = (m[6] && m[6].r) | 0;
   if (!rc) return '';
   const seq = (m[5] === '' || m[5] == null) ? 0 : (m[5] | 0);
-  const sk = seq ? ('s' + seq) : ('i' + i);
+  const sk = csk(seq ? ('s' + seq) : ('i' + i));
   /* 该轮时间窗：after=往前找最近一条人类发言的时刻，before=本条 AI 气泡时刻 */
   let ta = 0;
   for (let j = i - 1; j >= 0; j--){
@@ -3150,7 +3150,7 @@ function onRes(id, k, v){
   else if (k === 'plans_cur'){                   /* 3.20：本轮思维流现取（省流补齐） */
     const sid = String(v.sid || (rq && rq.conv) || '');
     const segs = Array.isArray(v.segs) ? v.segs : [];
-    if (sid) S.plansCache = {sid: sid, fp: String(v.fp || ''), segs: segs};
+    if (sid) S.plansCache = {sid: sid, srv: srvKey(), fp: String(v.fp || ''), segs: segs};
     if (S.snap && String(S.snap.title || '') === sid){
       S.snap.plans = segs;
       S.plansWaitAt = 0;
@@ -3228,6 +3228,13 @@ function srvKey(){
     else k = String((s && s.isid) || '');
   }catch(e){}
   return k || 'local';
+}
+/* 3.11x（2026-12-13 老板令）：本地易失缓存按「服务器号 + 会话号」分户——
+   thinkHist / foldData / plansCache 原先只按该轮 seq 做键，两台服务器的 seq
+   都从 1 数起会互相顶掉（切服务器串台）。csk() 统一拼前缀：换台/换会话都不撞，
+   切回来还能直接用，不必清空重拉（清缓存只止血，隔离才是治本）。 */
+function csk(sk){
+  return srvKey() + '\x1f' + curConvId() + '\x1f' + sk;
 }
 /* 旧账里的 srv 若是会话号（wb…/sess_…）等非纯数字，一律归到当前服务器实例号下 */
 function normSrv(sv){
@@ -6015,7 +6022,7 @@ function renderMsgs(msgs, finish, opts, ask){
        默认只显示最后一条（=总结），点展开才 req/bubbles 按需取回中间气泡；
        展开态存 S.foldOpen（键=该轮最后一条的 seq），切会话自动收回。 */
     if (!user && m[6] && m[6].f){
-      const sk = 'sq' + (m[5] || i);
+      const sk = csk('sq' + (m[5] || i));
       const seqAttr = m[5] | 0;
       const fb = document.createElement('div');
       fb.className = 'foldbar';
@@ -6997,7 +7004,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.14';   /* 3.14 服务器号锚定：收帧归属无条件按实例号（不再以「名字不同」为前提）＋换台清思维流/折叠/plans 缓存＋删失效 _port 判据（2026-12-12 老板：切服务器看到思维流串台） */
+const VER = '3.15';   /* 3.15 本地缓存按服务器分户：thinkHist/foldData/plansCache 键加「服务器号＋会话号」（csk）——换台不再清空、切回来直接用，串台靠键隔离而不是清缓存（2026-12-13 老板） */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -7657,22 +7664,23 @@ function _plansMerge(v){
   if (!v || typeof v !== 'object') return;
   const sid = String(v.title || '');
   const fp = String(v.plans_fp || '');
+  const _psrv = srvKey();
   if (Array.isArray(v.plans)){
-    S.plansCache = {sid: sid, fp: fp, segs: v.plans};
+    S.plansCache = {sid: sid, srv: _psrv, fp: fp, segs: v.plans};
     return;
   }
   if (!fp) return;                    /* 老服务端：没有省流字段，走老键 */
   const pc = S.plansCache;
-  if (v.plans_tail && pc && pc.segs && pc.sid === sid){
+  if (v.plans_tail && pc && pc.segs && pc.sid === sid && pc.srv === _psrv){
     const segs = pc.segs.slice();
     const last = segs.length ? segs[segs.length - 1] : null;
     if (last) last.x = String(last.x || '') + String(v.plans_tail);
     else segs.push({id: '', x: String(v.plans_tail), t: 0});
     v.plans = segs;
-    S.plansCache = {sid: sid, fp: fp, segs: segs};
+    S.plansCache = {sid: sid, srv: _psrv, fp: fp, segs: segs};
     return;
   }
-  if (pc && pc.segs && pc.sid === sid && pc.fp === fp){
+  if (pc && pc.segs && pc.sid === sid && pc.srv === _psrv && pc.fp === fp){
     v.plans = pc.segs;
     return;
   }
@@ -8005,12 +8013,9 @@ function switchSrv(nm){
      只以 sid 为键，两台服务端同名/同 sid 的会话会互相顶掉——换台必须整清，
      否则一进来就把上一台的账当成这台的铺上去。 */
   S.snapCache = {}; S.prepMsgs = null; S.prepSid = ''; S.prepEmptyAt = 0;
-  /* 3.10x（2026-12-12 老板令·锚定）：换台必须清「思维流/折叠气泡」本地缓存——
-     它们只按该轮 seq 做键，两台服务器的 seq 都从 1 数起，不清就把上一台
-     的思维流当这一台的显示（串台）。plansCache 是本轮思维流全文，同理。 */
-  S.thinkHist = {}; S.thinkHistOpen = {}; S.thinkHistWait = {};
-  S.foldOpen = {}; S.foldData = {}; S.foldWait = {};
-  S.plansCache = null;
+  /* 3.11x（2026-12-13 老板令）：thinkHist / foldData / plansCache 已改为按
+     「服务器号＋会话号」分户（见 csk / plansCache.srv）——换台**不再清空**，
+     切回来还能直接用，不重新拉取；防串台靠键里的服务器维度，不靠删数据。 */
   /* 2.56：换台也先铺「这台上次的小账本」，等它的首帧到达再换（老板：任何情况不许白） */
   setTimeout(prepaintFromIDB, 120);
   S.pending = []; switchEnd(); S._swFail = null;   /* 1.82：连带清在途定时器 */
