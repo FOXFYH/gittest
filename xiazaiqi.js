@@ -103,7 +103,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v5.27";  // v5.27：精准上传继承规则收紧（老板令）——精准模式只信云端真账本里 路径+字节数+修改时间完全没变 的优质行，本地流水账/继承点/代号认领一律不采信，其余全量重算；普通上传=流水账直改+沿用+继承点+认领偷懒；上传次序=删SHA→传新→账本最后+回读+近同账留底；v5.26：面板全SHA语言+按钮改名（上传到云端/精准上传）；v5.25：对账口径纠正；v5.24：话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核——本地照片仅展示，账面全是SHA：本地SHA/云端SHA/该上传几个/该删几个/已一致几个；按钮改名「上传到云端」「精准上传」（精准=云端全量SHA名单+本地全量重算对到无差异再传账）；上传次序整改：该删的SHA先删净、新增传完，账本最后传+回读校验+近同账留底；永远只上传，无上传权的新设备申权时才云端镜像回本地一次；v5.25：对账口径纠正；v5.24：面板话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
+var APP_VERSION = "v5.28";  // v5.28：面板四钮体系（老板令）——快速检测（流水账vs近同账，纯本地零网络只报数）→快速上传（自动抹平差异，SHA删净→传新→账本最后+回读+近同账留底）；精准检测（云端真账本+本地全量重算只信优质行，数云端真实SHA名单只报真差异）→精准上传（自动执行）；镜像到本地仅备用机可用；v5.27：精准继承收紧；v5.26：面板全SHA语言；v5.25：对账口径纠正；v5.24：话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核——本地照片仅展示，账面全是SHA：本地SHA/云端SHA/该上传几个/该删几个/已一致几个；按钮改名「上传到云端」「精准上传」（精准=云端全量SHA名单+本地全量重算对到无差异再传账）；上传次序整改：该删的SHA先删净、新增传完，账本最后传+回读校验+近同账留底；永远只上传，无上传权的新设备申权时才云端镜像回本地一次；v5.25：对账口径纠正；v5.24：面板话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -1919,6 +1919,53 @@ function 核_跑申权() {
             同步态.阶段 = "空闲";
             同步态.说明 = "申权未成：" + String(e).substring(0, 100);
             toast("申权未成：" + String(e).substring(0, 120));
+        } finally {
+            核_忙 = false;
+            同步态.忙 = false;
+            try { 刷同步面板(); } catch (eF) { }
+        }
+    });
+}
+function 核_快速检测() {
+    // 快速检测＝本地流水账 vs 近同账（上次成功上传留底），纯本地零网络，只报数不动手
+    try { 核_填面板(); } catch (e0) { }
+    var 该传 = 同步态["待上传"] || 0, 该删 = 同步态["待删云端"] || 0, 同个 = 同步态["忽略"] || 0;
+    var 说 = "快速检测：该上传 " + 该传 + " 个SHA · 该删 " + 该删 + " 个SHA · 已一致 " + 同个 + " 个（本地照片 " + 同步态["本地数"] + " 张）";
+    同步态["阶段"] = "空闲";
+    同步态["说明"] = 说;
+    同步态["对账时"] = Date.now();
+    try { 记日志("[云相册] " + 说); } catch (e1) { }
+    try { toast(说); } catch (e2) { }
+    刷同步面板();
+}
+function 核_跑精准检测() {
+    // 精准检测＝不信任何留底：云端真账本拉下来＋本地全量重算（只信云端优质行）→ 数云端真实SHA名单 → 只报真差异不动手
+    if (核_忙 || 同步态.忙) { toast("云同步正在跑，等这轮完"); return; }
+    try { 核_取凭据(); } catch (e) { toast("没凭据：" + e); return; }
+    核_忙 = true;
+    同步态.忙 = true;
+    同步态.阶段 = "精准检测";
+    同步态.说明 = "云端真账本＋本地全量重算…";
+    try { 刷同步面板(); } catch (e0) { }
+    threads.start(function () {
+        try {
+            var 根 = 核_占根();
+            var 云账包 = 核_取云端账本安全();
+            var r = 核_生本地账(根, 核_进度工厂("精准检测"), 云账包 || { "清单": [] });
+            var 云代号集 = 核_列举代号();
+            var 本代号集 = {};
+            for (var i = 0; i < r.清单.length; i++) if (r.清单[i]["终身代号"]) 本代号集[r.清单[i]["终身代号"]] = true;
+            var 该传 = 0, 该删 = 0, 同个 = 0;
+            for (var c1 in 本代号集) { if (!云代号集[c1]) 该传++; else 同个++; }
+            for (var c2 in 云代号集) if (!本代号集[c2]) 该删++;
+            同步态.阶段 = "空闲";
+            同步态.说明 = "精准检测：该上传 " + 该传 + " 个SHA · 该删 " + 该删 + " 个SHA · 已一致 " + 同个 + " 个";
+            记日志("[云相册] 精准检测完成：该上传" + 该传 + " 该删" + 该删 + " 已一致" + 同个 + "（重算" + r.重算 + " 沿用" + r.沿用 + "）");
+            toast("精准检测完成：该传 " + 该传 + " · 该删 " + 该删 + "（点精准上传执行）");
+        } catch (e) {
+            同步态.阶段 = "空闲";
+            同步态.说明 = "精准检测失败：" + String(e).substring(0, 80);
+            toast("精准检测失败：" + String(e).substring(0, 100));
         } finally {
             核_忙 = false;
             同步态.忙 = false;
@@ -3902,7 +3949,7 @@ function 刷同步面板() {
                     var 能写 = !!同步态.我能写;
                     if (ui.synNow) {
                         ui.synNow.setTextColor(android.graphics.Color.parseColor("#7CFC00"));
-                        ui.synNow.setText("上传到云端");
+                        ui.synNow.setText("快速上传");
                     }
                     if (ui.synMirror) {
                         ui.synMirror.setTextColor(android.graphics.Color.parseColor(能写 ? "#FF8A80" : 灰色));
@@ -3945,12 +3992,17 @@ function 绑同步面板() {
                 核_跑校正();
             }); }); } catch (e) {}
             try { ui.synCheck.setOnClickListener(function () { threads.start(function () {
-                // v5.14：云端对账（纯对比，不动文件）
-                核_跑对账();
+                // v5.28：快速检测（流水账 vs 近同账，纯本地零网络）
+                核_快速检测();
+            }); }); } catch (e) {}
+            try { ui.synPrec.setOnClickListener(function () { threads.start(function () {
+                // v5.28：精准检测（云端真账本+全量重算，只报真差异）
+                核_跑精准检测();
             }); }); } catch (e) {}
             try { ui.synNow.setOnClickListener(function () { threads.start(function () {
                 同_上次触发 = Date.now();
-                // v5.14：同步（上传机=传新+发布；下载机=按云端账本镜像）
+                // v5.28：快速上传（先快速检测，随后自动抹平差异）
+                核_快速检测();
                 核_跑同步("手动");
             }); }); } catch (e) {}
             try { ui.synPull.setOnClickListener(function () { threads.start(function () {
@@ -4323,12 +4375,15 @@ ui.layout(
       '</horizontal>' +
       '<TextView id="synDiff" text="差异 —" textSize="13" textColor="#FFFFFF" paddingTop="10"/>' +
       '<horizontal gravity="center_vertical" paddingTop="4">' +
-        '<TextView id="synNow" text="上传到云端" textSize="13" textColor="#7CFC00" padding="9" bg="#33FFFFFF" marginRight="8"/>' +
-        '<TextView id="synCheck" text="重新检查" textSize="13" textColor="#FFFFFF" padding="9" bg="#33FFFFFF"/>' +
+        '<TextView id="synCheck" text="快速检测" textSize="13" textColor="#FFFFFF" padding="9" bg="#33FFFFFF" layout_weight="1" gravity="center" marginRight="8"/>' +
+        '<TextView id="synNow" text="快速上传" textSize="13" textColor="#7CFC00" padding="9" bg="#33FFFFFF" layout_weight="1" gravity="center"/>' +
       '</horizontal>' +
       '<horizontal gravity="center_vertical" paddingTop="6">' +
-        '<TextView id="synMirror" text="精准上传" textSize="13" textColor="#FF8A80" padding="9" bg="#33FFFFFF" layout_weight="1" gravity="center" marginRight="8"/>' +
-        '<TextView id="synPull" text="镜像到本地" textSize="13" textColor="#FFB74D" padding="9" bg="#33FFFFFF" layout_weight="1" gravity="center"/>' +
+        '<TextView id="synPrec" text="精准检测" textSize="13" textColor="#FFB74D" padding="9" bg="#33FFFFFF" layout_weight="1" gravity="center" marginRight="8"/>' +
+        '<TextView id="synMirror" text="精准上传" textSize="13" textColor="#FF8A80" padding="9" bg="#33FFFFFF" layout_weight="1" gravity="center"/>' +
+      '</horizontal>' +
+      '<horizontal gravity="center_vertical" paddingTop="6">' +
+        '<TextView id="synPull" text="镜像到本地（仅备用机）" textSize="12" textColor="#FFB74D" padding="9" bg="#33FFFFFF" layout_width="match_parent" gravity="center"/>' +
       '</horizontal>' +
       '<horizontal gravity="center_vertical" paddingTop="10">' +
         '<TextView id="synAuto" text="自动同步 [关]" textSize="12" textColor="#FFFFFF" padding="8" bg="#33FFFFFF" marginRight="10"/>' +
