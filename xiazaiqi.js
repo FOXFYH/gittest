@@ -103,7 +103,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v5.13";  // v5.13：设置面板补CPU占用与温度（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
+var APP_VERSION = "v5.14";  // v5.14：云相册内核换芯——同步/对账逻辑换成 FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），上传机只传不下载、下载机按云端账本镜像（跟随删超5%刹车）；云端布局换新、加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制直改云相册账本；面板五钮换芯（立即同步/重新检查=对账/设为默认上传机=零差异申权/镜像到云端=校正内容ID/镜像到本地）；自动同步、远程命令、续传全走新内核；v5.13：设置面板补CPU占用与温度（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -540,6 +540,1314 @@ var 同_R2候选 = ["/storage/emulated/0/脚本/r2_config.ini",
 var 同_凭据 = null, 同_凭据试过 = false;
 
 var 同_封到 = 0, 同_退避档 = 0, 同_退避表 = [30, 60, 120, 240, 480, 900, 1800];
+
+/* =====================================================================
+ * ★v5.14 云相册内核（FOX云相册/ 单上传权模型）注入块
+ * 云端键：FOX云相册/账本.json｜云端空账.json｜文件库/<代号>｜账本历史/账本_vNNNNN.json(留20)｜登记.json
+ * 账本行：文件名(下载目录相对路径)/字节数/SHA256/修改时间/修改时间戳/终身代号(SHA256-字节数)/来源/代号来源/定格/类型
+ * 代号=内容ID（明文口径：本地是密文就解密后算，落盘形态不摆布ID）
+ * 加密沿用软件自带逻辑：上传侧读到明文先内存加密再上云（密文恒多9字节，云端永无明文）；
+ * 下载落盘形态跟随本机夹加密偏好；单文件超50MB不传（自带规矩）
+ * 上传=PUT(x-amz-meta-sha256)+HEAD回读校验；删除=1000/批+回列；跟随删超5%刹车；下载机最多5轮
+ * ===================================================================== */
+var 核_云端根 = "FOX云相册/";
+var 核_账本键 = 核_云端根 + "账本.json";
+var 核_空账键 = 核_云端根 + "云端空账.json";
+var 核_库前缀 = 核_云端根 + "文件库/";
+var 核_史前缀 = 核_云端根 + "账本历史/";
+var 核_登记键 = 核_云端根 + "登记.json";
+var 核_史保留 = 20;
+var 核_批删上限 = 1000;
+var 核_状态根 = "/storage/emulated/0/脚本/网页图片批量下载器_云相册内核";
+var 核_本地仓 = 核_状态根 + "/本地仓";
+var 核_留账数 = 5;
+var 核_锁 = new java.util.concurrent.locks.ReentrantLock();
+var 核_忙 = false;
+var 核_凭据缓存 = null;
+var 核_上次刷 = 0;
+
+/* ---------- 小工具 ---------- */
+function 核_读文本(路径) {
+    try {
+        var f = new java.io.File(路径);
+        if (!f.exists()) return null;
+        var 输入 = new java.io.FileInputStream(f);
+        var 出 = new java.io.ByteArrayOutputStream();
+        var 缓 = util.java.array("byte", 65536);
+        var n;
+        while ((n = 输入.read(缓)) > 0) 出.write(缓, 0, n);
+        输入.close();
+        return String(new java.lang.String(出.toByteArray(), "UTF-8"));
+    } catch (e) { return null; }
+}
+function 核_写文本(路径, 文) {
+    var f = new java.io.File(路径);
+    var 父 = f.getParentFile();
+    if (父 != null && !父.exists()) 父.mkdirs();
+    var 输出 = new java.io.FileOutputStream(f);
+    输出.write(new java.lang.String(文).getBytes("UTF-8"));
+    输出.close();
+}
+function 核_读全字节(路径) {
+    var 输入 = new java.io.FileInputStream(路径);
+    var 出 = new java.io.ByteArrayOutputStream();
+    var 缓 = util.java.array("byte", 65536);
+    var n;
+    while ((n = 输入.read(缓)) > 0) 出.write(缓, 0, n);
+    输入.close();
+    return 出.toByteArray();
+}
+function 核_取字节(串) { return new java.lang.String(String(串)).getBytes("UTF-8"); }
+function 核_字节转文字(字节) { return String(new java.lang.String(字节, "UTF-8")); }
+function 核_十六(字节) {
+    var 甲 = "0123456789abcdef", 出 = "";
+    for (var i = 0; i < 字节.length; i++) {
+        var v = 字节[i] & 0xff;
+        出 += 甲.charAt(v >> 4) + 甲.charAt(v & 0xf);
+    }
+    return 出;
+}
+function 核_补零(n, 宽) { var s = String(n); while (s.length < 宽) s = "0" + s; return s; }
+function 核_字节SHA256(字节) {
+    var md = java.security.MessageDigest.getInstance("SHA-256");
+    md.update(字节);
+    return 核_十六(md.digest());
+}
+function 核_字节MD5b64(字节) {
+    var md = java.security.MessageDigest.getInstance("MD5");
+    md.update(字节);
+    return String(android.util.Base64.encodeToString(md.digest(), android.util.Base64.NO_WRAP));
+}
+function 核_字节MD5hex(字节) {
+    var md = java.security.MessageDigest.getInstance("MD5");
+    md.update(字节);
+    return 核_十六(md.digest());
+}
+function 核_文件SHA256流式(路径) {
+    var md = java.security.MessageDigest.getInstance("SHA-256");
+    var 进 = new java.io.FileInputStream(路径);
+    var 缓 = util.java.array("byte", 1048576);
+    var n;
+    while ((n = 进.read(缓)) > 0) md.update(缓, 0, n);
+    进.close();
+    return 核_十六(md.digest());
+}
+function 核_HMAC字节(密钥字节, 数据字节) {
+    var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+    mac.init(new javax.crypto.spec.SecretKeySpec(密钥字节, "HmacSHA256"));
+    return mac.doFinal(数据字节);
+}
+function 核_时间串(毫秒) {
+    var d = new Date(毫秒);
+    return d.getFullYear() + "-" + 核_补零(d.getMonth() + 1, 2) + "-" + 核_补零(d.getDate(), 2)
+        + " " + 核_补零(d.getHours(), 2) + ":" + 核_补零(d.getMinutes(), 2) + ":" + 核_补零(d.getSeconds(), 2);
+}
+function 核_现在时间串() { return 核_时间串(Date.now()); }
+function 核_现在账名后缀() {
+    var d = new Date();
+    return d.getFullYear() + 核_补零(d.getMonth() + 1, 2) + 核_补零(d.getDate(), 2)
+        + "_" + 核_补零(d.getHours(), 2) + 核_补零(d.getMinutes(), 2) + 核_补零(d.getSeconds(), 2);
+}
+function 核_现UTC串() {
+    var u = new Date();
+    return u.getUTCFullYear() + 核_补零(u.getUTCMonth() + 1, 2) + 核_补零(u.getUTCDate(), 2)
+        + "T" + 核_补零(u.getUTCHours(), 2) + 核_补零(u.getUTCMinutes(), 2) + 核_补零(u.getUTCSeconds(), 2) + "Z";
+}
+function 核_痕迹落盘(文) { try { 记日志("[云相册] " + 文); } catch (e) { } }
+
+/* ---------- 环境 ---------- */
+function 核_占根() {
+    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
+    if (!根 || !new java.io.File(根).exists()) throw new Error("下载目录不存在：" + 根);
+    return 根;
+}
+function 核_谁() {
+    return (本机实例 && String(本机实例)) ? String(本机实例) : ("手机-" + String(android.os.Build.MODEL || "未知"));
+}
+function 核_取凭据() {
+    if (核_凭据缓存) return 核_凭据缓存;
+    var c = 同_取凭据();
+    if (!c) throw new Error("没找到 R2 凭据（/脚本/r2_config.ini）");
+    var 区域 = (c.区域 && String(c.区域) !== "auto") ? String(c.区域) : "us-east-1";
+    核_凭据缓存 = { 访问键: c.ak, 密钥: c.sk, 端点: c.基址, 主机: c.主机, 桶: c.桶, 区域: 区域 };
+    return 核_凭据缓存;
+}
+function 核_重读凭据() {
+    核_凭据缓存 = null;
+    try { 同_重读凭据(); } catch (e) { }
+}
+function 核_该跳过(名) {
+    var n = String(名);
+    if (!n) return true;
+    if (n.charAt(0) === ".") return true;
+    if (n === 回收站名 || n === 缩略图夹名) return true;
+    if (n === "_缩略图镜像" || n === "_临时" || n === "_同步镜像") return true;
+    return false;
+}
+
+/* ---------- 纯逻辑层（与电脑版内核逐条对齐） ---------- */
+function 核_PY字符串(s) {
+    var 出 = '"';
+    for (var i = 0; i < s.length; i++) {
+        var c = s.charAt(i), code = s.charCodeAt(i);
+        if (c === '"') 出 += '\\"';
+        else if (c === '\\') 出 += '\\\\';
+        else if (c === '\n') 出 += '\\n';
+        else if (c === '\r') 出 += '\\r';
+        else if (c === '\t') 出 += '\\t';
+        else if (code === 8) 出 += '\\b';
+        else if (code === 12) 出 += '\\f';
+        else if (code < 0x20) 出 += '\\u' + 核_补零(code.toString(16), 4);
+        else 出 += c;
+    }
+    return 出 + '"';
+}
+function 核_py比较(a, b) {
+    var ia = 0, ib = 0;
+    while (ia < a.length && ib < b.length) {
+        var ca = a.charCodeAt(ia), cb = b.charCodeAt(ib);
+        var ra = ca >= 0xD800 && ca <= 0xDBFF && ia + 1 < a.length;
+        var rb = cb >= 0xD800 && cb <= 0xDBFF && ib + 1 < b.length;
+        var 点a = ra ? ((ca - 0xD800) * 0x400 + (a.charCodeAt(ia + 1) - 0xDC00) + 0x10000) : ca;
+        var 点b = rb ? ((cb - 0xD800) * 0x400 + (b.charCodeAt(ib + 1) - 0xDC00) + 0x10000) : cb;
+        if (点a !== 点b) return 点a < 点b ? -1 : 1;
+        ia += ra ? 2 : 1;
+        ib += rb ? 2 : 1;
+    }
+    var 余a = a.length - ia, 余b = b.length - ib;
+    if (余a !== 余b) return 余a < 余b ? -1 : 1;
+    return 0;
+}
+function 核_规范JSON(v) {
+    if (v === null || v === undefined) return "null";
+    var t = typeof v;
+    if (t === "string") return 核_PY字符串(v);
+    if (t === "number") {
+        if (v !== v || v === Infinity || v === -Infinity) return "null";
+        return String(v);
+    }
+    if (t === "boolean") return v ? "true" : "false";
+    if (v instanceof Array) {
+        var 件 = [];
+        for (var i = 0; i < v.length; i++) 件.push(核_规范JSON(v[i]));
+        return "[" + 件.join(", ") + "]";
+    }
+    var 键 = Object.keys(v).sort(核_py比较), 项 = [];
+    for (var j = 0; j < 键.length; j++) 项.push(核_PY字符串(键[j]) + ": " + 核_规范JSON(v[键[j]]));
+    return "{" + 项.join(", ") + "}";
+}
+function 核_账本内容MD5(包) {
+    var 区 = {}, 键 = Object.keys(包);
+    for (var i = 0; i < 键.length; i++) if (键[i] !== "内容MD5") 区[键[i]] = 包[键[i]];
+    return 核_字节MD5hex(核_取字节(核_规范JSON(区)));
+}
+function 核_可沿用(旧行, 新行) {
+    if (!旧行) return false;
+    if (Number(旧行["字节数"]) !== Number(新行["字节数"])) return false;
+    return Math.abs(Number(旧行["修改时间戳"] || 0) - Number(新行["修改时间戳"] || 0)) < 0.002;
+}
+function 核_空夹行(相对路径) {
+    return { "文件名": 相对路径, "字节数": 0, "SHA256": "", "修改时间": "", "修改时间戳": 0,
+        "终身代号": "", "来源": "", "代号来源": "", "定格": "", "类型": "空文件夹" };
+}
+function 核_文件行(相对路径, 字节数, 修改毫秒值, sha256hex) {
+    var 时串 = 核_时间串(修改毫秒值), 秒 = 修改毫秒值 / 1000;
+    return { "文件名": 相对路径, "字节数": 字节数, "SHA256": sha256hex || "", "修改时间": 时串,
+        "修改时间戳": 秒, "终身代号": sha256hex ? (sha256hex + "-" + 字节数) : "",
+        "来源": "", "代号来源": "", "定格": 时串 + "|" + 字节数, "类型": "文件" };
+}
+function 核_镜像动作(云行, 本行, 本地同代号路径s) {
+    if (云行["类型"] === "空文件夹") {
+        if (!本行) return "建空夹";
+        if (本行["类型"] === "空文件夹") return "一致";
+        return "云空夹撤销·本地有文件";
+    }
+    var 代号 = 云行["终身代号"];
+    if (本行 && 本行["终身代号"] === 代号) return "一致";
+    if (本行) return Number(本行["字节数"]) !== Number(云行["字节数"]) ? "R2下载·云端更新" : "冲突·本地为准";
+    if (本地同代号路径s && 本地同代号路径s.length === 1) return "流转 ← " + 本地同代号路径s[0];
+    return "R2下载";
+}
+function 核_本地多出动作(本行, 云代号集, 云空夹路径集) {
+    if (本行["类型"] === "空文件夹") return 云空夹路径集[本行["文件名"]] ? null : "跟随删（云空夹已撤）";
+    if (本行["终身代号"] && !云代号集[本行["终身代号"]]) return "跟随删（云文件已删）";
+    return null;
+}
+function 核_对账状态(云行, 本行) {
+    if (!云行) return "本地多出·不动";
+    if (!本行) return "R2下载";
+    if ((云行["终身代号"] || "") !== (本行["终身代号"] || "")) return "不一致";
+    return "一致";
+}
+function 核_删除刹车(待删数, 账本总行数) {
+    if (账本总行数 <= 0) return false;
+    return 待删数 > Math.max(1, Math.floor(账本总行数 * 5 / 100));
+}
+function 核_严格编码(s, 保斜杠) {
+    var 出 = "", 甲 = "0123456789ABCDEF", 字节 = 核_取字节(s);
+    for (var i = 0; i < 字节.length; i++) {
+        var b = 字节[i] & 0xff;
+        if ((b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57)
+            || b === 45 || b === 95 || b === 46 || b === 126) {
+            出 += String.fromCharCode(b);
+        } else if (b === 47 && 保斜杠) {
+            出 += "/";
+        } else {
+            出 += "%" + 甲.charAt(b >> 4) + 甲.charAt(b & 0xf);
+        }
+    }
+    return 出;
+}
+function 核_规范查询串(查询对) {
+    var 键 = Object.keys(查询对).sort(核_py比较), 件 = [];
+    for (var i = 0; i < 键.length; i++) 件.push(核_严格编码(键[i], false) + "=" + 核_严格编码(查询对[键[i]], false));
+    return 件.join("&");
+}
+function 核_签名构造(方法, 主机, 桶, 对象键, 查询对, 头们, 载荷哈希, 访问键, 密钥, 区域, xAmzDate) {
+    var 全头 = { "host": 主机 };
+    var 键s = Object.keys(头们);
+    for (var i = 0; i < 键s.length; i++) 全头[键s[i].toLowerCase()] = String(头们[键s[i]]).replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    var 头名s = Object.keys(全头).sort(核_py比较), 规范头 = "";
+    for (var j = 0; j < 头名s.length; j++) 规范头 += 头名s[j] + ":" + 全头[头名s[j]] + "\n";
+    var 签头串 = 头名s.join(";");
+    var 规范URI = "/" + 桶 + (对象键 ? "/" + 核_严格编码(对象键, true) : "");
+    var 规范请求 = 方法 + "\n" + 规范URI + "\n" + 核_规范查询串(查询对) + "\n" + 规范头 + "\n" + 签头串 + "\n" + 载荷哈希;
+    var 日期 = xAmzDate.slice(0, 8);
+    var 作用域 = 日期 + "/" + 区域 + "/s3/aws4_request";
+    var 待签 = "AWS4-HMAC-SHA256\n" + xAmzDate + "\n" + 作用域 + "\n" + 核_字节SHA256(核_取字节(规范请求));
+    var k日期 = 核_HMAC字节(核_取字节("AWS4" + 密钥), 核_取字节(日期));
+    var k签名 = 核_HMAC字节(核_HMAC字节(核_HMAC字节(核_HMAC字节(k日期, 核_取字节(区域)), 核_取字节("s3")), 核_取字节("aws4_request")), 核_取字节(待签));
+    var 签名 = 核_十六(k签名);
+    return { 授权: "AWS4-HMAC-SHA256 Credential=" + 访问键 + "/" + 作用域 + ", SignedHeaders=" + 签头串 + ", Signature=" + 签名 };
+}
+
+/* ---------- R2 直连 ---------- */
+function 核_裸连接(方法, url串, 头们, 体字节, 流源路径, 流长) {
+    var 连 = new java.net.URL(url串).openConnection();
+    连.setRequestMethod(方法);
+    连.setConnectTimeout(15000);
+    连.setReadTimeout(120000);
+    var 键s = Object.keys(头们);
+    for (var i = 0; i < 键s.length; i++) 连.setRequestProperty(键s[i], 头们[键s[i]]);
+    if (体字节 != null || 流源路径) {
+        连.setDoOutput(true);
+        if (流源路径) {
+            连.setFixedLengthStreamingMode(流长);
+            var 出 = 连.getOutputStream();
+            var 进 = new java.io.FileInputStream(流源路径);
+            var 缓 = util.java.array("byte", 1048576), n;
+            while ((n = 进.read(缓)) > 0) 出.write(缓, 0, n);
+            进.close(); 出.close();
+        } else {
+            连.setFixedLengthStreamingMode(体字节.length);
+            var 出2 = 连.getOutputStream();
+            出2.write(体字节);
+            出2.close();
+        }
+    }
+    var 码 = 连.getResponseCode();
+    var 流 = (码 >= 200 && 码 < 300) ? 连.getInputStream() : 连.getErrorStream();
+    var 体 = null;
+    if (流 != null) {
+        var 出3 = new java.io.ByteArrayOutputStream(), 缓3 = util.java.array("byte", 65536), n3;
+        while ((n3 = 流.read(缓3)) > 0) 出3.write(缓3, 0, n3);
+        流.close();
+        体 = 出3.toByteArray();
+    }
+    var 响头 = {}, i2 = 0;
+    while (true) {
+        var 名 = 连.getHeaderFieldKey(i2), 值 = 连.getHeaderField(i2);
+        if (名 == null && 值 == null) break;
+        if (名 != null) 响头[String(名).toLowerCase()] = String(值);
+        i2++;
+    }
+    连.disconnect();
+    return { 状态: 码, 头: 响头, 体: 体 };
+}
+function 核_S3请求(方法, 对象键, 查询对, 额外头, 载荷哈希标记, 体字节, 流源路径, 流长) {
+    var c = 核_取凭据();
+    var xAmzDate = 核_现UTC串();
+    var 头们 = { "x-amz-date": xAmzDate, "x-amz-content-sha256": 载荷哈希标记 };
+    var 键s = Object.keys(额外头 || {});
+    for (var i = 0; i < 键s.length; i++) 头们[键s[i].toLowerCase()] = 额外头[键s[i]];
+    var 签 = 核_签名构造(方法, c.主机, c.桶, 对象键, 查询对 || {}, 头们, 载荷哈希标记, c.访问键, c.密钥, c.区域, xAmzDate);
+    头们["Authorization"] = 签.授权;
+    var url = c.端点 + "/" + c.桶 + (对象键 ? "/" + 核_严格编码(对象键, true) : "");
+    if (查询对 && Object.keys(查询对).length) url += "?" + 核_规范查询串(查询对);
+    return 核_裸连接(方法, url, 头们, 体字节 || null, 流源路径 || null, 流长 || 0);
+}
+function 核_XML反转义(s) {
+    return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
+function 核_XML转义(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function 核_列举代号() {
+    var 出 = {}, 令牌 = null;
+    while (true) {
+        var 查 = { "list-type": "2", "prefix": 核_库前缀, "max-keys": "1000" };
+        if (令牌) 查["continuation-token"] = 令牌;
+        var 响 = 核_S3请求("GET", null, 查, {}, 核_字节SHA256(核_取字节("")), null, null, 0);
+        if (响.状态 !== 200) throw new Error("列举失败 HTTP " + 响.状态 + "：" + (响.体 ? 核_字节转文字(响.体).slice(0, 300) : ""));
+        var 文 = 核_字节转文字(响.体), re = /<Key>([^<]+)<\/Key>/g, m;
+        while ((m = re.exec(文)) !== null) {
+            var 键 = 核_XML反转义(m[1]);
+            if (键.indexOf(核_库前缀) === 0 && 键.length > 核_库前缀.length) 出[键.slice(核_库前缀.length)] = true;
+        }
+        var mt = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(文);
+        if (/<IsTruncated>true<\/IsTruncated>/.test(文) && mt) 令牌 = 核_XML反转义(mt[1]);
+        else break;
+    }
+    return 出;
+}
+function 核_取对象(键) {
+    var 响 = 核_S3请求("GET", 键, {}, {}, 核_字节SHA256(核_取字节("")), null, null, 0);
+    if (响.状态 === 404 || (响.状态 === 403 && 响.体 && /NoSuchKey/.test(核_字节转文字(响.体)))) return null;
+    if (响.状态 !== 200) throw new Error("取对象失败 " + 键 + " HTTP " + 响.状态);
+    return 响.体;
+}
+function 核_放对象(键, 数据) {
+    var 响 = 核_S3请求("PUT", 键, {}, {}, 核_字节SHA256(数据), 数据, null, 0);
+    if (响.状态 !== 200) throw new Error("放对象失败 " + 键 + " HTTP " + 响.状态 + "：" + (响.体 ? 核_字节转文字(响.体).slice(0, 200) : ""));
+}
+function 核_对象存在(键) {
+    var 响 = 核_S3请求("HEAD", 键, {}, {}, 核_字节SHA256(核_取字节("")), null, null, 0);
+    if (响.状态 === 200) return { 在: true, 头: 响.头 };
+    if (响.状态 === 404) return { 在: false, 头: {} };
+    throw new Error("HEAD " + 键 + " HTTP " + 响.状态);
+}
+function 核_上传文件(绝对路径, 代号) {
+    // 原版加密闸：读到非 FOX 明文 → 内存加密再上云，明文绝不落云端；密文恒比明文多 9 字节
+    var b = 核_读全字节(绝对路径);
+    var 载荷 = b;
+    if (!是FOX头(b)) {
+        载荷 = 加密字节(b);
+        if (载荷 === b && b.length >= 32) throw new Error("加密失败，此件不传：" + 代号);
+    }
+    var 响 = 核_S3请求("PUT", 核_库前缀 + 代号, {},
+        { "x-amz-meta-sha256": 代号.split("-")[0], "x-amz-meta-bytes": 代号.split("-")[1] },
+        核_字节SHA256(载荷), 载荷, null, 0);
+    if (响.状态 !== 200) throw new Error("上传 HTTP " + 响.状态 + "：" + (响.体 ? 核_字节转文字(响.体).slice(0, 200) : ""));
+    var 头 = 核_对象存在(核_库前缀 + 代号);
+    if (!头.在) throw new Error("上传后 HEAD 404：" + 代号);
+    if ((头.头["x-amz-meta-sha256"] || "") !== 代号.split("-")[0]) throw new Error("回读元数据 sha256 不符：" + 代号);
+    var 云长 = parseInt(头.头["content-length"] || "-1", 10);
+    if (云长 !== 载荷.length) throw new Error("回读字节数不符：" + 代号 + " 云端" + 云长 + " 发送" + 载荷.length);
+    return 载荷.length;
+}
+function 核_下载对象(代号, 目标路径, 相对路径p) {
+    var 期望sha = 代号.split("-")[0], 期望长 = parseInt(代号.split("-")[1], 10);
+    var 响 = 核_S3请求("GET", 核_库前缀 + 代号, {}, {}, 核_字节SHA256(核_取字节("")), null, null, 0);
+    if (响.状态 !== 200) throw new Error("下载 HTTP " + 响.状态 + "：" + 代号);
+    var 明 = 解密字节(响.体);
+    var sha = 核_字节SHA256(明);
+    if (sha !== 期望sha || 明.length !== 期望长) throw new Error("下载校验不符：" + 代号 + " 得到" + sha + "/" + 明.length);
+    // 落盘形态跟随本机自带加密偏好（夹加密偏好 / 下载后自动加密）
+    var 落 = 明;
+    try { if (夹要加密(String(相对路径p || ""))) 落 = 加密字节(明); } catch (eF) { 落 = 明; }
+    var f = new java.io.File(目标路径), 父 = f.getParentFile();
+    if (父 != null && !父.exists()) 父.mkdirs();
+    var 输出 = new java.io.FileOutputStream(f);
+    输出.write(落);
+    输出.close();
+    return 明.length;
+}
+function 核_批量删(键s, 进度) {
+    var 总 = 0;
+    for (var i = 0; i < 键s.length; i += 核_批删上限) {
+        var 批 = 键s.slice(i, i + 核_批删上限);
+        var xml = '<?xml version="1.0" encoding="UTF-8"?>\n<Delete xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Quiet>true</Quiet>';
+        for (var j = 0; j < 批.length; j++) xml += "<Object><Key>" + 核_XML转义(批[j]) + "</Key></Object>";
+        xml += "</Delete>";
+        var 体 = 核_取字节(xml);
+        var 响 = 核_S3请求("POST", null, { "delete": "" },
+            { "content-md5": 核_字节MD5b64(体), "content-type": "application/xml" },
+            核_字节SHA256(体), 体, null, 0);
+        if (响.状态 !== 200) throw new Error("批量删 HTTP " + 响.状态 + "：" + (响.体 ? 核_字节转文字(响.体).slice(0, 300) : ""));
+        总 += 批.length;
+        if (进度) 进度("已删 " + 总 + "/" + 键s.length);
+    }
+    var 剩 = 核_列举代号(), 残 = [];
+    for (var k = 0; k < 键s.length; k++) {
+        if (键s[k].indexOf(核_库前缀) === 0 && 剩[键s[k].slice(核_库前缀.length)]) 残.push(键s[k]);
+    }
+    return { 总: 总, 残留: 残 };
+}
+
+/* ---------- 云端账本/登记 ---------- */
+function 核_云端账本状态() {
+    try {
+        if (核_对象存在(核_空账键).在) return { 账: null, 坏: null };
+    } catch (e0) { }
+    try {
+        var 数据 = 核_取对象(核_账本键);
+        if (数据 == null) return { 账: null, 坏: null };
+        var 包 = JSON.parse(核_字节转文字(数据));
+        if (!包 || !包["清单"]) return { 账: null, 坏: "结构不对" };
+        if (核_账本内容MD5(包) !== 包["内容MD5"]) return { 账: null, 坏: "内容MD5不符" };
+        return { 账: 包, 坏: null };
+    } catch (e) {
+        var es = String(e);
+        if (/取对象失败.*404/.test(es)) return { 账: null, 坏: null };
+        if (/Interrupted|SocketException|SocketTimeout|Connection|SSL|stream was reset/i.test(es)) throw new Error("云端暂时读不上（" + es.substring(0, 80) + "），下轮再试");
+        return { 账: null, 坏: es };
+    }
+}
+function 核_取云端账本安全() { return 核_云端账本状态().账; }
+function 核_取云端账本() {
+    var s = 核_云端账本状态();
+    if (s.坏) throw new Error("云端账本损坏: " + s.坏);
+    return s.账;
+}
+function 核_读登记云() {
+    try {
+        var 数据 = 核_取对象(核_登记键);
+        if (数据 == null) return {};
+        return JSON.parse(核_字节转文字(数据));
+    } catch (e) {
+        // 网络瞬时错误不许当「没人持权」处理，原样抛给上层重试
+        if (/Interrupted|SocketException|SocketTimeout|Connection|SSL|stream was reset|取对象失败/i.test(String(e))) throw e;
+        return {};
+    }
+}
+function 核_写登记云(册) { 核_放对象(核_登记键, 核_取字节(JSON.stringify(册))); }
+function 核_登记持权(谁的) {
+    var 册 = 核_读登记云();
+    册["持上传权"] = 谁的;
+    册["登记时间"] = 核_现在时间串();
+    核_写登记云(册);
+}
+function 核_查持权() { return (核_读登记云()["持上传权"] || ""); }
+function 核_刷权显() {
+    try {
+        var 持 = 核_查持权();
+        同步态.默认实例 = 持 || "";
+        同步态.我能写 = !!持 && 持 === 核_谁();
+    } catch (e) { }
+}
+
+/* ---------- 本地账本仓 ---------- */
+function 核_读登记册() {
+    try {
+        var 文 = 核_读文本(核_状态根 + "/下级模块/登记册.json");
+        if (文) return JSON.parse(文);
+    } catch (e) { }
+    return {};
+}
+function 核_写登记册(册) {
+    核_写文本(核_状态根 + "/下级模块/登记册.json", JSON.stringify(册));
+}
+function 核_登记来源(代号, 来源) {
+    var 册 = 核_读登记册();
+    if (册[代号] === 来源) return;
+    册[代号] = 来源;
+    核_写登记册(册);
+}
+function 核_账本清单() {
+    if (!new java.io.File(核_本地仓).isDirectory()) return [];
+    var arr = new java.io.File(核_本地仓).listFiles(), 出 = [];
+    if (arr == null) return 出;
+    for (var i = 0; i < arr.length; i++) {
+        var 名 = String(arr[i].getName());
+        if (名.indexOf("本地账_") === 0 && 名.indexOf(".json") === 名.length - 5) 出.push(String(arr[i].getAbsolutePath()));
+    }
+    出.sort();
+    出.reverse();
+    return 出;
+}
+function 核_清仓账本() {
+    var 件 = 核_账本清单();
+    for (var i = 核_留账数; i < 件.length; i++) { try { new java.io.File(件[i]).delete(); } catch (e) { } }
+}
+var 核_补丁缓存 = null;   // 直改账本内存缓存 { 路径, 包, 脏 }
+var 核_补丁计时 = null;
+function 核_补丁落盘() {
+    if (!核_补丁缓存 || !核_补丁缓存.脏) return;
+    var c = 核_补丁缓存;
+    c.包["定稿时间"] = 核_现在时间串();
+    c.包["内容MD5"] = 核_账本内容MD5(c.包);
+    核_写文本(c.路径, JSON.stringify(c.包, null, 1));
+    c.脏 = false;
+    核_痕迹落盘("直改账本落盘");
+}
+function 核_补丁排空() {
+    if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC) { } 核_补丁计时 = null; }
+    核_锁.lock();
+    try { 核_补丁落盘(); } finally { try { 核_锁.unlock(); } catch (eU) { } }
+}
+function 核_定稿账本(清单, 根目录) {
+    核_补丁缓存 = null;   // 账本换代，直改缓存作废
+    核_锁.lock();
+    try {
+        var f = new java.io.File(核_本地仓);
+        if (!f.exists()) f.mkdirs();
+        var 账名 = "本地账_" + 核_现在账名后缀();
+        var 包 = { "账名": 账名, "定稿时间": 核_现在时间串(), "根目录": 根目录, "文件数": 清单.length, "清单": 清单 };
+        包["内容MD5"] = 核_账本内容MD5(包);
+        核_写文本(核_本地仓 + "/" + 账名 + ".json", JSON.stringify(包, null, 1));
+        核_清仓账本();
+        return 核_本地仓 + "/" + 账名 + ".json";
+    } finally { try { 核_锁.unlock(); } catch (eU) { } }
+}
+function 核_现行账路径() {
+    try { 核_补丁排空(); } catch (eP) { }   // 直改缓存先落盘，保证读到最新
+    var 件 = 核_账本清单();
+    for (var i = 0; i < 件.length; i++) {
+        try {
+            var 包 = JSON.parse(核_读文本(件[i]));
+            if (包 && 包["清单"] && 核_账本内容MD5(包) === 包["内容MD5"]) return { 包: 包, 路径: 件[i] };
+        } catch (e) { }
+    }
+    return null;
+}
+function 核_现行账() {
+    var r = 核_现行账路径();
+    return r ? r.包 : null;
+}
+
+/* ---------- 普查/生本地账（含密文正身落盘） ---------- */
+function 核_普查(根目录, 进度) {
+    var 清单 = [], 计数 = 0;
+    function 走(目录绝对, 相对目录) {
+        var arr = new java.io.File(目录绝对).listFiles();
+        if (arr == null) return;
+        var 项 = [];
+        for (var q = 0; q < arr.length; q++) 项.push(String(arr[q].getAbsolutePath()));
+        项.sort();
+        var i, 绝对, 名;
+        for (i = 0; i < 项.length; i++) {
+            绝对 = 项[i];
+            名 = 绝对.replace(/^.*[\\/]/, "");
+            if (!new java.io.File(绝对).isDirectory()) {
+                if (核_该跳过(名)) continue;
+                var 大小b = new java.io.File(绝对).length();
+                if (大小b > 52428800) continue;   // 原版规矩：单文件超 50MB 不传
+                var 相对 = 相对目录 ? (相对目录 + "/" + 名) : 名;
+                清单.push(核_文件行(相对, 大小b, new java.io.File(绝对).lastModified(), ""));
+                计数++;
+                if (进度 && 计数 % 100 === 0) 进度("扫描 " + 计数);
+            }
+        }
+        for (i = 0; i < 项.length; i++) {
+            绝对 = 项[i];
+            名 = 绝对.replace(/^.*[\\/]/, "");
+            if (new java.io.File(绝对).isDirectory()) {
+                if (核_该跳过(名)) continue;
+                走(绝对, 相对目录 ? (相对目录 + "/" + 名) : 名);
+            }
+        }
+    }
+    走(根目录, "");
+    var 全部目录 = [];
+    function 收夹(目录绝对, 相对目录) {
+        var arr = new java.io.File(目录绝对).listFiles();
+        if (arr == null) return;
+        var 有子夹 = false, 文件数 = 0;
+        for (var q = 0; q < arr.length; q++) {
+            if (arr[q].isDirectory()) 有子夹 = true;
+            else 文件数++;
+        }
+        if (!有子夹 && 文件数 === 0) { 全部目录.push(相对目录); return; }
+        for (var i = 0; i < arr.length; i++) {
+            if (arr[i].isDirectory()) {
+                var 名 = String(arr[i].getName());
+                if (核_该跳过(名)) continue;
+                收夹(String(arr[i].getAbsolutePath()), 相对目录 ? (相对目录 + "/" + 名) : 名);
+            }
+        }
+    }
+    收夹(根目录, "");
+    全部目录.sort(核_py比较);
+    for (var i2 = 0; i2 < 全部目录.length; i2++) 清单.push(核_空夹行(全部目录[i2]));
+    return 清单;
+}
+var 核_进度存 = 核_状态根 + "/扫描继承点.json";
+function 核_进度载(根目录) {
+    try {
+        var j = JSON.parse(核_读文本(核_进度存));
+        if (j && j["根目录"] === 根目录 && j["行s"]) return j["行s"];
+    } catch (e) { }
+    return {};
+}
+function 核_进度落(根目录, 表) {
+    try { 核_写文本(核_进度存, JSON.stringify({ "根目录": 根目录, "行s": 表 })); } catch (e) { }
+}
+function 核_生本地账(根目录, 进度) {
+    var 登册 = 核_读登记册();
+    var 清单 = 核_普查(根目录, 进度);
+    var 旧 = 核_现行账();
+    var 旧按路径 = {};
+    if (旧) for (var q = 0; q < 旧["清单"].length; q++) 旧按路径[旧["清单"][q]["文件名"]] = 旧["清单"][q];
+    var 重算 = 0, 沿用 = 0, 继承 = 0;
+    var 进表 = 核_进度载(根目录), 上次进存 = Date.now();
+    for (var i = 0; i < 清单.length; i++) {
+        var 行 = 清单[i];
+        if (行["类型"] === "空文件夹") continue;
+        var 绝对 = 根目录 + "/" + 行["文件名"];
+        var 旧行 = 旧按路径[行["文件名"]];
+        if (核_可沿用(旧行, 行) && 旧行["SHA256"]) {
+            行["SHA256"] = 旧行["SHA256"];
+            行["终身代号"] = 旧行["终身代号"] || (旧行["SHA256"] + "-" + 行["字节数"]);
+            行["来源"] = 旧行["来源"] || "扫描";
+            行["代号来源"] = 旧行["代号来源"] || "沿用";
+            沿用++;
+        } else {
+            var 进 = 进表[行["文件名"]];
+            if (进 && 进["终身代号"] && Number(进["字节数"]) === Number(行["字节数"])
+                && Math.abs(Number(进["修改时间戳"] || 0) - Number(行["修改时间戳"] || 0)) < 0.002) {
+                // 继承点命中：App 中途被杀也不算第二遍
+                行["SHA256"] = 进["SHA256"];
+                行["终身代号"] = 进["终身代号"];
+                行["来源"] = 登册[行["终身代号"]] || "扫描";
+                行["代号来源"] = "沿用";
+                继承++;
+            } else {
+                // 内容ID＝明文口径：本地是 FOX 密文就解密后算，明文直接算——落盘形态不摆布 ID
+                var b = 核_读全字节(绝对);
+                var 明 = 解密字节(b);
+                行["SHA256"] = 核_字节SHA256(明);
+                行["终身代号"] = 行["SHA256"] + "-" + 明.length;
+                行["来源"] = 登册[行["终身代号"]] || "扫描";
+                行["代号来源"] = "重算";
+                重算++;
+                if (!登册[行["终身代号"]]) 核_登记来源(行["终身代号"], 行["来源"]);
+                进表[行["文件名"]] = { "SHA256": 行["SHA256"], "终身代号": 行["终身代号"], "字节数": 行["字节数"], "修改时间戳": 行["修改时间戳"] };
+                if (Date.now() - 上次进存 > 5000) {
+                    核_进度落(根目录, 进表);
+                    上次进存 = Date.now();
+                    if (进度) 进度("算ID " + (i + 1) + "/" + 清单.length + " 重算" + 重算 + " 继承" + 继承 + "（继承点已落盘）");
+                }
+            }
+        }
+        if (进度 && i % 20 === 0) 进度("算ID " + (i + 1) + "/" + 清单.length + " 重算" + 重算 + " 沿用" + 沿用 + " 继承" + 继承);
+    }
+    // 收尾剪枝：继承点只留本轮还在的文件
+    var 新表 = {};
+    for (var w = 0; w < 清单.length; w++) {
+        if (清单[w]["类型"] !== "空文件夹" && 进表[清单[w]["文件名"]]) 新表[清单[w]["文件名"]] = 进表[清单[w]["文件名"]];
+    }
+    核_进度落(根目录, 新表);
+    var 落点 = 核_定稿账本(清单, 根目录);
+    return { 落点: 落点, 清单: 清单, 重算: 重算, 沿用: 沿用, 继承: 继承 };
+}
+
+/* ---------- 发布/传新/首次初始化 ---------- */
+function 核_要求上传权() {
+    var 谁 = 核_查持权();
+    var 本机 = 核_谁();
+    if (谁 && 谁 !== 本机) throw new Error("上传权在 [" + 谁 + "]，本机 [" + 本机 + "] 无权上传。请先申请上传权（镜像到零差异后）。");
+    return 本机;
+}
+function 核_历史版本列表() {
+    var 出 = [], 令牌 = null;
+    while (true) {
+        var 查 = { "list-type": "2", "prefix": 核_史前缀, "max-keys": "1000" };
+        if (令牌) 查["continuation-token"] = 令牌;
+        var 响 = 核_S3请求("GET", null, 查, {}, 核_字节SHA256(核_取字节("")), null, null, 0);
+        if (响.状态 !== 200) break;
+        var 文 = 核_字节转文字(响.体), re = /<Key>([^<]+)<\/Key>/g, m;
+        while ((m = re.exec(文)) !== null) {
+            var mm = /账本_v(\d+)\.json$/.exec(m[1]);
+            if (mm) 出.push({ 版: parseInt(mm[1], 10), 键: 核_XML反转义(m[1]) });
+        }
+        var mt = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(文);
+        if (/<IsTruncated>true<\/IsTruncated>/.test(文) && mt) 令牌 = 核_XML反转义(mt[1]);
+        else break;
+    }
+    出.sort(function (a, b) { return a.版 - b.版; });
+    return 出;
+}
+function 核_发布账本(账包, 进度) {
+    var 本机 = 核_要求上传权();
+    var 云账 = 核_取云端账本安全();
+    var 版本号 = 云账 ? (parseInt(云账["版本号"] || 0, 10) || 0) : 0;
+    var 新包 = {};
+    var 键s = Object.keys(账包);
+    for (var i = 0; i < 键s.length; i++) 新包[键s[i]] = 账包[键s[i]];
+    新包["版本号"] = 版本号 + 1;
+    新包["内容MD5"] = 核_账本内容MD5(新包);
+    var 数据 = 核_取字节(JSON.stringify(新包, null, 1));
+    核_放对象(核_账本键, 数据);
+    var 回 = JSON.parse(核_字节转文字(核_取对象(核_账本键)));
+    if (核_账本内容MD5(回) !== 新包["内容MD5"] || 回["账名"] !== 新包["账名"]) throw new Error("账本发布回读校验失败");
+    核_放对象(核_史前缀 + "账本_v" + 核_补零(新包["版本号"], 5) + ".json", 核_取字节(JSON.stringify(新包, null, 1)));
+    try {
+        var 版s = 核_历史版本列表();
+        if (版s.length > 核_史保留) {
+            var 多余 = [];
+            for (var j = 0; j < 版s.length - 核_史保留; j++) 多余.push(版s[j].键);
+            if (多余.length) 核_批量删(多余, 进度);
+        }
+    } catch (e) { 核_痕迹落盘("剪历史失败(忽略): " + e); }
+    var 册 = 核_读登记云();
+    册["持上传权"] = 本机;
+    册["账本版本"] = 新包["版本号"];
+    册["登记时间"] = 核_现在时间串();
+    核_写登记云(册);
+    if (进度) 进度("账本 v" + 新包["版本号"] + " 已发布（登记=本机）");
+    return 新包;
+}
+function 核_传新文件(清单, 根目录, 云代号集, 进度) {
+    var 传了 = 0, 失败 = [];
+    for (var i = 0; i < 清单.length; i++) {
+        var 行 = 清单[i];
+        if (行["类型"] === "空文件夹") continue;
+        var 代号 = 行["终身代号"];
+        if (!代号 || 云代号集[代号]) continue;
+        try {
+            核_上传文件(根目录 + "/" + 行["文件名"], 代号);
+            云代号集[代号] = true;
+            传了++;
+            if (进度) 进度("上传 " + 行["文件名"]);
+        } catch (e) {
+            失败.push(行["文件名"] + "：" + e);
+        }
+    }
+    return { 传了: 传了, 失败: 失败 };
+}
+function 核_首次初始化上传(根目录, 进度) {
+    var s = 核_云端账本状态();
+    if (s.账) throw new Error("云端已有账本 v" + s.账["版本号"] + "，不需要首次初始化");
+    if (s.坏) throw new Error("云端账本损坏（" + s.坏 + "）。请用校正内容ID。");
+    核_要求上传权();
+    if (进度) 进度("首次初始化：全量上传…");
+    var r = 核_生本地账(根目录, 进度);
+    var 云代号集 = 核_列举代号();
+    var t = 核_传新文件(r.清单, 根目录, 云代号集, 进度);
+    if (t.失败.length) throw new Error("首次初始化上传失败 " + t.失败.length + " 个：" + t.失败[0]);
+    var 新包 = 核_发布账本({
+        "账名": "云账_" + 核_现在账名后缀(),
+        "定稿时间": 核_现在时间串(),
+        "根目录": 根目录,
+        "清单": r.清单,
+        "文件数": r.清单.length
+    }, 进度);
+    核_痕迹落盘("首次初始化 v" + 新包["版本号"] + " 传" + t.传了);
+    return { 角色: "上传机", 首次: true, 传了: t.传了, 账本版本: 新包["版本号"] };
+}
+
+/* ---------- 下载机镜像 ---------- */
+function 核_镜像计划(云清单, 本地清单) {
+    var 本按路径 = {}, 本按代号 = {};
+    for (var i = 0; i < 本地清单.length; i++) {
+        var 行 = 本地清单[i];
+        本按路径[行["文件名"]] = 行;
+        if (行["终身代号"]) {
+            if (!本按代号[行["终身代号"]]) 本按代号[行["终身代号"]] = [];
+            本按代号[行["终身代号"]].push(行["文件名"]);
+        }
+    }
+    var 计划 = [], 云代号集 = {}, 云空夹路径集 = {};
+    for (var j = 0; j < 云清单.length; j++) {
+        var 云行 = 云清单[j];
+        if (云行["类型"] === "空文件夹") 云空夹路径集[云行["文件名"]] = true;
+        var 本行 = 本按路径[云行["文件名"]];
+        var 动作 = 核_镜像动作(云行, 本行, 本行 ? null : (本按代号[云行["终身代号"]] || null));
+        计划.push({ 行: 云行, 动作: 动作 });
+        if (云行["类型"] === "文件" && 云行["终身代号"]) 云代号集[云行["终身代号"]] = true;
+    }
+    var 多出 = [];
+    for (var k = 0; k < 本地清单.length; k++) {
+        var 动 = 核_本地多出动作(本地清单[k], 云代号集, 云空夹路径集);
+        if (动) 多出.push({ 行: 本地清单[k], 动作: 动 });
+    }
+    return { 计划: 计划, 多出: 多出 };
+}
+function 核_执行镜像(计划, 多出, 根目录, 账本总行数, 进度) {
+    var 统 = { 流转: 0, 下载: 0, 建空夹: 0, 跟随删: 0, 刹车: 0 };
+    for (var i = 0; i < 计划.length; i++) {
+        var 云行 = 计划[i].行, 动作 = 计划[i].动作, 相对 = 云行["文件名"];
+        try {
+            if (动作.indexOf("流转 ← ") === 0) {
+                var 源绝对 = 根目录 + "/" + 动作.slice("流转 ← ".length);
+                var 目标绝对 = 根目录 + "/" + 相对;
+                if (new java.io.File(源绝对).exists() && !new java.io.File(源绝对).isDirectory()) {
+                    var 父 = new java.io.File(目标绝对).getParentFile();
+                    if (父 != null && !父.exists()) 父.mkdirs();
+                    var a = new java.io.File(源绝对), b = new java.io.File(目标绝对);
+                    if (!a.renameTo(b)) { 核_痕迹落盘("流转失败 " + 相对); }
+                    else { 统.流转++; if (进度) 进度("流转 " + 相对); }
+                }
+            } else if (动作 === "建空夹") {
+                var f = new java.io.File(根目录 + "/" + 相对);
+                if (!f.exists()) f.mkdirs();
+                统.建空夹++;
+            } else if (动作 === "R2下载" || 动作 === "R2下载·云端更新") {
+                核_下载对象(云行["终身代号"], 根目录 + "/" + 相对, 相对);
+                统.下载++;
+                if (进度) 进度("下载 " + 相对);
+            }
+        } catch (e) { if (进度) 进度("失败 " + 相对 + "：" + e); }
+    }
+    var 待删 = [];
+    for (var j = 0; j < 多出.length; j++) if (多出[j].动作.indexOf("跟随删") === 0) 待删.push(多出[j].行);
+    if (核_删除刹车(待删.length, 账本总行数)) {
+        统.刹车 = 待删.length;
+        if (进度) 进度("待删 " + 待删.length + " 超 5%，刹车不删");
+        return 统;
+    }
+    for (var k = 0; k < 待删.length; k++) {
+        try {
+            var 绝对 = 根目录 + "/" + 待删[k]["文件名"], f2 = new java.io.File(绝对);
+            if (待删[k]["类型"] === "空文件夹") f2.delete();
+            else f2.delete();
+            统.跟随删++;
+            if (进度) 进度("跟随删 " + 待删[k]["文件名"]);
+        } catch (e2) { }
+    }
+    return 统;
+}
+function 核_下载机镜像(云账, 根目录, 进度, 最大轮数) {
+    最大轮数 = 最大轮数 || 5;
+    var 总 = { 流转: 0, 下载: 0, 建空夹: 0, 跟随删: 0, 刹车: 0, 轮数: 0 };
+    for (var 轮 = 0; 轮 < 最大轮数; 轮++) {
+        var r = 核_生本地账(根目录, 进度);
+        var 计 = 核_镜像计划(云账["清单"], r.清单);
+        var 待办 = 0;
+        for (var i = 0; i < 计.计划.length; i++) if (计.计划[i].动作 !== "一致") 待办++;
+        if (待办 === 0 && 计.多出.length === 0) break;
+        var 统 = 核_执行镜像(计.计划, 计.多出, 根目录, 云账["清单"].length, 进度);
+        总.流转 += 统.流转; 总.下载 += 统.下载; 总.建空夹 += 统.建空夹;
+        总.跟随删 += 统.跟随删; 总.刹车 = 统.刹车;
+        总.轮数 = 轮 + 1;
+        var s = 核_云端账本状态();
+        if (!s.账) break;
+        云账 = s.账;
+    }
+    var r2 = 核_生本地账(根目录, 进度);
+    var 云按路径 = {}, 登册 = 核_读登记册();
+    for (var q = 0; q < 云账["清单"].length; q++) 云按路径[云账["清单"][q]["文件名"]] = 云账["清单"][q];
+    for (var w = 0; w < r2.清单.length; w++) {
+        var 行 = r2.清单[w], 云行 = 云按路径[行["文件名"]];
+        if (云行 && 云行["终身代号"] === 行["终身代号"] && 行["SHA256"]) 行["来源"] = 云行["来源"] || "云端下载";
+        if (!行["来源"]) 行["来源"] = 登册[行["终身代号"]] || "扫描";
+    }
+    核_定稿账本(r2.清单, 根目录);
+    总.账本版本 = 云账["版本号"];
+    return 总;
+}
+
+/* ---------- 角色分流 + 上传机同步 ---------- */
+function 核_同步本体(根目录, 进度) {
+    var s = 核_云端账本状态();
+    if (!s.账) return 核_首次初始化上传(根目录, 进度);
+    var 云账 = s.账, 本机 = 核_谁(), 持权 = 核_查持权();
+    if (进度) 进度("云端账本 v" + 云账["版本号"] + " · 持上传权=[" + 持权 + "] · 本机=[" + 本机 + "]");
+    if (持权 === 本机) return 核_上传机同步(云账, 根目录, 进度);
+    var 总 = 核_下载机镜像(云账, 根目录, 进度, 5);
+    总.角色 = "下载机";
+    return 总;
+}
+function 核_上传机同步(云账, 根目录, 进度) {
+    var r = 核_生本地账(根目录, 进度);
+    var 清单 = r.清单;
+    var 云代号集 = 核_列举代号();
+    var t = 核_传新文件(清单, 根目录, 云代号集, 进度);
+    if (t.失败.length) throw new Error("上传失败 " + t.失败.length + " 个：" + t.失败[0]);
+    var 相同 = false;
+    if (云账 && 云账["文件数"] === 清单.length && 云账["清单"] && 云账["清单"].length === 清单.length) {
+        相同 = true;
+        for (var i2 = 0; i2 < 清单.length; i2++) {
+            if (String(清单[i2]["文件名"]) !== String(云账["清单"][i2]["文件名"])
+                || String(清单[i2]["终身代号"] || "") !== String(云账["清单"][i2]["终身代号"] || "")
+                || String(清单[i2]["类型"]) !== String(云账["清单"][i2]["类型"])) { 相同 = false; break; }
+        }
+    }
+    if (相同) {
+        核_痕迹落盘("同步(上传机) 内容与云端 v" + 云账["版本号"] + " 完全一致，跳过发布");
+        if (进度) 进度("内容与云端 v" + 云账["版本号"] + " 完全一致，本轮不发布");
+        return { 角色: "上传机", 跳发: true, 传了: 0, 重算: r.重算, 沿用: r.沿用, 账本版本: 云账["版本号"] };
+    }
+    var 新包 = 核_发布账本({
+        "账名": "云账_" + 核_现在账名后缀(),
+        "定稿时间": 核_现在时间串(),
+        "根目录": 根目录,
+        "清单": 清单,
+        "文件数": 清单.length
+    }, 进度);
+    var 本代号集 = {};
+    for (var i3 = 0; i3 < 清单.length; i3++) if (清单[i3]["终身代号"]) 本代号集[清单[i3]["终身代号"]] = true;
+    var 孤儿 = [], 云键s = Object.keys(云代号集);
+    for (var j = 0; j < 云键s.length; j++) if (!本代号集[云键s[j]]) 孤儿.push(核_库前缀 + 云键s[j]);
+    if (孤儿.length) {
+        if (进度) 进度("清理云端孤儿 " + 孤儿.length + " 个");
+        var d = 核_批量删(孤儿, 进度);
+        if (d.残留.length) throw new Error("孤儿清理有残留 " + d.残留.length + " 个");
+    }
+    核_痕迹落盘("同步(上传机) v" + 新包["版本号"] + " 传" + t.传了 + " 孤儿" + 孤儿.length);
+    return { 角色: "上传机", 传了: t.传了, 重算: r.重算, 沿用: r.沿用, 孤儿清理: 孤儿.length, 账本版本: 新包["版本号"] };
+}
+
+/* ---------- 申请上传权（零差异核验） ---------- */
+function 核_申请上传权(根目录, 进度) {
+    var s = 核_云端账本状态();
+    if (!s.账) throw new Error("云端没有有效账本，无从对齐。先做同步（首次初始化）。");
+    var 云账 = s.账;
+    if (进度) 进度("镜像核验：重扫本地 vs 云端 v" + 云账["版本号"] + "…");
+    var r = 核_生本地账(根目录, 进度);
+    var 本地清单 = r.清单, 差异 = [];
+    var 云按路径 = {}, 本按路径 = {};
+    for (var i = 0; i < 云账["清单"].length; i++) 云按路径[云账["清单"][i]["文件名"]] = 云账["清单"][i];
+    for (var j = 0; j < 本地清单.length; j++) 本按路径[本地清单[j]["文件名"]] = 本地清单[j];
+    var 全路径 = {}, 键s = Object.keys(云按路径);
+    for (var q = 0; q < 键s.length; q++) 全路径[键s[q]] = true;
+    键s = Object.keys(本按路径);
+    for (var w = 0; w < 键s.length; w++) 全路径[键s[w]] = true;
+    var 路径s = Object.keys(全路径).sort(核_py比较);
+    for (var k = 0; k < 路径s.length; k++) {
+        var 云代号 = (云按路径[路径s[k]] || {})["终身代号"] || "";
+        var 本代号 = (本按路径[路径s[k]] || {})["终身代号"] || "";
+        if (云代号 !== 本代号) 差异.push(路径s[k] + "（云" + (云代号 || "无") + " / 本" + (本代号 || "无") + "）");
+    }
+    if (差异.length) throw new Error("镜像未对齐，" + 差异.length + " 处差异（例：" + 差异[0] + "）。先同步镜像到零差异再申请。");
+    var 云代号集 = 核_列举代号(), 缺 = [];
+    for (var m = 0; m < 本地清单.length; m++) {
+        var 行 = 本地清单[m];
+        if (行["类型"] === "文件" && 行["终身代号"] && !云代号集[行["终身代号"]]) 缺.push(行["文件名"]);
+    }
+    if (缺.length) throw new Error("文件库缺 " + 缺.length + " 个代号（例：" + 缺[0] + "），先同步上传。");
+    核_登记持权(核_谁());
+    核_刷权显();
+    if (进度) 进度("零差异核验通过，上传权已登记给 [" + 核_谁() + "]");
+    核_痕迹落盘("申请上传权成功 v" + 云账["版本号"]);
+    return { 账本版本: 云账["版本号"], 差异: 0 };
+}
+
+/* ---------- 校正内容ID（以本地为基准全量对齐云端） ---------- */
+function 核_校正内容ID(根目录, 进度) {
+    核_要求上传权();
+    if (进度) 进度("校正：重扫本地…");
+    var r = 核_生本地账(根目录, 进度);
+    var 清单 = r.清单, 本代号集 = {};
+    for (var i = 0; i < 清单.length; i++) if (清单[i]["终身代号"]) 本代号集[清单[i]["终身代号"]] = true;
+    var 云代号集 = 核_列举代号();
+    var 传了 = 0;
+    for (var j = 0; j < 清单.length; j++) {
+        var 行 = 清单[j];
+        if (行["类型"] === "空文件夹") continue;
+        var 代号 = 行["终身代号"];
+        if (!代号 || 云代号集[代号]) continue;
+        try {
+            核_上传文件(根目录 + "/" + 行["文件名"], 代号);
+            云代号集[代号] = true;
+            传了++;
+            if (进度) 进度("补传 " + 行["文件名"]);
+        } catch (e) {
+            throw new Error("校正补传失败（中止：账本不发、多余不删）：" + 行["文件名"] + "：" + e);
+        }
+    }
+    var 新包 = 核_发布账本({
+        "账名": "云账_" + 核_现在账名后缀(),
+        "定稿时间": 核_现在时间串(),
+        "根目录": 根目录,
+        "清单": 清单,
+        "文件数": 清单.length
+    }, 进度);
+    var 多余 = [], 云键s = Object.keys(云代号集);
+    for (var k = 0; k < 云键s.length; k++) if (!本代号集[云键s[k]]) 多余.push(核_库前缀 + 云键s[k]);
+    var 删了 = 0;
+    if (多余.length) {
+        if (进度) 进度("校正：删云端多余 " + 多余.length + " 个");
+        var d = 核_批量删(多余, 进度);
+        删了 = d.总;
+        if (d.残留.length) throw new Error("校正删多余有残留 " + d.残留.length + " 个");
+    }
+    核_痕迹落盘("校正 v" + 新包["版本号"] + " 传" + 传了 + " 删" + 删了);
+    return { 补传: 传了, 删除: 删了, 账本版本: 新包["版本号"], 文件数: 清单.length };
+}
+
+/* ---------- 云端对账（纯对比） ---------- */
+function 核_云端对账(根目录, 进度) {
+    var s = 核_云端账本状态(), 持权 = 核_查持权(), 本机 = 核_谁();
+    var 现账 = 核_现行账();
+    var 备注 = [];
+    if (持权) 备注.push("登记：持上传权=[" + 持权 + "]" + (持权 === 本机 ? "（本机）" : ""));
+    try {
+        var 版s = 核_历史版本列表();
+        备注.push("账本历史 " + 版s.length + " 版");
+    } catch (e) { }
+    if (!s.账) {
+        if (进度) 进度("云端空：先扫本地生账…");
+        var r0 = 核_生本地账(根目录, 进度);
+        return { 云端: "空（" + (s.坏 || "无账本") + "）", 本地账: r0.落点 ? "本地账已生成" : (现账 ? 现账["账名"] : ""),
+            明细: [], 统计: { "本地多出·不动": r0.清单.length }, 备注: 备注,
+            本地数: r0.清单.length, 云端数: 0, 继承: r0.继承 || 0 };
+    }
+    var 云账 = s.账;
+    if (进度) 进度("对账：重扫本地…");
+    var r = 核_生本地账(根目录, 进度);
+    var 本地清单 = r.清单;
+    var 云代号集 = 核_列举代号();
+    var 明细 = [], 云按路径 = {}, 本按路径 = {};
+    for (var i = 0; i < 云账["清单"].length; i++) 云按路径[云账["清单"][i]["文件名"]] = 云账["清单"][i];
+    for (var j = 0; j < 本地清单.length; j++) 本按路径[本地清单[j]["文件名"]] = 本地清单[j];
+    var 全路径 = {}, 键s = Object.keys(云按路径);
+    for (var q = 0; q < 键s.length; q++) 全路径[键s[q]] = true;
+    键s = Object.keys(本按路径);
+    for (var w = 0; w < 键s.length; w++) 全路径[键s[w]] = true;
+    var 路径s = Object.keys(全路径).sort(核_py比较);
+    for (var k = 0; k < 路径s.length; k++) {
+        var 云行 = 云按路径[路径s[k]] || null, 本行 = 本按路径[路径s[k]] || null;
+        var 状态 = 核_对账状态(云行, 本行);
+        if (状态 === "R2下载" && 云行 && 云行["终身代号"] && !云代号集[云行["终身代号"]]) 状态 = "R2下载（文件库缺，需上传）";
+        明细.push({ "文件路径": 路径s[k], "状态": 状态, "云端代号": 云行 ? (云行["终身代号"] || "") : "", "本地代号": 本行 ? (本行["终身代号"] || "") : "" });
+    }
+    var 统计 = {};
+    for (var m = 0; m < 明细.length; m++) 统计[明细[m]["状态"]] = (统计[明细[m]["状态"]] || 0) + 1;
+    return {
+        云端: 云账["账名"] + " v" + 云账["版本号"] + "（" + 云账["定稿时间"] + "）",
+        本地账: 现账 ? 现账["账名"] : "",
+        明细: 明细, 统计: 统计, 备注: 备注,
+        本地数: 本地清单.length, 云端数: 云账["文件数"],
+        文件库代号数: Object.keys(云代号集).length
+    };
+}
+
+/* ---------- 软件内直改账本（改名/搬夹/复制即时记账） ---------- */
+function 核_规范相对(p) {
+    var s = String(p || "").replace(/\\/g, "/");
+    var 根 = "";
+    try { 根 = String(设置.目录 || "").replace(/\/+$/, ""); } catch (e) { }
+    if (根 && s.indexOf(根 + "/") === 0) s = s.substring(根.length + 1);
+    while (s.charAt(0) === "/") s = s.substring(1);
+    return s;
+}
+function 核_账本补丁(旧相, 新相, 是复制, 是夹) {
+    核_锁.lock();
+    try {
+        var 旧 = 核_规范相对(旧相), 新 = 核_规范相对(新相);
+        if (!旧 || !新 || 旧 === 新) return;
+        if (!核_补丁缓存) {
+            var r = 核_现行账路径();
+            if (!r) return;
+            核_补丁缓存 = { 路径: r.路径, 包: r.包, 脏: false };
+        }
+        var c = 核_补丁缓存;
+        if (String(c.包["根目录"] || "") !== String(设置.目录 || "").replace(/\/+$/, "")) return;
+        var 清单 = c.包["清单"], 改了 = 0, i;
+        if (是复制) {
+            var 原行 = null;
+            for (i = 0; i < 清单.length; i++) {
+                if (清单[i]["文件名"] === 旧 && 清单[i]["类型"] === "文件") { 原行 = 清单[i]; break; }
+            }
+            if (!原行) return;
+            var 绝对 = 核_占根() + "/" + 新;
+            var f = new java.io.File(绝对);
+            if (!f.exists() || f.isDirectory()) return;
+            var 行 = {};
+            var 键s = Object.keys(原行);
+            for (var q = 0; q < 键s.length; q++) 行[键s[q]] = 原行[键s[q]];
+            delete 行["未密"];
+            行["文件名"] = 新;
+            行["字节数"] = f.length();
+            var 毫 = f.lastModified();
+            行["修改时间"] = 核_时间串(毫);
+            行["修改时间戳"] = 毫 / 1000;
+            行["终身代号"] = 原行["终身代号"];   // 复制＝同内容，内容ID不变
+            行["来源"] = "扫描";
+            行["代号来源"] = "沿用";
+            行["定格"] = 行["修改时间"] + "|" + 行["字节数"];
+            清单.push(行);
+            改了++;
+        } else if (是夹) {
+            var 旧前 = 旧 + "/", 新前 = 新 + "/";
+            for (i = 0; i < 清单.length; i++) {
+                var 名 = String(清单[i]["文件名"]);
+                if (名 === 旧) { 清单[i]["文件名"] = 新; 改了++; }
+                else if (名.indexOf(旧前) === 0) { 清单[i]["文件名"] = 新前 + 名.substring(旧前.length); 改了++; }
+            }
+        } else {
+            for (i = 0; i < 清单.length; i++) {
+                if (清单[i]["文件名"] === 旧) { 清单[i]["文件名"] = 新; 改了++; break; }
+            }
+        }
+        if (!改了) return;
+        c.脏 = true;
+        if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC) { } }
+        核_补丁计时 = setTimeout(function () { 核_补丁计时 = null; 核_补丁排空(); }, 800);
+        核_痕迹落盘("直改账本 " + 改了 + " 行（" + 旧 + " → " + 新 + (是复制 ? " 复制" : "") + (是夹 ? " 夹" : "") + "）");
+    } finally { try { 核_锁.unlock(); } catch (eU) { } }
+}
+
+/* ---------- UI 接口（按钮调用） ---------- */
+function 核_进度工厂(原因) {
+    return function (文) {
+        同步态.说明 = String(文);
+        同步态.阶段 = 原因;
+        var 现在 = Date.now();
+        if (现在 - 核_上次刷 > 900) {
+            核_上次刷 = 现在;
+            try { 刷同步面板(); } catch (e) { }
+        }
+    };
+}
+function 核_跑同步(原因) {
+    if (核_忙 || 同步态.忙) { toast("云同步正在跑，等这轮完"); return; }
+    try { 核_取凭据(); } catch (e) { toast("云同步没凭据：" + e); return; }
+    核_忙 = true;
+    同步态.忙 = true;
+    同步态.阶段 = "同步中（" + 原因 + "）";
+    同步态.说明 = "准备…";
+    try { 刷同步面板(); } catch (e0) { }
+    threads.start(function () {
+        try {
+            try { 同_资料一轮(); } catch (eZ) { 记日志("资料同步：整体失败 " + eZ); }
+            var r = 核_同步本体(核_占根(), 核_进度工厂(原因));
+            同步态.上次 = Date.now();
+            同步态.阶段 = "空闲";
+            同步态.说明 = "完成：" + JSON.stringify(r).substring(0, 90);
+            同步态.我能写 = (r.角色 === "上传机") || (核_查持权() === 核_谁());
+            核_刷权显();
+            记日志("[云相册] 同步完成（" + 原因 + "）" + JSON.stringify(r));
+            try { if (typeof 刷新相册 === "function") 刷新相册(); } catch (eR) { }
+        } catch (e) {
+            同步态.阶段 = "空闲";
+            同步态.说明 = "失败：" + String(e).substring(0, 80);
+            记日志("[云相册] 同步失败（" + 原因 + "）：" + e);
+            try { toast("云同步失败：" + String(e).substring(0, 100)); } catch (eT) { }
+        } finally {
+            核_忙 = false;
+            同步态.忙 = false;
+            try { 刷同步面板(); } catch (eF) { }
+        }
+    });
+}
+function 核_跑对账() {
+    if (核_忙 || 同步态.忙) { toast("云同步正在跑，等这轮完"); return; }
+    try { 核_取凭据(); } catch (e) { toast("没凭据：" + e); return; }
+    核_忙 = true;
+    同步态.忙 = true;
+    同步态.阶段 = "对账中";
+    同步态.说明 = "纯对比，不动任何文件";
+    try { 刷同步面板(); } catch (e0) { }
+    threads.start(function () {
+        try {
+            var r = 核_云端对账(核_占根(), 核_进度工厂("对账中"));
+            同步态.对账时 = Date.now();
+            同步态.本地数 = r.本地数 || 0;
+            同步态.账本数 = r.云端数 || 0;
+            同步态.待下载 = r.统计["R2下载"] || 0;
+            同步态.忽略 = r.统计["一致"] || 0;
+            同步态.待上传 = r.统计["不一致"] || 0;
+            同步态.待搬 = 0;
+            同步态.待删云端 = 0;
+            同步态.阶段 = "空闲";
+            同步态.说明 = "对账完：" + JSON.stringify(r.统计).substring(0, 80) + (r.备注.length ? " · " + r.备注.join(" · ") : "");
+            var 烂 = [];
+            for (var i = 0; i < r.明细.length && 烂.length < 8; i++) {
+                if (r.明细[i]["状态"] !== "一致") 烂.push(r.明细[i]["状态"] + " " + r.明细[i]["文件路径"]);
+            }
+            记日志("[云相册] 对账完成 " + JSON.stringify(r.统计) + (烂.length ? "\n差异例：\n  " + 烂.join("\n  ") : ""));
+            toast("对账完成：" + JSON.stringify(r.统计).substring(0, 80));
+        } catch (e) {
+            同步态.阶段 = "空闲";
+            同步态.说明 = "对账失败：" + String(e).substring(0, 80);
+            toast("对账失败：" + String(e).substring(0, 100));
+        } finally {
+            核_忙 = false;
+            同步态.忙 = false;
+            try { 刷同步面板(); } catch (eF) { }
+        }
+    });
+}
+function 核_跑申权() {
+    if (核_忙 || 同步态.忙) { toast("云同步正在跑，等这轮完"); return; }
+    try { 核_取凭据(); } catch (e) { toast("没凭据：" + e); return; }
+    核_忙 = true;
+    同步态.忙 = true;
+    同步态.阶段 = "申请上传权";
+    同步态.说明 = "零差异核验…";
+    try { 刷同步面板(); } catch (e0) { }
+    threads.start(function () {
+        try {
+            var r = 核_申请上传权(核_占根(), 核_进度工厂("申请上传权"));
+            同步态.阶段 = "空闲";
+            同步态.说明 = "上传权已到手（账本 v" + r.账本版本 + "）";
+            toast("零差异核验通过，上传权已到手（v" + r.账本版本 + "）");
+        } catch (e) {
+            同步态.阶段 = "空闲";
+            同步态.说明 = "申权未成：" + String(e).substring(0, 100);
+            toast("申权未成：" + String(e).substring(0, 120));
+        } finally {
+            核_忙 = false;
+            同步态.忙 = false;
+            try { 刷同步面板(); } catch (eF) { }
+        }
+    });
+}
+function 核_跑校正() {
+    if (核_忙 || 同步态.忙) { toast("云同步正在跑，等这轮完"); return; }
+    try { 核_取凭据(); } catch (e) { toast("没凭据：" + e); return; }
+    if (核_查持权() !== 核_谁()) { toast("上传权不在本机（" + (核_查持权() || "云端未登记") + "），校正需要上传权"); return; }
+    var 行 = false;
+    try {
+        行 = dialogs.confirm("校正内容ID（危险操作）",
+            "以【本机】为准，把【云端】掰成和本机一模一样：\n\n" +
+            "· 云端缺的补传，云端多余的删除（不可恢复）\n" +
+            "· 重发账本（版本号+1）\n\n确认执行？");
+    } catch (eD) { toast("弹窗失败：" + eD); }
+    if (!行) return;
+    核_忙 = true;
+    同步态.忙 = true;
+    同步态.阶段 = "校正中";
+    同步态.说明 = "以本地为准全量对齐云端…";
+    try { 刷同步面板(); } catch (e0) { }
+    threads.start(function () {
+        try {
+            var r = 核_校正内容ID(核_占根(), 核_进度工厂("校正中"));
+            同步态.上次 = Date.now();
+            同步态.阶段 = "空闲";
+            同步态.说明 = "校正完成 v" + r.账本版本 + "：补传" + r.补传 + " 删" + r.删除;
+            toast("校正完成 v" + r.账本版本 + "：补传" + r.补传 + " 删" + r.删除);
+        } catch (e) {
+            同步态.阶段 = "空闲";
+            同步态.说明 = "校正失败：" + String(e).substring(0, 80);
+            toast("校正失败：" + String(e).substring(0, 120));
+        } finally {
+            核_忙 = false;
+            同步态.忙 = false;
+            try { 刷同步面板(); } catch (eF) { }
+        }
+    });
+}
+function 核_跑镜像本地() {
+    if (核_忙 || 同步态.忙) { toast("云同步正在跑，等这轮完"); return; }
+    try { 核_取凭据(); } catch (e) { toast("没凭据：" + e); return; }
+    if (核_查持权() === 核_谁()) { toast("本机就是上传机，不做云端→本地镜像"); return; }
+    var 行 = false;
+    try {
+        行 = dialogs.confirm("镜像到本地（危险操作）",
+            "以【云端账本】为准，把【本机】镜成和云端一模一样：\n\n" +
+            "· 云端有的下载/更新，本地多出的跟随删（超过5%自动刹车）\n" +
+            "· 改名/搬夹优先本地挪，不重下\n\n确认执行？");
+    } catch (eD) { toast("弹窗失败：" + eD); }
+    if (!行) return;
+    核_忙 = true;
+    同步态.忙 = true;
+    同步态.阶段 = "镜像到本地";
+    同步态.说明 = "以云端为准…";
+    try { 刷同步面板(); } catch (e0) { }
+    threads.start(function () {
+        try {
+            var 云账 = 核_取云端账本();
+            var r = 核_下载机镜像(云账, 核_占根(), 核_进度工厂("镜像到本地"), 5);
+            同步态.上次 = Date.now();
+            同步态.阶段 = "空闲";
+            同步态.说明 = "镜像完成：下" + r.下载 + " 转" + r.流转 + " 删" + r.跟随删 + (r.刹车 ? " 刹车" + r.刹车 : "");
+            toast("镜像到本地完成：下" + r.下载 + " 删" + r.跟随删);
+            try { if (typeof 刷新相册 === "function") 刷新相册(); } catch (eR) { }
+        } catch (e) {
+            同步态.阶段 = "空闲";
+            同步态.说明 = "镜像失败：" + String(e).substring(0, 80);
+            toast("镜像失败：" + String(e).substring(0, 120));
+        } finally {
+            核_忙 = false;
+            同步态.忙 = false;
+            try { 刷同步面板(); } catch (eF) { }
+        }
+    });
+}
 
 function 同_取字节(s) { return new java.lang.String(String(s)).getBytes("UTF-8"); }
 function 同_十六(b) {
@@ -1046,15 +2354,13 @@ function 同_意图存() {
 function 同_意图记(旧相, 新相, 复制) {
     var 旧 = String(旧相 || ""), 新 = String(新相 || "");
     if (!旧 || !新 || 旧 === 新 || 旧.charAt(0) === "/" || 新.charAt(0) === "/") return;
-    if (旧 === 新) return;
-    if (同_意图.length > 20000) 同_意图.splice(0, 同_意图.length - 20000);   // 防爆：只留最近 2 万张
-    同_意图.push({ 旧: 旧, 新: 新, 复制: 复制 ? 1 : 0, 时: Date.now() });
+    // v5.14：软件内操作直改云相册账本（改名/搬夹/复制即时记账，不再写意图账）
+    try { 核_账本补丁(旧, 新, !!复制, false); } catch (e) { 记日志("直改账本失败：" + e); }
 }
 function 同_意图记夹(旧相, 新相, 复制) {
     var 旧 = String(旧相 || "").replace(/\/+$/, ""), 新 = String(新相 || "").replace(/\/+$/, "");
     if (!旧 || !新 || 旧 === 新 || 旧.charAt(0) === "/" || 新.charAt(0) === "/") return;
-    if (同_意图.length > 20000) 同_意图.splice(0, 同_意图.length - 20000);
-    同_意图.push({ 旧: 旧, 新: 新, 夹: 1, 复制: 复制 ? 1 : 0, 时: Date.now() });
+    try { 核_账本补丁(旧, 新, !!复制, true); } catch (e) { 记日志("直改账本失败：" + e); }
 }
 function 同_意图落盘() { 同_意图存(); }
 
@@ -2396,7 +3702,7 @@ function 触发同步(原因) {
                 同_待补跑 = false;
                 同_上次触发 = Date.now();
                 记日志("云同步：节流后补跑（" + 原因 + "）");
-                threads.start(function () { 同_跑一轮("自动"); });
+                核_跑同步("自动");
             }, 间隔 - (现在 - 同_上次触发) + 50);
         }
         return;
@@ -2404,7 +3710,7 @@ function 触发同步(原因) {
     同_上次触发 = 现在;
     同_待补跑 = false;
     记日志("云同步：触发（" + 原因 + "）");
-    threads.start(function () { 同_跑一轮("自动"); });
+    核_跑同步("自动");
 }
 
 var 同_定时器 = null, 同_定时间隔 = 0;
@@ -2415,7 +3721,7 @@ function 同_重挂定时() {
     同_定时间隔 = 同步设置.间隔秒;
     同_定时器 = setInterval(function () {
         if (同步态.忙) return;
-        threads.start(function () { 同_跑一轮("定时"); });
+        核_跑同步("定时");
     }, 同步设置.间隔秒 * 1000);
     记日志("云同步：自动定时已开，每 " + 同步设置.间隔秒 + " 秒");
 }
@@ -2437,7 +3743,7 @@ function 刷同步面板() {
                 ui.synOwner.setTextColor(android.graphics.Color.parseColor(是我 ? "#7CFC00" : "#FF8A80"));
                 var 对账尾巴 = 同步态.对账时 ? ("（对账于 " + 同步时间串(同步态.对账时) + "）") : "（还没对过账）";
                 try {
-                    if (ui.synLine) ui.synLine.setText("线路 " + (同步态.线路 === "R2" ? "R2（Cloudflare，不限流）· 云端目录 相册备份/" : (同步态.线路 === "无" ? "未配置（缺 r2_config.ini）" : "—")));
+                    if (ui.synLine) ui.synLine.setText("线路 " + (同步态.线路 === "R2" ? "R2（Cloudflare，不限流）· 云端目录 FOX云相册/" : (同步态.线路 === "无" ? "未配置（缺 r2_config.ini）" : "—")));
                 } catch (eL) {}
                 ui.synDiff.setText("本地 " + 同步态.本地数 + " 个 · 云端(账本) " + 同步态.账本数 + " 个" +
                     (同步态.云端数 ? (" · 云端实时 " + 同步态.云端数 + " 个") : "") + "\n" +
@@ -2448,8 +3754,8 @@ function 刷同步面板() {
                 try {
                     var 能写 = !!同步态.我能写;
                     if (ui.synNow) {
-                        ui.synNow.setTextColor(android.graphics.Color.parseColor(能写 ? "#7CFC00" : 灰色));
-                        ui.synNow.setText(能写 ? "立即同步上传" : "立即同步上传（灰）");
+                        ui.synNow.setTextColor(android.graphics.Color.parseColor("#7CFC00"));
+                        ui.synNow.setText("立即同步");
                     }
                     if (ui.synMirror) {
                         ui.synMirror.setTextColor(android.graphics.Color.parseColor(能写 ? "#FF8A80" : 灰色));
@@ -2482,60 +3788,28 @@ function 绑同步面板() {
                 try { setClipboard(本机实例); toast("已复制：" + 本机实例); } catch (e) { toast("复制失败：" + e); }
             }); }); } catch (e) {}
             try { ui.synSetDef.setOnClickListener(function () { threads.start(function () {
-                if (Date.now() < 接管待确认) {
-                    接管待确认 = 0;
-                    同_接管(true);
-                } else {
-                    接管待确认 = Date.now() + 15000;
-                    toast("接管＝先云端覆盖本地（下载云端独有、删本地多余），一致后上传权才到手。再点一次确认。");
-                    同_接管(false);
-                }
+                // v5.14：申请上传权（零差异核验，不删任何东西）
+                核_跑申权();
                 刷同步面板();
             }); }); } catch (e) {}
             try { ui.synMirror.setOnClickListener(function () { threads.start(function () {
                 同_上次触发 = Date.now();
-                if (同步态.忙) { toast("正在跑，等这轮完"); return; }
-                if (!同步态.我能写) { toast("上传权不在本机（" + (同步态.默认实例 || "云端未登记") + "），只有上传机能镜像到云端"); return; }
-                if (同_占位数() > 0) { toast("本地还有 " + 同_占位数() + " 个「待下载」占位壳，先接管补满再镜像"); return; }
-                var 预 = { ok: false };
-                try { 预 = 同_镜像预检云端(); } catch (eP) { toast("预检失败：" + eP); return; }
-                if (!预.ok) { toast(预.说 || "预检失败"); return; }
-                var 行2 = false;
-                try {
-                    行2 = dialogs.confirm("镜像到云端（危险操作）",
-                        "以【本机】为准，把【云端】改成和本机一模一样：\n\n" +
-                        "· 增补上传 " + 预.传 + " 个（本机有、云端没有或不一致）\n" +
-                        "· 删除云端 " + 预.删 + " 个（云端有、本机没有）——删除不可恢复！\n" +
-                        "· 改名/搬夹会自动识别，不重传内容\n\n确认执行？");
-                } catch (eD) { toast("弹窗失败：" + eD); }
-                if (!行2) return;
-                同_强制镜像();
+                // v5.14：校正内容ID（以本机为准全量对齐云端）
+                核_跑校正();
             }); }); } catch (e) {}
             try { ui.synCheck.setOnClickListener(function () { threads.start(function () {
-                同步态.说明 = "正在算差异…"; 刷同步面板();
-                同_跑一轮("只算差异");
+                // v5.14：云端对账（纯对比，不动文件）
+                核_跑对账();
             }); }); } catch (e) {}
             try { ui.synNow.setOnClickListener(function () { threads.start(function () {
                 同_上次触发 = Date.now();
-                同_跑一轮("手动");
+                // v5.14：同步（上传机=传新+发布；下载机=按云端账本镜像）
+                核_跑同步("手动");
             }); }); } catch (e) {}
             try { ui.synPull.setOnClickListener(function () { threads.start(function () {
                 同_上次触发 = Date.now();
-                if (同步态.忙) { toast("正在跑，等这轮完"); return; }
-                var 预2 = { ok: false };
-                try { 预2 = 同_镜像预检本地(); } catch (eP2) { toast("预检失败：" + eP2); return; }
-                if (!预2.ok) { toast(预2.说 || "预检失败"); return; }
-                if (!预2.下 && !预2.删) { toast("本地已经和云端一模一样，没什么可做"); return; }
-                var 行3 = false;
-                try {
-                    行3 = dialogs.confirm("镜像到本地（危险操作）",
-                        "以【云端】为准，把【本机】改成和云端一模一样：\n\n" +
-                        "· 下载 " + 预2.下 + " 个（云端有、本机没有或还是待下载壳）\n" +
-                        "· 删除本机 " + 预2.删 + " 个（本机有、云端没有）——删除不可恢复！\n\n" +
-                        "本机多出来的文件会被删掉，云端不受任何影响。确认执行？");
-                } catch (eD2) { toast("弹窗失败：" + eD2); }
-                if (!行3) return;
-                同_镜像本地();
+                // v5.14：镜像到本地（以云端账本为准，跟随删超5%自动刹车）
+                核_跑镜像本地();
             }); }); } catch (e) {}
             try { ui.synAuto.setOnClickListener(function () { threads.start(function () {
                 同步设置.自动开 = !同步设置.自动开;
@@ -2566,7 +3840,7 @@ function 开同步面板() {
     刷同步面板();
     绑同步面板();
     threads.start(function () {
-        try { 同_读登记(); } catch (e) {}
+        try { 核_刷权显(); } catch (e) {}
         刷同步面板();
     });
 }
@@ -15408,10 +16682,10 @@ function 执行命令(行) {
             落状态("云同步状态查询");
             break;
         case "同步算差异":
-            同步态.说明 = "远程触发算差异"; threads.start(function () { 同_跑一轮("只算差异"); });
+            同步态.说明 = "远程触发对账"; 核_跑对账();
             break;
         case "同步上传": case "同步立即":
-            同步态.说明 = "远程触发上传"; threads.start(function () { 同_跑一轮("手动"); });
+            同步态.说明 = "远程触发同步"; 核_跑同步("手动");
             break;
         case "同步开":
             同步设置.自动开 = true; 存同步设置(); 同_重挂定时(); 刷同步面板(); 落状态("云同步自动已开");
@@ -15420,10 +16694,7 @@ function 执行命令(行) {
             同步设置.自动开 = false; 存同步设置(); 同_重挂定时(); 刷同步面板(); 落状态("云同步自动已关");
             break;
         case "同步登记":
-            threads.start(function () {
-                try { 同_写登记(本机实例); 刷同步面板(); 落状态("本机已登记为默认上传机 " + 本机实例); }
-                catch (e) { 落状态("登记失败：" + e); }
-            });
+            落状态("远程触发申请上传权（零差异核验）"); 核_跑申权();
             break;
         case "同步面板":
             ui.run(function () { 开同步面板(); });
@@ -15526,7 +16797,7 @@ threads.start(function () {
         记日志("云同步：开机发现未完成的上传 " + (h.序 || 0) + "/" + h.总 + " → 自动续传");
         sleep(1200);
         同步态.外部 = false;
-        同_跑一轮("续传");
+        核_跑同步("续传");
     } catch (e) { 记日志("续传失败：" + e); }
 });
 setInterval(查命令, 1000);
