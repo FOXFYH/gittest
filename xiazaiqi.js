@@ -103,7 +103,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v5.20";  // v5.20：查重减法补全——展开体里的子夹清单同样只留有重复内容的（筛选后空了的夹彻底隐身）；v5.19：查重减负收尾——重复文件的各级父夹做成速查表，文件夹去留O(1)查表，减法视图渲染格子只有原百分之几、缩略解码量同降，全链无热点；v5.18：查重改成原视图减法（老板令不做新界面）——文件夹/平铺/列表全模式照旧，只把数据源头过滤成内容ID重复的；v5.17：查重翻账挪后台防冻屏；v5.16：边看边删实时收紧；v5.15：查重钮（相册设置「加文件夹」旁）；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），上传机只传不下载、下载机按云端账本镜像（跟随删超5%刹车）；加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制直改云相册账本；面板五钮换芯（立即同步/重新检查=对账/设为默认上传机=零差异申权/镜像到云端=校正内容ID/镜像到本地）；自动同步、远程命令、续传全走新内核（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
+var APP_VERSION = "v5.21";  // v5.21：查重钮挪位（老板令）——从相册设置面板移到相册路径条「＋夹」右侧并列（隔开几空格），设置面板里的错误按钮删除；v5.20：查重减法补全——展开体里的子夹清单同样只留有重复内容的（筛选后空了的夹彻底隐身）；v5.19：查重减负收尾——重复文件的各级父夹做成速查表，文件夹去留O(1)查表，减法视图渲染格子只有原百分之几、缩略解码量同降，全链无热点；v5.18：查重改成原视图减法（老板令不做新界面）——文件夹/平铺/列表全模式照旧，只把数据源头过滤成内容ID重复的；v5.17：查重翻账挪后台防冻屏；v5.16：边看边删实时收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），上传机只传不下载、下载机按云端账本镜像（跟随删超5%刹车）；加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制直改云相册账本；面板五钮换芯（立即同步/重新检查=对账/设为默认上传机=零差异申权/镜像到云端=校正内容ID/镜像到本地）；自动同步、远程命令、续传全走新内核（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4085,6 +4085,7 @@ ui.layout(
         ' textColor="#BDBDBD" paddingLeft="6" singleLine="true"/>' +
         '<TextView id="alEncInfo" text="" textSize="12" textColor="#FFD54F" paddingLeft="6" paddingRight="4" singleLine="true"/>' +
         '<TextView id="alNewDir" text="＋夹" textSize="13" textColor="#7CFC00" paddingLeft="4" paddingRight="8"/>' +
+        '<TextView id="dupTog" text="查重" textSize="13" textColor="#FFD54F" paddingLeft="12" paddingRight="8"/>' +
       '</horizontal>' +
       '<frame layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF000000">' +
         '<scroll id="alScroll" layout_width="match_parent" layout_height="match_parent">' +
@@ -4192,7 +4193,6 @@ ui.layout(
       '<horizontal gravity="center_vertical" paddingTop="6">' +
         '<TextView id="qNewDir" text="?" textSize="11" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginRight="4"/>' +
         '<TextView id="newDir" text="＋ 新建文件夹" textSize="13" textColor="#7CFC00" padding="9" bg="#33FFFFFF"/>' +
-        '<TextView id="dupTog" text="查重" textSize="13" textColor="#FFD54F" padding="9" bg="#33FFFFFF" marginRight="8"/>' +
       '</horizontal>' +
       '<TextView id="alSetClose" text="关闭" layout_width="match_parent" layout_height="40"' +
       ' marginTop="10" textSize="14" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
