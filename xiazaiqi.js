@@ -103,7 +103,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v5.14";  // v5.14：云相册内核换芯——同步/对账逻辑换成 FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），上传机只传不下载、下载机按云端账本镜像（跟随删超5%刹车）；云端布局换新、加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制直改云相册账本；面板五钮换芯（立即同步/重新检查=对账/设为默认上传机=零差异申权/镜像到云端=校正内容ID/镜像到本地）；自动同步、远程命令、续传全走新内核；v5.13：设置面板补CPU占用与温度（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
+var APP_VERSION = "v5.15";  // v5.15：查重模式——相册设置「加文件夹」旁新增「查重」钮，点击只看内容ID重复的文件（同内容排在一起、长按可删、后台刷新自动重铺），再点恢复，数据源=云相册内核现行账；v5.14：云相册内核换芯——同步/对账逻辑换成 FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），上传机只传不下载、下载机按云端账本镜像（跟随删超5%刹车）；云端布局换新、加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制直改云相册账本；面板五钮换芯（立即同步/重新检查=对账/设为默认上传机=零差异申权/镜像到云端=校正内容ID/镜像到本地）；自动同步、远程命令、续传全走新内核（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4192,6 +4192,7 @@ ui.layout(
       '<horizontal gravity="center_vertical" paddingTop="6">' +
         '<TextView id="qNewDir" text="?" textSize="11" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginRight="4"/>' +
         '<TextView id="newDir" text="＋ 新建文件夹" textSize="13" textColor="#7CFC00" padding="9" bg="#33FFFFFF"/>' +
+        '<TextView id="dupTog" text="查重" textSize="13" textColor="#FFD54F" padding="9" bg="#33FFFFFF" marginRight="8"/>' +
       '</horizontal>' +
       '<TextView id="alSetClose" text="关闭" layout_width="match_parent" layout_height="40"' +
       ' marginTop="10" textSize="14" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
@@ -8766,6 +8767,7 @@ function 真刷新相册() {
         虚拟清理();
         try { ui.alList.removeAllViews(); } catch (e) {}
         var 根 = 设置.目录;
+        if (查重视图) { 渲染查重视图(); 相册回锚(锚); return; }   // ★ v5.15 查重模式：清场已做完再重铺查重列表（删完自动更新）
         if (相册回收视图) { 渲染回收站(); 相册回锚(锚); }
         else if (相册模式 === "文件夹" && !相册收藏视图) { 渲染相册文件夹(根, "", function () { 相册回锚(锚); }); }
         else if (相册模式 === "平铺" && 设置.平铺样式 === "夹" && !相册收藏视图) {   // v4.35：文件夹平铺直接渲染，不再先扫全部图片
@@ -11197,6 +11199,77 @@ function 展开相册夹(p) {
         "（当前打开 " + 展开枝数() + " 条枝）");
 }
 function 相册上级() { 关闭相册(); }
+// ==================== 查重模式（v5.15）：只看内容ID重复的文件，做减法，其余功能零影响 ====================
+var 查重视图 = false;
+function 建查重组() {
+    // 从云相册内核现行账收集「同内容ID出现≥2次」的组；返回 {图:[绝对路径·同组相邻], 组数, 张数}
+    var 账 = 核_现行账();
+    if (!账) return null;
+    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
+    var 表 = {};
+    for (var i = 0; i < 账["清单"].length; i++) {
+        var 行 = 账["清单"][i];
+        if (行["类型"] !== "文件" || !行["终身代号"]) continue;
+        if (!表[行["终身代号"]]) 表[行["终身代号"]] = [];
+        表[行["终身代号"]].push(行["文件名"]);
+    }
+    var 组 = [];
+    for (var k in 表) if (表[k].length > 1) 组.push(表[k]);
+    组.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    var 图 = [];
+    for (var g = 0; g < 组.length; g++) {
+        var 件 = 组[g].slice().sort();
+        for (var w = 0; w < 件.length; w++) 图.push(根 + "/" + 件[w]);
+    }
+    return { 图: 图, 组数: 组.length, 张数: 图.length };
+}
+function 渲染查重视图() {
+    try {
+        ui.alList.setBackgroundColor(android.graphics.Color.BLACK);
+        ui.alList.removeAllViews();
+        夹格表 = []; 夹卡表 = []; 展开填表 = []; 夹封面表 = []; 夹填表 = [];
+        夹扫描序++;
+        var r = 建查重组();
+        if (!r) {
+            相册当前图组 = [];
+            try { ui.alTitle.setText("相册 · 查重"); } catch (eT) {}
+            try { ui.alPath.setText("查重 · 还没有内容ID账本（先点「重新检查」生一次账）"); } catch (eP) {}
+            启动相册载图();
+            return;
+        }
+        try { ui.alTitle.setText("相册 · 查重"); } catch (eT2) {}
+        try { ui.alPath.setText("查重 " + r.组数 + " 组 " + r.张数 + " 张（同内容排在一起，长按可删）"); } catch (eP2) {}
+        try { ui.alUp.setVisibility(8); } catch (eU) {}
+        相册当前图组 = r.图;
+        if (!r.图.length) {
+            var tv = new android.widget.TextView(context);
+            tv.setText("没有重复内容的文件\n（内容ID没有一张出现两次）");
+            tv.setTextSize(14);
+            tv.setTextColor(android.graphics.Color.parseColor("#9E9E9E"));
+            tv.setPadding(30, 60, 30, 30);
+            ui.alList.addView(tv);
+            启动相册载图();
+            return;
+        }
+        if (虚拟开) 虚拟铺(ui.alList, r.图);
+        else 铺相册网格(ui.alList, r.图);
+        启动相册载图();
+    } catch (e) { try { 记日志("查重视图异常：" + e); } catch (e2) {} }
+}
+function 查重切换() {
+    if (!查重视图) {
+        if (!核_现行账()) { toast("还没有内容ID账本：先点「重新检查」生一次账"); return; }
+        查重视图 = true;
+        try { ui.alSetPanel.setVisibility(8); } catch (eS) {}
+        渲染查重视图();
+        toast("查重开：只看有重复内容的（再点一次恢复）");
+    } else {
+        查重视图 = false;
+        刷新相册();
+        toast("查重关：恢复正常");
+    }
+}
+
 function 收集相册图(目录, 递归) {
     var 图 = [];
     // v4.40：账本命中 → 直接拼有图夹的图组，零扫盘（回收站里的组跳过，和扫盘口径一致）
@@ -11341,7 +11414,7 @@ function 渲染相册夹平铺(目录, 展示名) {
     try { 相册滑块刷(); } catch (e) {}
 }
 function 渲染相册平铺(目录, 递归, 展示名, 指定表, 已排序) {
-    if (相册模式 === "平铺" && 设置.平铺样式 === "夹" && !相册收藏视图 && !相册回收视图) {
+    if (相册模式 === "平铺" && 设置.平铺样式 === "夹" && !相册收藏视图 && !相册回收视图 && !查重视图) {
         渲染相册夹平铺(目录, 展示名); return;
     }
     if (夹选择模式) { 夹选择模式 = false; 夹选中 = {}; try { ui.fdSelBar.setVisibility(8); } catch (eF0) {} }
@@ -15196,6 +15269,7 @@ function 新建根文件夹() {
     } catch (e) { toast("新建入口异常：" + e); }
 }
 try { ui.newDir.on("click", function () { 新建根文件夹(); }); } catch (e) {}
+try { ui.dupTog.on("click", function () { 查重切换(); }); } catch (e) {}
 try { ui.qNewDir.on("click", function () { 设问号弹("新建文件夹", "在下载根目录建一个空文件夹，相册立刻能看到（封面带「空」字）。往里收图：长按图片进多选 → 移动；或夹子 ⋮ → 移动到…；移动/复制选目标时也能现建。"); }); } catch (e0) {}
 try { ui.soSlot.on("click", function () { 设相册排序("排序位"); }); } catch (e) {}
 try { ui.soName.on("click", function () { 设相册排序("名称"); }); } catch (e) {}
