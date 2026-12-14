@@ -103,7 +103,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v5.31";  // v5.31：差异账增量记账（老板令 12-15）——平时每笔操作当场记增删SHA（下载落盘/另存/截图替换/删除撤行/生账兜底），快速检测=读差异账+阻止排查零运算张口报数（不再扫盘），快速上传=生账认领差异账免重算+账本最后传，自动上传=差异账非空才触发（节流30秒可调）；v5.30：快速检测抓内容替换——三本账一起对：流水账对磁盘现状（大小/修改时间stat级零哈希）抓 内容已变/新增/已删，流水账vs近同账算 该传/该删SHA；替换场景=新SHA+1、旧SHA云端该删、账册行重写；快速上传链条=检测完自动接上传；v5.29：自动上传节流默认30秒可调——30秒内多次变化累加成一轮，两次上传至少隔30秒，面板±可调（旧默认10视为未设置自动升30）；v5.28：面板四钮体系；v5.27：精准继承收紧；v5.26：面板全SHA语言；v5.25：对账口径纠正；v5.24：话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核——本地照片仅展示，账面全是SHA：本地SHA/云端SHA/该上传几个/该删几个/已一致几个；按钮改名「上传到云端」「精准上传」（精准=云端全量SHA名单+本地全量重算对到无差异再传账）；上传次序整改：该删的SHA先删净、新增传完，账本最后传+回读校验+近同账留底；永远只上传，无上传权的新设备申权时才云端镜像回本地一次；v5.25：对账口径纠正；v5.24：面板话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
+var APP_VERSION = "v5.34";  // v5.34：账本内存快缓存（老板令：所有操作零卡顿）——流水账/近同账文件没变直接用内存包（stat级O(1)），触发同步/补丁/撤行/填面板不再反复解析5MB；v5.33：差异账钩子后台化（老板令：截图不卡）——替换/另存的 SHA 计算＋查账引用全甩 threads 后台，UI 线程零账本零哈希；v5.32：剪贴板横幅整改（老板令 12-15）——悬浮改底部实体占位（永不遮盖内容）、高度减半、提示语全部改顶部胶囊提示（横幅只留按钮+目标一句话）；v5.31：差异账增量记账（老板令 12-15）——平时每笔操作当场记增删SHA（下载落盘/另存/截图替换/删除撤行/生账兜底），快速检测=读差异账+阻止排查零运算张口报数（不再扫盘），快速上传=生账认领差异账免重算+账本最后传，自动上传=差异账非空才触发（节流30秒可调）；v5.30：快速检测抓内容替换——三本账一起对：流水账对磁盘现状（大小/修改时间stat级零哈希）抓 内容已变/新增/已删，流水账vs近同账算 该传/该删SHA；替换场景=新SHA+1、旧SHA云端该删、账册行重写；快速上传链条=检测完自动接上传；v5.29：自动上传节流默认30秒可调——30秒内多次变化累加成一轮，两次上传至少隔30秒，面板±可调（旧默认10视为未设置自动升30）；v5.28：面板四钮体系；v5.27：精准继承收紧；v5.26：面板全SHA语言；v5.25：对账口径纠正；v5.24：话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核——本地照片仅展示，账面全是SHA：本地SHA/云端SHA/该上传几个/该删几个/已一致几个；按钮改名「上传到云端」「精准上传」（精准=云端全量SHA名单+本地全量重算对到无差异再传账）；上传次序整改：该删的SHA先删净、新增传完，账本最后传+回读校验+近同账留底；永远只上传，无上传权的新设备申权时才云端镜像回本地一次；v5.25：对账口径纠正；v5.24：面板话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -1063,6 +1063,8 @@ function 核_清仓账本() {
 }
 var 核_补丁缓存 = null;   // 直改账本内存缓存 { 路径, 包, 脏 }
 var 核_补丁计时 = null;
+var 核_账快 = null;        // v5.34 流水账快缓存 { 路径, 包, 刻 }——文件没换直接回内存包
+var 核_近快 = null;        // v5.34 近同账快缓存 { 刻, 包 }
 function 核_补丁落盘() {
     if (!核_补丁缓存 || !核_补丁缓存.脏) return;
     var c = 核_补丁缓存;
@@ -1070,6 +1072,7 @@ function 核_补丁落盘() {
     c.包["内容MD5"] = 核_账本内容MD5(c.包);
     核_写文本(c.路径, JSON.stringify(c.包, null, 1));
     c.脏 = false;
+    try { 核_账快 = { 路径: c.路径, 包: c.包, 刻: new java.io.File(c.路径).lastModified() }; } catch (eK2) { }   // v5.34：排空后快缓存跟上，零重读
     核_痕迹落盘("直改账本落盘");
 }
 function 核_补丁排空() {
@@ -1079,6 +1082,7 @@ function 核_补丁排空() {
 }
 function 核_定稿账本(清单, 根目录) {
     核_补丁缓存 = null;   // 账本换代，直改缓存作废
+    核_账快 = null;       // v5.34：换代作废快缓存
     核_锁.lock();
     try {
         var f = new java.io.File(核_本地仓);
@@ -1093,11 +1097,23 @@ function 核_定稿账本(清单, 根目录) {
 }
 function 核_现行账路径() {
     try { 核_补丁排空(); } catch (eP) { }   // 直改缓存先落盘，保证读到最新
+    try {   // v5.34 内存快缓存：最新账本文件没换（同名同刻）直接回内存包，不再反复解析5MB（老板令：操作零卡顿）
+        if (核_账快 && 核_账快.包) {
+            var 件0 = 核_账本清单();
+            if (件0.length && 件0[0] === 核_账快.路径) {
+                var f3 = new java.io.File(核_账快.路径);
+                if (f3.exists() && f3.lastModified() === 核_账快.刻) return { 包: 核_账快.包, 路径: 核_账快.路径 };
+            }
+        }
+    } catch (eQ0) { }
     var 件 = 核_账本清单();
     for (var i = 0; i < 件.length; i++) {
         try {
             var 包 = JSON.parse(核_读文本(件[i]));
-            if (包 && 包["清单"] && 核_账本内容MD5(包) === 包["内容MD5"]) return { 包: 包, 路径: 件[i] };
+            if (包 && 包["清单"] && 核_账本内容MD5(包) === 包["内容MD5"]) {
+                try { 核_账快 = { 路径: 件[i], 包: 包, 刻: new java.io.File(件[i]).lastModified() }; } catch (eK3) { }
+                return { 包: 包, 路径: 件[i] };
+            }
         } catch (e) { }
     }
     return null;
@@ -1888,18 +1904,26 @@ function 核_差异账清零() {
         核_痕迹落盘("差异账清零");
     } catch (e) { }
 }
+function 核_近同账读() {
+    // v5.34 近同账内存快缓存：文件没换直接回内存包（填面板/快速检测高频读，不再反复解析5MB）
+    try {
+        var p2 = 核_状态根 + "/近同账.json";
+        var f5 = new java.io.File(p2);
+        if (!f5.exists()) return null;
+        var 刻5 = f5.lastModified();
+        if (核_近快 && 核_近快.刻 === 刻5) return 核_近快.包;
+        var 文5 = 核_读文本(p2);
+        if (!文5) return null;
+        var 包5 = JSON.parse(文5);
+        if (包5 && 包5["清单"] && 核_账本内容MD5(包5) === 包5["内容MD5"]) { 核_近快 = { 刻: 刻5, 包: 包5 }; return 包5; }
+    } catch (e0) { }
+    return null;
+}
 function 核_填面板() {
     // 面板常显（全程只讲SHA）：本地照片数仅展示；SHA账=本地流水账 vs 近同账（上次成功上传留底）——纯本地零网络
     try {
         var 本 = 核_现行账();
-        var 近 = null;
-        try {
-            var 文 = 核_读文本(核_状态根 + "/近同账.json");
-            if (文) {
-                var 包 = JSON.parse(文);
-                if (包 && 包["清单"] && 核_账本内容MD5(包) === 包["内容MD5"]) 近 = 包;
-            }
-        } catch (e0) { }
+        var 近 = 核_近同账读();   // v5.34 快缓存
         var 本代号集 = {}, 近代号集 = {};
         var 本张 = 0;
         if (本) {
@@ -2070,11 +2094,7 @@ function 核_快速检测(完了跑) {
             var 记增 = 0, 记删 = 0;
             for (var k0 in d["增"]) 记增++;
             for (var k0b in d["删"]) 记删++;
-            var 近 = null;
-            try {
-                var 文 = 核_读文本(核_状态根 + "/近同账.json");
-                if (文) { var 包 = JSON.parse(文); if (包 && 包["清单"] && 核_账本内容MD5(包) === 包["内容MD5"]) 近 = 包; }
-            } catch (e0b) { }
+            var 近 = 核_近同账读();   // v5.34 快缓存
             var 近代号集 = {};
             if (近) for (var i = 0; i < 近["清单"].length; i++) { var 行 = 近["清单"][i]; if (行["类型"] === "文件" && 行["终身代号"]) 近代号集[行["终身代号"]] = true; }
             var 现 = 核_现行账();
@@ -4481,16 +4501,16 @@ ui.layout(
           '<TextView id="fsMerge" text="合并" textSize="13" textColor="#FFD54F" padding="8"/>' +
           '<TextView id="fsSort"  text="排序位" textSize="13" textColor="#00E5FF" padding="8"/>' +
           '<TextView id="fsInfo" layout_width="0" layout_weight="1" text="" textSize="11" textColor="#BDBDBD" gravity="right" paddingRight="6"/>' +
-          '<TextView id="fsCancel" text="取消" textSize="13" textColor="#FFD54F" padding="8"/>' +
-        '</horizontal>' +
-        '<horizontal id="clipBar" layout_width="match_parent" layout_height="wrap_content"' +
-        ' layout_gravity="bottom" bg="#A0332A10" gravity="center_vertical" padding="6" visibility="gone">' +
-          '<TextView id="clipPaste" text="粘贴" textSize="14" textColor="#7CFC00" padding="10"/>' +
-          '<TextView id="clipText" layout_width="0" layout_weight="1" text="" textSize="12" textColor="#FFFFFF" singleLine="true" ellipsize="end" paddingLeft="6" paddingRight="6" gravity="center"/>' +
-          '<TextView id="clipRoot" text="根" textSize="13" textColor="#FFD54F" padding="8"/>' +
-          '<TextView id="clipDrop" text="放弃" textSize="14" textColor="#FF8A65" padding="10"/>' +
+          '<TextView id="asCancel" text="取消" textSize="13" textColor="#FFD54F" padding="8"/>' +
         '</horizontal>' +
       '</frame>' +
+      '<horizontal id="clipBar" layout_width="match_parent" layout_height="wrap_content"' +
+      ' bg="#A0332A10" gravity="center_vertical" padding="2" visibility="gone">' +
+        '<TextView id="clipPaste" text="粘贴" textSize="11" textColor="#7CFC00" padding="4"/>' +
+        '<TextView id="clipText" layout_width="0" layout_weight="1" text="" textSize="10" textColor="#FFFFFF" singleLine="true" maxLines="1" ellipsize="end" paddingLeft="6" paddingRight="6" gravity="center"/>' +
+        '<TextView id="clipRoot" text="根" textSize="11" textColor="#FFD54F" padding="3"/>' +
+        '<TextView id="clipDrop" text="放弃" textSize="11" textColor="#FF8A65" padding="4"/>' +
+      '</horizontal>' +
     '</vertical>' +
     '<vertical id="sgBar" layout_width="wrap_content" layout_height="wrap_content"' +
     ' gravity="center_vertical" baselineAligned="false" visibility="gone">' +
@@ -10150,12 +10170,13 @@ function 进剪贴板(动作, 表, 是夹) {
     if (粘贴中) { toast("上一次粘贴还没完成，请等结果出来再操作"); return; }   // v4.97
     if (!表 || !表.length) { toast("先选中要" + 动作 + "的" + (是夹 ? "文件夹" : "图")); return; }
     剪贴板 = { 动作: 动作, 表: 表.slice(), 夹: !!是夹 };
+    var 量0 = 表.length + (是夹 ? " 个夹" : " 张图");
     var 首 = String(表[0] || "").replace(/\/+$/, "");
     剪贴目标 = 首.replace(/\/[^\/]*$/, "") || 设置.目录;
     try { 相册退出选择(); } catch (e1) {}
     try { 夹退出选择(); } catch (e2) {}
     刷新剪贴板条();
-    toast("已" + 动作 + "到剪贴板：点开目标夹（或点「根」切到图库根），再点最左的「粘贴」；点「放弃」取消");
+    胶囊提示("已" + 动作 + " " + 量0 + "：点开目标夹后点「粘贴」，「放弃」取消");   // v5.32：提示走顶部胶囊，不占横幅
     记日志("剪贴板：" + 动作 + " " + 表.length + (是夹 ? " 个夹" : " 张图") + "，默认目标=" + 剪贴目标 + "，首个源=" + 表[0]);
 }
 function 刷新剪贴板条() {
@@ -10174,7 +10195,7 @@ function 刷新剪贴板条() {
         var 名 = (目标 === 根) ? "根目录" : (夹显名(末段名(目标)) || "根目录");
         var 量 = 剪贴板.表.length + (剪贴板.夹 ? " 个夹" : " 张图");
         try { ui.clipText.setText(量 + " → 「" + 名 + "」"); } catch (eT) {}
-        try { ui.clipBar.setVisibility(0); ui.clipBar.bringToFront(); } catch (eB) {}
+        try { ui.clipBar.setVisibility(0); } catch (eB) {}   // v5.32：实体占位，不再 bringToFront
     } catch (e) {}
 }
 function 粘贴剪贴板() {
@@ -10191,10 +10212,10 @@ function 粘贴剪贴板() {
     剪贴板 = null;
     粘贴中 = true;   // v4.97：工具条保留并显示“正在粘贴”，不再立刻消失
     try {
-        ui.clipText.setText("正在粘贴 " + 表.length + (是夹 ? " 个夹" : " 张图") + " 到「" + (目标 === 根 ? "根目录" : (夹显名(末段名(目标)) || "目标")) + "」…");
+        ui.clipText.setText("粘贴中…");   // v5.32：横幅只留短句，提示走顶部胶囊
         ui.clipBar.setVisibility(0);
-        ui.clipBar.bringToFront();
     } catch (eW) {}
+    胶囊提示("正在粘贴 " + 表.length + (是夹 ? " 个夹" : " 张图") + " → 「" + (目标 === 根 ? "根目录" : (夹显名(末段名(目标)) || "目标")) + "」");
     toast("正在粘贴，请稍等…");
     threads.start(function () {
       try {
@@ -14072,7 +14093,7 @@ function 裁剪保存(另存) {
     try { 原图.recycle(); } catch (e2) {}
     if (!ok) { toast(另存 ? "另存失败" : "写回原图失败"); return; }
     if (另存) {
-        try { 核_记增(核_字节SHA256(出) + "-" + 出.length, 相对路径(目标), 出.length, new java.io.File(目标).lastModified()); } catch (eDzS) { }   // ★ 差异账：另存＝增（明文口径，平时算好）
+        threads.start(function () { try { 核_记增(核_字节SHA256(出) + "-" + 出.length, 相对路径(目标), 出.length, new java.io.File(目标).lastModified()); } catch (eDzS) { } });   // ★ 差异账：另存＝增（v5.33 后台算不卡UI）
         账本脏补();   // 新增一张 → 立即补账
         退出裁剪();
         try { 看图显示(看图索引); } catch (e3b) {}
@@ -14081,20 +14102,22 @@ function 裁剪保存(另存) {
         try { 记日志("剪切另存：" + 末段名(p) + " → " + 末段名(目标) + " · " + cw + "x" + ch); } catch (e5b) {}
     } else {
         try { 释放相册位图(p); } catch (eR) {}
-        try {   // ★ 差异账：替换＝删旧代号＋增新代号（老板令 12-15：截图替换后账册要改，字节数也变）
-            var 相T = 相对路径(p), 旧代T = "";
+        threads.start(function () {   // ★ 差异账：替换＝删旧代号＋增新代号（v5.33 全后台：SHA＋读流水账查引用都不占UI线程，截图零卡顿）
             try {
-                var 现账T = 核_现行账();
-                if (现账T) for (var qi = 0; qi < 现账T["清单"].length; qi++) {
-                    if (现账T["清单"][qi]["文件名"] === 相T && 现账T["清单"][qi]["类型"] === "文件") { 旧代T = String(现账T["清单"][qi]["终身代号"] || ""); break; }
+                var 相T = 相对路径(p), 旧代T = "";
+                try {
+                    var 现账T = 核_现行账();
+                    if (现账T) for (var qi = 0; qi < 现账T["清单"].length; qi++) {
+                        if (现账T["清单"][qi]["文件名"] === 相T && 现账T["清单"][qi]["类型"] === "文件") { 旧代T = String(现账T["清单"][qi]["终身代号"] || ""); break; }
+                    }
+                } catch (eQ1) { }
+                var 新代T = 核_字节SHA256(出) + "-" + 出.length;   // 出＝明文字节，内容ID明文口径
+                if (新代T !== 旧代T) {
+                    if (旧代T) 核_删判(旧代T, 相T);
+                    核_记增(新代T, 相T, 出.length, new java.io.File(目标).lastModified());
                 }
-            } catch (eQ1) { }
-            var 新代T = 核_字节SHA256(出) + "-" + 出.length;   // 出＝明文字节，内容ID明文口径
-            if (新代T !== 旧代T) {
-                if (旧代T) 核_删判(旧代T, 相T);
-                核_记增(新代T, 相T, 出.length, new java.io.File(目标).lastModified());
-            }
-        } catch (eDzT) { }
+            } catch (eDzT) { }
+        });
         退出裁剪();
         try { 看图显示(看图索引); } catch (e3) {}
         try { 刷新相册(); } catch (e4) {}
@@ -17333,6 +17356,7 @@ try { if (设置.伪装UA) { for (var _iUA = 0; _iUA < (网页槽 || []).length;
 })();
 落状态("已启动");
 记日志(APP_NAME + " " + APP_VERSION + " 启动（提示：命令文件 " + 命令文件 + "）");
+try { threads.start(function () { try { 核_现行账路径(); 核_近同账读(); 记日志("[云相册] 启动预热：流水账/近同账已进内存快缓存"); } catch (eYr) { } }); } catch (eYr0) { }   // v5.34：后台预热，第一次操作零读盘
 // v3.96 启动诊断：记下本次启动的堆与"同脚本引擎数"，用来抓快捷方式重进越堆越高
 try {
     var _rt0 = java.lang.Runtime.getRuntime();
