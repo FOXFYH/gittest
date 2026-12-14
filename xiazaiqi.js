@@ -6,7 +6,7 @@
 //   以后升级＝把新 js 推到 GitHub Pages 的 xiazaiqi.js，手机打开 App 一次（后台下载）→划掉→再开生效，
 //   永不重打包。架构 1:1 抄自多站切换器 v2.21 实战底座（经验 #24）。
 // ================================================================
-var 底座版本 = "v5.11";   // = 打包进 APK 那份业务源码的 APP_VERSION，重打包时才更新
+var 底座版本 = "v5.12";   // = 打包进 APK 那份业务源码的 APP_VERSION，重打包时才更新
 var 私有根 = "";
 try { 私有根 = String(context.getFilesDir().getAbsolutePath()); } catch (e) {}
 var 缓存文件 = 私有根 + "/最新.js";     // 热更脚本落点（APK 私有目录）
@@ -103,7 +103,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v5.11";  // v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
+var APP_VERSION = "v5.13";  // v5.13：设置面板补CPU占用与温度（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -2628,7 +2628,8 @@ ui.layout(
     '<vertical id="setPanel" layout_width="300" layout_height="wrap_content"' +
     ' layout_gravity="center" bg="#CC000000" padding="12" visibility="gone">' +
       '<TextView text="网页图片批量下载器 设置" textSize="13" textColor="#FFFFFF" gravity="center"/>' +
-      '<TextView id="verText" text="版本 ' + APP_VERSION + '" textSize="11" textColor="#9E9E9E" gravity="center" paddingBottom="6"/>' +
+      '<TextView id="verText" text="版本 ' + APP_VERSION + '" textSize="11" textColor="#9E9E9E" gravity="center" paddingBottom="2"/>' +
+      '<TextView id="heapLine" text="堆内存：－" textSize="11" textColor="#4FC3F7" gravity="center" paddingBottom="4"/>' +
       '<horizontal layout_width="match_parent" gravity="center_vertical">' +
         '<horizontal layout_width="0" layout_weight="1" gravity="center_vertical">' +
           '<TextView text="最小宽" layout_width="42" textSize="11" textColor="#FFFFFF"/>' +
@@ -6427,12 +6428,71 @@ function 美化按钮() {
     [ui.btnGrab, ui.btnView, ui.btnSingle, ui.btnAlbum, ui.btnSet].forEach(function (b) { 涂(b, 圆角); });
     try { ui.btnView.setText("缩"); } catch (e) {}
 }
+var CPU上次样本 = null, 温上次刻 = 0, 温缓存值 = "--";
+function 读文件文本(p) {
+    try {
+        var fis = new java.io.FileInputStream(p);
+        var bos = new java.io.ByteArrayOutputStream();
+        var b = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 4096), n;
+        while ((n = fis.read(b)) > 0) bos.write(b, 0, n);
+        fis.close();
+        return new java.lang.String(bos.toByteArray(), "UTF-8");
+    } catch (e) { return ""; }
+}
+function 采CPU样本() {          // v5.13：差分采样，借5秒一刷天然分拍，零阻塞；首次无基线返回 null
+    var 自s = 读文件文本("/proc/self/stat"), 首 = 读文件文本("/proc/stat");
+    var now = java.lang.System.currentTimeMillis(), 本秒 = 0, 全忙 = 0, 全总 = 0;
+    try {
+        var fld = 自s.substring(自s.lastIndexOf(")") + 2).split(" ");
+        本秒 = (parseInt(fld[11], 10) + parseInt(fld[12], 10)) / 100;   // utime+stime，tick=100/s
+    } catch (e1) {}
+    try {
+        var t = 首.substring(0, 首.indexOf("\n") + 1).trim().split(/\s+/);
+        for (var i = 1; i < t.length; i++) 全总 += parseInt(t[i], 10);
+        全忙 = 全总 - parseInt(t[4], 10) - parseInt(t[5], 10);   // 减 idle 与 iowait
+    } catch (e2) {}
+    var r = null;
+    if (CPU上次样本 && now > CPU上次样本.t) {
+        var dt = (now - CPU上次样本.t) / 1000;
+        var 全d = 全总 - CPU上次样本.总;
+        r = { 本: Math.min(999, Math.round((本秒 - CPU上次样本.本) / dt * 100) / 100),
+              全: (全d > 0) ? Math.round((全忙 - CPU上次样本.忙) / 全d * 1000) / 10 : 0 };
+    }
+    CPU上次样本 = { t: now, 本: 本秒, 忙: 全忙, 总: 全总 };
+    return r;
+}
+function 读CPU温度() {          // v5.13：thermal_zone 找 cpu/soc 最热一颗，30 秒缓存
+    var now = Date.now();
+    if (now - 温上次刻 < 30000) return 温缓存值;
+    var 最热 = null;
+    for (var i = 0; i <= 15; i++) {
+        try {
+            var ty = 读文件文本("/sys/class/thermal/thermal_zone" + i + "/type").trim().toLowerCase();
+            if (ty && (ty.indexOf("cpu") >= 0 || ty.indexOf("soc") >= 0)) {
+                var tv = parseInt(读文件文本("/sys/class/thermal/thermal_zone" + i + "/temp").trim(), 10);
+                if (tv > 20000 && (最热 === null || tv > 最热)) 最热 = tv;
+            }
+        } catch (eT) {}
+    }
+    温缓存值 = (最热 !== null) ? (Math.round(最热 / 100) / 10) + "℃" : "--";
+    温上次刻 = now;
+    return 温缓存值;
+}
+function 堆行文本() {
+    var rt = java.lang.Runtime.getRuntime();
+    var 限 = Math.round(rt.maxMemory() / 1048576), 分 = Math.round(rt.totalMemory() / 1048576);
+    var 用 = Math.round((rt.totalMemory() - rt.freeMemory()) / 1048576);
+    var 补 = "";
+    try { var c = 采CPU样本(); if (c) 补 += " | CPU：本" + c.本 + "% 全" + c.全 + "% 温" + 读CPU温度(); } catch (eC) {}
+    return "堆内存：限" + 限 + "M 分" + 分 + "M 用" + 用 + "M 空" + (分 - 用) + "M · " + (typeof 是打包壳 !== "undefined" && 是打包壳 ? "独立APK" : "主壳") + 补;
+}
 function 刷新设置显示() {
     try { ui.mwV.setText(设置.最小宽 === 0 ? "不限" : (设置.最小宽 + "")); } catch (e) {}
     try { ui.mhV.setText(设置.最小高 === 0 ? "不限" : (设置.最小高 + "")); } catch (e) {}
     try { ui.xwV.setText(设置.最大宽 === 0 ? "不限" : (设置.最大宽 + "")); } catch (e) {}
     try { ui.xhV.setText(设置.最大高 === 0 ? "不限" : (设置.最大高 + "")); } catch (e) {}
     try { ui.dirText.setText("保存到：" + 设置.目录); } catch (e) {}
+    try { ui.heapLine.setText(堆行文本()); } catch (eH) {}
     try {
         var _单 = (设置.并列只展 !== false);
         ui.parTog.setText(_单 ? "开✓" : "关");
@@ -6617,6 +6677,7 @@ try { ui.btnBack.on("click", function () {
 try { ui.btnGrab.on("click", function () { 抓图(); }); } catch (e) {}
 try { ui.btnSingle.on("click", function () { 进入单图(); }); } catch (e) {}
 try { ui.btnSet.on("click", function () { 刷新设置显示(); ui.setPanel.setVisibility(0); }); } catch (e) {}
+try { setInterval(function () { ui.run(function () { try { if (ui.setPanel.getVisibility() === 0) ui.heapLine.setText(堆行文本()); } catch (eHv) {} }); }, 5000); } catch (eHi) {}
 try { ui.setClose.on("click", function () { ui.setPanel.setVisibility(8); }); } catch (e) {}
 try {
     ui.parTog.on("click", function () {
@@ -10634,10 +10695,10 @@ threads.start(function () {
             var mx = rt.maxMemory(), tot = rt.totalMemory(), fre = rt.freeMemory();
             var 用 = tot - fre;
             if (mx > 0 && 用 / mx > 0.62) {                     // v3.91：78%→62%，别等快满了才动
-                var 收 = 0;
+                var 硬 = (用 / mx > 0.80), 保 = (用 / mx > 0.80) ? 4 : 16, 收 = 0;   // v5.13：80% 硬档，池子收到 4
                 池锁.lock();
                 try {
-                    while (相册位图序.length > 16) {
+                    while (相册位图序.length > 保) {
                         var k1 = 相册位图序.shift();
                         var b1 = 相册位图[k1];
                         delete 相册位图[k1];
@@ -10645,7 +10706,7 @@ threads.start(function () {
                     }
                 } catch (eS1) {} finally { 池锁.unlock(); }
                 try {
-                    while (缩图顺序.length > 16) {
+                    while (缩图顺序.length > 保) {
                         var u1 = 缩图顺序.shift();
                         var b2 = 缩图缓存[u1];
                         delete 缩图缓存[u1];
@@ -10653,10 +10714,11 @@ threads.start(function () {
                     }
                 } catch (eS2) {}
                 try { if (用 / mx > 0.72) java.lang.System.gc(); } catch (eG2) {}   // v3.91：真让 JVM 收一遍，别只登记
-                try { 记日志("内存哨兵：堆用 " + Math.round(用 / 1048576) + "MB/" + Math.round(mx / 1048576) + "MB，释放 " + 收 + " 个位图"); } catch (e3) {}
+                try { if (硬) java.lang.System.gc(); } catch (eG3) {}   // v5.13：80% 硬档再收一遍
+                try { 记日志("内存哨兵" + (硬 ? "(80%硬档)" : "") + "：堆用 " + Math.round(用 / 1048576) + "MB/" + Math.round(mx / 1048576) + "MB，释放 " + 收 + " 个位图"); } catch (e3) {}
             }
         } catch (e0) {}
-        try { sleep(20000); } catch (e4) { break; }
+        try { sleep(12000); } catch (e4) { break; }   // v5.13：20秒→12秒，硬档反应更快
     }
 });
 
