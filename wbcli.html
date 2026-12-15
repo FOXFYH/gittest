@@ -2832,7 +2832,10 @@ function renderTurnsLocal(){
   return false;
 }
 function resolveTimes(msgs){
-  const cache = timesGet(), title = curTitle(), out = [];
+  /* 3.20（老板令：锚定一律终身号）——时间缓存键改「端口|会话sid|指纹」；
+     显示名会随「首条我消息」变化，旧显示名键保留可读（命中即迁移一次），
+     新写入一律只按 sid 键。 */
+  const cache = timesGet(), _tsid = (curConvId() || curTitle()), title = curTitle(), out = [];
   let lastU = '';
   for (const m of msgs){
     const isU = (m[0] === 'u' || m[0] === 'user');
@@ -2844,8 +2847,13 @@ function resolveTimes(msgs){
       continue;
     }
     if (isU){
-      const k = S.port + '|' + title + '|' + djb2('u|' + m[1]);
-      if (!cache[k]) { cache[k] = new Date().toISOString().slice(0,19); timesDirty(); }
+      const _h = djb2('u|' + m[1]);
+      const k = S.port + '|' + _tsid + '|' + _h;        /* 3.20：键改 sid 终身号 */
+      if (!cache[k]){
+        const k0 = S.port + '|' + title + '|' + _h;     /* 旧显示名键：命中即迁移 */
+        cache[k] = cache[k0] || new Date().toISOString().slice(0,19);
+        timesDirty();
+      }
       lastU = cache[k];
       out.push(fmtTime(cache[k]));
     } else {
@@ -7099,7 +7107,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.19';   /* 3.19 排队条即时亮＋去占位卡＋按钮发送中（老板 2026-12-15）：①排队条本地缓存 wb_cli_queuecache——快照每拍存、切回会话在途先亮缓存条（曾记录几条就显几条），快照到了对账再撤换；renderMsgs 在途分支补调 renderQueue。②排队条不再建占位卡——排队放行「发射中」重建卡废除、别端入队补建卡废除（排队条自己就是占位）。③发送按钮新「发送中」态——刚发出那条卡在册且输入框为空时按钮变发送中禁点，卡撤下或 30 秒兜底自动恢复。3.18 切会话即时亮占位卡：renderPending 在途闸改「curSid 直取目标会话」＋renderMsgs 在途空态分支补调 renderPending。3.17 销卡整改：补接 ack_landed 销卡广播 case、pendReconcile 判据④ acks_all、srv 维度 normSrv 归一。 */
+const VER = '3.20';   /* 3.20 双条目同版：①锚定终身号补焊（老板 2026-12-15 令「确认锚定对象都是终身号」，本会话落）——全链核对结论＝占位卡/墓碑/销卡广播/acks_all/排队条缓存/锚定全靠 sid+实例号；补焊两处历史遗留：switched 认领兜底 (r[3]||r[1])===swT 收紧为只认 r[1]（sid）、resolveTimes 时间缓存键改「端口|会话sid|指纹」旧显示名键命中即迁移。②销卡判据⑤「超时信任池子」（WB+TR整改专员 ST 落）——新增 S.pend_trust（默认 5 分钟），挂够仍无回执/落地即采信本机待发箱视为已送达，撤卡＋写墓碑。3.19 排队条即时亮＋去占位卡＋按钮发送中。3.18 切会话即时亮占位卡。3.17 销卡整改。 */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8882,7 +8890,9 @@ function onEv(kind, v){
       const hasTarget = !!(swT && S.snap && S.snap._port === v[1]
         && (String(S.snap.title || '') === swT
             || (S.snap.convs || []).some(r => r[0] === 'c' && r[2]
-                 && ((r[3] || r[1]) === swT))));
+                 && (String(r[1] || '') === swT))));
+        /* 3.20（老板令：锚定一律终身号）：旧兜底写成 (r[3]||r[1])===swT，
+           显示名也参与身份判等——收紧为只认 r[1]（sid）。 */
       /* 1.68：本端刚发起「新建对话」——服务端 set_current 先推新会话快照再发
          switched，但新建没有具名目标（swT 为空），照旧会 keepSnap=false 把刚到
          的新快照清成 {} → 前端误闪「界面未就绪」。此处对「本端发起的新建」
