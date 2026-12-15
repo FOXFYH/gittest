@@ -272,8 +272,18 @@
   function openSnapDB(){
     return new Promise(function(res, rej){
       var rq = indexedDB.open('trae_webm_idb');
-      rq.onsuccess = function(){ res(rq.result); };
-      rq.onerror = function(){ rej(rq.error || new Error('open failed')); };
+      /* 2.449（老板 12-15 报：看小账本时不时卡「读取中…」不出来，重启浏览器才好）：
+         Chrome 长时间运行后 IndexedDB 会整体卡死——open 不成功也不报错，请求永不
+         落地；原来的 6 秒兜底只罩住 transaction 段，罩不住 open 本身。这里同样
+         加 6 秒兜底：超时按明确错误拒绝（页面显示「读取超时」+ 重启提示）。 */
+      var done = false;
+      var timer = setTimeout(function(){
+        if (done) return; done = true;
+        rej(new Error('IndexedDB 打开超时（6 秒）：浏览器存储被卡住，请重启浏览器后重试'));
+      }, 6000);
+      rq.onsuccess = function(){ if (done) return; done = true; clearTimeout(timer); res(rq.result); };
+      rq.onerror = function(){ if (done) return; done = true; clearTimeout(timer); rej(rq.error || new Error('open failed')); };
+      try { rq.onblocked = function(){ /* 被旧连接挡住：等 6 秒超时统一处理 */ }; } catch(e){}
     });
   }
   /* 2.191（保守迁移·老板红线：跨服串显绝不猜）：只给「能证明属于当前登录服务器」
@@ -494,7 +504,11 @@
         list.sort(function(a,b){ return _lastMidSec(b) - _lastMidSec(a); });
         return {list: list, hidden: hidden, cur: cur, timeout: timedOut, migrated: (migrated || 0)};
       });
-    }).catch(function(){ return {list: [], hidden: 0, timeout: false, migrated: 0}; });
+    }).catch(function(e){
+      /* 2.449：open 悬挂/失败不再吞成静默空表——把原因透给 renderPreview，
+         页面明示「读取超时，请重启浏览器」，不再让老板对着空气猜。 */
+      return {list: [], hidden: 0, timeout: true, migrated: 0, err: e};
+    });
   }
   function rowText(m){
     /* 2.209：不读记录里的 tm（账本已不存时间）；显示只用 mid 现算。 */
@@ -643,6 +657,15 @@
     s.innerHTML = '<h3>会话预备画面 <span class="n">读取中…</span></h3>';
     host.appendChild(s);
     readSnapConvs().then(function(r){
+      /* 2.449：IndexedDB 打开超时（浏览器存储卡死）→ 明示原因与自救方法，
+         不再静默显示空表、也不再永远停在「读取中…」。 */
+      if (r && r.err){
+        try {
+          var _bad = host.querySelector('.cv_sec .n');
+          if (_bad) _bad.textContent = '读取超时（浏览器存储被卡住）：请重启浏览器后重试';
+        } catch(e){}
+        return;
+      }
       var list = (r && r.list) || [], _hid = (r && r.hidden) || 0;
       var cur = String((r && r.cur) || '');
       /* 2026-12-12（老板令·小账本＝池子现算）：池子里的会话以池子为准——
@@ -1334,31 +1357,49 @@
   }
   function readDBs(){
     return new Promise(function(resolve){
+      /* 2.449：databases() 卡死时同样悬挂——8 秒兜底按空清单收口。 */
+      var done = false;
+      var fin = function(v){ if (done) return; done = true; resolve(v); };
+      var timer = setTimeout(function(){ fin([]); }, 8000);
       try {
         if (indexedDB.databases){
-          indexedDB.databases().then(function(dbs){ resolve((dbs||[]).map(function(d){ return d && d.name; }).filter(Boolean)); }).catch(function(){ resolve([]); });
-        } else resolve([]);
-      } catch(e){ resolve([]); }
+          indexedDB.databases().then(function(dbs){
+            if (done) return; clearTimeout(timer);
+            fin((dbs||[]).map(function(d){ return d && d.name; }).filter(Boolean));
+          }).catch(function(){ if (done) return; clearTimeout(timer); fin([]); });
+        } else { clearTimeout(timer); fin([]); }
+      } catch(e){ clearTimeout(timer); fin([]); }
     });
   }
   function openDB(name){
     return new Promise(function(res, rej){
       var rq = indexedDB.open(name);
-      rq.onsuccess = function(){ res(rq.result); };
-      rq.onerror = function(){ rej(rq.error || new Error('open failed')); };
+      /* 2.449：与 openSnapDB 同款 6 秒兜底——② 页「读取中…」不再永久挂起。 */
+      var done = false;
+      var timer = setTimeout(function(){
+        if (done) return; done = true;
+        rej(new Error('IndexedDB 打开超时（6 秒）：浏览器存储被卡住，请重启浏览器后重试'));
+      }, 6000);
+      rq.onsuccess = function(){ if (done) return; done = true; clearTimeout(timer); res(rq.result); };
+      rq.onerror = function(){ if (done) return; done = true; clearTimeout(timer); rej(rq.error || new Error('open failed')); };
+      try { rq.onblocked = function(){}; } catch(e){}
     });
   }
   function storeAll(db, sn){
     return new Promise(function(res){
       var rows = [], tx;
       try { tx = db.transaction(sn, 'readonly'); } catch(e){ return res({rows:[], err:e}); }
+      /* 2.449：事务 10 秒兜底——展开「读取全部记录」卡死时按超时收口。 */
+      var done = false;
+      var fin = function(v){ if (done) return; done = true; res(v); };
+      var timer = setTimeout(function(){ fin({rows: rows, err: new Error('读取超时（10 秒）')}); }, 10000);
       var rq = tx.objectStore(sn).openCursor();
       rq.onsuccess = function(){
         var c = rq.result;
         if (c){ rows.push({key: c.key, value: c.value}); c.continue(); }
       };
-      tx.oncomplete = function(){ res({rows: rows, err: null}); };
-      tx.onerror = function(){ res({rows: rows, err: tx.error}); };
+      tx.oncomplete = function(){ if (done) return; clearTimeout(timer); fin({rows: rows, err: null}); };
+      tx.onerror = function(){ if (done) return; clearTimeout(timer); fin({rows: rows, err: tx.error}); };
     });
   }
 
