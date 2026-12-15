@@ -1316,6 +1316,9 @@ const S = {
   pend_age: 30000,                   /* 1.24 遗留：消息出现时限毫秒（同上，仅兼容） */
   pend_send: 30000,                  /* 1.32：发送确认超时毫秒（默认 30 秒，
                                         pendcfg 同步；超时才显示改写/丢弃/重发） */
+  pend_trust: 300000,                /* 4.32（老板 2026-12-15）：超时信任池子毫秒
+                                        （默认 5 分钟）——短时间不凭池子撤卡，超过即
+                                        采信本地待发箱，视为已送达并撤卡 */
   switch_pend: null,
   /* 1.82：切换成功闪现——switched 到达即写 {disp}，状态栏显示「切换成功」
      2 秒后自动交回普通状态灯（空闲/生成中）；不常驻（用户 2026-10-07）。 */
@@ -5220,6 +5223,17 @@ function pendReconcile(msgs, hasMsgs){
               && qkeys.has(pendKeyOf(curSrv, csid, r));
     if (qhit && p.state !== 'fail' && p.state !== 'launching'){
       pendMarkAdd(LS_PEND_Q, curSrv, csid, r);
+      changed = true; return;
+    }
+    /* 4.32（老板 2026-12-15 定）判据⑤：超时信任池子——挂够 S.pend_trust
+       （默认 5 分钟）仍无任何回执/落地，就直接采信本机待发箱，视为已送达：
+       撤卡 + 写「已送达」墓碑。短时间不凭池子撤（池子一到就撤会出现「卡没了、
+       人类发言还没画出来」的空档）；超过阈值即信任，杜绝残卡永久滞留。 */
+    if (p.state !== 'fail' && r && csid && p.srv
+        && now - (p.ts || 0) > S.pend_trust){
+      pendMarkAdd(LS_PEND_GONE, curSrv, csid, r);
+      pendMarkDel(LS_PEND_Q, curSrv, csid, r);
+      if (S.outRid[r]) delete S.outRid[r];
       changed = true; return;
     }
     /* 1.32：发送确认超时——占位挂够 S.pend_send（默认 30 秒）仍无任何回执
