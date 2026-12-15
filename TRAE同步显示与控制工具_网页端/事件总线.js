@@ -216,7 +216,9 @@ function onEv(kind, v){
               : msgsFp(v.msgs) === _sp0.fp0));
       if (_stillOld){
         /* 过渡期：锁死目标（正文取 B 的帧），快照里 A 的正文不上屏 */
-      } else if (S.livePend && liveKey && liveKey === S.anchorSid){
+      } else if (S.livePend && liveKey && liveKey === S.anchorSid
+                 && (!S.anchorFull || !liveSid
+                     || String(liveSid) === String(S.anchorFull))){
         if (_sp0 && _sp0.lockTarget && Array.isArray(v.msgs)
             && v.msgs.length) _sp0.arrived = true;   /* 空帧不算到达 */
         liveClear();
