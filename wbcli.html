@@ -1904,11 +1904,22 @@ function _fhGrab(txt, re){
   });
   return {rest: rest, t: v};
 }
-function foxHintCards(txt, out){
+function foxHintCards(txt, out, isUser){
   let s = String(txt || '');
   let idx = -1;
   FH_HEADS.forEach(p => { const i = s.indexOf(p); if (i >= 0 && (idx < 0 || i < idx)) idx = i; });
-  if (idx < 0) return s;
+  if (idx < 0){
+    /* 3.07（2026-12-15 省流三刀副作用根治）：广播正文已剥注入段（服务端
+       _省流出站），本端抓不到标记 → 折叠卡消失。服务端 snap 新带会话级
+       hint4（系统/自定/人定/岗位四段，整会话恒定）——user 行兜底用它画卡，
+       AI 行与旧消息不画（与 Py 版一致：卡只出现在「我」的气泡上）。 */
+    if (!isUser) return s;
+    let h4 = null;
+    try { h4 = (S.snap && S.snap.hint4) || null; } catch(e){ h4 = null; }
+    if (!h4 || (!h4.sys && !h4.usr && !h4.co && !h4.ai)) return s;
+    out.push(h4);
+    return s + '\n@@FHC' + (out.length - 1) + '@@';
+  }
   const head = s.slice(0, idx), tail = s.slice(idx);
   const a = _fhGrab(tail, FSC_REG), b = _fhGrab(a.rest, FUC_REG), c = _fhGrab(b.rest, FCC_REG);
   const d = _fhGrab(c.rest, FAI_REG);
@@ -2036,9 +2047,9 @@ function foxStripTail(txt){
 /* 2.52：正文 → 气泡正文 HTML（语音卡 / 提问卡 / 四段折叠卡统一在这里渲染）。
    原先这段内联在气泡循环里，折叠区（历史中间气泡）自己走 mdHtml 直出，
    于是折叠区里能选中/复制到 (@fox- 原文——现在两处共用同一个函数。 */
-function msgBodyHtml(text){
+function msgBodyHtml(text, isUser){
   const fsegs = [], asegs = [], hsegs = [];
-  let h = mdHtml(foxHintCards(foxAskCards(foxPlayCards(String(text || ''), fsegs), asegs), hsegs));
+  let h = mdHtml(foxHintCards(foxAskCards(foxPlayCards(String(text || ''), fsegs), asegs), hsegs, isUser));
   fsegs.forEach((ft, n) => { h = h.replace('@@FPC' + n + '@@', foxCardHtml(ft)); });
   asegs.forEach((at, n) => { h = h.replace('@@FAC' + n + '@@', foxCardHtml(at, true)); });
   hsegs.forEach((hz, n) => { h = h.replace('@@FHC' + n + '@@', foxHintHtml(hz)); });
@@ -4200,7 +4211,7 @@ function renderQueue(){
        三段摘出来，左列＝两行正文 ＋ 同一张「系统 ▸ / 用户 ▸ / 公司 ▸」折叠卡；
        没有三段者保持原样（不出空卡）。 */
     const _hz = [];
-    const _head = foxHintCards(o.text || '', _hz);
+    const _head = foxHintCards(o.text || '', _hz, true);
     const _hasH = _hz.length > 0;
     const _txt = _hasH ? _head.replace(/\s*@@FHC\d+@@\s*$/, '') : (o.text || '');
     const _k3 = qLandKey(_qsrv, _qsid, id);   /* 3.10：三段键（srv|sid|id） */
@@ -5956,7 +5967,7 @@ function renderMsgs(msgs, finish, opts, ask){
     /* 1.69：AI 消息正文识别 (@fox-play1)…(@fox-play2) 包夹段 → 渲染成语音
        小卡片（占位符先过 mdHtml，再替换成卡片 HTML）。「我」的消息不处理。 */
     let bodyHtml;
-    bodyHtml = msgBodyHtml(m[1]);
+    bodyHtml = msgBodyHtml(m[1], user);
     const _fin = (!user && !(genOn && i > lastUserI) && _grpLastA[i]);
     /* 2.95（小账本四处统一）：服务端 11 元行 [role,text,ts,can_rev,can_del,
        seq,meta,cls,mid,srv,nick]——cls 三态 u/b/f **以服务端为准**
@@ -7004,7 +7015,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.15';   /* 3.15 本地缓存按服务器分户：thinkHist/foldData/plansCache 键加「服务器号＋会话号」（csk）——换台不再清空、切回来直接用，串台靠键隔离而不是清缓存（2026-12-13 老板） */
+const VER = '3.16';   /* 3.16 折叠卡数据源改会话级 hint4：省流三刀剥掉广播正文注入段后折叠卡消失（老板 2026-12-15 报），服务端 snap 新带 hint4（系统/自定/人定/岗位四段，整会话恒定），user 行兜底用它画卡，点开即看全文体验不变 */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
