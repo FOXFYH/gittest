@@ -168,10 +168,11 @@ function _cvBuildFolder(){
   p.onclick = e => {
     e.stopPropagation();
     const title = d.dataset.title || '';
+    const ford = parseInt(d.dataset.ford || '1', 10) || 1;
     if (srvNeedOnline('新建对话')) return;
     if (S.task_open) return;
     drawerClose();
-    taskDlgOpen(title);
+    taskDlgOpen(title, ford);
     flash('在「' + title + '」内新建对话', 'var(--blue)');
   };
   d.appendChild(p);
