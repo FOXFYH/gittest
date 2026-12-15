@@ -215,10 +215,11 @@ bindTapNoBlur(el.bench, () => fvwrOpen('ins'));
 /* —— 1.08：新建任务弹窗（对齐服务端 v1.10 TaskDlg 两态渲染；
    原入口并入——new_task_dir 链路服务端保留但本端不再发送） —— */
 
-function taskDlgOpen(lock){         /* lock=文件夹组名 → 锁定模式
+function taskDlgOpen(lock, ord){    /* lock=文件夹组名、ord=同名组序号(1 起) → 锁定模式
   （组头 ➕ 入口）——不预开 TRAE 输入区、无目录选择，创建=new_task_in */
   S.task_open = true;
   S.task_lock = lock || null;
+  S.task_ord = parseInt(ord || '1', 10) || 1;
   S.task_mem = '';
   S.task_cur = '';
   const m = $('td_msg'); if (m) m.value = '';    /* 首条消息每开即空 */
@@ -253,6 +254,7 @@ function taskDlgRender(){          // 工作目录行两态 + 1.11 锁定态
 }
 function taskDlgClose(){
   S.task_open = false;
+  S.task_ord = 0;
   el.taskpage.classList.remove('on');
 }
 function taskPickDir(){            // 选择/重选 → 公共查看器选目录回填（mode=newdir）
@@ -270,7 +272,9 @@ el.td_ok.onclick = () => {         /* 创建：锁定=组内新建；普通=目�
   const first = msg ? (didNow() + '\n' + msg) : '';   /* 与正常发送同口径：首行 DID */
   if (S.task_lock){
     taskDlgClose();
-    srvOpSend('new_task_in', S.task_lock, '新建对话', '「' + S.task_lock + '」');   // ②＋rcpt ③④
+    /* 第 2 个及以后的同名组带上序号（服务端按「名<TAB>序号」定位） */
+    srvOpSend('new_task_in', S.task_lock + (S.task_ord > 1 ? ('\t' + S.task_ord) : ''),
+              '新建对话', '「' + S.task_lock + '」');   // ②＋rcpt ③④
     if (first) srvOpSend('new_task_send', first, '新建任务', '首条消息');
     return;
   }
