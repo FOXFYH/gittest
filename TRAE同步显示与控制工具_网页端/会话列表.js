@@ -9,13 +9,16 @@ var _cvNodeMap = {};          /* key（'c|s:sid' / 'c|t:标题' / 'f|标题'）�
 var _cvHintEl = null;         /* 顶部缓存提示行（常驻复用，不反复新建） */
 var _cvServerKey = null;      /* 当前服务器键（cur|port，换服才清旧节点） */
 var _cvFold = {};
-function _cvFoldEff(title, srvFlag){
-  const f = _cvFold[title];
+function _cvFoldEff(k, srvFlag){
+  const f = _cvFold[k];
   if (f && f.want != null) return !!f.want;
   return !srvFlag;               /* 服务端快照 flag=true＝已折叠，false＝已展开 */
 }
-function _cvKeyOf(kind, title, sid){
-  return kind === 'f' ? ('f|' + title)
+/* 2026-12-15（老板令·两个同名文件夹组）：TRAE 侧边栏允许两个组同名（两个
+   「工作台」），旧键 f|名 会让两组共用同一节点、后一个把前一个顶掉。现键里带
+   出现序号（f|名#1、f|名#2），节点/折叠态/子项各归各的。 */
+function _cvKeyOf(kind, title, sid, ord){
+  return kind === 'f' ? ('f|' + title + '#' + (parseInt(ord, 10) || 1))
     : ('c|' + (sid ? ('s:' + sid) : ('t:' + title)));
 }
 /* 2026-12-15（老板令·允许两个同名会话）：同名会话的区分后缀。仅当同一快照里
@@ -174,14 +177,18 @@ function _cvBuildFolder(){
   d.appendChild(p);
   d.onclick = () => {              /* 折叠/展开也要有反馈 */
     const title = d.dataset.title || '';
+    const fk = d.dataset.fkey || ('f|' + title + '#1');
+    const ford = parseInt(d.dataset.ford || '1', 10) || 1;
     const srv = d.dataset.srv === '1' ? 1 : 0;
     if (srvNeedOnline('折叠/展开')) return;
-    const f = _cvFold[title] || (_cvFold[title] = {});
-    f.want = _cvFoldEff(title, srv) ? 0 : 1;
+    const f = _cvFold[fk] || (_cvFold[fk] = {});
+    f.want = _cvFoldEff(fk, srv) ? 0 : 1;
     f.at = Date.now();
     S.convs_key = null;
     renderConvs(S.snap.convs || [], S.snap.conv_unread, S.snap.conv_unread_ids);
-    if (!srvOpSend('toggle_folder', title, '折叠/展开', '「' + title + '」')){
+    /* 第 2 个及以后的同名组带上序号（服务端按「名<TAB>序号」定位） */
+    if (!srvOpSend('toggle_folder', title + (ford > 1 ? ('\t' + ford) : ''),
+                   '折叠/展开', '「' + title + '」')){
       /* 命令没发出去（WS 未打开等）→ 撤掉本机意图，界面与实际保持一致 */
       f.want = null;
       S.convs_key = null;
@@ -291,12 +298,22 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
   let inFolder = false, _curOpen = true;
   const _order = [], _used = {};
   const _seq = [];
+  /* 2026-12-15：同名文件夹组按出现顺序编号；_fTot＝该名共几个（>1 才在行名
+     后显示 ·序号，让两个「工作台」一眼分得清）。 */
+  const _fTot = {}, _fOrdAt = {}, _fRun = {};
+  for (let _x = 0; _x < rows.length; _x++){
+    const _r0 = rows[_x] || [];
+    if (_r0[0] === 'f'){ const _t0 = _r0[1] || ''; _fTot[_t0] = (_fTot[_t0] || 0) + 1; }
+  }
   for (let _i = 0; _i < rows.length; _i++){
     const r = rows[_i] || [];
     _seq.push({r: r, i: _i});
     if (r[0] !== 'f') continue;
     const _ft = r[1] || '';
-    const _fd = _cvFold[_ft] || (_cvFold[_ft] = {});
+    _fRun[_ft] = (_fRun[_ft] || 0) + 1;
+    _fOrdAt[_i] = _fRun[_ft];
+    const _fk = 'f|' + _ft + '#' + _fRun[_ft];
+    const _fd = _cvFold[_fk] || (_cvFold[_fk] = {});
     _fd.srv = r[2] ? 1 : 0;
     if (!r[2]){
       const kids = [];
@@ -315,15 +332,19 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
     const _ent = _seq[_n], r = _ent.r || [], _i = _ent.i;
     const kind = r[0], title = r[1] || '', flag = r[2], st = r[3] || '';
     const sid = r[4] || '';
-    const ck = _cvKeyOf(kind, title, sid);
+    const ck = _cvKeyOf(kind, title, sid, _fOrdAt[_i]);
     let d = _cvNodeMap[ck];
     if (kind === 'f'){
       if (!d || d._cvKind !== 'f'){ d = _cvBuildFolder(); _cvNodeMap[ck] = d; }
-      _curOpen = _cvFoldEff(title, flag);
+      const _fo = _fOrdAt[_i] || 1;
+      _curOpen = _cvFoldEff(ck, flag);
       d.dataset.title = title;
+      d.dataset.fkey = ck;
+      d.dataset.ford = String(_fo);
       d.dataset.srv = flag ? '1' : '0';
       d.dataset.open = _curOpen ? '1' : '0';
-      d._cvNm.textContent = (_curOpen ? '▾ ' : '▸ ') + title;
+      d._cvNm.textContent = (_curOpen ? '▾ ' : '▸ ') + title
+        + ((_fTot[title] || 0) > 1 ? ' ·' + _fo : '');
       inFolder = true;
     } else {
       if (inFolder && !_curOpen){
