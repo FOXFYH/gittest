@@ -5000,19 +5000,22 @@ function renderPending(){
   const old = $('pendbox');
   if (old) old.remove();
   if (!S.pending.length) return;
-  /* 3.12（老板 2026-12-06）：切换在途一律不画——curConvId() 在途时取的是
-     旧快照 convs 的选中行（还是旧会话），旧会话的卡会借此漏显；
-     在途闸与 renderMsgs/_swPend、renderQueue 同款：目标≠快照会话即不产出。 */
+  /* 3.12（老板 2026-12-06）：切换在途不画**旧会话**的卡——curConvId() 在途时
+     取的是旧快照 convs 的选中行（还是旧会话），旧会话的卡会借此漏显。
+     4.30（老板 2026-12-15）：在途也要把**目标会话**的在册未销卡**立刻**画出来
+     ——本地有什么就先亮什么，不等切换成功信号；curSid 在途时改取目标 sid
+     （switch_pend/loadingConv），卡的 sid 必须与之一致才显示，
+     旧会话的卡照样漏显不了（防串台语义不变）。 */
   const _pt = (S.switch_pend && S.switch_pend.title)
            || (S.loadingConv && S.loadingConv.title) || '';
   const _pNow = String((S.snap && S.snap.title) || '');
-  if (_pt && _pNow && _pt !== _pNow) return;
+  let curSid = curConvId();
+  if (_pt && _pNow && _pt !== _pNow) curSid = _pt;
   /* 3.10（2026-12-06 老板令）：过滤收紧为「服务器实例号＋会话 sid」两件 ID 全对上
      才显示——p.srv === srvKey() 且 p.sid === 当前会话，缺一或不相等一律不显。
      无 srv/sid 的旧卡也不显（拒绝一切兜底匹配；卡是易逝物，pendReconcile
      2 小时 TTL 自动撤）。1.66 的「只渲染属于当前会话的卡」口径在此加严，
      「切回来照旧」语义不变：切走后卡还在册只是不显示，切回（未落地的话）照旧显示。 */
-  const curSid = curConvId();
   const curSrv = srvKey();
   const wrap = document.createElement('div');
   wrap.id = 'pendbox';
@@ -5866,6 +5869,11 @@ function renderMsgs(msgs, finish, opts, ask){
     }
     if (bar.textContent !== _t2) bar.textContent = _t2;
     if (pinOn() || stickOn()) fprog(el.msgs.scrollHeight);
+    /* 4.30（老板 2026-12-15）：切换在途也要把目标会话的在册未销占位卡
+       立刻画出来——本地有什么先亮什么，不等切换成功信号；
+       画完把 sticky 条挪回最底（appendChild 复位次序）。 */
+    renderPending();
+    if (bar.parentNode === el.msgs) el.msgs.appendChild(bar);
     return;
   }
   S.holdFrom = 0;
@@ -7034,7 +7042,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.17';   /* 3.17 销卡整改：补接 ack_landed 销卡广播 case（此前服务端三路销卡广播无人接，非当前会话的卡要等 2h TTL）；pendReconcile 判据④ acks_all 全会话对账撤卡；srv 维度 normSrv 归一（pendKeyOf/pendHitOk/判据②，治 local↔实例号漂移）。3.16 折叠卡数据源改会话级 hint4：省流三刀剥掉广播正文注入段后折叠卡消失（老板 2026-12-15 报），服务端 snap 新带 hint4（系统/自定/人定/岗位四段，整会话恒定），user 行兜底用它画卡，点开即看全文体验不变 */
+const VER = '3.18';   /* 3.18 切会话即时亮占位卡（老板 2026-12-15）：renderPending 在途闸改「curSid 直取目标会话」——旧会话的卡照样漏显不了、目标会话的在册未销卡点击瞬间就画出来；renderMsgs 在途空态分支补调 renderPending（此前该分支直接 return，卡要等切换成功信号才出现）。3.17 销卡整改：补接 ack_landed 销卡广播 case（此前服务端三路销卡广播无人接，非当前会话的卡要等 2h TTL）；pendReconcile 判据④ acks_all 全会话对账撤卡；srv 维度 normSrv 归一（pendKeyOf/pendHitOk/判据②，治 local↔实例号漂移）。3.16 折叠卡数据源改会话级 hint4：省流三刀剥掉广播正文注入段后折叠卡消失（老板 2026-12-15 报），服务端 snap 新带 hint4（系统/自定/人定/岗位四段，整会话恒定），user 行兜底用它画卡，点开即看全文体验不变 */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
