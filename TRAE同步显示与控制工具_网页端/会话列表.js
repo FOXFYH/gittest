@@ -18,6 +18,27 @@ function _cvKeyOf(kind, title, sid){
   return kind === 'f' ? ('f|' + title)
     : ('c|' + (sid ? ('s:' + sid) : ('t:' + title)));
 }
+/* 2026-12-15（老板令·允许两个同名会话）：同名会话的区分后缀。仅当同一快照里
+   存在同名但 sid 不同的会话时才返回（否则空串，零影响）；后缀优先用服务端
+   下发的终身号（convs 行第 6 位，4 位数字），取不到才退 sid 后 4 位作标记。 */
+function dupTag(title, sid){
+  try {
+    var t = String(title || ''), s = String(sid || '');
+    if (!t || !s) return '';
+    var rows = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
+    var dup = false, u = '';
+    for (var i = 0; i < rows.length; i++){
+      var r = rows[i];
+      if (!r || r[0] !== 'c' || String(r[1] || '') !== t) continue;
+      var rs = String(r[4] || '');
+      if (!rs) continue;
+      if (rs !== s){ dup = true; continue; }
+      if (/^\d{4}$/.test(String(r[5] || ''))) u = String(r[5]);
+    }
+    if (!dup) return '';
+    return /^\d{4}$/.test(u) ? u : s.slice(-4);
+  } catch(e){ return ''; }
+}
 /* 会话行节点：结构固定（灯 span + 名称 span），复用后只改内容/类名/dataset，
    不销毁重建 */
 function _cvBuildItem(){
@@ -312,7 +333,8 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
       }
       if (!d || d._cvKind !== 'c'){ d = _cvBuildItem(); _cvNodeMap[ck] = d; }
       const sKey = 稳定键(sid, title);
-      const isAct = S.anchorSid ? (sKey === S.anchorSid) : !!flag;
+      const isAct = S.anchorFull ? (!!sid && sid === S.anchorFull)
+        : (S.anchorSid ? (sKey === S.anchorSid) : !!flag);
       /* P15：四字段优先（状态灯/定时/真 SID） */
       const cfx = cfRows ? cfRows.find(o => o && (
         (sid && o.sid === sid) || (sKey && o.stable === sKey))) : null;
@@ -339,7 +361,9 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
       else { d._cvDot.className = 'stdot'; d._cvDot.style.display = 'none'; }
       const uid = _cvUidOf(sid, title, cfx);
       if (uid) d.dataset.uid = uid; else delete d.dataset.uid;
-      d._cvNm.textContent = title + _cvNoteSched(sKey, sid, title, uid, cfx);
+      const _dg = dupTag(title, sid);
+      d._cvNm.textContent = title + (_dg ? ' ·' + _dg : '')
+        + _cvNoteSched(sKey, sid, title, uid, cfx);
     }
     _used[ck] = true;
     _order.push(d);
