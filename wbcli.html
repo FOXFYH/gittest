@@ -1328,6 +1328,10 @@ const S = {
      快照常先于 switched 到达并把 switch_pend 撤掉；switched 到达时
      靠此备忘仍能拿到目标标题（判 keepSnap / 占位），避免竞态漏配 */
   switch_target: null,
+  /* 4.33（老板 2026-12-15）：切换目标独立备忘 {sid, ts, disp}——跨过
+     switch_pend/loadingConv 的清理，目标快照到位（S.snap.title 对上）
+     或 90 秒兜底超时才撤。在途期间只画目标会话本地账，无账空白 */
+  sw_tgt: null,
   /* 1.28：切换即时反馈——switched 已确认、snap 未到期间的轻占位
      {title, ts}；snap 到达即清。与 switch_pend 互补：switch_pend 管
      「点击→switched」段，loadingConv 管「switched→snap」段 */
@@ -5600,6 +5604,11 @@ function pendSwitchSet(title, disp, local){
     if (row) disp = row[3] || '';
   }
   const view = (disp && disp !== title) ? disp : '新会话';
+  /* 4.33（老板 2026-12-15 22:48）：切换目标独立备忘——本条不受
+     switchEnd()/applySwitch() 清在途影响，只有目标快照真到位
+     （S.snap.title 对上）或 90 秒兜底超时才撤（见 renderMsgs）。
+     在途期间界面只认目标会话的本地账，无账则空白。 */
+  if (title) S.sw_tgt = {sid: title, ts: Date.now(), disp: view};
   /* 2.62：本机点的会话 = 立即锚定（不等服务端回执；断网/失败/刷新都不撤） */
   if (local && title) anchorSet(title, (disp && disp !== title) ? disp : '');
   /* 1.82：本地发起 → 按「连上没」定首档（connecting/waiting）；
@@ -5690,19 +5699,32 @@ function renderMsgs(msgs, finish, opts, ask){
   /* 2.37：预备帧判定——目标会话的真快照还没到，就先拿本地账顶上。
      直播一到（snap 带真正文且 title 对上）预备帧自动退场。 */
   const _sidNow = String((S.snap && S.snap.title) || '');
+  /* 4.33（老板 2026-12-15 22:48）：「切换一个会话，立刻就展示它的全部本地账本；
+     本地账本加载不出来，宁可显示白的，也不能显示别的会话。」
+     ——switched 回执一到 switch_pend/loadingConv 就被清，旧快照与
+     snapCacheGet(_sidNow) 趁机上屏，表现为来回拉扯、显示别的会话。
+     目标 sid 独立记在 S.sw_tgt：目标快照（S.snap.title 对上）到位前一律按
+     在途处理——只画目标会话的本地账，无账就空白，绝不回退画旧会话内容。 */
+  let _tgtSid = '';
+  if (S.sw_tgt && S.sw_tgt.sid){
+    if (_sidNow === String(S.sw_tgt.sid)) S.sw_tgt = null;        /* 目标快照已到 */
+    else if (Date.now() - (S.sw_tgt.ts || 0) > 90000) S.sw_tgt = null;  /* 兜底超时 */
+    else _tgtSid = String(S.sw_tgt.sid);                          /* 仍在途 */
+  }
+  const _paintSid = _tgtSid || _sidNow;
   /* 2.38（老板 2026-11-14）：「切换会话默认就是来到最底下，不用滚动。」
      ——**会话一变就吸底**，不问这次切换是谁发起的：本机点、电脑端切、
      另一台手机切、断线重连后换图，只要这一帧画的是另一个会话，就把视野
      按到最新一条，并保持 1.5 秒（防字体/布局回流把底又顶高）。 */
-  if (_sidNow && _sidNow !== S.paintSid){
+  if (_paintSid && _paintSid !== S.paintSid){
     /* 2.39：会话一变 → 进粘底状态，慢网/晚到快照也一定落底。
        首次上屏（S.paintSid 还空）给 45 秒——手机冷启动 + WS 握手 + 快照，
        慢的时候能到二十几秒；普通切换 25 秒足够。用户随时上翻即放手。 */
     const _first = !S.paintSid;
-    S.paintSid = _sidNow;
+    S.paintSid = _paintSid;
     S.pinUntil = Date.now() + 1500;
-    S.pinSid = _sidNow;
-    stickBegin(_sidNow, _first ? 45000 : 25000);
+    S.pinSid = _paintSid;
+    stickBegin(_paintSid, _first ? 45000 : 25000);
   }
   /* 3.09：_liveOn 挪到 3.26 兜底/账新判据**之后**计算——旧序在兜底重铺
      prepSid 之前取值，功成身退后下一帧误判「直播未就位」重铺账本，
@@ -5721,13 +5743,17 @@ function renderMsgs(msgs, finish, opts, ask){
   /* 3.26（老板 2026-11-20）：「软件的定位就是小账本显示器，主界面的聊天记录
      就是小账本」——这一拍直播帧没带正文，但本会话的小账本里有，
      就直接把小账本当预备帧铺上屏。不再出现「主界面白、小账本里有内容」两套账。 */
-  const _cr0 = (!(S.prepMsgs && S.prepMsgs.length) && _sidNow && !S.switch_pend)
-             ? snapCacheGet(_sidNow) : null;   /* 3.13：旧前缀兜底 */
+  /* 4.33：手上的预备帧不是目标会话的 → 作废（绝不拿他会话的账顶目标会话） */
+  if (_tgtSid && S.prepSid && String(S.prepSid) !== _tgtSid){
+    S.prepMsgs = null; S.prepSid = ''; S.prepEmptyAt = 0;
+  }
+  const _cr0 = (!(S.prepMsgs && S.prepMsgs.length) && _paintSid)
+             ? snapCacheGet(_paintSid) : null;   /* 3.13：旧前缀兜底；4.33 在途取目标账 */
   if (_cr0){
     const _cr = _cr0;
     if (Array.isArray(_cr.msgs) && _cr.msgs.length){
       S.prepMsgs = _cr.msgs;
-      S.prepSid = _sidNow;
+      S.prepSid = _paintSid;
       S.prepFinish = _cr.finish || null;
     }
   }
@@ -5769,10 +5795,13 @@ function renderMsgs(msgs, finish, opts, ask){
      _swTs 备用于加载文案升级；阶段桶（12s 一档）进指纹让「仍在下载」真正落到屏。
      3.12：判据上移——灯/放映框/排队条/占位卡共用同一把在途闸。 */
   const _swT = (S.switch_pend && S.switch_pend.title)
-            || (S.loadingConv && S.loadingConv.title) || '';
+            || (S.loadingConv && S.loadingConv.title) || _tgtSid || '';
   const _swTs = (S.switch_pend && S.switch_pend.ts)
-             || (S.loadingConv && S.loadingConv.ts) || 0;
-  const _swPend = !!(_swT && _sidNow && _swT !== _sidNow);
+             || (S.loadingConv && S.loadingConv.ts)
+             || (S.sw_tgt && S.sw_tgt.ts) || 0;
+  /* 4.33：目标备忘在途也算在途——回执清掉 switch_pend/loadingConv 后，
+     旧快照到达也不许上屏（老板：宁可显示白的，不能显示别的会话）。 */
+  const _swPend = !!(_tgtSid || (_swT && _sidNow && _swT !== _sidNow));
   /* 3.11（思维灯短路）：放映框纯灯开关——genOn＝实时灯 S.snap.sendIdle 严格
      ===false；预备帧不再供灯（S.prepIdle 已废）。
      3.12（老板 2026-12-06）：切换在途一律压灭——S.snap 还是旧会话 A 的灯
@@ -5891,7 +5920,8 @@ function renderMsgs(msgs, finish, opts, ask){
     const _probeMiss = _probe && !!_lp.done && !!_lp.miss;
     el.msgs.innerHTML = '';
     const _swDisp = (S.switch_pend && S.switch_pend.disp)
-                 || (S.loadingConv && S.loadingConv.disp) || '新会话';
+                 || (S.loadingConv && S.loadingConv.disp)
+                 || (S.sw_tgt && S.sw_tgt.disp) || '新会话';
     const empty0 = document.createElement('div');
     empty0.className = 'empty';
     empty0.textContent = _probeOpen
@@ -8131,6 +8161,7 @@ function switchSrv(nm){
   } catch(e){}
   S.loadingConv = null;               /* 1.28：换服务端，加载占位作废 */
   S.switch_target = null;             /* 1.28：目标备忘作废 */
+  S.sw_tgt = null;                    /* 4.33：换服务端，切换目标备忘作废 */
   S.busy = false; S.model_busy = false;
   S.model_pin = null; S.verify = null; S.model_sel = '';   /* 1.50：模型校验态作废 */
   S.points = '—'; el.points.textContent = '积分 —';
@@ -8973,9 +9004,9 @@ function onEv(kind, v){
         });
         renderAll();
       }
-      if (S.switch_pend || S.loadingConv){
+      if (S.switch_pend || S.loadingConv || S.sw_tgt){
         switchEnd(); S.loadingConv = null;      /* 1.82：连同在途定时器一起清 */
-        S.switch_target = null; renderAll();
+        S.switch_target = null; S.sw_tgt = null; renderAll();
       }
       /* 2.62：只有服务端明确说「目标会话不存在」才撤锚定——否则每次打开都补切，
          永远切不进去、死循环。其它失败（超时/断网/忙）一律保留锚定。 */
