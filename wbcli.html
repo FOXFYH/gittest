@@ -4770,7 +4770,9 @@ const PEND_GONE_TTL = 2 * 3600 * 1000;
    TTL 2 小时自然过期。 */
 const PEND_KEY_SEP = '\x1f';
 function pendKeyOf(srv, sid, rid){
-  return String(srv || '') + PEND_KEY_SEP + String(sid || '')
+  /* 4.29（销卡整改）：srv 维度统一 normSrv 归一——实例号没到手时写成 local 的
+     墓碑/卡，实例号到手后照样能对上（normSrv 只归一非纯数字值，实例号原样通过）。 */
+  return normSrv(srv) + PEND_KEY_SEP + String(sid || '')
        + PEND_KEY_SEP + String(rid || '');
 }
 /* P29-3：占位卡的会话维度（新卡用 sid；兼容 P26 卡片的 convSid） */
@@ -4793,7 +4795,9 @@ function pendHitOk(p, sid){
   if (!cs || !es || cs !== es) return false;
   const ps = String((p && p.srv) || '');
   const ss = String((S.snap && S.snap.srv) || '');
-  return !!ps && !!ss && ps === ss;
+  /* 4.29：srv 各自 normSrv 归一后比对——缺任一段仍 false（拒绝推断不变），
+     只放行 local↔实例号这类「同一台机器、写卡当拍实例号还没到手」的漂移。 */
+  return !!ps && !!ss && normSrv(ps) === normSrv(ss);
 }
 function pendMarkLoad(key){
   try {
@@ -5150,13 +5154,28 @@ function pendReconcile(msgs, hasMsgs){
     }
     /* 1.78 判据②：已落地 + 本拍带正文 → 与画进对话气泡同一帧撤卡；此时写永久墓碑。
        3.10：acks 归属＝快照 srv + 快照 title——卡的 srv/sid 必须与快照两件全对上
-       （srv 键用当前实例号，与 pendAdd 查询/写入口径一致），缺一不撤。 */
+       （srv 键用当前实例号，与 pendAdd 查询/写入口径一致），缺一不撤。
+       4.29：srv 两侧 normSrv 归一（只放行 local↔实例号漂移，其余语义不变）。 */
     if (hasMsgs && r && csid && p.srv && snapSrv && snapSid
-        && String(p.srv) === snapSrv && curSrv === snapSrv && csid === snapSid
+        && normSrv(p.srv) === normSrv(snapSrv) && curSrv === snapSrv
+        && csid === snapSid
         && ackSet.has(r) && p.state !== 'fail'){
       pendMarkAdd(LS_PEND_GONE, curSrv, csid, r);
       pendMarkDel(LS_PEND_Q, curSrv, csid, r);
       changed = true; return;
+    }
+    /* 4.29（销卡整改）判据④：acks_all——服务端全会话已确认 rid 表。
+       卡的 srv/sid/rid 三件对上即撤，不再要求卡必须属于当前会话
+       （此前别的会话的卡只有点进去才会被 acks 撤，路上全靠 2h TTL）。 */
+    if (r && csid && p.srv && snapSrv && p.state !== 'fail'
+        && normSrv(p.srv) === normSrv(snapSrv) && curSrv === snapSrv){
+      const al = (S.snap && S.snap.acks_all && S.snap.acks_all[csid]) || null;
+      if (Array.isArray(al) && al.map(String).indexOf(r) >= 0){
+        pendMarkAdd(LS_PEND_GONE, curSrv, csid, r);
+        pendMarkDel(LS_PEND_Q, curSrv, csid, r);
+        if (S.outRid[r]) delete S.outRid[r];
+        changed = true; return;
+      }
     }
     /* 1.80 判据①：已进「⏳ 托管排队条」= rid 出现在快照 queue 的 item.id 里
        → 用户已看得见 → 撤卡，并记「排队中」墓碑（放行时删除并重建）。
@@ -7015,7 +7034,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.16';   /* 3.16 折叠卡数据源改会话级 hint4：省流三刀剥掉广播正文注入段后折叠卡消失（老板 2026-12-15 报），服务端 snap 新带 hint4（系统/自定/人定/岗位四段，整会话恒定），user 行兜底用它画卡，点开即看全文体验不变 */
+const VER = '3.17';   /* 3.17 销卡整改：补接 ack_landed 销卡广播 case（此前服务端三路销卡广播无人接，非当前会话的卡要等 2h TTL）；pendReconcile 判据④ acks_all 全会话对账撤卡；srv 维度 normSrv 归一（pendKeyOf/pendHitOk/判据②，治 local↔实例号漂移）。3.16 折叠卡数据源改会话级 hint4：省流三刀剥掉广播正文注入段后折叠卡消失（老板 2026-12-15 报），服务端 snap 新带 hint4（系统/自定/人定/岗位四段，整会话恒定），user 行兜底用它画卡，点开即看全文体验不变 */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8592,6 +8611,42 @@ function onEv(kind, v){
           && !S.pending.some(x => String(x.rid || '') === String(pr))){
         pendAdd(pk, pt, pr, psid);
         renderAll();
+      }
+      break;
+    }
+    case 'ack_landed': {                     /* 4.29：销卡广播——服务端任一路
+        （网页回执/账本对账/jsonl 扫卡）销卡成功都推 {rid, sid, orig:[原始rid]}。
+        此前网页端没人接这条广播：非当前会话的卡即使服务端已销，界面也要等
+        2h TTL 才撤（老板 2026-12-15 实报「随便哪个会话都残留已落地的卡」）。
+        收到即撤：rid 对上广播 rid 或 orig 任一个、sid/srv 硬校验全对才撤。 */
+      const arid = String((v && v.rid) || '');
+      const asid = evSid(v);
+      const aorig = (v && Array.isArray(v.orig)) ? v.orig.map(String) : [];
+      const asrv = srvKey();
+      if (arid && asid && asrv){
+        const tryRids = aorig.indexOf(arid) >= 0 ? aorig : aorig.concat([arid]);
+        let sold = false;
+        S.pending = S.pending.filter(x => {
+          const xr = String(x.rid || '');
+          const xs = pendCardSid(x);
+          if (xr && xs === asid && x.srv && x.state !== 'fail'
+              && normSrv(x.srv) === normSrv(asrv)
+              && tryRids.indexOf(xr) >= 0){
+            sold = true;
+            return false;
+          }
+          return true;
+        });
+        if (sold){
+          tryRids.forEach(rr => {
+            pendMarkAdd(LS_PEND_GONE, asrv, asid, rr);
+            pendMarkDel(LS_PEND_Q, asrv, asid, rr);
+            if (S.outRid[rr]) delete S.outRid[rr];
+          });
+          punchPend();
+          S.msgs_key = null;
+          renderAll();
+        }
       }
       break;
     }
