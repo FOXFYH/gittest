@@ -508,6 +508,13 @@ function curTitle(){
    （SID 每日变也能定位到真 sid，供 switch/send/repaint 等命令使用）。 */
 function curSid(){
   const convs = (S.snap.convs || []);
+  /* 2026-12-15（老板令·两个同名会话）：稳定键＝标题，同名两行会互相顶替。
+     锚定的完整 sid 若在快照里，直接用它（点谁就是谁）；不在再退回按稳定键反查。 */
+  const _afS = String(S.anchorFull || '');
+  if (_afS){
+    for (const r of convs)
+      if (r && r[0] === 'c' && String(r[4] || '') === _afS) return _afS;
+  }
   if (S.anchorSid){
     for (const r of convs)
       if (r[0] === 'c' && _行稳定(r) === S.anchorSid) return r[4] || '';
@@ -535,7 +542,13 @@ function actCurConv(){                /* 当前正在看的会话（锚定优先
   let row = null;
   /* 2.204（A 老板 22:24「针对具体的哪个会话，发出会话名称和终身号」）：
      以锚定为准确认「我滑的是哪一本账」，桌面选中行只在未锚定时兜底。 */
-  if (S.anchorSid) for (const r of convs){
+  /* 2026-12-15（老板令·两个同名会话）：同名两行稳定键相同，先按锚定的完整 sid
+     精确认行，防把未读/灭灯信号发到另一个同名会话。 */
+  const _afA = String(S.anchorFull || '');
+  if (_afA) for (const r of convs){
+    if (r && r[0] === 'c' && String(r[4] || '') === _afA){ row = r; break; }
+  }
+  if (!row && S.anchorSid) for (const r of convs){
     if (r && r[0] === 'c' && _行稳定(r) === S.anchorSid){ row = r; break; }
   }
   if (!row) return null;   /* 2.261：唯一锚定——未锚定不猜快照选中行 */
