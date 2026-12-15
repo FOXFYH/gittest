@@ -5520,10 +5520,24 @@ function anchorClear(){
   S.convs_key = null;
 }
 /* 发送目标：锚定会话还没切过去（或断网中）时，消息就投给它——服务端 cmd_send
-   支持 conv 一步直达。锚定为空/已达成则照旧用服务端当前会话。 */
+   支持 conv 一步直达。锚定为空/已达成则照旧用服务端当前会话。
+   3.22 死锚定（老板 2026-12-15：「我在这边选中谁，那就是定下来了，接下来
+   永远就是它了。我所有的操作发出去，要操作的就是它了，不用等待服务器告诉我
+   有没有切换成功」）：发送目标以网页本机选中为权威——
+   ① 在途切换目标（sw_tgt/switch_pend，他端广播切的也算：屏正往那儿去）；
+   ② 锚定（本机最后一次点选，切换失败/断网/刷新都不撤）；
+   ③ 服务端快照当前（兜底）。
+   锚定不在这台服务器的会话名册里（换了台电脑）→ 投它必败「目标会话不存在」，
+   退回当前（与 anchorFollow 3.63 同一道闸）。 */
 function sendConvId(){
+  const _tg = (S.sw_tgt && S.sw_tgt.sid) || (S.switch_pend && S.switch_pend.title);
+  if (_tg) return String(_tg);
   const an = anchorGet();
-  if (an && an.sid && String(an.sid) !== String(curConvId() || '')) return String(an.sid);
+  if (an && an.sid){
+    const rows = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
+    if (!rows.length || rows.some(r => r && r[0] === 'c' && String(r[1]) === String(an.sid)))
+      return String(an.sid);
+  }
   return curConvId();
 }
 /* 首帧真快照到达后对锚：服务端当前会话不是锚定会话 → 本次连接自动补发一次 switch。
@@ -7137,7 +7151,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.20';   /* 3.20 双条目同版：①锚定终身号补焊（老板 2026-12-15 令「确认锚定对象都是终身号」，本会话落）——全链核对结论＝占位卡/墓碑/销卡广播/acks_all/排队条缓存/锚定全靠 sid+实例号；补焊两处历史遗留：switched 认领兜底 (r[3]||r[1])===swT 收紧为只认 r[1]（sid）、resolveTimes 时间缓存键改「端口|会话sid|指纹」旧显示名键命中即迁移。②销卡判据⑤「超时信任池子」（WB+TR整改专员 ST 落）——新增 S.pend_trust（默认 5 分钟），挂够仍无回执/落地即采信本机待发箱视为已送达，撤卡＋写墓碑。3.19 排队条即时亮＋去占位卡＋按钮发送中。3.18 切会话即时亮占位卡。3.17 销卡整改。 */
+const VER = '3.22';   /* 3.22 死锚定（老板 2026-12-15 23:00 令「我在这边选中谁，那就是定下来了，接下来永远就是它了。我所有的操作发出去，要操作的就是它了，不用等待服务器告诉我有没有切换成功」）：发送目标以网页本机选中为权威——sendConvId() 重写为「在途切换目标（sw_tgt/switch_pend）> 锚定（本机最后点选，失败/断网/刷新不撤）> 服务端快照当前」权威链，锚定不在本服务器会话名册（换电脑）退回当前防必败；cmd() 四处 curConvId() 兜底误用全部改 sendConvId()（离线占位卡/离线 outbox/在线占位卡/S.verify.conv）——修「明明选中了某会话、消息却送错对象」（切换在途时 curConvId()=旧会话）。3.21（ST 落·已部署）：切会话即显目标会话本地账——S.sw_tgt 目标备忘（目标快照到位或 90 秒才撤），在途只画目标账、无账空白，修切换后来回拉扯。3.20 双条目：①锚定终身号补焊（本会话落）——switched 认领兜底收紧只认 sid、resolveTimes 时间缓存键改「端口|会话sid|指纹」。②销卡判据⑤「超时信任池子」（ST 落）——S.pend_trust 5 分钟无回执即采信待发箱撤卡写墓碑。3.19 排队条即时亮＋去占位卡＋按钮发送中。3.18 切会话即时亮占位卡。3.17 销卡整改。 */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -9298,8 +9312,10 @@ function cmd(c, a, lockConv){
   if (!S.onLine || !foxReady()){
     if (isMsg){
       /* 3.10：pendAdd 的 curConvId 推断兜底废除——会话维度由调用方显式给定：
-         锁定值优先，否则发送当拍的当前会话（同一时刻取，非事件到时猜）。 */
-      const p = pendAdd(c, a, null, lockConv || curConvId() || '');
+         锁定值优先，否则发送当拍的当前会话（同一时刻取，非事件到时猜）。
+         3.22 死锚定：兜底再改 sendConvId()——本机选中权威（在途目标>锚定），
+         切换在途/未达成也投选中的那个，不等服务端确认。 */
+      const p = pendAdd(c, a, null, lockConv || sendConvId() || '');
       if (p){ outRidNote(p); wsRetry(p, c, a, 1);          /* 2.16：离线重试也登记 rid→回执 */
               S.btnSending = {ts: Date.now(), rid: p.rid || ''}; }   /* 4.31：按钮发送中 */
       /* 2.41：口径改成「已记下·联网后自动发」——消息已经在重试队列里了，
@@ -9313,7 +9329,8 @@ function cmd(c, a, lockConv){
        老板：「断网了我该怎么操作就怎么操作」——切换/停止/定时都不许因为
        "这会儿没网"就作废。 */
     const dd = {t: 'cmd', c: c, a: a};
-    if (c === 'send'){ const cid = curConvId(); if (cid) dd.conv = cid; }
+    /* 3.22 死锚定：入队时就定死目标（本机选中），联网补发不改投别处 */
+    if (c === 'send'){ const cid = sendConvId(); if (cid) dd.conv = cid; }
     outboxPush(dd, srvOpsLabel(c));
     srvOpFlash('queued', srvOpsLabel(c), '断网已入队，连上自动送出');
     renderAll();
@@ -9328,8 +9345,9 @@ function cmd(c, a, lockConv){
   let pendConv = '';                  /* 1.66：本条占位卡锁定的会话 sid（发送那一刻） */
   if ((c === 'send' || c === 'interject') && typeof a === 'string'
       && a.trim()){
-    /* 3.10：会话维度调用方显式给定（锁定值优先，否则发送当拍的当前会话） */
-    const p = pendAdd(c, a, null, lockConv || curConvId() || '');
+    /* 3.10：会话维度调用方显式给定（锁定值优先，否则发送当拍的当前会话）
+       3.22 死锚定：兜底改 sendConvId()——切换在途/未达成也投本机选中的那个 */
+    const p = pendAdd(c, a, null, lockConv || sendConvId() || '');
     if (p){ rid = p.rid || '';         /* 1.63：占位卡的随机 ID，随命令带给服务端核对 */
             pendConv = p.convSid || '';
             outRidNote(p);             /* 2.16：登记本端带 rid 消息，供 msg_seen 回执核对 */
@@ -9342,7 +9360,7 @@ function cmd(c, a, lockConv){
       S.verify = {sel: S.model_sel || S.snap.model || '',
                   n: S.snap.model_req_n || 0,
                   aN: S.snap.assist_n || 0,
-                  conv: pendConv || curConvId() || '',
+                  conv: pendConv || sendConvId() || '',
                   queued: !!gen,
                   t: Date.now()};
     }
