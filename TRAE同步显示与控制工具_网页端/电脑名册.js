@@ -55,13 +55,13 @@ function regSrv(nm, d){
 }
 function pickCur(){
   if (S.cur && S.servers[S.cur]) return;      /* 已选定且仍在名册：不动（离线也保持） */
-  if (S.cur) setCur(null);
-  let want = null;
-  try { want = localStorage.getItem(LS_SRV); } catch(e){}
-  if (want && !S.servers[want]){ want = null; setCur(null); }
+  /* 2026-12-16（老板令）：切换只换链路，不替用户改选；记住的那台即便本集群暂时
+     没广播，也照旧保留并进入（宁可空白），名册只随手动「刷新服务端」变实际。 */
+  let want = S.cur || '';
+  if (!want){ try { want = localStorage.getItem(LS_SRV) || ''; } catch(e){} }
   if (want){
-    if (S.servers[want]){ setCur(want); enterCur(); }
-    return;
+    if (!S.servers[want]) S.servers[want] = {name: want, ts: 0, seen: Date.now(), conn: false};
+    setCur(want); enterCur(); return;
   }
   const heard = Object.keys(S.servers).filter(n => S.servers[n].ts);
   if (heard.length){ setCur(heard[0]); enterCur(); }
