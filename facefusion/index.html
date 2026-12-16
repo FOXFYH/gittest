@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>FaceFusion手机遥控面板</title>
+<style>
+:root{
+  --bg:#101318; --panel:#1a1e26; --line:#2b3140; --tx:#e8ecf3; --dim:#8b93a5;
+  --blue:#4c8dff; --green:#22c55e; --red:#ef4444; --amber:#f59e0b; --pur:#a855f7;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--tx);
+  font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  overscroll-behavior:none;touch-action:manipulation}
+body{display:flex;flex-direction:column;height:100dvh}
+button{background:var(--panel);color:var(--tx);border:1px solid var(--line);
+  border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit;
+  cursor:pointer;flex:0 0 auto}
+button:active{background:#2a2f3c}
+
+/* ---------- 顶栏：状态 + 双线切换 + 素材库 ---------- */
+#bar{display:flex;align-items:center;gap:7px;background:var(--panel);
+  border-bottom:1px solid var(--line);padding:8px 10px;flex:0 0 auto}
+#dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:0 0 auto}
+#dot.on{background:var(--green)} #dot.mid{background:var(--amber)}
+#stt{flex:1 1 auto;min-width:0;font-size:12px;overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis;color:var(--dim)}
+#bar button{padding:7px 9px;font-size:12px;border-radius:8px}
+#bar button.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+
+/* ---------- 目录面包屑行 ---------- */
+#crumb{display:flex;gap:7px;padding:7px 8px;flex:0 0 auto;align-items:center}
+#path{flex:1 1 auto;min-width:0;background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;padding:8px 10px;font-size:12px;color:var(--dim);
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* ---------- 缩略图墙 ---------- */
+#grid{flex:1 1 auto;overflow-y:auto;padding:0 8px 12px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start}
+#grid.hint1{grid-template-columns:1fr}
+.cell{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  overflow:hidden;display:flex;flex-direction:column;cursor:pointer}
+.cell.folder{flex-direction:row;align-items:center;height:54px;padding:0 10px;gap:8px}
+.cell.folder .ic{font-size:24px;flex:0 0 auto}
+.cell.folder .nm{flex:1 1 auto;font-size:13px;color:var(--tx);min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb{position:relative;width:100%;aspect-ratio:1/1;background:#0d0f14;
+  display:flex;align-items:center;justify-content:center;color:#39404f;font-size:26px}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.badge{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.62);color:#fff;
+  font-size:10px;padding:2px 7px;border-radius:6px;z-index:2}
+.nm{padding:4px 6px 2px;font-size:11px;color:var(--dim);min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.acts{display:flex;gap:4px;padding:2px 5px 6px}
+.acts button{flex:1 1 0;padding:6px 2px;font-size:11px;border-radius:7px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts button.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.acts button.tgt.on{background:var(--pur);border-color:var(--pur)}
+.acts button.pend{opacity:.5}
+#hint{grid-column:1/-1;color:var(--dim);font-size:13px;text-align:center;
+  padding:32px 18px;line-height:1.9;white-space:pre-line}
+
+/* ---------- 大图预览层 ---------- */
+#view{position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:50;display:none;
+  flex-direction:column}
+#view.on{display:flex}
+#vbar{display:flex;align-items:center;gap:8px;padding:10px;flex:0 0 auto}
+#vnm{flex:1 1 auto;min-width:0;font-size:13px;overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis}
+#vimg{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;
+  padding:6px}
+#vimg img{max-width:100%;max-height:100%;object-fit:contain}
+#vinfo{text-align:center;color:var(--dim);font-size:12px;padding:8px}
+
+/* ---------- 素材库抽屉 ---------- */
+#mask{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:60;display:none}
+#mask.on{display:block}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(88vw,430px);
+  background:var(--panel);border-left:1px solid var(--line);z-index:70;
+  transform:translateX(105%);transition:transform .22s;overflow-y:auto;
+  padding:12px 12px 24px}
+#drawer.on{transform:none}
+#lib_hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#lib_hd h3{margin:0;flex:1 1 auto;font-size:15px}
+#lib_hd button{padding:6px 10px;font-size:12px}
+#drawer h4{margin:14px 2px 6px;font-size:13px;color:var(--dim)}
+.libit{display:flex;align-items:center;gap:8px;background:#12161d;
+  border:1px solid var(--line);border-radius:9px;padding:7px 8px;margin-bottom:6px}
+.libit .ln{flex:1 1 auto;min-width:0}
+.libit .lf{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.libit .lp{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.libit button{padding:5px 10px;font-size:12px;border-radius:8px;flex:0 0 auto}
+.libempty{color:var(--dim);font-size:12px;padding:4px 2px 8px}
+
+/* ---------- 底部状态条 ---------- */
+#sbar{display:flex;gap:10px;align-items:center;background:var(--panel);
+  border-top:1px solid var(--line);padding:7px 10px;flex:0 0 auto;font-size:11px;
+  color:var(--dim)}
+#s_dir{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis}
+#s_net{flex:0 0 auto}
+#s_cnt{flex:0 0 auto;color:var(--tx)}
+
+/* ---------- 轻提示 ---------- */
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:95;
+  background:rgba(20,22,28,.95);border:1px solid var(--line);color:var(--tx);
+  padding:10px 16px;border-radius:10px;font-size:13px;max-width:86%;
+  opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <div id="dot"></div>
+  <div id="stt">正在初始化…</div>
+  <button id="b_ws4" class="on">WS4主</button>
+  <button id="b_ws5">WS5备</button>
+  <button id="b_lib">素材库</button>
+</div>
+
+<div id="crumb">
+  <button id="b_up">←上级</button>
+  <div id="path">（根目录）</div>
+  <button id="b_rf">刷新</button>
+</div>
+
+<div id="grid">
+  <div id="hint">等待连接电脑端…</div>
+</div>
+
+<div id="view">
+  <div id="vbar">
+    <div id="vnm"></div>
+    <button id="b_close">关闭</button>
+  </div>
+  <div id="vimg"><div id="vinfo">正在提取原图…</div></div>
+</div>
+
+<div id="mask"></div>
+<div id="drawer">
+  <div id="lib_hd">
+    <h3>素材库</h3>
+    <button id="lib_close">关闭</button>
+  </div>
+  <h4>参考图（<span id="cnt_ref">0</span>）</h4>
+  <div id="box_ref"><div class="libempty">（空）</div></div>
+  <h4>目标（<span id="cnt_tgt">0</span>）</h4>
+  <div id="box_tgt"><div class="libempty">（空）</div></div>
+</div>
+
+<div id="sbar">
+  <span id="s_dir">/</span>
+  <span id="s_net">离线</span>
+  <span id="s_cnt">参0/目0</span>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ==========================================================================
+   FaceFusion手机遥控面板 · P1 · 单文件手机端
+   --------------------------------------------------------------------------
+   电脑端服务 = FaceFusion纯Py版5.5（走 PieSocket 中继，频道 ffpanel2026）；
+   本页 = 手机遥控：浏览电脑文件夹、看缩略图/大图、勾选素材入库（参考图/目标）。
+
+   FOX 帧（照搬看图器手机版，逐字核对偏移）：
+     帧头 53 字符：【FOXID:<14位时间戳+8位随机>=cut(NNN/MMM)】
+       0-6   「【FOXID:」
+       7-28  mid（22字符 = 14位时间戳 + 8位随机）
+       29-38 发送者10位软件号（本页固定 2612160001）
+       39-43 「=cut(」
+       44-46 段号 NNN；47「/」；48-50 总段 MMM；51-52「)】」
+     单段正文 ≤65479 字节（UTF-8 边界切），最多999段，段间 200ms；
+     收包按 发送者|mid 重组，60秒空闲硬超时；丢自己 sender 的回显帧。
+
+   协议（正文 JSON，与服务端逐字对齐）：
+     本页→电脑  dir{p} / thb{p} / orig{p,f} / pick{kind,p,f,on} / lib{}
+     电脑→本页  st{v:'ok',n}（握手）/ st{ok:1,kind,ref,tgt}（pick回执）
+               dir{p,folders,imgs,vids,trunc} / th{p,f,img} / thb{p,items}
+               og{img,...}（可分段） / lib{ref:[],tgt:[]}
+   全程静默：不发周期 ping；握手 hello 每5s敲门直至 acked；WS断开5s退避重连。
+   ========================================================================== */
+
+const VER   = 'P1.1';
+const MYID  = '2612160001';          // 本页10位软件号（FOX头sender字段，写死）
+const FOX_MAX = 65479;
+const RECONNECT = 5;                 // 断线重连退避（秒）
+
+const WS_URLS = {
+  ws4: 'wss://s21218.nyc1.piesocket.com/v3/ffpanel2026?api_key=YzvWDXBuBLpgMN8TUueq3iMBJQLTTeRs6KPjzoOW',
+  ws5: 'wss://free.blr2.piesocket.com/v3/ffpanel2026?api_key=D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe'
+};
+
+const _enc = new TextEncoder(), _dec = new TextDecoder('utf-8');
+
+const el = {
+  dot: document.getElementById('dot'),   stt: document.getElementById('stt'),
+  bWs4: document.getElementById('b_ws4'), bWs5: document.getElementById('b_ws5'),
+  bLib: document.getElementById('b_lib'),
+  path: document.getElementById('path'), grid: document.getElementById('grid'),
+  view: document.getElementById('view'), vimg: document.getElementById('vimg'),
+  vnm: document.getElementById('vnm'),
+  mask: document.getElementById('mask'), drawer: document.getElementById('drawer'),
+  boxRef: document.getElementById('box_ref'), boxTgt: document.getElementById('box_tgt'),
+  cntRef: document.getElementById('cnt_ref'), cntTgt: document.getElementById('cnt_tgt'),
+  sDir: document.getElementById('s_dir'), sNet: document.getElementById('s_net'),
+  sCnt: document.getElementById('s_cnt'), toast: document.getElementById('toast')
+};
+document.getElementById('b_ws4').textContent = 'WS4主';
+
+/* ---------------- 状态 ---------------- */
+let curLine = 'ws4';                    // 默认 WS4
+let ws = null, connected = false, connecting = false, connGen = 0;
+let helloAcked = false, helloNonce = 0, ackT = null, helloRetryT = null, rcT = null;
+let lastDir = '';                       // 当前目录（'' = 根=盘符列表）
+let cellMap = new Map();                // key(p|f) -> rec{p,f,vid,img,bRef,bTgt}
+let libRef = [], libTgt = [];           // 素材库：[{p,f,path}]
+let cntRef = 0, cntTgt = 0;             // 顶栏/底栏计数
+let pending = new Set();                // 提交中的 pick：key|kind
+let vBusy = false, detailFile = null, detailDir = null;
+
+/* ---------------- 小工具 ---------------- */
+function setDot(cls, text){
+  el.dot.className = cls || '';
+  if (text != null){ el.stt.textContent = text; el.sNet.textContent =
+    (cls === 'on') ? '在线' : (cls === 'mid' ? '连接中' : '离线'); }
+}
+let toastT = null;
+function 提示(t){
+  if (!t) return;
+  el.toast.textContent = t;
+  el.toast.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(function(){ el.toast.classList.remove('on'); }, 2600);
+}
+function joinPath(dir, name){ return dir ? dir + '/' + name : name; }
+function splitPath(path){
+  const s = String(path || '');
+  const i = s.lastIndexOf('/');
+  return { p: i < 0 ? '' : s.slice(0, i), f: s.slice(i + 1) };
+}
+function itemName(it){
+  if (it == null) return '';
+  if (typeof it === 'string') return it;
+  return it.f || it.name || '';
+}
+function normKey(s){
+  return String(s == null ? '' : s).replace(/\\/g, '/')
+    .replace(/\/{2,}/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+function fullPath(p, f){ return normKey(joinPath(p, f)); }
+function fileNameOf(path){ const t = String(path||'').replace(/\\/g,'/'); return t.slice(t.lastIndexOf('/')+1); }
+
+/* ---------------- FOX 组帧（与蓝图逐字对齐） ---------------- */
+function midGen(){
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const ts = '' + d.getFullYear() + p2(d.getMonth()+1) + p2(d.getDate())
+           + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+  let r = '';
+  for (let i = 0; i < 8; i++) r += String.fromCharCode(97 + Math.floor(Math.random()*26));
+  return ts + r;
+}
+function foxSegs(text){                 // 按 UTF-8 字节切，不切坏多字节字符
+  const b = _enc.encode(text);
+  if (b.length <= FOX_MAX) return [text];
+  const out = []; let i = 0;
+  while (i < b.length){
+    let end = Math.min(i + FOX_MAX, b.length);
+    while (end < b.length && (b[end] & 0xC0) === 0x80) end--;   // 回退到字符边界
+    out.push(_dec.decode(b.subarray(i, end)));
+    i = end;
+  }
+  return out;
+}
+function p3(n){ return String(n).padStart(3, '0'); }
+function foxSend(text){
+  const segs = foxSegs(text);
+  if (segs.length > 999) return false;
+  const mid = midGen();
+  for (let i = 0; i < segs.length; i++){
+    const frame = '【FOXID:' + mid + MYID.padStart(10, '0')
+                + '=cut(' + p3(i+1) + '/' + p3(segs.length) + ')】' + segs[i];
+    const delay = i * 200;              // 段间隔 ≥0.2s（首段 0）
+    if (delay === 0){ try{ ws.send(frame); }catch(e){} }
+    else setTimeout(function(){ try{ ws.send(frame); }catch(e){} }, delay);
+  }
+  return true;
+}
+function send(o){
+  if (!ws || ws.readyState !== 1) return false;
+  try { return foxSend(JSON.stringify(o)); } catch(e){ return false; }
+}
+
+/* ---------------- FOX 拆帧 + 多段拼装（60秒空闲硬超时） ---------------- */
+const FOX_FRAG = {};
+function foxParse(raw){
+  if (typeof raw !== 'string' || raw.slice(0, 7) !== '【FOXID:' || raw.length < 53) return null;
+  const head = raw.slice(0, 53);
+  const sender = head.slice(29, 39);
+  const mid    = head.slice(7, 29);
+  const idx    = parseInt(head.slice(44, 47), 10);
+  const tot    = parseInt(head.slice(48, 51), 10);
+  if (!isFinite(idx) || !isFinite(tot)) return null;
+  if (sender === MYID) return null;     // 中继回显了自己发的帧——丢
+  const body = raw.slice(53);
+  if (tot <= 1) return body;
+  const now = Date.now();
+  for (const k in FOX_FRAG){
+    if (now - FOX_FRAG[k].ts > 60000) delete FOX_FRAG[k];
+  }
+  const key = sender + '|' + mid;
+  const e = FOX_FRAG[key] || (FOX_FRAG[key] = {n: tot, parts: {}, ts: now});
+  e.parts[idx] = body; e.ts = now;
+  if (Object.keys(e.parts).length < e.n) return null;
+  delete FOX_FRAG[key];
+  let full = '';
+  for (let i = 1; i <= e.n; i++){
+    if (typeof e.parts[i] !== 'string') return null;
+    full += e.parts[i];
+  }
+  return full;
+}
+function handleRaw(raw){
+  const body = foxParse(raw);
+  if (body == null) return;
+  let m;
+  try { m = JSON.parse(body); } catch(e){ return; }
+  if (!m || typeof m !== 'object') return;
+  handleMsg(m);
+}
+
+/* ---------------- 连接 + 严格握手 ---------------- */
+function connect(强制){
+  if (!强制){
+    if (connecting) return;
+    if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  }
+  const my = ++connGen;
+  try { if (ws){ ws.onclose = null; ws.close(); } } catch(e){}
+  ws = null; connected = false; helloAcked = false;
+  clearTimeout(ackT); clearInterval(helloRetryT); helloRetryT = null;
+  clearTimeout(rcT);
+  setDot('mid', '正在连接（' + curLine.toUpperCase() + '）…');
+  let sock;
+  try { sock = new WebSocket(WS_URLS[curLine]); }
+  catch(e){ setDot('', '连接失败：' + e.message); return; }
+  connecting = true;
+  sock.onopen = function(){
+    if (my !== connGen){ try{ sock.close(); }catch(e){} return; }
+    ws = sock; connected = true; connecting = false;
+    setDot('mid', '已进频道，等电脑端握手应答…');
+    helloStart();
+  };
+  sock.onmessage = function(ev){
+    if (my !== connGen) return;
+    handleRaw(ev.data);
+  };
+  sock.onclose = function(){
+    if (my !== connGen) return;
+    connecting = false; connected = false; ws = null; helloAcked = false;
+    clearTimeout(ackT); clearInterval(helloRetryT); helloRetryT = null;
+    setDot('', '连接断开，' + RECONNECT + ' 秒后重连…');
+    clearTimeout(rcT);
+    rcT = setTimeout(function(){ connect(); }, RECONNECT * 1000);
+  };
+  sock.onerror = function(){};
+}
+/* 严格握手：hello 带随机 nonce，服务端原样回 st{v:'ok',n:一致} 才算在线 */
+function helloStart(){
+  helloNonce = Math.floor(Math.random() * 1e9);
+  helloAcked = false;
+  send({t:'hello', n: helloNonce});
+  clearTimeout(ackT);
+  ackT = setTimeout(function(){
+    if (!helloAcked) setDot('mid', '已进频道但还没等到电脑端应答（电脑端服务开了吗？）');
+  }, 6000);
+  clearInterval(helloRetryT);
+  helloRetryT = setInterval(function(){
+    if (helloAcked || !ws || ws.readyState !== 1){
+      clearInterval(helloRetryT); helloRetryT = null; return;
+    }
+    send({t:'hello', n: helloNonce});   // 没应答就继续敲门（非业务ping）
+  }, 5000);
+}
+function helloDone(){
+  helloAcked = true;
+  clearTimeout(ackT);
+  clearInterval(helloRetryT); helloRetryT = null;
+  setDot('on', '已握手（' + curLine.toUpperCase() + '）· 电脑端在线');
+  send({t:'lib', });                    // 握手成功 → 拉全量素材库
+  请求目录(lastDir);                     // 并刷新当前目录
+}
+/* 双线切换：点按钮即断开当前线、连另一条 */
+function switchLine(line){
+  if (line === curLine){ connect(true); return; }   // 点当前线=强制重连
+  curLine = line;
+  el.bWs4.classList.toggle('on', curLine === 'ws4');
+  el.bWs5.classList.toggle('on', curLine === 'ws5');
+  connect(true);
+}
+el.bWs4.onclick = function(){ switchLine('ws4'); };
+el.bWs5.onclick = function(){ switchLine('ws5'); };
+
+/* ---------------- 目录请求 ---------------- */
+function 请求目录(p){
+  const ok = send({t:'dir', p: (p == null ? lastDir : p)});
+  if (!ok) 提示('还没连上电脑端，稍后再试');
+  return ok;
+}
+document.getElementById('b_up').onclick = function(){
+  if (!lastDir) return;
+  const i = lastDir.lastIndexOf('/');
+  请求目录(i < 0 ? '' : lastDir.slice(0, i));
+};
+document.getElementById('b_rf').onclick = function(){ 请求目录(lastDir); };
+
+/* ---------------- 消息处理 ---------------- */
+function handleMsg(m){
+  if (m.t === 'st'){
+    if (m.n != null){                              // 握手应答
+      if (m.n !== helloNonce) return;              // 严格：nonce 必须是本次那一发
+      if (m.v === 'ok') helloDone();
+      else setDot('mid', '电脑端应答异常：' + (m.msg || m.v || '未知'));
+      return;
+    }
+    // pick 回执：st{ok:1,kind,ref,tgt} → 更新计数、解除「提交中」
+    if (typeof m.ref === 'number') cntRef = m.ref;
+    if (typeof m.tgt === 'number') cntTgt = m.tgt;
+    pending.clear();
+    refreshAllRecs();
+    updateCounts();
+    if (m.v === 'err') 提示('⚠ ' + (m.msg || '操作失败'));
+    return;
+  }
+  if (m.t === 'lib'){                              // 全量素材库
+    libRef = normLib(m.ref); libTgt = normLib(m.tgt);
+    cntRef = libRef.length; cntTgt = libTgt.length;
+    pending.clear();
+    renderLib();
+    refreshAllRecs();
+    updateCounts();
+    return;
+  }
+  if (m.t === 'dir'){
+    if (!Array.isArray(m.folders)) return;
+    renderDir(m);
+    send({t:'thb', p: lastDir});                   // 进目录后批量要缩略图
+    return;
+  }
+  if (m.t === 'thb'){                              // 批量缩略图（按文件名对号入座）
+    if (m.p !== lastDir || !Array.isArray(m.items)) return;
+    m.items.forEach(function(it){
+      if (!it || !it.f || !it.img) return;
+      const rec = cellMap.get(cellKey(lastDir, it.f));
+      if (rec && rec.img) rec.img.src = 'data:image/jpeg;base64,' + it.img;
+    });
+    return;
+  }
+  if (m.t === 'th'){                               // 单张缩略图
+    if (!m.img) return;
+    const rec = cellMap.get(cellKey(m.p, m.f));
+    if (rec && rec.img) rec.img.src = 'data:image/jpeg;base64,' + m.img;
+    return;
+  }
+  if (m.t === 'og'){                               // 原帧（可能多段，foxParse已拼好）
+    if (!m.img) return;
+    showOrig(m);
+    return;
+  }
+}
+function normLib(arr){
+  const out = [];
+  (Array.isArray(arr) ? arr : []).forEach(function(it){
+    if (it == null) return;
+    if (typeof it === 'string'){
+      const sp = splitPath(it);
+      out.push({p: sp.p, f: sp.f, path: it});
+    } else if (it.f){
+      out.push({p: it.p || '', f: it.f, path: joinPath(it.p || '', it.f)});
+    }
+  });
+  return out;
+}
+
+/* ---------------- 缩略图墙渲染 ---------------- */
+function cellKey(p, f){ return normKey(joinPath(p, f)); }
+function mkHint(text){
+  const d = document.createElement('div');
+  d.id = 'hint'; d.textContent = text;
+  return d;
+}
+function renderDir(m){
+  lastDir = m.p || '';
+  el.path.textContent = lastDir || '/（根目录：盘符列表）';
+  el.sDir.textContent = lastDir || '/';
+  el.grid.innerHTML = '';
+  el.grid.classList.remove('hint1');
+  cellMap.clear();
+
+  if (lastDir){                                    // 面包屑：上一级卡片
+    const up = document.createElement('div');
+    up.className = 'cell folder';
+    up.innerHTML = '<div class="ic">↩️</div><div class="nm">上一级</div>';
+    up.onclick = function(){ 请求目录(splitPath(lastDir).p); };
+    el.grid.appendChild(up);
+  }
+  (m.folders || []).forEach(function(name){
+    const c = document.createElement('div');
+    c.className = 'cell folder';
+    c.innerHTML = '<div class="ic">📁</div><div class="nm"></div>';
+    c.querySelector('.nm').textContent = itemName(name);
+    c.onclick = function(){ 请求目录(joinPath(lastDir, itemName(name))); };
+    el.grid.appendChild(c);
+  });
+
+  const imgs = (m.imgs || []).map(itemName).filter(Boolean);
+  const vids = (m.vids || []).map(itemName).filter(Boolean);
+
+  imgs.forEach(function(f){
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.innerHTML = '<div class="thumb">🖼️<img alt=""></div>'
+                + '<div class="nm"></div>'
+                + '<div class="acts">'
+                + '<button class="ref">设为参考图</button>'
+                + '<button class="tgt">设为目标</button></div>';
+    c.querySelector('.nm').textContent = f;
+    const rec = {p: lastDir, f: f, vid: false,
+                 img: c.querySelector('img'),
+                 bRef: c.querySelector('button.ref'),
+                 bTgt: c.querySelector('button.tgt')};
+    rec.img.onload = function(){ rec.img.style.display = 'block'; };
+    c.querySelector('.thumb').onclick = function(){ openView(rec.p, rec.f); };
+    rec.bRef.onclick = function(){ pickSend(rec, 'ref'); };
+    rec.bTgt.onclick = function(){ pickSend(rec, 'tgt'); };
+    cellMap.set(cellKey(lastDir, f), rec);
+    el.grid.appendChild(c);
+  });
+
+  vids.forEach(function(f){                        // 视频：不取缩略图，只发徽标
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.innerHTML = '<div class="thumb">🎬<span class="badge">▶ 视频</span></div>'
+                + '<div class="nm"></div>'
+                + '<div class="acts">'
+                + '<button class="ref">设为参考图</button>'
+                + '<button class="tgt">设为目标</button></div>';
+    c.querySelector('.nm').textContent = f;
+    const rec = {p: lastDir, f: f, vid: true, img: null,
+                 bRef: c.querySelector('button.ref'),
+                 bTgt: c.querySelector('button.tgt')};
+    rec.bRef.onclick = function(){ pickSend(rec, 'ref'); };
+    rec.bTgt.onclick = function(){ pickSend(rec, 'tgt'); };
+    cellMap.set(cellKey(lastDir, f), rec);
+    el.grid.appendChild(c);
+  });
+
+  if (!lastDir && !imgs.length && !vids.length && !(m.folders || []).length){
+    el.grid.classList.add('hint1');
+    el.grid.appendChild(mkHint('电脑端没列到任何盘符/文件'));
+  }
+  if (!imgs.length && !vids.length && (m.folders || []).length){
+    el.grid.classList.add('hint1');
+    el.grid.appendChild(mkHint('（这个文件夹里没有图片/视频，只有子文件夹）'));
+  }
+  if (m.trunc){
+    el.grid.classList.add('hint1');
+    el.grid.appendChild(mkHint('⚠ 列表过长，电脑端已截断（只收到一部分）'));
+  }
+  refreshAllRecs();
+}
+
+/* ---------------- 勾选入库（pick） ---------------- */
+function libHas(kind, key){
+  const arr = (kind === 'ref') ? libRef : libTgt;
+  return arr.some(function(e){ return normKey(e.path) === key; });
+}
+function pickSend(rec, kind){
+  const key = fullPath(rec.p, rec.f) + '|' + kind;
+  if (pending.has(key)) return;                    // 防连点：提交中不再发
+  const on = !libHas(kind, fullPath(rec.p, rec.f));
+  const ok = send({t:'pick', kind: kind, p: rec.p, f: rec.f, on: on});
+  if (!ok){ 提示('还没连上电脑端'); return; }
+  pending.add(key);
+  refreshRec(rec);
+  提示(on ? '已请求入库（' + (kind === 'ref' ? '参考图' : '目标') + '）…'
+          : '已请求移除…');
+}
+function refreshRec(rec){
+  const base = fullPath(rec.p, rec.f);
+  [['ref', rec.bRef], ['tgt', rec.bTgt]].forEach(function(pair){
+    const kind = pair[0], btn = pair[1];
+    if (!btn) return;
+    const isPend = pending.has(base + '|' + kind);
+    const isOn = libHas(kind, base);
+    btn.classList.toggle('on', isOn);
+    btn.classList.toggle('pend', isPend);
+    btn.textContent = isPend ? '提交中…'
+      : (kind === 'ref' ? (isOn ? '✓参考图' : '设为参考图')
+                        : (isOn ? '✓目标' : '设为目标'));
+  });
+}
+function refreshAllRecs(){
+  cellMap.forEach(function(rec){ refreshRec(rec); });
+}
+function updateCounts(){
+  el.cntRef.textContent = cntRef;
+  el.cntTgt.textContent = cntTgt;
+  el.sCnt.textContent = '参' + cntRef + '/目' + cntTgt;
+  el.bLib.textContent = '素材库(' + cntRef + '/' + cntTgt + ')';
+}
+
+/* ---------------- 大图预览（弹层关闭即销毁） ---------------- */
+function openView(p, f){
+  if (vBusy) return;
+  vBusy = true; detailFile = f; detailDir = p;
+  el.view.classList.add('on');
+  el.vnm.textContent = f;
+  el.vimg.innerHTML = '<div id="vinfo">正在提取原图…</div>';
+  send({t:'orig', p: p, f: f});
+}
+function showOrig(m){
+  if (!el.view.classList.contains('on')) return;
+  el.vimg.innerHTML = '';
+  const img = document.createElement('img');
+  img.src = 'data:' + (m.mime || 'image/jpeg') + ';base64,' + m.img;
+  el.vimg.appendChild(img);
+  if (m.f) el.vnm.textContent = m.f;
+  if (typeof m.bytes === 'number'){
+    el.vnm.textContent = el.vnm.textContent + '（' + (m.bytes/1024).toFixed(1) + ' KB）';
+  }
+  vBusy = false;
+}
+function closeView(){
+  el.view.classList.remove('on');
+  el.vimg.innerHTML = '';                          // 销毁
+  detailFile = null; detailDir = null; vBusy = false;
+}
+document.getElementById('b_close').onclick = closeView;
+
+/* ---------------- 素材库抽屉 ---------------- */
+function openLib(){
+  renderLib();
+  el.drawer.classList.add('on');
+  el.mask.classList.add('on');
+}
+function closeLib(){
+  el.drawer.classList.remove('on');
+  el.mask.classList.remove('on');
+}
+el.bLib.onclick = openLib;
+document.getElementById('lib_close').onclick = closeLib;
+el.mask.onclick = closeLib;
+function renderLib(){
+  renderLibBox(el.boxRef, libRef, 'ref');
+  renderLibBox(el.boxTgt, libTgt, 'tgt');
+  updateCounts();
+}
+function renderLibBox(box, arr, kind){
+  box.innerHTML = '';
+  if (!arr.length){
+    const d = document.createElement('div');
+    d.className = 'libempty'; d.textContent = '（空）';
+    box.appendChild(d);
+    return;
+  }
+  arr.forEach(function(e){
+    const it = document.createElement('div');
+    it.className = 'libit';
+    it.innerHTML = '<div class="ln"><div class="lf"></div><div class="lp"></div></div>'
+                 + '<button>移除</button>';
+    it.querySelector('.lf').textContent = fileNameOf(e.path);
+    it.querySelector('.lp').textContent = e.path;
+    it.querySelector('button').onclick = function(){
+      if (pending.has(normKey(e.path) + '|' + kind)) return;
+      const ok = send({t:'pick', kind: kind, p: e.p, f: e.f, on: false});
+      if (!ok){ 提示('还没连上电脑端'); return; }
+      pending.add(normKey(e.path) + '|' + kind);
+      提示('已请求移除…');
+      refreshAllRecs();
+    };
+    box.appendChild(it);
+  });
+}
+
+/* ---------------- 启动 ---------------- */
+window.addEventListener('pageshow', function(){ connect(); });
+setDot('', '正在初始化…');
+updateCounts();
+connect();
+</script>
+</body>
+</html>
