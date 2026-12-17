@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.55";  // v6.55 铺顶补位主动校（老板 12-17 报障：相册没进单图也全屏、顶栏按钮跑进刘海，又是网页刘海那事引发）：v6.52 温和铺顶后靠 insets 监听补 padding，但 AutoX 根容器吃 insets 监听收不到分发→补位没生效→浏览/相册全顶进刘海；按老板第二条路＝保留铺顶（网页横幅刘海能力不丢）+内容压下来：新增 校浏览铺顶() 直接量顶 inset 补 mainCol padding（全屏期归零保铺满），挂载点=启动 post 300/1000ms+挂浏览铺顶 post 兜底+还原系统栏经挂浏览铺顶联动；insets 监听保留做双保险
+var APP_VERSION = "v6.56";  // v6.56 单图顶条再下移（老板 12-17 令）：核过代码 v6.54 两种单图模式都移了 2px（网页单图定妆 7925/本地看图 13741 都有 +2），没漏；按老板令各自再移 2px 累计到 4px（topMargin = -4dp基准 + 4px，两处同改）；2px 是物理像素本就近乎看不出、相册侧透明浮字无黑底更不显——非漏移
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -7922,7 +7922,7 @@ function 进入单图(起, 跳过检查) {
         ui.singleInfo.setTextColor(android.graphics.Color.parseColor("#FFFFFF"));
         ui.singleInfo.setShadowLayer(0, 0, 0, 0);
         var lpS = ui.singleInfo.getLayoutParams();
-        if (lpS) { lpS.topMargin = Math.round(-4 * (密度() || 2.6)) + 2; ui.singleInfo.setLayoutParams(lpS); }
+        if (lpS) { lpS.topMargin = Math.round(-4 * (密度() || 2.6)) + 4; ui.singleInfo.setLayoutParams(lpS); }   // v6.56 累计下移 4px
     } catch (eSI53) {}
     懒挂单图Web();                                   // v6.12：网页单图改用 WebView 引擎（原图分辨率解码治放大拉丝；原生降级备用+剪切专用）
     单图Web开关(true);
@@ -13738,7 +13738,7 @@ function 进入看图(路径表, 起点) {
         ui.singleInfo.setShadowLayer(4, 0, 1, android.graphics.Color.parseColor("#CC000000"));
         try {   // v4.53：钉回图片顶部（frame 默认可能居中）；v6.54：顶条下移 2px 避刘海挖孔（老板令：本地看图只移这两个像素，其他不改；绝对值写法防累积）
             var lp0 = ui.singleInfo.getLayoutParams();
-            if (lp0 && lp0 instanceof android.widget.FrameLayout.LayoutParams) { lp0.gravity = android.view.Gravity.TOP; lp0.topMargin = Math.round(-4 * (密度() || 2.6)) + 2; ui.singleInfo.setLayoutParams(lp0); }
+            if (lp0 && lp0 instanceof android.widget.FrameLayout.LayoutParams) { lp0.gravity = android.view.Gravity.TOP; lp0.topMargin = Math.round(-4 * (密度() || 2.6)) + 4; ui.singleInfo.setLayoutParams(lp0); }   // v6.56 累计下移 4px
         } catch (eG0) {}
     } catch (eSH) {}
     try { ui.albumPanel.setVisibility(8); } catch (e) {}    // 单图面板在相册之下 → 先把相册藏起来
