@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.54";  // v6.54 单图顶条精修（老板 12-17 令）：网页单图字色 #80FFFFFF→#FFFFFF 实白去透明+顶条下移 2px；本地看图（相册单图）只下移 2px 其他一律不动（字仍半透白/镂空/10号）；两处 topMargin 均绝对值写法（-4dp 基准+2px）防多次进入累积
+var APP_VERSION = "v6.55";  // v6.55 铺顶补位主动校（老板 12-17 报障：相册没进单图也全屏、顶栏按钮跑进刘海，又是网页刘海那事引发）：v6.52 温和铺顶后靠 insets 监听补 padding，但 AutoX 根容器吃 insets 监听收不到分发→补位没生效→浏览/相册全顶进刘海；按老板第二条路＝保留铺顶（网页横幅刘海能力不丢）+内容压下来：新增 校浏览铺顶() 直接量顶 inset 补 mainCol padding（全屏期归零保铺满），挂载点=启动 post 300/1000ms+挂浏览铺顶 post 兜底+还原系统栏经挂浏览铺顶联动；insets 监听保留做双保险
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4153,6 +4153,8 @@ try {
                 }));
             } catch (eLis) { try { 记日志("v6.52 insets监听挂载失败：" + eLis); } catch (eLis2) {} }
             挂浏览铺顶();   // v6.52：浏览模式温和铺顶——状态栏透明+LAYOUT_FULLSCREEN，窗口顶=屏幕顶，横幅从此可堆进刘海条
+            try { ui.mainCol.postDelayed(function () { 校浏览铺顶(); }, 300); } catch (eD1) {}   // v6.55：insets 首次分发前先主动补一轮，防浏览/相册顶栏顶进刘海（老板报障）
+            try { ui.mainCol.postDelayed(function () { 校浏览铺顶(); }, 1000); } catch (eD2) {}
         } catch (eM) { try { 记日志("v6.52 浏览铺顶失败：" + eM); } catch (e2) {} }
     });
 } catch (eLiu) {}
@@ -4194,9 +4196,21 @@ function 挂浏览铺顶() {   // v6.52：浏览模式温和铺顶——状态�
             android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         浏览铺顶开 = true;
-        try { ui.mainCol.requestApplyInsets(); } catch (eR) { try { ui.mainCol.post(function () { try { ui.mainCol.requestApplyInsets(); } catch (eR2) {} }); } catch (eR3) {} }
+        try { ui.mainCol.requestApplyInsets(); } catch (eR) {}
+        try { ui.mainCol.post(function () { 校浏览铺顶(); }); } catch (eP1) {}   // v6.55：监听不可靠（AutoX 根容器吃 insets），主动补位兜底，相册/浏览顶栏不许顶进刘海
         记日志("v6.52 浏览铺顶已挂：横幅可堆刘海条");
     } catch (e) { try { 记日志("v6.52 浏览铺顶挂载失败：" + e); } catch (e2) {} }
+}
+function 校浏览铺顶() {   // v6.55：铺顶补位主动校——insets 监听在 AutoX 环境可能收不到分发（根容器吃 insets，v6.06 已实证），导致浏览/相册顶栏顶进刘海（老板 12-17 报障）。不靠监听，直接量顶 inset 给 mainCol 补 padding，把内容压回刘海下面；全屏期（铺顶开=false）补位归零保铺满
+    try {
+        if (typeof ui === "undefined" || !ui.mainCol) return;
+        var 顶 = 取状态栏顶px();
+        var 目标 = 浏览铺顶开 ? 顶 : 0;
+        if (ui.mainCol.getPaddingTop() !== 目标) {
+            ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 目标, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom());
+            try { 记日志("v6.55 铺顶补位→" + 目标 + "px"); } catch (eL) {}
+        }
+    } catch (e) {}
 }
 function 挂透明栏() {   // v6.07：单图全屏定稿＝回到 v6.01/v6.02「透明栏」配方（老板 12-17 令：v6.06 整树关 fitsSystemWindows 更糟——顶区没拿来看图还多出一条横条，双倍损失；最初方案就行＝状态栏/下巴全透明、图铺到栏底下，电池信号图标显出来就显出来、重叠就重叠，显示面积优先）：DRAWS+状态/导航条 TRANSPARENT+LAYOUT_STABLE|LAYOUT_FULLSCREEN|LAYOUT_HIDE_NAVIGATION——不藏任何栏、不碰 fitsSystemWindows、不用窗口旗标。名字沿用 v6.01，挂点不变（进入单图/进入看图/回竖屏/进横屏）
     try {
