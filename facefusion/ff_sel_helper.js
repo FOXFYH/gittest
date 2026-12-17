@@ -55,7 +55,8 @@
  *   A调C 37处、B调C 74处（C区两边各带一份的依据）
  * 【拆分姿势】按上面行号区间「直接连续剪切」：A区整体+其调用的C区函数 → FF文件浏览器；B区整体+其调用的C区函数 → FaceFusion遥控；布局XML与绑定按各软件界面裁剪；处理消息里对方区的帧处理分支删除。
  * ═══════ 两部分切割说明结束 ═══════
- * 版本：1.81（2026-12-17 ⑨顶部分页拆分（老板原话：这款叫 FaceFusion 的顶部分页要拆成两大部分，一部分是 FaceFusion 分页，还有部分是文件管理器服务器这部分）——①顶栏三大页签→两大页签「FaceFusion / 文件管理器」（tabFF 新增 / tabAdd 沿用id改「文件管理器」语义，历史绑定零改）；②FaceFusion 大页=B区界面组：子页签「输入/成果」（tabSubRow 仅 FF 大页显示，tabIn/tabOut 降为子页签）；文件管理器大页=A区界面组（addPage：手机本地上传/电脑目录浏览，原添加页整组，给⑩重做浏览器留干净接口，内部零打磨）；③纯函数 大页算() node 可断言，画tab 凭它刷大页高亮+子页签显隐；④切页=大页分发唯一入口，注释写明分发语义，各页专属收尾（离add收A浏览区/离out退成果多选）集中不变；⑤⑧切割标注注释全保留；逻辑零改动仅分页骨架重排；XML text 属性值无半角<；storages 键不动）
+ * 版本：1.82（2026-12-17 ⑩文件浏览器照抄重做（老板原话：手机版文件浏览器，请你照抄网页图片批量下载器的相册管理…几乎照抄，代码连改都别改，完整集成以后做减法。分成两个功能，一个是浏览本地文件，一个是浏览云端电脑文件，共同部分共同，不用各自造轮子）——①文件管理器大页内部整体按下载器相册方案重做：树形夹列表+可展开夹卡（四宫格封面+勾圈+⋮）+4列网格+长按进多选+底部两条（图片条alSelBar/夹条fdSelBar，常驻View visibility切换非弹层）+剪贴板（移动/复制→点目标夹→粘贴）+建夹（所在夹内/夹外/自定位置）+夹改名/夹删除/批量删除；②双岔路共用一套界面：本地岔路=files.listDir 直读手机文件系统（全功能管理）；云端岔路=服务端 dir/thumb/thb_need 指令喂数（只读浏览+勾选取回手机=走现有 get/R2 链路+参/目入库=pick）；岔路开关钮切模式，共同件（多选/徽圈/底部条/剪贴板/建夹/夹卡渲染）只写一份；③剥离：.fox加密态文案/云同步钩子/排序位机制/回收站60秒撤回（删除=files.remove 直接删）；④多选核心（相册选中{}字典+选序[]保序+连选起徽）与 徽圈（圈背景/设格徽/起徽）照抄下载器 15120-15514；⑤APP_VERSION 1.81→1.82；⑧切割标注注释与分区行号表同步更新）
+ *       1.81（2026-12-17 ⑨顶部分页拆分（老板原话：这款叫 FaceFusion 的顶部分页要拆成两大部分，一部分是 FaceFusion 分页，还有部分是文件管理器服务器这部分）——①顶栏三大页签→两大页签「FaceFusion / 文件管理器」（tabFF 新增 / tabAdd 沿用id改「文件管理器」语义，历史绑定零改）；②FaceFusion 大页=B区界面组：子页签「输入/成果」（tabSubRow 仅 FF 大页显示，tabIn/tabOut 降为子页签）；文件管理器大页=A区界面组（addPage：手机本地上传/电脑目录浏览，原添加页整组，给⑩重做浏览器留干净接口，内部零打磨）；③纯函数 大页算() node 可断言，画tab 凭它刷大页高亮+子页签显隐；④切页=大页分发唯一入口，注释写明分发语义，各页专属收尾（离add收A浏览区/离out退成果多选）集中不变；⑤⑧切割标注注释全保留；逻辑零改动仅分页骨架重排；XML text 属性值无半角<；storages 键不动）
  *       1.80（2026-12-17 成果批量取回（老板原话：成果可视化，也就是这里可展开查看各个成果，我可以单个拿，也可以批量拿货）——①成果网格多选：长按任意成品格进多选（该格先勾上），多选态点格=勾/取消（✔角标），再长按或「取消」退出；底条「已选 N 项」+「⬇ 批量取回」+「取消」（沿用手机添加区底条样式）；②批量取回=逐个走现有 get 链路（落地 Download/FF成品 不变）：逐项进度（x/N+文件名）+完成汇总+单项失败标红不拦整体、失败项勾保留可重试；进行中防重入（长按/点格/再点批量全拦）；③单个拿=点格即取（v1.78 行为）不变，del/编号对账/缩略缓存全不动；④切离成果页自动退出多选并取消批量；⑤新增纯函数 多选底条文本/批量进度文本 node 可断言；v1.75~1.79 行为零回退；XML text 属性值无半角<；storages 键不动）
  *       1.79（2026-12-17 输入页=任务台（老板两条：①主界面有一个行写着上级还写着刷新，主界面又不需要浏览，有添加按钮就行了，这一行没有意义②主界面最重要的按钮我没看到，就是创建任务啊，我勾选完这些图片就是为了形成任务）——①输入页两池上方加「▶ 创建任务」大钮＝打开参数弹层 rcParamMask（参数确认+发起，run 链路零改动；弹参数层() 抽函数与「参数」小钮共用）；②输入页移除常驻浏览工具行（pathRow：↑上级/路径/刷新），返回键在输入页不再触发隐形目录加载；③电脑目录浏览整体迁入添加页 pcAddArea（pathRow+btnUp+btnRf+dirScroll/gridList 代码平移 id 不变零重写）：「从电脑添加」改 toggle 展开+当场要目录，钮文 电脑添加钮文本(展开) 纯函数可断言，与手机浏览区互斥（开一个收另一个），切离添加页自动收起；rcMirrorHint 提示语改「点＋添加从电脑目录勾参目」；④其余刷新钮/素材库/两池/镜像/进度全保留；v1.75~1.78 行为零回退；XML text 属性值无半角<；storages 键不动）
  *       1.78（2026-12-17 成果页缩略图+编号缓存对账（老板令：成果这边也一样用缩略图展示。缩略图也一样，只需要传输一次，以后靠代码核对，没有变化不用反复传缩略图。所有涉及缩略图的都是凭缩略图号进行核对的，进行增删补改）——①服务端 tasks 回包每条成品带「编号」＝md5(路径|mtime|size)[:16] 与素材池口径逐字同源（旧字段全保留兼容旧手机端）；②手机端成果页文字列表→缩略图网格（沿用两池网格做法：6列、视频▶角标、无缩略先占位后补、点格=取回手机，get/del 行为不变）；③收 tasks 先与本地 成品缓存.json 对账（纯函数 成品对账）：命中编号直接用 缩略缓存/<编号>.png 渲染（与素材共用缓存夹，同号=同一文件天然复用）、缺号收拢发 thb_need{kind:'out'} 批量≤30拉取、号消失=删格+清缓存文件、号不变=零传输零重拉；④收到 thb{kind:'out'} 落盘缓存再渲染；缩略拉取失败重试一次不拦整体；⑤服务端 thb_need 扩 kind:'out'（编号→路径映射 tasks 时顺带建）+兼容 ids/需要 字段名；⑥v1.75/1.76/1.77 行为零回退；XML text 属性值无半角<； storages 键不动）
@@ -72,7 +73,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.81";   // v1.81⑨：顶部分页拆分——两大页签「FaceFusion / 文件管理器」（tabFF/tabAdd），FF大页=子页签输入/成果（tabSubRow）；大页算() 纯函数；切页=大页分发唯一入口
+var APP_VERSION = "1.82";   // v1.82⑩：文件浏览器照抄下载器相册重做——树形夹卡+网格+长按多选+底部两条+剪贴板+建夹；双岔路（本地listDir直读/云端dir指令喂数）共用一套界面
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -2446,7 +2447,1258 @@ function 批量取消(静默) {
     画成品清单();
     if (!静默 && 进行中) 顶条闪("批量取回已取消");
 }
-// —— 本地素材上传（选图/素材库页「上传本地素材到电脑」入口）——
+// ============================================================
+// v1.82⑩ 文件管理器浏览器（照抄 网页图片批量下载器 相册模块，拆解报告 _相册模块拆解报告_261217.md）
+//   双岔路共用一套界面：fm岔路="local"(files.listDir 直读手机文件系统，全功能管理) | "cloud"(服务端 dir/thumb 指令喂数，只读+取回+参/目入库)
+//   照抄清单：多选核心/徽圈/底部两条XML/剪贴板/建夹/夹卡渲染/文件原语；剥离：.fox加密/云同步钩子/排序位/回收站60秒撤回
+// ============================================================
+// ═══════ 【文件浏览器部分·⑩新浏览器】开始 ═══════
+var fm岔路 = "local";                 // "local"=手机本地文件系统直读 | "cloud"=云端电脑（dir 指令）
+var fm本地根 = "/storage/emulated/0"; // 本地岔路起点
+var fm本地目录 = fm本地根;            // 本地岔路当前目录
+var fm云端目录 = "";                  // 云端岔路当前目录（""=根=盘符列表）
+var fm展开集 = {};                    // 本地岔路已展开夹 {路径:true}
+var fm选择模式 = false;               // 文件多选态
+var fm选中 = {};                      // 路径 → true（照抄 相册选中{}）
+var fm选序 = [];                      // 勾选先后保序（照抄 相册选序[]）
+var fm区间起 = null;                  // 连选起点（照抄 相册区间起）
+var fm夹选模式 = false;               // 文件夹多选态（本地岔路）
+var fm夹选中 = {}; var fm夹选序 = [];
+var fm当前图组 = [];                  // 当前层文件序（网格+全选范围，照抄 相册当前图组）
+var fm夹当前组 = [];                  // 当前层夹序（夹全选范围）
+var fm剪贴板 = null;                  // { 动作:"移动"|"复制", 表:[路径], 夹:bool }（照抄）
+var fm粘贴中 = false;
+var fm剪贴目标 = "";
+var fm载图队 = [];                    // 缩略图载入队列 {img,path}
+var fm载图工在跑 = false;
+var fm格宽px = 320;
+var fm图扩展 = /\.(jpe?g|png|webp|gif|bmp)$/i;
+var fm视扩展 = /\.(mp4|avi|mov|mkv|flv|webm|wmv|3gp)$/i;
+// 纯函数：多选底条计数文本（node 可断言，照抄 已选 x / y 口径）
+function fm底条文本(勾数, 总数) {
+    勾数 = parseInt(勾数, 10) || 0; 总数 = parseInt(总数, 10) || 0;
+    if (总数 <= 0) return "已选 " + 勾数 + " 项";
+    return "已选 " + 勾数 + " / " + 总数;
+}
+// 纯函数：岔路钮显示名（node 可断言；非本岔路值钳回 local）
+function fm岔路钮文本(岔路) { return 岔路 === "cloud" ? "云端电脑" : "本地文件"; }
+function fm拼路径(根, 项) {   // 照抄 拼路径
+    var s = String(项);
+    if (s.indexOf("/") >= 0) return s;
+    return String(根).replace(/\/+$/, "") + "/" + s;
+}
+function fm是图(p) { return fm图扩展.test(String(p)); }
+function fm是视(p) { return fm视扩展.test(String(p)); }
+function fm防覆盖(目标, 名) {   // 照抄 防覆盖 口径：同名加 (1)(2)…
+    var dst = String(目标).replace(/\/+$/, "") + "/" + 名;
+    if (!files.exists(dst)) return dst;
+    var 点 = 名.lastIndexOf("."), 基 = 点 > 0 ? 名.substring(0, 点) : 名, 缀 = 点 > 0 ? 名.substring(点) : "";
+    for (var i = 1; i < 999; i++) { var 试 = String(目标).replace(/\/+$/, "") + "/" + 基 + " (" + i + ")" + 缀; if (!files.exists(试)) return 试; }
+    return dst;
+}
+function fm数媒体(夹, 递归) {   // 照抄 数图 口径：图+视频都算
+    var n = 0, list = [];
+    try { list = files.listDir(夹); } catch (e) { return 0; }
+    for (var i = 0; i < list.length; i++) {
+        var p = fm拼路径(夹, list[i]), isD = false;
+        try { isD = files.isDir(p); } catch (e) {}
+        if (isD) { if (递归) n += fm数媒体(p, true); }
+        else if (fm是图(p) || fm是视(p)) n++;
+    }
+    return n;
+}
+function fm夹首图(夹) {   // 夹封面用：第一个媒体文件
+    var list = [];
+    try { list = files.listDir(夹); } catch (e) { return ""; }
+    for (var i = 0; i < list.length; i++) {
+        var p = fm拼路径(夹, list[i]);
+        try { if (!files.isDir(p) && (fm是图(p) || fm是视(p))) return p; } catch (e2) {}
+    }
+    return "";
+}
+function fm夹封面格(夹, n) {   // 照抄 夹封面格 口径：前 n 个媒体路径
+    var 出 = [], list = [];
+    try { list = files.listDir(夹); } catch (e) { return 出; }
+    for (var i = 0; i < list.length && 出.length < n; i++) {
+        var p = fm拼路径(夹, list[i]);
+        try { if (!files.isDir(p) && (fm是图(p) || fm是视(p))) 出.push(p); } catch (e2) {}
+    }
+    return 出;
+}
+// —— 缩略图载入工（照抄 队列模式，去内存哨兵/虚拟化；BitmapFactory 降采样防 OOM）——
+function fm入载图队(g) { fm载图队.push(g); fm起载图工(); }
+function fm起载图工() {
+    if (fm载图工在跑) return;
+    fm载图工在跑 = true;
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            while (true) {
+                var g = fm载图队.shift();
+                if (!g) { fm载图工在跑 = false; return; }
+                try {
+                    var 边 = fm格宽px > 0 ? fm格宽px : 320;
+                    var 尺寸 = new android.graphics.BitmapFactory.Options();
+                    尺寸.inJustDecodeBounds = true;
+                    android.graphics.BitmapFactory.decodeFile(g.path, 尺寸);
+                    if (尺寸.outWidth <= 0) { continue; }
+                    var 采 = 1;
+                    while (尺寸.outWidth / (采 * 2) >= 边) 采 *= 2;
+                    var op = new android.graphics.BitmapFactory.Options();
+                    op.inSampleSize = 采;
+                    var bmp = android.graphics.BitmapFactory.decodeFile(g.path, op);
+                    if (bmp) 界面跑(function () { try { g.img.setImageBitmap(bmp); } catch (e) {} });
+                } catch (e) {}
+            }
+        }
+    })).start();
+}
+// —— 多选核心（照抄 相册进入选择/退出/切换/区间/全选 15120-15514，剥排序位）——
+function fm进入选择(p) {
+    if (fm剪贴板) { fm刷剪贴板条(); 顶条闪("先点「粘贴」或「放弃」，再做别的"); return; }
+    if (fm夹选模式) fm夹退出选择();
+    fm选择模式 = true; fm选中 = {}; fm选序 = []; fm区间起 = null;
+    if (p) { fm选中[p] = true; fm选序.push(p); }
+    fm刷新选择显示();
+    记日志("文件管理器：进入多选");
+}
+function fm退出选择() {
+    fm选择模式 = false; fm选中 = {}; fm选序 = []; fm区间起 = null;
+    fm夹选模式 = false; fm夹选中 = {}; fm夹选序 = [];
+    try { ui.fmSelBar.setVisibility(8); } catch (e) {}
+    try { ui.fmFdBar.setVisibility(8); } catch (e2) {}
+    fm刷新圈外观(); fm刷夹卡外观();
+}
+function fm选区间(a, b) {   // 照抄 相册选区间：a..b 全勾（含两端）
+    var 组 = fm当前图组 || [], ia = -1, ib = -1;
+    for (var i = 0; i < 组.length; i++) { if (组[i] === a) ia = i; if (组[i] === b) ib = i; }
+    if (ia < 0 || ib < 0) { fm区间起 = null; 顶条闪("连选没成：起点或终点不在当前列表"); fm刷新选择显示(); return false; }
+    var 低 = Math.min(ia, ib), 高 = Math.max(ia, ib);
+    for (var j = 低; j <= 高; j++) { var pp = 组[j]; if (!fm选中[pp]) { fm选中[pp] = true; fm选序.push(pp); } }
+    fm区间起 = null;
+    顶条闪("已连选 " + (高 - 低 + 1) + " 项");
+    fm刷新选择显示();
+    return true;
+}
+function fm切换选中(p) {   // 照抄 相册切换选中（连选起点逻辑保留）
+    if (fm区间起 && p && p !== fm区间起 && fm选中[fm区间起]) { fm选区间(fm区间起, p); return; }
+    if (fm选中[p]) { delete fm选中[p]; var k = fm选序.indexOf(p); if (k >= 0) fm选序.splice(k, 1); if (fm区间起 === p) fm区间起 = null; }
+    else { fm选中[p] = true; fm选序.push(p); }
+    fm刷新选择显示();
+}
+function fm选中数() { var n = 0; for (var k in fm选中) if (fm选中[k]) n++; return n; }
+function fm选中路径们() { var out = []; for (var k in fm选中) if (fm选中[k]) out.push(k); return out; }
+function fm全选() { for (var i = 0; i < fm当前图组.length; i++) fm选中[fm当前图组[i]] = true; fm刷新选择显示(); }
+function fm夹进入选择(p) {
+    if (fm剪贴板) {   // 照抄：剪贴板待命——长按夹=选作粘贴目标
+        fm剪贴目标 = p;
+        fm刷剪贴板条();
+        顶条闪("目标＝「" + 路名(p) + "」：点「粘贴」或「放弃」");
+        return;
+    }
+    if (fm选择模式) fm退出选择();
+    fm夹选模式 = true; fm夹选中 = {}; fm夹选序 = [];
+    if (p) { fm夹选中[p] = true; fm夹选序.push(p); }
+    fm刷夹卡外观(); fm刷选择条();
+    记日志("文件管理器：进入文件夹多选");
+}
+function fm夹退出选择() {
+    fm夹选模式 = false; fm夹选中 = {}; fm夹选序 = [];
+    fm刷夹卡外观(); fm刷选择条();
+}
+function fm夹切换选中(p) {
+    if (fm夹选中[p]) { delete fm夹选中[p]; var k = fm夹选序.indexOf(p); if (k >= 0) fm夹选序.splice(k, 1); }
+    else { fm夹选中[p] = true; fm夹选序.push(p); }
+    fm刷夹卡外观(); fm刷选择条();
+}
+function fm夹选中数() { var n = 0; for (var k in fm夹选中) if (fm夹选中[k]) n++; return n; }
+function fm夹选中路径们() { var out = []; for (var k in fm夹选中) if (fm夹选中[k]) out.push(k); return out; }
+function fm夹全选() {
+    fm夹选中 = {}; fm夹选序 = [];
+    for (var i = 0; i < fm夹当前组.length; i++) { fm夹选中[fm夹当前组[i]] = true; fm夹选序.push(fm夹当前组[i]); }
+    fm刷夹卡外观(); fm刷选择条();
+}
+// —— 徽圈（照抄 圈背景/设格徽/相册建圈/刷新相册圈外观，剥排序位「此后/此前」）——
+function fm圈背景(选) {
+    var d = new android.graphics.drawable.GradientDrawable();
+    d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+    if (选) { d.setColor(android.graphics.Color.argb(0xAA, 0x1F, 0xA5, 0x3C)); d.setStroke(2, android.graphics.Color.WHITE); }
+    else { d.setStroke(3, android.graphics.Color.WHITE); }
+    return d;
+}
+function fm起徽背景(启) {
+    var d = new android.graphics.drawable.GradientDrawable();
+    d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+    if (启) { d.setColor(android.graphics.Color.argb(0xE6, 0x00, 0x00, 0x00)); d.setStroke(2, android.graphics.Color.parseColor("#FF00E5FF")); }
+    else { d.setStroke(2, android.graphics.Color.WHITE); }
+    return d;
+}
+function fm设格徽(tv, 选, 号) {   // 照抄 设格徽（态缓存进 tag，变了才重画）
+    if (!tv) return;
+    try {
+        var 密 = context.getResources().getDisplayMetrics().density || 1;
+        var 边 = Math.round(41 * 密);
+        var lp = tv.getLayoutParams();
+        if (!lp) return;
+        var 号文 = 号 ? String(号) : "";
+        var 态 = 选 ? ("1#" + 号文) : "0";
+        var 旧态 = null;
+        try { 旧态 = tv.getTag(); } catch (e0) {}
+        if (旧态 === null || String(旧态) !== 态) {
+            try { tv.setTag(态); } catch (e1) {}
+            lp.width = 边; lp.height = 边;
+            tv.setPadding(0, 0, 0, 0);
+            tv.setTextSize(24);
+            tv.setText(选 ? (号文 || "✓") : "");
+            tv.setBackground(fm圈背景(选));
+            tv.setTextColor(android.graphics.Color.WHITE);
+            tv.setLayoutParams(lp);
+        }
+        tv.setVisibility(fm选择模式 ? 0 : 8);
+        try { if (选) tv.bringToFront(); } catch (e2) {}
+    } catch (e3) {}
+}
+function fm建圈(g) {   // 照抄 相册建圈：左下 41dp 圆圈，点圈=勾/取消（点图本体=看图）；长按圈=设连选起点
+    try {
+        var 密 = context.getResources().getDisplayMetrics().density || 1;
+        var 圈 = new android.widget.TextView(context);
+        var 圈边 = Math.round(41 * 密);
+        var clp = new android.widget.FrameLayout.LayoutParams(圈边, 圈边);
+        clp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.LEFT;
+        clp.leftMargin = Math.round(5 * 密); clp.bottomMargin = Math.round(5 * 密);
+        圈.setLayoutParams(clp);
+        圈.setTextSize(24); 圈.setTextColor(android.graphics.Color.WHITE);
+        圈.setGravity(android.view.Gravity.CENTER);
+        圈.setVisibility(8);
+        圈.setClickable(true);
+        (function (路径) {
+            圈.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+                onClick: function (v) { try { fm切换选中(路径); } catch (eC) {} }
+            }));
+            圈.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+                onLongClick: function (v) { try { if (fm选择模式) { fm区间起 = 路径; 顶条闪("连选起点已设，再点另一项圈=区间全选"); fm刷新圈外观(); } } catch (eL) {} return true; }
+            }));
+        })(g.path);
+        g.框.addView(圈);
+        g.圈 = 圈;
+    } catch (e) {}
+}
+function fm刷起徽(圈, 路径) {   // 照抄 刷起徽 简版：右上角「起」小徽，只有一张被选中时出现
+    try {
+        var box = 圈.getParent();
+        if (!box) return;
+        var 徽 = null;
+        for (var i = 0; i < box.getChildCount(); i++) {
+            var v = box.getChildAt(i);
+            try { if (v && v.getContentDescription && String(v.getContentDescription()) === "fm起徽") { 徽 = v; break; } } catch (e0) {}
+        }
+        if (!徽) {
+            var 密 = context.getResources().getDisplayMetrics().density || 1;
+            var 边 = Math.round(21 * 密);
+            徽 = new android.widget.TextView(context);
+            var lp = new android.widget.FrameLayout.LayoutParams(边, 边);
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT;
+            lp.rightMargin = Math.round(5 * 密); lp.topMargin = Math.round(5 * 密);
+            徽.setLayoutParams(lp);
+            徽.setTextSize(10);
+            徽.setText("起");
+            徽.setTextColor(android.graphics.Color.WHITE);
+            徽.setGravity(android.view.Gravity.CENTER);
+            徽.setContentDescription("fm起徽");
+            徽.setVisibility(8);
+            box.addView(徽);
+        }
+        var 是起 = !!(fm区间起 && fm区间起 === 路径);
+        var 该显 = (fm选择模式 && 路径 && fm选中[路径] && (是起 || fm选中数() === 1));
+        if (!该显) { 徽.setVisibility(8); return; }
+        徽.setVisibility(0);
+        徽.setBackground(fm起徽背景(是起));
+        try { 徽.setTextColor(是起 ? android.graphics.Color.parseColor("#FF00E5FF") : android.graphics.Color.WHITE); } catch (eC) {}
+    } catch (e) {}
+}
+function fm刷新圈外观() {
+    for (var i = 0; i < fm相册格.length; i++) {
+        var g = fm相册格[i];
+        if (!g.圈) { if (!fm选择模式) continue; fm建圈(g); if (!g.圈) continue; }
+        try {
+            var 选 = !!fm选中[g.path];
+            fm设格徽(g.圈, 选, 选 ? (fm选序.indexOf(g.path) + 1) : 0);
+            if (选) { try { g.圈.bringToFront(); } catch (e0) {} }
+            fm刷起徽(g.圈, g.path);
+        } catch (e) {}
+    }
+}
+function fm刷新选择显示() { fm刷新圈外观(); fm刷选择条(); fm刷夹卡外观(); }
+// —— 底部两条 + 剪贴板条 刷新（照抄 刷新相册选择条/刷新剪贴板条）——
+function fm刷选择条() {
+    try {
+        ui.fmSelBar.setVisibility(fm选择模式 ? 0 : 8);
+        if (fm选择模式) {
+            ui.fmAsInfo.setText(fm底条文本(fm选中数(), fm当前图组.length));
+            var 云 = fm岔路 === "cloud";
+            ui.fmAsSend.setText(云 ? "取回" : "传电脑");
+            ui.fmAsRef.setVisibility(云 ? 0 : 8);
+            ui.fmAsTgt.setVisibility(云 ? 0 : 8);
+            ui.fmAsMk.setVisibility(云 ? 8 : 0);
+            ui.fmAsMove.setVisibility(云 ? 8 : 0);
+            ui.fmAsCopy.setVisibility(云 ? 8 : 0);
+            ui.fmAsDel.setVisibility(云 ? 8 : 0);
+        }
+    } catch (e) {}
+    try {
+        ui.fmFdBar.setVisibility(fm夹选模式 ? 0 : 8);
+        if (fm夹选模式) ui.fmFsInfo.setText(fm底条文本(fm夹选中数(), fm夹当前组.length));
+    } catch (e2) {}
+}
+function fm刷岔路钮() {
+    try {
+        圆角(ui.fmModeLocal, fm岔路 === "local" ? 0xFF24516B : 0xFF2A2D33, 8);
+        圆角(ui.fmModeCloud, fm岔路 === "cloud" ? 0xFF24516B : 0xFF2A2D33, 8);
+        ui.fmNewDir.setVisibility(fm岔路 === "local" ? 0 : 8);
+    } catch (e) {}
+}
+function fm刷剪贴板条() {   // 绑定统一在绑定区（fmClipPaste/fmClipDrop），这里只管显隐+文本
+    try {
+        if (!fm剪贴板) { ui.fmClipBar.setVisibility(8); return; }
+        var 目标 = String(fm剪贴目标 || fm本地根).replace(/\/+$/, "");
+        var 名 = (目标 === fm本地根) ? "根目录" : 路名(目标);
+        var 量 = fm剪贴板.表.length + (fm剪贴板.夹 ? " 个夹" : " 张图");
+        ui.fmClipText.setText(量 + " → 「" + 名 + "」");
+        ui.fmClipBar.setVisibility(0);
+    } catch (eB) {}
+}
+// —— 剪贴板（照抄 10219-10357，剥 同_意图*/触发同步/搬入防交叉/收藏）——
+function fm复制一张图(src, 目标) {   // 照抄 复制一张图：流式 64K
+    try {
+        var dst = fm防覆盖(目标, 路名(src));
+        var fin = new java.io.FileInputStream(src), fout = new java.io.FileOutputStream(dst);
+        try {
+            var buf = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 65536), n;
+            while ((n = fin.read(buf)) > 0) fout.write(buf, 0, n);
+        } finally {
+            try { fin.close(); } catch (eC1) {}
+            try { fout.close(); } catch (eC2) {}
+        }
+        return files.exists(dst) ? dst : "";
+    } catch (e) { return ""; }
+}
+function fm搬一项图(src, dst) {   // 照抄 搬一项图：同卷改名；跨卷复制校验大小一致才删原件
+    try { if (new java.io.File(src).renameTo(new java.io.File(dst))) return true; } catch (eR) {}
+    var 源大 = -1;
+    try { 源大 = new java.io.File(src).length(); } catch (eL) {}
+    try {
+        try { files.ensureDir(String(dst).replace(/\/[^\/]*$/, "") + "/"); } catch (eD0) {}
+        var fin = new java.io.FileInputStream(src), fout = new java.io.FileOutputStream(dst);
+        try {
+            var buf = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 65536), n;
+            while ((n = fin.read(buf)) > 0) fout.write(buf, 0, n);
+            try { fout.flush(); } catch (eFl) {}
+        } finally {
+            try { fin.close(); } catch (eC1) {}
+            try { fout.close(); } catch (eC2) {}
+        }
+        var 新大 = -1;
+        try { 新大 = new java.io.File(dst).length(); } catch (eL2) {}
+        if (新大 > 0 && 新大 === 源大) {
+            if (new java.io.File(src).delete() || !files.exists(src)) return true;
+        }
+        try { files.remove(dst); } catch (eRd) {}
+        return false;
+    } catch (e) { try { files.remove(dst); } catch (eRd2) {} return false; }
+}
+function fm移一张图(src, 目标) {   // 照抄 移一张图（剥缩略跟搬/收藏/云同步）
+    try {
+        var 源目录 = String(src).replace(/\/[^\/]*$/, "");
+        if (源目录 === String(目标).replace(/\/+$/, "")) return src;
+        var dst = fm防覆盖(目标, 路名(src));
+        var ok = false;
+        try { ok = new java.io.File(src).renameTo(new java.io.File(dst)); } catch (e1) {}
+        if (!ok) ok = fm搬一项图(src, dst);
+        return ok ? dst : "";
+    } catch (e) { return ""; }
+}
+function fm树统计(p) {   // 照抄 树统计：跨卷搬运校验
+    var 件 = 0, 字节 = 0;
+    (function 走(d) {
+        var 名 = []; try { 名 = files.listDir(d) || []; } catch (e) { return; }
+        for (var i = 0; i < 名.length; i++) {
+            var q = d + "/" + 名[i], isD = false;
+            try { isD = files.isDir(q); } catch (e2) {}
+            if (isD) 走(q);
+            else { 件++; try { 字节 += new java.io.File(q).length(); } catch (e3) {} }
+        }
+    })(p);
+    return { 件: 件, 字节: 字节 };
+}
+function fm夹复制整树(src, dst) {   // 照抄 夹复制整树：递归复制，返回件数（-1=失败）
+    var n = 0;
+    try {
+        files.ensureDir(dst + "/");
+        var 名 = files.listDir(src) || [];
+        for (var i = 0; i < 名.length; i++) {
+            var q = src + "/" + 名[i], isD = false;
+            try { isD = files.isDir(q); } catch (e) {}
+            if (isD) { var r = fm夹复制整树(q, dst + "/" + 名[i]); if (r < 0) return -1; n += r; }
+            else { if (!fm复制一张图(q, dst)) return -1; n++; }
+        }
+        return n;
+    } catch (e) { return -1; }
+}
+function fm夹移动(p, dst) {   // 照抄 夹移动：同卷改名；跨卷整树复制校验后删原件
+    var s = String(p).replace(/\/+$/, "");
+    var ok = false;
+    try { if (new java.io.File(s).renameTo(new java.io.File(dst))) ok = true; } catch (e) {}
+    if (!ok) {
+        var 件 = fm夹复制整树(s, dst);
+        if (件 >= 0) {
+            try {
+                var a = fm树统计(s), b = fm树统计(dst);
+                if (a.件 === b.件 && a.字节 === b.字节) ok = files.remove(s);
+                else { try { files.remove(dst); } catch (eRB) {} }
+            } catch (eT) {}
+        }
+    }
+    return ok;
+}
+function fm执行夹移动(p, 目标) {   // 照抄 执行夹移动（剥收藏/云同步；展开集搬移保留）
+    try {
+        var sP = String(p).replace(/\/+$/, ""), dP = String(目标 || "").replace(/\/+$/, "");
+        if (!dP || dP === sP || dP.indexOf(sP + "/") === 0) return "";
+        var dst = fm防覆盖(目标, 路名(p));
+        if (!fm夹移动(p, dst)) return "";
+        try {
+            var 新集 = {};
+            for (var k in fm展开集) {
+                if (k === p) 新集[dst] = true;
+                else if (k.indexOf(p + "/") === 0) 新集[dst + k.substring(p.length)] = true;
+                else 新集[k] = true;
+            }
+            fm展开集 = 新集;
+        } catch (eR) {}
+        return dst;
+    } catch (e) { return ""; }
+}
+function fm进剪贴板(动作, 表, 是夹) {   // 照抄 进剪贴板
+    if (fm粘贴中) { 顶条闪("上一次粘贴还没完成，请等结果出来再操作"); return; }
+    if (!表 || !表.length) { 顶条闪("先选中要" + 动作 + "的" + (是夹 ? "文件夹" : "文件")); return; }
+    fm剪贴板 = { 动作: 动作, 表: 表.slice(), 夹: !!是夹 };
+    var 量0 = 表.length + (是夹 ? " 个夹" : " 张图");
+    var 首 = String(表[0] || "").replace(/\/+$/, "");
+    fm剪贴目标 = 首.replace(/\/[^\/]*$/, "") || fm本地根;
+    try { fm退出选择(); } catch (e1) {}
+    fm刷剪贴板条();
+    顶条闪("已" + 动作 + " " + 量0 + "：点开目标夹后点「粘贴」，「放弃」取消");
+    记日志("fm剪贴板：" + 动作 + " " + 表.length + (是夹 ? " 个夹" : " 张图") + "，目标=" + fm剪贴目标);
+}
+function fm放弃剪贴板() {
+    if (!fm剪贴板) return;
+    fm剪贴板 = null; fm剪贴目标 = "";
+    fm刷剪贴板条();
+    顶条闪("已放弃");
+}
+function fm粘贴剪贴板() {   // 照抄 粘贴剪贴板（线程；夹防套娃；剥云同步/防交叉）
+    var C = fm剪贴板;
+    if (fm粘贴中) { 顶条闪("正在粘贴，请稍等…"); return; }
+    if (!C) { 顶条闪("剪贴板是空的，请重新点「移动/复制」"); return; }
+    var 目标 = String(fm剪贴目标 || fm本地根).replace(/\/+$/, "");
+    try {
+        if (!目标 || !files.exists(目标) || !files.isDir(目标)) { 顶条闪("目标文件夹不在了"); return; }
+    } catch (eX) { 顶条闪("目标文件夹不在了"); return; }
+    var 表 = C.表.slice(), 动作 = C.动作, 是夹 = C.夹;
+    fm剪贴板 = null;
+    fm粘贴中 = true;
+    try { ui.fmClipText.setText("粘贴中…"); ui.fmClipBar.setVisibility(0); } catch (eW) {}
+    顶条闪("正在粘贴 " + 表.length + (是夹 ? " 个夹" : " 张图") + "…");
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            var 成 = 0, 败 = 0, 跳 = 0, 套娃 = 0;
+            for (var i = 0; i < 表.length; i++) {
+                var p = 表[i];
+                try { if (!files.exists(p)) { 败++; continue; } } catch (e0) { 败++; continue; }
+                if (是夹) {
+                    var sPz = String(p).replace(/\/+$/, ""), dPz = String(目标 || "").replace(/\/+$/, "");
+                    if (!dPz || dPz === sPz || dPz.indexOf(sPz + "/") === 0) { 跳++; if (p !== 目标) 套娃++; continue; }
+                    if (动作 === "移动") { var d = fm执行夹移动(p, 目标); if (d) 成++; else 败++; }
+                    else { var d2 = fm防覆盖(目标, 路名(p)); if (fm夹复制整树(p, d2) >= 0) 成++; else 败++; }
+                } else {
+                    if (动作 === "移动") { var d3 = fm移一张图(p, 目标); if (d3 && d3 !== p) 成++; else if (!d3) 败++; else 跳++; }
+                    else { var d4 = fm复制一张图(p, 目标); if (d4) 成++; else 败++; }
+                }
+            }
+            记日志("fm剪贴粘贴：" + 动作 + " 成 " + 成 + " / 败 " + 败 + " / 跳 " + 跳 + " → " + 目标);
+            界面跑(function () {
+                try { fm退出选择(); } catch (e5) {}
+                try { 夹收起(); } catch (e5b) {}
+                fm刷当前();
+                fm粘贴中 = false;
+                fm刷剪贴板条();
+                var 名2 = (目标 === fm本地根) ? "根目录" : 路名(目标);
+                顶条长闪(动作 + "完成：成功 " + 成 + (是夹 ? " 个夹" : " 张") + (跳 ? ("，跳过 " + 跳 + (套娃 ? ("（其中 " + 套娃 + " 个目标在它自己内部）") : "")) : "") + (败 ? ("，失败 " + 败 + "（原件没删）") : "") + " → 「" + 名2 + "」", 9000);
+            });
+        }
+    })).start();
+}
+// —— 文件操作：删除（剥回收站/撤回体系）+ 改名 ——
+function fm删一批(表, 是夹) {
+    if (!表 || !表.length) { 顶条闪("先选中要删除的" + (是夹 ? "文件夹" : "文件")); return; }
+    var act = (typeof activity !== "undefined" && activity) ? activity : context;
+    try {
+        new android.app.AlertDialog.Builder(act)
+            .setTitle("删除")
+            .setMessage("确定删除选中的 " + 表.length + (是夹 ? " 个文件夹（含全部内容）" : " 个文件") + "？此操作不可撤回。")
+            .setPositiveButton("删除", new JavaAdapter(android.content.DialogInterface.OnClickListener, {
+                onClick: function (d, w) {
+                    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+                        run: function () {
+                            var 成 = 0, 败 = 0;
+                            for (var i = 0; i < 表.length; i++) {
+                                try { if (files.remove(表[i])) 成++; else 败++; } catch (e) { 败++; }
+                            }
+                            记日志("fm删除：" + 成 + " 成 / " + 败 + " 败");
+                            界面跑(function () {
+                                try { fm退出选择(); } catch (e2) {}
+                                try { 夹收起(); } catch (e3) {}
+                                fm刷当前();
+                                顶条闪("已删除 " + 成 + " 项" + (败 ? ("（失败 " + 败 + "）") : ""));
+                            });
+                        }
+                    })).start();
+                }
+            }))
+            .setNegativeButton("取消", null)
+            .show();
+    } catch (e) { 顶条闪("删除框异常：" + e); }
+}
+function fm夹改名(p, 新名) {   // 照抄 夹改名（剥缩略跟搬）
+    var s = String(p).replace(/\/+$/, "");
+    var k = s.lastIndexOf("/");
+    var dst = (k > 0 ? s.substring(0, k) : "") + "/" + 新名;
+    var ok = false;
+    try { if (new java.io.File(s).renameTo(new java.io.File(dst))) ok = true; } catch (e) {}
+    if (!ok) { try { ok = !!files.rename(s, 新名); } catch (e2) { ok = false; } }
+    return ok ? dst : "";
+}
+function fm改名弹框(p) {
+    var act = (typeof activity !== "undefined" && activity) ? activity : context;
+    try {
+        android.widget.EditText;   // 引用防剥离
+        var 框 = new android.widget.EditText(act);
+        框.setText(路名(p));
+        框.setTextSize(15);
+        框.setSingleLine(true);
+        new android.app.AlertDialog.Builder(act)
+            .setTitle("重命名")
+            .setView(框)
+            .setPositiveButton("确定", new JavaAdapter(android.content.DialogInterface.OnClickListener, {
+                onClick: function (d, w) {
+                    var 新名 = String(框.getText().toString() || "").trim();
+                    if (!新名 || /[\\\/:*?"<>|]/.test(新名)) { 顶条闪("名字为空或含非法字符"); return; }
+                    var dst = fm夹改名(p, 新名);
+                    if (dst) { try { delete fm展开集[p]; if (fm展开集[p]) {} } catch (e1) {} try { delete fm展开集[dst]; } catch (e2) {} fm刷当前(); 顶条闪("已重命名"); }
+                    else 顶条闪("重命名失败");
+                }
+            }))
+            .setNegativeButton("取消", null)
+            .show();
+    } catch (e) { 顶条闪("改名框异常：" + e); }
+}
+// —— 建夹（照抄 建夹框 简版：所在夹内/夹外/自定位置；新建空夹）——
+function fm建夹落位(目, 名, 表) {
+    var 新夹 = String(目).replace(/\/+$/, "") + "/" + 名;
+    try { files.ensureDir(新夹 + "/"); } catch (e) {}
+    if (!表 || !表.length) { fm展开集[新夹] = true; fm刷当前(); 顶条闪("已建 " + 名); return; }
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            var 成 = 0, 败 = 0;
+            for (var i = 0; i < 表.length; i++) {
+                var d = fm移一张图(表[i], 新夹);
+                if (d) 成++; else 败++;
+            }
+            界面跑(function () {
+                try { fm退出选择(); } catch (e2) {}
+                fm展开集[新夹] = true;
+                fm刷当前();
+                顶条闪("已建夹并归入 " + 成 + " 项" + (败 ? ("（失败 " + 败 + "）") : ""));
+            });
+        }
+    })).start();
+}
+function fm建夹框(基, 首父, 表) {   // 照抄 建夹框（三选一位置）
+    var act = (typeof activity !== "undefined" && activity) ? activity : context;
+    try {
+        var 盒 = new android.widget.LinearLayout(act);
+        盒.setOrientation(android.widget.LinearLayout.VERTICAL);
+        var 边 = Math.round(14 * dp(1));
+        盒.setPadding(边, 边, 边, 0);
+        var 说 = new android.widget.TextView(act);
+        说.setText("把选中的 " + 表.length + " 项移进新文件夹");
+        说.setTextSize(13); 说.setTextColor(android.graphics.Color.parseColor("#9E9E9E"));
+        盒.addView(说);
+        var 号 = 1, 试名 = 基 + 号;
+        try { while (files.exists(首父 + "/" + 试名) && 号 < 999) { 号++; 试名 = 基 + 号; } } catch (e0) {}
+        var 名框 = new android.widget.EditText(act);
+        名框.setText(试名); 名框.setTextSize(15); 名框.setSingleLine(true);
+        盒.addView(名框);
+        var 组 = new android.widget.RadioGroup(act);
+        组.setOrientation(android.widget.RadioGroup.VERTICAL);
+        function 单选(t, id, 选中) { var r = new android.widget.RadioButton(act); r.setId(id); r.setText(t); r.setTextSize(14); r.setChecked(!!选中); 组.addView(r); }
+        单选("所在夹内（" + 路名(首父) + " 里）", 1, true);
+        单选("所在夹外（与母文件夹并列）", 2, false);
+        盒.addView(组);
+        new android.app.AlertDialog.Builder(act)
+            .setTitle("建夹").setView(盒)
+            .setPositiveButton("确定", new JavaAdapter(android.content.DialogInterface.OnClickListener, {
+                onClick: function (d, w) {
+                    var 名 = String(名框.getText().toString() || "").trim();
+                    if (!名 || /[\\\/:*?"<>|]/.test(名)) { 顶条闪("名字为空或含非法字符"); return; }
+                    var 选 = 组.getCheckedRadioButtonId();
+                    if (选 === 2) {
+                        var 上 = 首父.substring(0, 首父.lastIndexOf("/"));
+                        if (!上 || 上.indexOf(fm本地根) !== 0) 上 = fm本地根;
+                        fm建夹落位(上, 名, 表); return;
+                    }
+                    fm建夹落位(首父, 名, 表);
+                }
+            }))
+            .setNegativeButton("取消", null)
+            .show();
+    } catch (e) { 顶条闪("建夹框异常：" + e); }
+}
+function fm多选建夹() {   // 照抄 相册建夹：选中项移进新建文件夹
+    var 表 = fm选中路径们();
+    if (!表.length) { 顶条闪("先长按选中要归入新夹的文件"); return; }
+    var 首 = 表[0], 斜 = 首.lastIndexOf("/");
+    var 首父 = 斜 > 0 ? 首.substring(0, 斜) : fm本地根;
+    if (首父 !== fm本地根 && 首父.indexOf(fm本地根 + "/") !== 0) { 顶条闪("只能整理本地目录内的文件"); return; }
+    fm建夹框(路名(首父) || "新文件夹", 首父, 表);
+}
+function fm新建空夹() {   // 照抄 新建空夹框（＋夹按钮：当前层建空夹）
+    var 目 = fm岔路 === "local" ? fm本地目录 : "";
+    if (fm岔路 !== "local") { 顶条闪("云端岔路不支持手机端建夹"); return; }
+    try {
+        dialogs.rawInput("在【" + (目 === fm本地根 ? "根目录" : 路名(目)) + "】里新建文件夹", "", function (名) {
+            名 = String(名 || "").trim();
+            if (!名) return;
+            if (/[\\\/:*?"<>|]/.test(名)) { 顶条闪("名字里有非法字符"); return; }
+            var 全 = 目.replace(/\/+$/, "") + "/" + 名;
+            try { files.ensureDir(全 + "/"); fm展开集[全] = true; fm刷当前(); 顶条闪("已建 " + 名); } catch (e) { 顶条闪("建夹失败：" + e); }
+        });
+    } catch (e) { 顶条闪("建夹框异常：" + e); }
+}
+// —— 夹卡（照抄 造夹卡 11005-11175，剥加密态/排序位；封面四宫格+勾圈+⋮）——
+function fm夹是否展开(p) { return !!fm展开集[p]; }
+function fm收起枝(p) {   // 收起 p 及其所有后代枝
+    var 新集 = {};
+    for (var k in fm展开集) { if (k === p || k.indexOf(p + "/") === 0) continue; 新集[k] = true; }
+    fm展开集 = 新集;
+}
+function 夹收起() { fm展开集 = {}; }
+function fm造夹卡(p, 总数, 容器, 缩进dp) {   // 照抄 造夹卡
+    var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM) {}
+    var 展开 = fm夹是否展开(p);
+    var wrap = new android.widget.LinearLayout(context);
+    wrap.setOrientation(android.widget.LinearLayout.VERTICAL);
+    var wlp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+    wlp.bottomMargin = Math.round(2 * 密);
+    wrap.setLayoutParams(wlp);
+    var 头 = new android.widget.LinearLayout(context);
+    头.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+    头.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    var 头高px = Math.round(58 * 密);
+    头.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, 头高px));
+    头.setPadding(Math.round(14 * 密), Math.round(1 * 密), Math.round(14 * 密), Math.round(1 * 密));
+    头.setBackgroundColor(android.graphics.Color.parseColor(展开 ? "#FF26341F" : "#FF1C1C1C"));
+    头.setClickable(true);
+    var ar = new android.widget.TextView(context);
+    var 级 = Math.round((缩进dp || 0) / 10);
+    ar.setText((级 > 0 ? new Array(级 + 1).join("－") : "") + (展开 ? "▼" : "▶"));
+    ar.setTextSize(11); ar.setTextColor(android.graphics.Color.parseColor("#FFD54F"));
+    ar.setGravity(android.view.Gravity.CENTER);
+    ar.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-2, -2));
+    头.addView(ar);
+    var 边 = Math.round(56 * 密);
+    var 封 = new android.widget.FrameLayout(context);
+    var flp = new android.widget.LinearLayout.LayoutParams(边, 边);
+    flp.leftMargin = Math.round(6 * 密);
+    封.setLayoutParams(flp);
+    try { 封.setBackgroundColor(android.graphics.Color.parseColor("#FF37474F")); } catch (e) {}
+    try {
+        封.setOutlineProvider(new JavaAdapter(android.view.ViewOutlineProvider, {
+            getOutline: function (v, o) { try { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Math.round(8 * 密)); } catch (e) {} }
+        }));
+        封.setClipToOutline(true);
+    } catch (e) {}
+    头.addView(封);
+    var 徽 = new android.widget.TextView(context);
+    徽.setTextSize(13); 徽.setTextColor(android.graphics.Color.WHITE);
+    徽.setGravity(android.view.Gravity.CENTER);
+    徽.setVisibility(fm夹选模式 ? 0 : 8);
+    徽.setBackground(fm圈背景(false));
+    try { 徽.setLayoutParams(new android.widget.FrameLayout.LayoutParams(Math.round(22 * 密), Math.round(22 * 密), android.view.Gravity.TOP | android.view.Gravity.LEFT)); } catch (eB0) {}
+    try { 封.addView(徽); } catch (eB1) {}
+    try { 徽.bringToFront(); } catch (eB2) {}
+    fm夹格表.push({ 徽: 徽, p: p, 封: 封 });
+    (function (盒, 路径, 边长) {
+        var 子 = [];
+        try { 子 = fm夹封面格(路径, 4); } catch (e) {}
+        var 半 = Math.round(边长 / 2);
+        var 位 = [
+            android.view.Gravity.TOP | android.view.Gravity.LEFT,
+            android.view.Gravity.TOP | android.view.Gravity.RIGHT,
+            android.view.Gravity.BOTTOM | android.view.Gravity.LEFT,
+            android.view.Gravity.BOTTOM | android.view.Gravity.RIGHT
+        ];
+        var n = 子.length || 1;
+        for (var k = 0; k < n; k++) {
+            var iv = new android.widget.ImageView(context);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            iv.setBackgroundColor(0xFF22262C | 0);
+            try { iv.setLayoutParams(子.length ? new android.widget.FrameLayout.LayoutParams(半, 半, 位[k]) : new android.widget.FrameLayout.LayoutParams(边长, 边长, 位[0])); } catch (eL) {}
+            try { 盒.addView(iv, 0); } catch (eA) {}
+            var 图路 = 子.length ? 子[k] : fm夹首图(路径);
+            if (图路 && fm是图(图路)) fm入载图队({ img: iv, path: 图路 });
+        }
+    })(封, p, 边);
+    if (总数 <= 0) {
+        var 空字 = new android.widget.TextView(context);
+        空字.setText("空");
+        空字.setTextSize(15);
+        空字.setTextColor(android.graphics.Color.parseColor("#FF90A4AE"));
+        空字.setGravity(android.view.Gravity.CENTER);
+        try { 空字.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1)); } catch (eK0) {}
+        try { 封.addView(空字); } catch (eK1) {}
+        try { 空字.bringToFront(); } catch (eK2) {}
+    }
+    try { 徽.bringToFront(); } catch (eB7) {}
+    var tv = new android.widget.TextView(context);
+    tv.setText(路名(p));
+    tv.setTextSize(13);
+    tv.setTextColor(android.graphics.Color.parseColor("#FFFFFF"));
+    tv.setMaxLines(2);
+    try { tv.setEllipsize(android.text.TextUtils.TruncateAt.END); } catch (e) {}
+    tv.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    var tlp = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+    tlp.leftMargin = Math.round(8 * 密);
+    tv.setLayoutParams(tlp);
+    头.addView(tv);
+    var 面 = new android.widget.LinearLayout(context);
+    面.setOrientation(android.widget.LinearLayout.VERTICAL);
+    面.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    var mlp = new android.widget.LinearLayout.LayoutParams(-2, -2);
+    mlp.leftMargin = Math.round(6 * 密);
+    面.setLayoutParams(mlp);
+    var 行1 = new android.widget.LinearLayout(context);
+    行1.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+    行1.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    行1.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-2, -2));
+    var tv2 = new android.widget.TextView(context);
+    tv2.setText(总数 > 0 ? (总数 + " 项") : "空");
+    tv2.setTextSize(10);
+    tv2.setTextColor(android.graphics.Color.parseColor(总数 > 0 ? "#FFA5D6A7" : "#FF90A4AE"));
+    行1.addView(tv2);
+    var 更多 = new android.widget.TextView(context);
+    更多.setText("⋮");
+    更多.setTextSize(18);
+    更多.setTextColor(android.graphics.Color.parseColor("#FFB0BEC5"));
+    更多.setPadding(Math.round(6 * 密), 0, Math.round(2 * 密), 0);
+    更多.setClickable(true);
+    行1.addView(更多);
+    面.addView(行1);
+    头.addView(面);
+    wrap.addView(头);
+    (function (路径, 锚) {
+        锚.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+            onClick: function (v) { try { fm夹菜单(路径); } catch (e) { 顶条闪("菜单异常：" + e); } }
+        }));
+    })(p, 更多);
+    var 体 = new android.widget.LinearLayout(context);
+    体.setOrientation(android.widget.LinearLayout.VERTICAL);
+    体.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+    体.setVisibility(展开 ? 0 : 8);
+    try { 体.setBackgroundColor(android.graphics.Color.BLACK); } catch (e) {}
+    wrap.addView(体);
+    fm夹卡表.push({ p: p, ar: ar, 头: 头, 体: 体, 缩进: 缩进dp || 0 });
+    (function (路径) {
+        头.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+            onClick: function (v) {
+                if (fm夹选模式) { fm夹切换选中(路径); return; }
+                fm展开夹(路径);
+            }
+        }));
+        头.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+            onLongClick: function (v) {
+                if (!fm夹选模式) fm夹进入选择(路径); else fm夹切换选中(路径);
+                return true;
+            }
+        }));
+    })(p);
+    try { 容器.addView(wrap); } catch (e) {}
+    if (展开) fm铺展开体(体, p, (缩进dp || 0) + 10);
+}
+function fm夹菜单(p) {   // 照抄 夹更多菜单 简版：重命名/删除/新建子夹
+    var act = (typeof activity !== "undefined" && activity) ? activity : context;
+    try {
+        var 项名 = ["重命名", "删除此夹（含内容）", "在此新建子夹"];
+        new android.app.AlertDialog.Builder(act)
+            .setTitle(路名(p))
+            .setItems(项名, new JavaAdapter(android.content.DialogInterface.OnClickListener, {
+                onClick: function (d, w) {
+                    if (w === 0) fm改名弹框(p);
+                    else if (w === 1) fm删一批([p], true);
+                    else if (w === 2) {
+                        try {
+                            dialogs.rawInput("在【" + 路名(p) + "】里新建子夹", "", function (名) {
+                                名 = String(名 || "").trim();
+                                if (!名) return;
+                                if (/[\\\/:*?"<>|]/.test(名)) { 顶条闪("名字里有非法字符"); return; }
+                                try { files.ensureDir(p.replace(/\/+$/, "") + "/" + 名 + "/"); fm展开集[p.replace(/\/+$/, "")] = true; fm刷当前(); 顶条闪("已建 " + 名); } catch (e) { 顶条闪("建夹失败：" + e); }
+                            });
+                        } catch (e2) { 顶条闪("输入框异常：" + e2); }
+                    }
+                }
+            }))
+            .show();
+    } catch (e) { 顶条闪("菜单异常：" + e); }
+}
+function fm刷夹卡外观() {   // 照抄 刷新夹卡外观：夹勾选徽随态刷
+    for (var i = 0; i < fm夹格表.length; i++) {
+        var c = fm夹格表[i];
+        try {
+            var 选 = !!fm夹选中[c.p];
+            var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (e0) {}
+            if (选) { c.徽.setBackground(fm圈背景(true)); c.徽.setText("✓"); }
+            else { c.徽.setBackground(fm圈背景(false)); c.徽.setText(""); }
+            c.徽.setVisibility(fm夹选模式 ? 0 : 8);
+            try { c.徽.bringToFront(); } catch (e1) {}
+        } catch (e) {}
+    }
+}
+// —— 树展开（照抄 展开相册夹 简版：就地展开/收起，剪贴板待命时点夹=换目标）——
+function fm展开夹(p) {
+    if (fm剪贴板) {
+        fm剪贴目标 = p;
+        fm刷剪贴板条();
+        顶条闪("粘贴目标＝「" + 路名(p) + "」");
+        return;
+    }
+    if (fm夹选模式) { fm夹切换选中(p); return; }
+    if (fm展开集[p]) delete fm展开集[p];
+    else fm展开集[p] = true;
+    fm刷当前();
+    fm刷夹卡外观();
+}
+function fm铺展开体(体, 夹路, 缩进dp) {   // 照抄 铺展开体内容：本夹子夹卡 + 本夹文件网格
+    try {
+        var 子夹 = [];
+        var 媒 = [];
+        var 其他 = [];
+        var 名 = files.listDir(夹路) || [];
+        for (var i = 0; i < 名.length; i++) {
+            var p = fm拼路径(夹路, 名[i]);
+            var isD = false;
+            try { isD = files.isDir(p); } catch (e) {}
+            if (isD) 子夹.push(p);
+            else if (fm是图(p) || fm是视(p)) 媒.push(p);
+            else 其他.push(p);
+        }
+        fm夹当前组 = [];
+        for (var a = 0; a < 子夹.length; a++) {
+            fm夹当前组.push(子夹[a]);
+            fm造夹卡(子夹[a], fm数媒体(子夹[a], false), 体, 缩进dp);
+        }
+        if (媒.length || 其他.length) {
+            var 网容器 = new android.widget.LinearLayout(context);
+            网容器.setOrientation(android.widget.LinearLayout.VERTICAL);
+            网容器.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+            体.addView(网容器);
+            var 本组 = [];
+            for (var b = 0; b < 媒.length; b++) { 本组.push(媒[b]); fm当前图组.push(媒[b]); }
+            for (var c = 0; c < 其他.length; c++) { 本组.push(其他[c]); fm当前图组.push(其他[c]); }
+            fm铺网格(网容器, 本组);
+        }
+        if (!子夹.length && !媒.length && !其他.length) {
+            var tv = new android.widget.TextView(context);
+            tv.setText("（空夹）");
+            tv.setTextSize(12);
+            tv.setTextColor(android.graphics.Color.parseColor("#FF90A4AE"));
+            tv.setPadding(dp(20), dp(6), dp(20), dp(6));
+            体.addView(tv);
+        }
+    } catch (e) { 记日志("fm铺展开体异常：" + e); }
+}
+// —— 4列网格（照抄 铺相册网格 12087-12163 分批版；cell=FrameLayout+图+▶徽+勾圈；长按进多选）——
+function fm铺网格(容器, 图) {
+    var dm = context.getResources().getDisplayMetrics();
+    var 密 = dm.density || 1;
+    var 边 = Math.max(1, Math.round(密));
+    var 列 = 4;
+    var 左pad = Math.round(8 * 密);
+    var W = 0;
+    try { W = 容器.getWidth(); } catch (e) {}
+    if (W <= 0) { try { W = dm.widthPixels; } catch (e) {} }
+    var 格 = Math.floor((W - 2 * 左pad - (列 + 1) * 边) / 列);
+    if (格 < 1) 格 = 1;
+    fm格宽px = 格;
+    var i = 0, cur = null;
+    var 每批 = 列 * 10;
+    function 铺一批() {
+        try {
+            var 结束 = Math.min(i + 每批, 图.length);
+            for (; i < 结束; i++) {
+                if (i % 列 === 0) {
+                    cur = new android.widget.LinearLayout(context);
+                    cur.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    cur.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+                    cur.setPadding(左pad, 0, 左pad, 0);
+                    try { 容器.addView(cur); } catch (e) {}
+                }
+                var 框 = new android.widget.FrameLayout(context);
+                var lp2 = new android.widget.LinearLayout.LayoutParams(格, 格);
+                lp2.setMargins(边, 0, 0, 边);
+                框.setLayoutParams(lp2);
+                var img = new android.widget.ImageView(context);
+                img.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
+                img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                img.setBackgroundColor(0xFF22262C | 0);
+                try { 框.addView(img); } catch (e) {}
+                var 路径 = 图[i];
+                var 是视 = fm是视(路径);
+                var 占 = new android.widget.TextView(context);
+                占.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
+                占.setGravity(android.view.Gravity.CENTER);
+                占.setText(是视 ? "▶" : (fm是图(路径) ? "" : "📄"));
+                占.setTextSize(20);
+                占.setTextColor(0xFFEEEEEE | 0);
+                try { 框.addView(占); } catch (eV) {}
+                框.setClickable(true);
+                (function (格框, pth, 视) {
+                    格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+                        onClick: function (v) {
+                            if (fm选择模式) return;   // 多选态点本体不动（勾选只认圈，照抄下载器约定）
+                            if (fm岔路 === "cloud") { try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); } return; }
+                            try { app.viewFile(pth); } catch (eV2) { 顶条闪("打不开：" + eV2); }
+                        }
+                    }));
+                    格框.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+                        onLongClick: function (v) {
+                            if (!fm选择模式) fm进入选择(pth); else fm切换选中(pth);
+                            return true;
+                        }
+                    }));
+                })(框, 路径, 是视);
+                try { cur.addView(框); } catch (e) {}
+                var g = { img: img, path: 路径, 框: 框, 圈: null, 视: 是视 };
+                fm相册格.push(g);
+                if (!是视 && fm岔路 === "local" && fm是图(路径)) fm入载图队({ img: img, path: 路径 });
+            }
+            if (i < 图.length) {
+                try { 容器.postDelayed(铺一批, 16); } catch (e) { 铺一批(); }
+            } else {
+                fm刷新圈外观();
+            }
+        } catch (e) { 记日志("fm铺网格异常：" + e); }
+    }
+    铺一批();
+}
+// —— 渲染（本地树式照抄 渲染相册文件夹；云端单层钻取）——
+function fm清列表() {
+    try { ui.fmList.removeAllViews(); } catch (e) {}
+    fm相册格 = []; fm夹卡表 = []; fm夹格表 = [];
+    fm当前图组 = []; fm夹当前组 = [];
+    try { ui.fmScroll.scrollTo(0, 0); } catch (e2) {}
+}
+function fm刷当前() {   // 总入口（照抄 刷新相册 8990）
+    if (fm岔路 === "local") fm刷本地();
+    else fm刷云端数据();
+}
+function fm刷本地() {   // 照抄 渲染相册文件夹：根层夹卡树 + 根层散文件网格
+    fm清列表();
+    try {
+        var 根 = fm本地目录;
+        ui.fmPath.setText("本地：" + 根);
+        var 名 = files.listDir(根) || [];
+        var 夹表 = [], 媒 = [], 其他 = [];
+        for (var i = 0; i < 名.length; i++) {
+            var p = fm拼路径(根, 名[i]);
+            var isD = false;
+            try { isD = files.isDir(p); } catch (e) {}
+            if (isD) 夹表.push(p);
+            else if (fm是图(p) || fm是视(p)) 媒.push(p);
+            else 其他.push(p);
+        }
+        夹表.sort(); 媒.sort(); 其他.sort();
+        fm夹当前组 = [];
+        var 缓冲 = new android.widget.LinearLayout(context);
+        缓冲.setOrientation(android.widget.LinearLayout.VERTICAL);
+        缓冲.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+        for (var a = 0; a < 夹表.length; a++) {
+            fm夹当前组.push(夹表[a]);
+            fm造夹卡(夹表[a], fm数媒体(夹表[a], false), 缓冲, 0);
+        }
+        if (媒.length || 其他.length) {
+            var 网容器 = new android.widget.LinearLayout(context);
+            网容器.setOrientation(android.widget.LinearLayout.VERTICAL);
+            网容器.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+            缓冲.addView(网容器);
+            var 本组 = [];
+            for (var b = 0; b < 媒.length; b++) { 本组.push(媒[b]); fm当前图组.push(媒[b]); }
+            for (var c = 0; c < 其他.length; c++) { 本组.push(其他[c]); fm当前图组.push(其他[c]); }
+            fm铺网格(网容器, 本组);
+        }
+        if (!夹表.length && !媒.length && !其他.length) {
+            var tv = new android.widget.TextView(context);
+            tv.setText("这里没有文件");
+            tv.setTextSize(14);
+            tv.setTextColor(android.graphics.Color.parseColor("#FF9E9E9E"));
+            tv.setPadding(30, 60, 30, 30);
+            缓冲.addView(tv);
+        }
+        ui.fmList.addView(缓冲);
+        fm刷夹卡外观();
+    } catch (e) { 记日志("fm刷本地异常：" + e); 顶条闪("浏览本地异常：" + e); }
+}
+function fm刷云端() {   // 云端岔路：向电脑要目录（dir 指令），回包走 画目录→fm渲染云端
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再看云端"); return; }
+    if (!要目录(fm云端目录)) return;
+    顶条闪("正在读电脑目录…");
+}
+function fm刷云端数据() {   // 用已收到的 目录数据 画云端视图（dir 回包到 → 画目录 会调这里）
+    fm清列表();
+    try {
+        ui.fmPath.setText("云端：" + (fm云端目录 || "/（根目录：盘符列表）"));
+        var folders = (目录数据 && Array.isArray(目录数据.folders)) ? 目录数据.folders : [];
+        var 图 = [];
+        if (目录数据 && Array.isArray(目录数据.imgs)) for (var i = 0; i < 目录数据.imgs.length; i++) 图.push(fm拼路径(当前目录, 目录数据.imgs[i]));
+        if (目录数据 && Array.isArray(目录数据.vids)) for (var j = 0; j < 目录数据.vids.length; j++) 图.push(fm拼路径(当前目录, 目录数据.vids[j]));
+        var 缓冲 = new android.widget.LinearLayout(context);
+        缓冲.setOrientation(android.widget.LinearLayout.VERTICAL);
+        缓冲.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+        for (var a = 0; a < folders.length; a++) {
+            var fp = joinPath(fm云端目录, String(folders[a]));
+            fm夹当前组.push(fp);
+            var 卡 = new android.widget.LinearLayout(context);
+            卡.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            卡.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            卡.setClickable(true);
+            卡.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+            卡.setPadding(dp(14), dp(8), dp(14), dp(8));
+            卡.setBackgroundColor(0xFF1C1C1C | 0);
+            var ar = new android.widget.TextView(context);
+            ar.setText("▶"); ar.setTextSize(11); ar.setTextColor(0xFFFFD54F | 0);
+            ar.setPadding(dp(6), 0, dp(6), 0);
+            卡.addView(ar);
+            var tv = new android.widget.TextView(context);
+            tv.setText("📁 " + String(folders[a]));
+            tv.setTextSize(13); tv.setTextColor(0xFFFFFFFF | 0);
+            var tlp = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+            tlp.leftMargin = dp(6);
+            tv.setLayoutParams(tlp);
+            卡.addView(tv);
+            (function (路径, 头, 箭) {
+                头.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+                    onClick: function (v) {
+                        if (fm夹选模式) { fm夹切换选中(路径); return; }
+                        if (fm剪贴板) { 顶条闪("云端岔路不用剪贴板，点「放弃」先"); return; }
+                        fm云端目录 = 路径;
+                        要目录(fm云端目录);
+                    }
+                }));
+                头.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+                    onLongClick: function (v) { if (!fm夹选模式) fm夹进入选择(路径); else fm夹切换选中(路径); return true; }
+                }));
+            })(fp, 卡, ar);
+            缓冲.addView(卡);
+        }
+        if (图.length) {
+            var 网容器 = new android.widget.LinearLayout(context);
+            网容器.setOrientation(android.widget.LinearLayout.VERTICAL);
+            网容器.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+            缓冲.addView(网容器);
+            for (var b = 0; b < 图.length; b++) fm当前图组.push(图[b]);
+            fm铺云端网格(网容器, 图);
+        }
+        if (目录数据 && 目录数据.trunc) {
+            var tvT = new android.widget.TextView(context);
+            tvT.setText("（目录已截断，内容不全）");
+            tvT.setTextSize(11); tvT.setTextColor(0xFFFFB300 | 0);
+            tvT.setPadding(dp(14), dp(4), dp(14), dp(4));
+            缓冲.addView(tvT);
+        }
+        if (!folders.length && !图.length) {
+            var tv = new android.widget.TextView(context);
+            tv.setText("（这个文件夹里没有子文件夹、图片或视频）");
+            tv.setTextSize(13);
+            tv.setTextColor(android.graphics.Color.parseColor("#FF8A8F98"));
+            tv.setPadding(30, 60, 30, 30);
+            缓冲.addView(tv);
+        }
+        ui.fmList.addView(缓冲);
+    } catch (e) { 记日志("fm刷云端数据异常：" + e); }
+}
+function fm铺云端网格(容器, 图) {   // 云端格：占位徽+▶；缩略经 thb 回包按 格表[f] 回填（应用缩略项 同键口径）
+    var dm = context.getResources().getDisplayMetrics();
+    var 密 = dm.density || 1;
+    var 边 = Math.max(1, Math.round(密));
+    var 列 = 4;
+    var 左pad = Math.round(8 * 密);
+    var W = 0;
+    try { W = 容器.getWidth(); } catch (e) {}
+    if (W <= 0) { try { W = dm.widthPixels; } catch (e) {} }
+    var 格 = Math.floor((W - 2 * 左pad - (列 + 1) * 边) / 列);
+    if (格 < 1) 格 = 1;
+    var i = 0, cur = null;
+    var 每批 = 列 * 10;
+    function 铺一批() {
+        try {
+            var 结束 = Math.min(i + 每批, 图.length);
+            for (; i < 结束; i++) {
+                if (i % 列 === 0) {
+                    cur = new android.widget.LinearLayout(context);
+                    cur.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    cur.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+                    cur.setPadding(左pad, 0, 左pad, 0);
+                    try { 容器.addView(cur); } catch (e) {}
+                }
+                var 框 = new android.widget.FrameLayout(context);
+                var lp2 = new android.widget.LinearLayout.LayoutParams(格, 格);
+                lp2.setMargins(边, 0, 0, 边);
+                框.setLayoutParams(lp2);
+                var img = new android.widget.ImageView(context);
+                img.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
+                img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                img.setBackgroundColor(0xFF22262C | 0);
+                try { 框.addView(img); } catch (e) {}
+                var 路径 = 图[i];
+                var f名 = 路名(路径);
+                var 是视 = fm是视(f名);
+                var 占 = new android.widget.TextView(context);
+                占.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
+                占.setGravity(android.view.Gravity.CENTER);
+                占.setText(是视 ? "▶" : f名.charAt(0));
+                占.setTextSize(18);
+                占.setTextColor(0xFFEEEEEE | 0);
+                占.setBackgroundColor(0xFF22262C | 0);
+                try { 框.addView(占); } catch (eV) {}
+                框.setClickable(true);
+                try { 格表[fullPath(当前目录, f名)] = { iv: img, f: f名, vid: 是视 ? 1 : 0 }; } catch (eG) {}
+                (function (格框, pth) {
+                    格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+                        onClick: function (v) {
+                            if (fm选择模式) return;
+                            try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); }
+                        }
+                    }));
+                    格框.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+                        onLongClick: function (v) {
+                            if (!fm选择模式) fm进入选择(pth); else fm切换选中(pth);
+                            return true;
+                        }
+                    }));
+                })(框, 路径);
+                try { cur.addView(框); } catch (e) {}
+                fm相册格.push({ img: img, path: 路径, 框: 框, 圈: null, 视: 是视 });
+            }
+            if (i < 图.length) { try { 容器.postDelayed(铺一批, 16); } catch (e) { 铺一批(); } }
+            else fm刷新圈外观();
+        } catch (e) { 记日志("fm铺云端网格异常：" + e); }
+    }
+    铺一批();
+}
+function fm上级() {   // ↑上级：本地=pop 目录（到根为止）；云端=pop 云端目录（""=盘符列表）
+    if (fm选择模式 || fm夹选模式) { fm退出选择(); return; }
+    if (fm岔路 === "local") {
+        if (fm本地目录.replace(/\/+$/, "") === fm本地根) { 顶条闪("已经在本地根目录"); return; }
+        fm本地目录 = fm本地目录.replace(/\/+$/, "").replace(/\/[^\/]*$/, "") || fm本地根;
+        fm刷本地();
+    } else {
+        if (!fm云端目录) { 顶条闪("已经在云端根目录"); return; }
+        fm云端目录 = fm云端目录.replace(/\/+$/, "").replace(/\/[^\/]*$/, "");
+        要目录(fm云端目录);
+    }
+}
+function fm进页() {   // 切页 add 分支入口：按岔路刷
+    fm刷岔路钮();
+    fm刷剪贴板条();
+    if (fm岔路 === "local") fm刷本地();
+    else { if (握手完成) 要目录(fm云端目录); else fm刷云端数据(); }
+}
+function fm切岔路(m) {
+    var 新 = (m === "cloud") ? "cloud" : "local";
+    if (新 === fm岔路) return;
+    fm退出选择();
+    fm剪贴板 = null; fm剪贴目标 = "";
+    fm岔路 = 新;
+    fm进页();
+}
+// —— FF 动作：本地[传电脑入池]（复用 R2直传重试+造pull，照 添加页确认上传 批量口径）/云端[取回+参/目] ——
+function fm传电脑(类) {
+    if (fm粘贴中 || (typeof 手机上传在跑 !== "undefined" && 手机上传在跑)) { 顶条闪("上一批还在传，稍候"); return; }
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再传"); return; }
+    if (!取R2凭据()) { 顶条闪("手机没有 r2_config.ini [R2] 凭据，传不了"); return; }
+    var 全部 = [];
+    for (var i = 0; i < fm选序.length; i++) { var p = fm选序[i]; if (fm选中[p]) 全部.push({ 名: 路名(p), 路径: p }); }
+    if (!全部.length) { 顶条闪("先长按选中要传的文件"); return; }
+    var 名单 = [], 跳视频 = 0;
+    for (var j = 0; j < 全部.length; j++) {
+        if (类 === "ref" && fm是视(全部[j].路径)) { 跳视频++; continue; }   // 参考图池只收图片（电脑端同规矩）
+        名单.push(全部[j]);
+    }
+    if (!名单.length) { 顶条闪("参考图池只收图片，选中的全是视频"); return; }
+    var ts = 时间戳十四位();
+    var 总数 = 名单.length, 成 = 0, 败N = 0;
+    fm刷选择条();
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            for (var k = 0; k < 名单.length; k++) {
+                var 项 = 名单[k];
+                try {
+                    var 键 = 上传对象键(ts + "_" + k, 项.名);   // 批内序号防同秒重名覆盖
+                    (function (k2, 总2, 名2) {
+                        界面跑(function () { try { ui.fmAsInfo.setText("上传 " + (k2 + 1) + "/" + 总2 + " " + 名2); } catch (e0) {} });
+                    })(k, 名单.length, 项.名);
+                    var r = R2直传重试(项.路径, 键);
+                    if (!r || !r.ok) { 败N++; 记日志("fm传电脑失败 " + 键 + "：" + (r ? r.err : "?")); continue; }
+                    记日志("fm传电脑已传 R2：" + 键 + "，发 pull 类=" + 类);
+                    if (!带反馈发送(造pull(键, 类), null, "已传 " + (k + 1) + "/" + 总数 + "，等电脑拉取入库…")) { 败N++; continue; }
+                    成++;
+                } catch (e) { 败N++; 记日志("fm传电脑异常：" + e); }
+            }
+            界面跑(function () {
+                try { fm退出选择(); } catch (e1) {}
+                fm刷当前();
+                顶条长闪("传电脑完成：成功 " + 成 + "/" + 总数 + " 入" + (类 === "ref" ? "参考图池" : "目标池") + (跳视频 ? ("（跳过视频 " + 跳视频 + "）") : "") + (败N ? ("（失败 " + 败N + "）") : ""), 9000);
+            });
+        }
+    })).start();
+}
+function fm取回选中() {   // 云端多选→复用 v1.80 成品批量取回链路（逐个 get→R2→下载 Download/FF成品）
+    if (成品批中) { 顶条闪("批量取回进行中，别急"); return; }
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再取"); return; }
+    var 单s = [];
+    for (var i = 0; i < fm选序.length; i++) { var p = fm选序[i]; if (fm选中[p]) 单s.push({ 名: 路名(p), 路径: p }); }
+    if (!单s.length) { 顶条闪("先长按选中要取回的文件"); return; }
+    fm退出选择();
+    成品批中 = true; 成品批队列 = 单s; 成品批总 = 单s.length;
+    成品批序 = 0; 成品批完 = 0; 成品批败 = {}; 成品批在途 = null;
+    顶条闪("批量取回开始，共 " + 成品批总 + " 项");
+    批量取回步();
+}
+function fm入池(类) {   // 云端多选→pick 入池（切勾选=入库，服务端把电脑文件登记进池子）
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再入库"); return; }
+    var 表 = [];
+    for (var i = 0; i < fm选序.length; i++) { var p = fm选序[i]; if (fm选中[p]) 表.push(p); }
+    if (!表.length) { 顶条闪("先长按选中要入库的文件"); return; }
+    var 跳 = 0;
+    for (var j = 0; j < 表.length; j++) {
+        if (类 === "ref" && fm是视(表[j])) { 跳++; continue; }   // 参考图池只收图片
+        发指令(造pick(类, 表[j], 路名(表[j]), true));
+    }
+    var 项数 = 表.length - 跳;
+    fm退出选择();
+    顶条长闪("已发入库 " + 项数 + " 项到" + (类 === "ref" ? "参考图池" : "目标池") + (跳 ? ("（跳过视频 " + 跳 + "）") : "") + "，以电脑回执计数为准", 8000);
+}
+// —— 云端格缩略：thb 回包经 应用缩略项 按 格表[fullPath(p, f)] 回填（fm铺云端网格 已注册），零新协议 ——
+// —— 岔路口径纯函数自检（node 断言用）——
+
 // ═══════ 【文件浏览器部分】开始 ═══════（手机本地上传扫素材+MediaStore扫描+添加页手机浏览 toggle；拆分=独立「FF文件浏览器」App）
 var 上传扫描目录 = ["/storage/emulated/0/DCIM", "/storage/emulated/0/Pictures", "/storage/emulated/0/Download"];
 var 上传图片扩展 = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"];
@@ -2939,8 +4191,9 @@ function 画目录(m) {
     if (!Array.isArray(m.folders)) return;
     当前目录 = String(m.p || "");
     目录数据 = { folders: m.folders, imgs: m.imgs || [], vids: m.vids || [], trunc: m.trunc ? 1 : 0 };
-    建目录页();
-    if (当前目录 && 目录数据.imgs.length) 发指令(造thb(当前目录));   // 进目录后批量要缩略图
+    // v1.82⑩：文件管理器大页云端岔路=新浏览器渲染（旧 建目录页/造格 已随 pcAddArea 退役，dir 回包统一走 fm 云端视图）
+    fm刷云端数据();
+    if (当前目录 && 目录数据.imgs.length) 发指令(造thb(当前目录));   // 进目录后批量要缩略图（thb 回包按 格表[f] 回填 fm 云端格）
 }
 function 清空网格() {
     try { ui.gridList.removeAllViews(); } catch (e) {}
@@ -3169,7 +4422,7 @@ function 打开远端图(bmp, 名) {
         ui.viewerPanel.setVisibility(0);
         ui.inPage.setVisibility(8);
         ui.outPage.setVisibility(8);
-        ui.pathRow.setVisibility(8);
+        ui.addPage.setVisibility(8);   // v1.82⑩：pathRow 已随旧浏览器退役，遮罩改藏文件管理器大页
         ui.progRow.setVisibility(8);
         ui.bottomBar.setVisibility(8);
         ui.viewPrev.setVisibility(8);
@@ -3425,42 +4678,48 @@ var 布局 =
     '    </horizontal>' +
     '   </vertical>' +
     '  </vertical>' +
-    // —— v1.76 添加页（addPage）：顶部两大入口 + 手机本地添加子区（页面不滚，列表框内滚）——
+    // —— v1.82⑩ 文件管理器大页（addPage）：照抄下载器相册方案重做——岔路行（本地/云端）+路径行+树形夹卡/网格+底部两条+剪贴板条 ——
     '  <vertical id="addPage" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone">' +
     '   <horizontal layout_width="match_parent" layout_height="wrap_content" marginTop="4" paddingLeft="12" paddingRight="12">' +
-    '    <TextView id="btnAddPc" text="从电脑添加" textSize="15" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="52" gravity="center" bg="#FF2E7D32"/>' +
-    '    <TextView id="btnAddPhone" text="从手机添加" textSize="15" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="52" gravity="center" bg="#FF24516B" marginLeft="6"/>' +
+    '    <TextView id="fmModeLocal" text="本地文件" textSize="14" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="40" gravity="center" bg="#FF24516B"/>' +
+    '    <TextView id="fmModeCloud" text="云端电脑" textSize="14" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="40" gravity="center" bg="#FF2A2D33" marginLeft="6"/>' +
     '   </horizontal>' +
-    '   <vertical id="phoneAddArea" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone" bg="#FF141518" marginTop="4" marginBottom="4" paddingTop="6" paddingLeft="12" paddingRight="12">' +
-    '    <horizontal layout_width="match_parent" gravity="center_vertical">' +
-    '     <TextView id="btnPhoneMode" text="按目录" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8"/>' +
-    '     <TextView id="phonePathText" text="—— 手机媒体库 ——（点行选/取消，再选池子）" textSize="11" textColor="#FF8A8F98" layout_weight="1" singleLine="true" paddingLeft="8"/>' +
-    '     <TextView id="btnPhoneUp" text="↑上级" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
-    '     <TextView id="btnPhoneRf" text="刷新" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
-    '    </horizontal>' +
-    '    <TextView id="phoneProg" text="" textSize="11" textColor="#FFFFB300" marginTop="2" maxLines="2"/>' +
-    '    <scroll id="phoneScr" layout_width="match_parent" layout_height="0" layout_weight="1" marginTop="2">' +
-    '     <vertical id="phoneList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
+    '   <horizontal layout_width="match_parent" layout_height="wrap_content" gravity="center_vertical" paddingTop="4" paddingBottom="2" paddingLeft="10" paddingRight="6">' +
+    '    <TextView id="fmUp" text="↑上级" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    '    <TextView id="fmPath" text="本地根目录" textSize="11" textColor="#FF8A8F98" layout_weight="1" singleLine="true" paddingLeft="8"/>' +
+    '    <TextView id="fmNewDir" text="＋夹" textSize="12" textColor="#FF7CFC00" layout_height="34" gravity="center" paddingLeft="8" paddingRight="8"/>' +
+    '    <TextView id="fmRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    '   </horizontal>' +
+    '   <frame layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0C0D10" marginTop="2" marginBottom="2">' +
+    '    <scroll id="fmScroll" layout_width="match_parent" layout_height="match_parent">' +
+    '     <vertical id="fmList" layout_width="match_parent" layout_height="wrap_content"/>' +
     '    </scroll>' +
-    '    <horizontal layout_width="match_parent" gravity="center_vertical" paddingTop="4">' +
-    '     <TextView id="phoneSelText" text="已选 0 项" textSize="12" textColor="#FFFFFFFF" layout_weight="1"/>' +
-    '     <TextView id="btnAddToRef" text="添加到：参考图池" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF2E7D32" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
-    '     <TextView id="btnAddToTgt" text="添加到：目标池" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF24516B" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '    <horizontal id="fmSelBar" layout_width="match_parent" layout_height="wrap_content" layout_gravity="bottom" bg="#A0000000" gravity="center_vertical" padding="4" visibility="gone">' +
+    '     <TextView id="fmAsAll" text="全选" textSize="13" textColor="#FFFFFFFF" padding="8"/>' +
+    '     <TextView id="fmAsSend" text="传电脑" textSize="13" textColor="#FF7CFC00" padding="8"/>' +
+    '     <TextView id="fmAsRef" text="参" textSize="13" textColor="#FF9CDC9C" padding="8" visibility="gone"/>' +
+    '     <TextView id="fmAsTgt" text="目" textSize="13" textColor="#FFFFB300" padding="8" visibility="gone"/>' +
+    '     <TextView id="fmAsMk" text="建夹" textSize="13" textColor="#FF00E5FF" padding="8"/>' +
+    '     <TextView id="fmAsMove" text="移动" textSize="13" textColor="#FFFFFFFF" padding="8"/>' +
+    '     <TextView id="fmAsCopy" text="复制" textSize="13" textColor="#FFFFFFFF" padding="8"/>' +
+    '     <TextView id="fmAsDel" text="删除" textSize="13" textColor="#FFFF8A80" padding="8"/>' +
+    '     <TextView id="fmAsInfo" layout_width="0" layout_weight="1" text="" textSize="11" textColor="#FFBDBDBD" gravity="right" paddingRight="6"/>' +
+    '     <TextView id="fmAsCancel" text="取消" textSize="13" textColor="#FFFFD54F" padding="8"/>' +
     '    </horizontal>' +
-    '   </vertical>' +
-    // —— v1.79 电脑浏览区（pcAddArea）：路径行+上级+刷新+目录缩略墙+参目入库 整体从输入页迁入；
-    //    入口层不摆（默认 gone），点「从电脑添加」toggle 展开，切离添加页自动收起 ——
-    '   <vertical id="pcAddArea" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone" bg="#FF141518" marginTop="4" marginBottom="4" paddingTop="4" paddingLeft="12" paddingRight="12">' +
-    '    <TextView text="—— 电脑目录 ——（点图看原图，「参」「目」入库）" textSize="11" textColor="#FF9CDC9C"/>' +
-    '    <horizontal id="pathRow" layout_width="match_parent" layout_height="wrap_content" gravity="center_vertical" paddingTop="4" paddingBottom="4">' +
-    '     <TextView id="btnUp" text="↑上级" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
-    '     <TextView id="pathText" text="/（根目录：盘符列表）" textSize="11" textColor="#FF8A8F98" layout_weight="1" singleLine="true" paddingLeft="8"/>' +
-    '     <TextView id="btnRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    '    <horizontal id="fmFdBar" layout_width="match_parent" layout_height="wrap_content" layout_gravity="bottom" bg="#A0152A44" gravity="center_vertical" padding="4" visibility="gone">' +
+    '     <TextView id="fmFsAll" text="全选" textSize="13" textColor="#FFFFFFFF" padding="8"/>' +
+    '     <TextView id="fmFsMove" text="移动" textSize="13" textColor="#FFFFFFFF" padding="8"/>' +
+    '     <TextView id="fmFsCopy" text="复制" textSize="13" textColor="#FFFFFFFF" padding="8"/>' +
+    '     <TextView id="fmFsDel" text="删除" textSize="13" textColor="#FFFF8A80" padding="8"/>' +
+    '     <TextView id="fmFsInfo" layout_width="0" layout_weight="1" text="" textSize="11" textColor="#FFBDBDBD" gravity="right" paddingRight="6"/>' +
+    '     <TextView id="fmFsCancel" text="取消" textSize="13" textColor="#FFFFD54F" padding="8"/>' +
     '    </horizontal>' +
-    '    <scroll id="dirScroll" layout_width="match_parent" layout_height="0" layout_weight="1">' +
-    '     <vertical id="gridList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
-    '    </scroll>' +
-    '   </vertical>' +
+    '    <horizontal id="fmClipBar" layout_width="match_parent" layout_height="wrap_content" layout_gravity="bottom" bg="#A0332A10" gravity="center_vertical" padding="2" visibility="gone">' +
+    '     <TextView id="fmClipPaste" text="粘贴 " textSize="11" textColor="#FF7CFC00" padding="4"/>' +
+    '     <TextView id="fmClipText" layout_width="0" layout_weight="1" text="" textSize="10" textColor="#FFFFFFFF" singleLine="true" maxLines="1" paddingLeft="6" paddingRight="6" gravity="center"/>' +
+    '     <TextView id="fmClipDrop" text=" 放弃 " textSize="11" textColor="#FFFF8A65" padding="8"/>' +
+    '    </horizontal>' +
+    '   </frame>' +
     '  </vertical>' +
     ' </vertical>' +
 
@@ -3583,8 +4842,6 @@ function 画tab() {
         圆角(ui.tabOut, (大 === "ff" && 当前页 === "out" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs4, (优先线 === "ws4" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs5, (优先线 === "ws5" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
-        圆角(ui.btnUp, 0xFF2A2D33, 8);
-        圆角(ui.btnRf, 0xFF2A2D33, 8);
         圆角(ui.btnProgRf, 0xFF2A2D33, 8);
         圆角(ui.btnLibRf, 0xFF2A2D33, 8);
         圆角(ui.btnRcMirrorRf, 0xFF2A2D33, 8);
@@ -3599,13 +4856,12 @@ function 画tab() {
         圆角(ui.btnCreateTask, 0xFF2E7D32, 10);   // v1.79 输入页创建任务大钮
         圆角(ui.btnRefAdd, 0xFF24516B, 8);    // v1.76 两池「＋添加」
         圆角(ui.btnTgtAdd, 0xFF24516B, 8);
-        圆角(ui.btnAddPc, 0xFF2E7D32, 10);    // v1.76 添加页
-        圆角(ui.btnAddPhone, 0xFF24516B, 10);
-        圆角(ui.btnPhoneMode, 0xFF2A2D33, 8);
-        圆角(ui.btnPhoneUp, 0xFF2A2D33, 8);
-        圆角(ui.btnPhoneRf, 0xFF2A2D33, 8);
-        圆角(ui.btnAddToRef, 0xFF2E7D32, 8);
-        圆角(ui.btnAddToTgt, 0xFF24516B, 8);
+        // v1.82⑩ 文件浏览器（旧 btnUp/btnRf/btnAddPc 等控件随 XML 退役）
+        圆角(ui.fmModeLocal, 0xFF24516B, 8);
+        圆角(ui.fmModeCloud, 0xFF2A2D33, 8);
+        圆角(ui.fmUp, 0xFF2A2D33, 8);
+        圆角(ui.fmNewDir, 0xFF2A2D33, 8);
+        圆角(ui.fmRf, 0xFF2A2D33, 8);
         圆角(ui.btnSelGo, 0xFF2E7D32, 8);     // v1.80 成果多选底条
         圆角(ui.btnSelCancel, 0xFF3A3D43, 8);
         圆角(ui.btnRcGoYes, 0xFF2E7D32, 8);   // v1.73 发起确认卡
@@ -3764,7 +5020,7 @@ function 切页(m, 保目录) {
         画素材库页();                 // v1.72：素材库并入输入页，进页照常画
     }
     else if (当前页 === "add") {
-        更新底条();                   // v1.76：进添加页只刷底条，不自动扫媒体库（点「从手机添加」才扫，省电省流）
+        fm进页();                     // v1.82⑩：文件管理器大页=新浏览器（照抄下载器相册），进页按岔路刷
     }
     else {
         画成品清单();
@@ -3850,40 +5106,90 @@ function 绑定() {
     ui.btnTgtAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 切页("add"); }
     }));
-    // v1.76：添加页两大入口 + 手机添加子区各钮
-    ui.btnAddPc.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 从电脑添加(); }
+    // v1.82⑩：文件浏览器（照抄下载器相册管理）——双岔路钮+路径行+底部三条+夹条+剪贴板条全套绑定
+    ui.fmModeLocal.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm切岔路("local"); }
     }));
-    ui.btnAddPhone.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 开手机添加区(); }
+    ui.fmModeCloud.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm切岔路("cloud"); }
     }));
-    ui.btnPhoneMode.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 手机模式切换(); }
+    ui.fmUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm上级(); }
     }));
-    ui.btnPhoneUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 手机目录上级(); }
+    ui.fmNewDir.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm新建空夹(); }
     }));
-    ui.btnPhoneRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 刷手机列表(); }
+    ui.fmRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm刷当前(); }
     }));
-    ui.btnAddToRef.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 添加页确认上传("ref"); }
+    // 图片条（长按多选后的底部动作条）
+    ui.fmAsAll.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm全选(); }
     }));
-    ui.btnAddToTgt.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 添加页确认上传("tgt"); }
+    ui.fmAsSend.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () {
+            if (fm岔路 === "cloud") { fm取回选中(); return; }   // 云端：取回手机（复用 v1.80 成品批量链路）
+            dialogs.select("传电脑：入哪个池子？", ["参考图池（ref）", "目标池（tgt）"], function (i) {
+                fm传电脑(i === 0 ? "ref" : "tgt");
+            });   // 本地：选池后照 添加页确认上传 批量口径直传
+        }
     }));
-    // v1.72：设置不再占页签——顶栏 ⚙（btnSet）弹出 setMask 弹层，内容原样
-    ui.btnUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { if (当前目录) 要目录(父目录(当前目录)); else 顶条闪("已经在根了"); }
+    ui.fmAsRef.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm入池("ref"); }
     }));
-    ui.btnRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 要目录(当前目录); }
+    ui.fmAsTgt.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm入池("tgt"); }
+    }));
+    ui.fmAsMk.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm多选建夹(); }
+    }));
+    ui.fmAsMove.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm进剪贴板("移动", fm选中路径们(), false); }
+    }));
+    ui.fmAsCopy.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm进剪贴板("复制", fm选中路径们(), false); }
+    }));
+    ui.fmAsDel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm删一批(fm选中路径们(), false); }
+    }));
+    ui.fmAsInfo.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { try { ui.fmAsInfo.setText(""); } catch (e0) {} }
+    }));
+    ui.fmAsCancel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm退出选择(); }
+    }));
+    // 夹条（长按夹卡后的底部动作条）
+    ui.fmFsAll.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm夹全选(); }
+    }));
+    ui.fmFsMove.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm进剪贴板("移动", fm夹选中路径们(), true); }
+    }));
+    ui.fmFsCopy.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm进剪贴板("复制", fm夹选中路径们(), true); }
+    }));
+    ui.fmFsDel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm删一批(fm夹选中路径们(), true); }
+    }));
+    ui.fmFsInfo.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { try { ui.fmFsInfo.setText(""); } catch (e0) {} }
+    }));
+    ui.fmFsCancel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm夹退出选择(); }
+    }));
+    // 剪贴板条
+    ui.fmClipPaste.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm粘贴剪贴板(); }
+    }));
+    ui.fmClipDrop.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm放弃剪贴板(); }
     }));
     ui.btnLibRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
             带反馈发送(造lib(), ui.btnLibRf, "正在跟电脑拉素材库…", "素材库已同步");   // v1.68
         }
     }));
+    // v1.72：设置不再占页签——顶栏 ⚙（btnSet）弹出 setMask 弹层，内容原样
     ui.btnSet.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 弹设置开(); }
     }));
@@ -4013,10 +5319,14 @@ function 绑定() {
         try { if (ui.setMask.getVisibility() === 0) { 弹设置关(); return; } } catch (eS) {}
         try { if (ui.paramMask.getVisibility() === 0) { ui.paramMask.setVisibility(8); return; } } catch (eP) {}
         try { if (ui.rcGoMask.getVisibility() === 0) { ui.rcGoMask.setVisibility(8); 顶条闪("已取消发起"); return; } } catch (eG) {}
-        // v1.76：添加页返回键——电脑/手机浏览区先逐级上级，否则退回输入页（不直接退应用）
+        // v1.82⑩：文件管理器大页返回键——多选态先退多选，再逐级上级，最后退回 FaceFusion 大页（不直接退应用）
         if (当前页 === "add") {
-            if (电脑添加区展开 && 当前目录) { 要目录(父目录(当前目录)); return; }   // v1.79：电脑目录浏览先上级
-            if (手机模式 === "dir" && 手机当前目录 && 手机当前目录 !== "/storage/emulated/0") { 手机目录上级(); return; }
+            if (fm选择模式 || fm夹选模式) { fm退出选择(); return; }
+            if (fm岔路 === "local") {
+                if (fm本地目录.replace(/\/+$/, "") !== fm本地根) { fm上级(); return; }
+            } else {
+                if (fm云端目录) { fm上级(); return; }
+            }
             切页("in"); return;
         }
         // v1.79：输入页不再常驻电脑目录浏览（迁添加页），返回键在输入页不再触发隐形目录加载
@@ -4115,6 +5425,7 @@ if (typeof module !== "undefined" && module.exports) {
         st回执判别: st回执判别, 遥控钮态: 遥控钮态, 参数转换: 参数转换,
         参数改动汇总: 参数改动汇总, 库路径s: 库路径s,
         参数组名单: 参数组名单,
-        split路径: split路径, 规整库: 规整库
+        split路径: split路径, 规整库: 规整库,
+        fm底条文本: fm底条文本, fm岔路钮文本: fm岔路钮文本
     };
 }
