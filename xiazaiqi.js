@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.47";  // v6.47 收藏置顶同步+顶条避刘海（老板 12-17 两报）：①资料同步并网抄别机网址收藏时带上 顶 置顶标志（此前只抄 u/t，B 机列表永远不置顶；上传侧本就带全字段无需改）②网页模式顶部横幅 flashBar 原样显示压在地址栏上，改为每次显示时动态取刘海 safeInsetTop 下移到刘海区下方（横竖屏各跟各的），不再遮挡地址栏
+var APP_VERSION = "v6.48";  // v6.48 收藏分页横竖屏（老板 12-17 令）：①收藏夹顶行不是文件夹浏览器该有的东西——↑上级/＋夹/全部/查重/加密信息五钮在收藏视图全部让位，换成「横屏收藏」「竖屏收藏」两个分页切换钮（选中金色，记忆上次选择）；②分页按账 w/h 过滤（判据沿用横竖判据，横页=宽≥高(1+判据)；竖图/方图/账里暂无宽高归竖页兜底；账没备好原样放行）；③横屏收藏页点图自动进横屏查看器（裁剪横屏(true)，延 150ms 等面板落定），竖屏分页维持竖屏，退出单图照旧收工回竖屏
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -3904,6 +3904,9 @@ ui.layout(
         '<TextView id="alNewDir" text="＋夹" textSize="13" textColor="#7CFC00" paddingLeft="4" paddingRight="8"/>' +
         '<TextView id="fxTog" text="全部" textSize="13" textColor="#FFD54F" paddingLeft="12" paddingRight="8"/>' +
         '<TextView id="dupTog" text="查重" textSize="13" textColor="#FFD54F" paddingLeft="12" paddingRight="8"/>' +
+        // v6.48：收藏分页切换钮（收藏视图专用——收藏夹不是文件夹浏览器，↑上级/＋夹/全部/查重/加密信息全部让位）
+        '<TextView id="favHeng" text="横屏收藏" textSize="13" textColor="#9E9E9E" paddingLeft="10" paddingRight="4" visibility="gone"/>' +
+        '<TextView id="favShu" text="竖屏收藏" textSize="13" textColor="#9E9E9E" paddingLeft="10" paddingRight="8" visibility="gone"/>' +
       '</horizontal>' +
       '<frame layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF000000">' +
         '<scroll id="alScroll" layout_width="match_parent" layout_height="match_parent">' +
@@ -9228,6 +9231,7 @@ function 真刷新相册() {
         } catch (e) {}
         try { ui.alFav.setTextColor(相册收藏视图 ? android.graphics.Color.parseColor("#FFD54F") : android.graphics.Color.parseColor("#FFFFFF")); } catch (e) {}
         try { ui.alBin.setTextColor(相册回收视图 ? android.graphics.Color.parseColor("#FFD54F") : android.graphics.Color.parseColor("#FFFFFF")); } catch (e) {}
+        刷收藏工具行();   // v6.48：收藏视图换分页钮、文件夹浏览器五钮让位
         相册代++;
         for (var ci = 0; ci < 相册格.length; ci++) { try { 设图(相册格[ci].img, null); } catch (eIC) {} }   // v3.64：旧格摘图退计数（整表重建后旧格被丢弃，不退计数就永远攥着位图）
         相册格 = []; 相册队清(); 相册当前图组 = [];   // v3.32：清队列必须上锁（UI 与载图工同时在动它）
@@ -9252,6 +9256,7 @@ function 真刷新相册() {
                     if (是收藏) {
                         表 = 排序收藏(收藏文件表());
                         if (!表.length && (设置.本地收藏 || []).length && !收藏索引新鲜()) { 补扫收藏名(true); return; }
+                        表 = 收藏按分页筛(表);   // v6.48：横/竖屏收藏分页（翻账 w/h 过滤）
                     } else 表 = 排序图片(收集相册图(根, true));
                 }
                 catch (eS) { try { 记日志("相册后台扫图异常：" + eS); } catch (x) {} }
@@ -9259,7 +9264,7 @@ function 真刷新相册() {
                 ui.run(function () {
                     if (我代 !== 相册代) return;
                     try {
-                        if (是收藏) { 渲染相册平铺(根, false, "★ 我的收藏", 表, true); 收藏自愈(); }
+                        if (是收藏) { 渲染相册平铺(根, false, 收藏分页 === "横" ? "★ 横屏收藏" : "★ 竖屏收藏", 表, true); 收藏自愈(); }   // v6.48：标题带分页名
                         else 渲染相册平铺(根, true, "全部照片", 表, true);
                         相册回锚(锚);
                     } catch (e2) { try { 记日志("相册铺图异常：" + e2); } catch (x2) {} }
@@ -13638,7 +13643,15 @@ function 进入看图(路径表, 起点) {
     // v3.68：进看图先把 WebView 里的上一张清掉——否则面板一亮就是上次那张「残影」，等新图加载完才跳过去
     try { if (单图Web模式) ui.单图web.evaluateJavascript('清()', null); } catch (eW0) {}
     应用单图按钮布局(); 显示单图按钮();
-    记日志("相册看图（共 " + 看图列表.length + " 张，起=" + (i + 1) + "）");
+    // v6.48：横屏收藏分页点图 → 自动进横屏查看器（老板令：不用专门再切换，直接看）；竖屏分页维持竖屏；
+    //   退出单图 7843 已有收工回竖屏（v5.78）。转屏延后 150ms 等面板落稳（v6.39 教训：屏向几何必须等落定）。
+    try {
+        if (相册收藏视图 && 收藏分页 === "横") threads.start(function () {
+            try { sleep(150); } catch (eR1) {}
+            ui.run(function () { try { 裁剪横屏(true); } catch (eR2) { try { 记日志("收藏横屏自动转屏失败：" + eR2); } catch (x) {} } });
+        });
+    } catch (eR0) {}
+    记日志("相册看图（共 " + 看图列表.length + " 张，起=" + (i + 1) + (相册收藏视图 ? "，收藏分页=" + 收藏分页 : "") + "）");
     try {     // v3.28：一进单图就在后台把"下一夹是谁"备好，等滑到最后一张时直接查表，不再现扫整棵树
         if (!(相册收藏视图 || 相册回收视图)) 要快照(设置.目录, false, null);
     } catch (eKS2) {}
@@ -15241,6 +15254,60 @@ function 回收站清空() {
             });
         });
 }
+// ==================== v6.48 收藏分页（横屏收藏 / 竖屏收藏）====================
+// 老板 12-17 令：收藏夹不是文件夹浏览器——顶部 ↑上级/＋夹/全部/查重/加密信息 一行全部让位，
+// 换成「横屏收藏」「竖屏收藏」两个分页切换钮；收藏按图片宽高分两页（判据沿用 横竖判据，同 v6.29 账筛选口径）。
+// 方图与账里暂无宽高的件归竖屏页兜底（账筛选摸头早已全库写回，绝大多数件账里就有 w/h）。
+var 收藏分页 = "竖";   // "横" | "竖"
+function 收藏分页读() { try { if (设置.收藏分页 === "横" || 设置.收藏分页 === "竖") 收藏分页 = 设置.收藏分页; } catch (e) {} return 收藏分页; }
+function 刷收藏工具行() {
+    var 收 = 相册收藏视图;
+    try { ui.alUp.setVisibility(收 ? 8 : 0); } catch (e) {}
+    try { ui.alNewDir.setVisibility(收 ? 8 : 0); } catch (e) {}
+    try { ui.fxTog.setVisibility(收 ? 8 : 0); } catch (e) {}
+    try { ui.dupTog.setVisibility(收 ? 8 : 0); } catch (e) {}
+    try { ui.alEncInfo.setVisibility(收 ? 8 : 0); } catch (e) {}
+    try { ui.favHeng.setVisibility(收 ? 0 : 8); } catch (e) {}
+    try { ui.favShu.setVisibility(收 ? 0 : 8); } catch (e) {}
+    try {
+        var 金 = android.graphics.Color.parseColor("#FFD54F"), 灰 = android.graphics.Color.parseColor("#9E9E9E");
+        ui.favHeng.setTextColor(收藏分页 === "横" ? 金 : 灰);
+        ui.favShu.setTextColor(收藏分页 === "竖" ? 金 : 灰);
+    } catch (e) {}
+}
+function 收藏按分页筛(表) {   // 横页=宽比高大≥判据%；竖页=其余全部（含竖图/方图/账里暂无宽高的兜底件）
+    收藏分页读();
+    var 分横 = (收藏分页 === "横");
+    try {
+        var 包 = 核_实时账包();
+        if (包 && 包["清单"]) {
+            var 根 = String(设置.目录 || "").replace(/\/+$/, "");
+            var 映 = {};
+            var 清 = 包["清单"];
+            for (var i = 0; i < 清.length; i++) {
+                var 行 = 清[i];
+                if (!行 || 行["类型"] !== "文件") continue;
+                var 相 = String(行["文件名"] || "");
+                if (相 && 行["w"] > 0 && 行["h"] > 0) 映[相] = { w: 行["w"], h: 行["h"] };
+            }
+            var j = 账筛选判据() / 100, 出 = [], 无 = 0;
+            for (var k = 0; k < 表.length; k++) {
+                var p = 表[k], 相2 = String(p).replace(/\/+$/, "");
+                if (根 && 相2.indexOf(根 + "/") === 0) 相2 = 相2.substring(根.length + 1);
+                var 尺 = 映[相2];
+                if (分横) {
+                    if (尺 && 尺.w >= 尺.h * (1 + j)) 出.push(p);
+                } else {
+                    if (!尺 || 尺.h >= 尺.w * (1 + j)) 出.push(p);   // 竖图 / 方图 / 无宽高 → 竖页
+                    else 无++;
+                }
+            }
+            记日志("收藏分页[" + 收藏分页 + "]：入 " + 表.length + " → 显 " + 出.length + (分横 ? "" : ("（另剔横图 " + 无 + " 张）")));
+            return 出;
+        }
+    } catch (e) { try { 记日志("收藏分页筛失败：" + e); } catch (x) {} }
+    return 表;   // 账没备好 → 原样放行，不误导空白
+}
 function 相册看收藏() {
     if (!相册可见) 打开相册();
     相册收藏视图 = !相册收藏视图;
@@ -16394,6 +16461,21 @@ try {
 } catch (e) {}
 try { ui.alSet.on("click", function () { 打开相册设置(); }); } catch (e) {}
 try { ui.alFav.on("click", function () { 相册看收藏(); }); } catch (e) {}
+// v6.48：收藏分页切换钮——不在收藏视图就先切进收藏；在的话只换页刷新
+try {
+    ui.favHeng.on("click", function () {
+        收藏分页 = "横"; 设置.收藏分页 = "横"; 存设置();
+        if (!相册收藏视图) { 相册收藏视图 = true; 相册回收视图 = false; 清展开(); 相册退出选择(); }
+        刷新相册();
+    });
+} catch (e) {}
+try {
+    ui.favShu.on("click", function () {
+        收藏分页 = "竖"; 设置.收藏分页 = "竖"; 存设置();
+        if (!相册收藏视图) { 相册收藏视图 = true; 相册回收视图 = false; 清展开(); 相册退出选择(); }
+        刷新相册();
+    });
+} catch (e) {}
 try { ui.alBin.on("click", function () { 相册看回收站(); }); } catch (e) {}
 try { ui.alSetClose.on("click", function () { 关闭相册设置(); }); } catch (e) {}
 function 设问号弹(标题, 内容) { try { dialogs.alert(标题, 内容); } catch (e0) { toast(内容); } }
