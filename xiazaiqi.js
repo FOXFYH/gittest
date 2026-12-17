@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.56";  // v6.56 单图顶条再下移（老板 12-17 令）：核过代码 v6.54 两种单图模式都移了 2px（网页单图定妆 7925/本地看图 13741 都有 +2），没漏；按老板令各自再移 2px 累计到 4px（topMargin = -4dp基准 + 4px，两处同改）；2px 是物理像素本就近乎看不出、相册侧透明浮字无黑底更不显——非漏移
+var APP_VERSION = "v6.57";  // v6.57 相册顶栏压下刘海根治（老板 12-17 怒令：刘海区留主色空条、按钮压下来）：病根=取状态栏顶px() 靠 getRootWindowInsets() 在 AutoX 常量出 0（启动早期未分发/LAYOUT_FULLSCREEN 吃 inset），量 0 就不垫=老板看着像没干；修=①量高加 status_bar_height dimen 系统资源兜底永远量得到（状态栏高≥刘海高，竖屏垫它必压到刘海下）②校浏览铺顶() 量 0 自动重试 6轮×400ms ③打开相册() 开头必校一轮；mainCol padding 垫的空条=软件主色黑底即老板要的「主色空条」
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4179,11 +4179,18 @@ try {
     记日志("v1.76 系统视图存档已禁用（防退后台被杀）");
 } catch (e) { 记日志("v1.76 禁视图存档失败：" + e); }
 
-function 取状态栏顶px() {   // v6.52：当前窗口的系统顶 inset（状态栏/刘海），供胶囊等原视觉元素补位
+function 取状态栏顶px() {   // v6.52：当前窗口的系统顶 inset（状态栏/刘海），供胶囊等原视觉元素补位；v6.57 加兜底——AutoX 里 getRootWindowInsets() 经常量出 0（启动早期未分发/LAYOUT_FULLSCREEN 吃掉 inset），量出 0 就读系统 status_bar_height 标准高度（状态栏高度≥刘海高度，竖屏垫它必压到刘海下面），永远量得到非零值
     try {
         var ins = activity.getWindow().getDecorView().getRootWindowInsets();
-        if (!ins) return 0;
-        return (ins.getSystemWindowInsetTop ? ins.getSystemWindowInsetTop() : 0) || 0;
+        if (ins) {
+            var t = (ins.getSystemWindowInsetTop ? ins.getSystemWindowInsetTop() : 0) || 0;
+            if (t > 0) return t;
+        }
+        try {   // v6.57 兜底：系统状态栏标准高度（dimen 资源），不依赖 insets 分发
+            var rid = activity.getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (rid > 0) { var h = activity.getResources().getDimensionPixelSize(rid); if (h > 0) return h; }
+        } catch (eR0) {}
+        return 0;
     } catch (e) { return 0; }
 }
 function 挂浏览铺顶() {   // v6.52：浏览模式温和铺顶——状态栏透明+LAYOUT_STABLE|LAYOUT_FULLSCREEN（不藏导航栏、不碰 fitsSystemWindows，避开 v6.06 灾难）；窗口顶=屏幕顶后，mainCol 由 insets 监听补 padding 保持地址栏原视觉，横幅/遮罩条从此能堆进刘海条（老板 12-17 令）
@@ -4201,10 +4208,14 @@ function 挂浏览铺顶() {   // v6.52：浏览模式温和铺顶——状态�
         记日志("v6.52 浏览铺顶已挂：横幅可堆刘海条");
     } catch (e) { try { 记日志("v6.52 浏览铺顶挂载失败：" + e); } catch (e2) {} }
 }
-function 校浏览铺顶() {   // v6.55：铺顶补位主动校——insets 监听在 AutoX 环境可能收不到分发（根容器吃 insets，v6.06 已实证），导致浏览/相册顶栏顶进刘海（老板 12-17 报障）。不靠监听，直接量顶 inset 给 mainCol 补 padding，把内容压回刘海下面；全屏期（铺顶开=false）补位归零保铺满
+function 校浏览铺顶(_轮) {   // v6.55：铺顶补位主动校——直接量顶 inset 给 mainCol 补 padding（＝老板要的「主色空条」：垫一块软件底色的空当把按钮压到刘海下面）；v6.57 量到 0 自动重试（AutoX insets 启动早期常量 0，400ms 后再量，最多 6 轮），量到非零立刻垫上
     try {
         if (typeof ui === "undefined" || !ui.mainCol) return;
         var 顶 = 取状态栏顶px();
+        if (浏览铺顶开 && 顶 === 0 && (_轮 || 0) < 6) {   // v6.57：量 0 别放弃，排一轮重试
+            ui.mainCol.postDelayed(function () { try { 校浏览铺顶((_轮 || 0) + 1); } catch (eR1) {} }, 400);
+            return;
+        }
         var 目标 = 浏览铺顶开 ? 顶 : 0;
         if (ui.mainCol.getPaddingTop() !== 目标) {
             ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 目标, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom());
@@ -8983,6 +8994,7 @@ function 夹图计数(夹) {
 }
 function 打开相册() {
     try {
+        try { 校浏览铺顶(); } catch (eTop) {}   // v6.57：进相册必校铺顶补位——顶栏按钮不许顶进刘海（老板 12-17 令）
         相册可见 = true;
         try { 设置.上次页面 = "相册"; 存设置(); } catch (e0) {}
         清展开();
