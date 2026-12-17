@@ -21,7 +21,8 @@
  *       orig↔og / pick{kind,p,f,on}↔st{ok,ref,tgt}+lib广播 / lib{ref,tgt}。
  * 界面：分页「遥控」「选图」「素材库」+设置弹层；竖屏暗色；全程静默（无声音无震动），
  *       有回执才动 UI。
- * 版本：1.77（2026-12-17 添加页两级收敛（老板两条：①主界面怎么那么多个刷新②主界面那边还有个选择上级按钮，那个是干什么用的；定调：那个在主界面不用出现，等我在主界面点击添加以后，看看我是想发送手机文件，还是想待选电脑文件，那个时候再来体验这些文件浏览器的功能）——①添加页入口层只留「从电脑添加」「从手机添加」两大钮，phoneAddArea 整块（工具行+进度行+列表+底条）默认 gone 不摆出来；②「从手机添加」改 toggle：点一次展开+立即扫媒体库，再点收起，钮文随态变（展开「收起手机浏览」/收起「从手机添加」，模板 手机添加钮文本() 纯函数可断言）；③切离添加页（去输入/成果页签）自动收起 phoneAddArea 并复位钮文，下次进添加页重新从入口层开始；④「从电脑添加」行为不变；⑤其余四个刷新钮各司其职不动；v1.75 本地优先选区与 v1.76 添加逻辑零回退）
+ * 版本：1.78（2026-12-17 成果页缩略图+编号缓存对账（老板令：成果这边也一样用缩略图展示。缩略图也一样，只需要传输一次，以后靠代码核对，没有变化不用反复传缩略图。所有涉及缩略图的都是凭缩略图号进行核对的，进行增删补改）——①服务端 tasks 回包每条成品带「编号」＝md5(路径|mtime|size)[:16] 与素材池口径逐字同源（旧字段全保留兼容旧手机端）；②手机端成果页文字列表→缩略图网格（沿用两池网格做法：6列、视频▶角标、无缩略先占位后补、点格=取回手机，get/del 行为不变）；③收 tasks 先与本地 成品缓存.json 对账（纯函数 成品对账）：命中编号直接用 缩略缓存/<编号>.png 渲染（与素材共用缓存夹，同号=同一文件天然复用）、缺号收拢发 thb_need{kind:'out'} 批量≤30拉取、号消失=删格+清缓存文件、号不变=零传输零重拉；④收到 thb{kind:'out'} 落盘缓存再渲染；缩略拉取失败重试一次不拦整体；⑤服务端 thb_need 扩 kind:'out'（编号→路径映射 tasks 时顺带建）+兼容 ids/需要 字段名；⑥v1.75/1.76/1.77 行为零回退；XML text 属性值无半角<； storages 键不动）
+ *       1.77（2026-12-17 添加页两级收敛（老板两条：①主界面怎么那么多个刷新②主界面那边还有个选择上级按钮，那个是干什么用的；定调：那个在主界面不用出现，等我在主界面点击添加以后，看看我是想发送手机文件，还是想待选电脑文件，那个时候再来体验这些文件浏览器的功能）——①添加页入口层只留「从电脑添加」「从手机添加」两大钮，phoneAddArea 整块（工具行+进度行+列表+底条）默认 gone 不摆出来；②「从手机添加」改 toggle：点一次展开+立即扫媒体库，再点收起，钮文随态变（展开「收起手机浏览」/收起「从手机添加」，模板 手机添加钮文本() 纯函数可断言）；③切离添加页（去输入/成果页签）自动收起 phoneAddArea 并复位钮文，下次进添加页重新从入口层开始；④「从电脑添加」行为不变；⑤其余四个刷新钮各司其职不动；v1.75 本地优先选区与 v1.76 添加逻辑零回退）
  *       1.76（2026-12-17 添加页（老板令：全选这边新增一个「添加」按钮，跳转专门的添加页面，两种方式添加——一个从电脑上添加，一个从手机上添加）——①页签 2→3：「输入in/成果out」＋新「添加add」，遥控页两池按钮行（全选/全撤处）各加「＋添加」小钮同跳添加页；②添加页顶部两大入口：「从电脑添加」＝跳输入页（dir/thumb/参目入库那套现成能力，不重复造）+顶条提示；「从手机添加」＝新做手机本地添加子区：MediaStore 查询图片+视频（media_type IN(1,3)，近500条按日期倒序，带 大小/日期/时长/路径），files.listDir 目录浏览兜底（DCIM/Pictures/Download 起步，不碰 Android/data）；③多选：点行选/取消（选中绿底），底条「已选 N 项」+「添加到：参考图池/目标池」两钮；④确认后逐个 R2 SigV4 直传（复用 R2整文件PUT 同款签名/流式 1MB 分片写，新增进度回调出 单文件百分比；pull 端 boto3 整件下载决定只能单对象，失败自动重试一次，单文件失败标红不拦整体）→ 传完一个立即发 造pull(键,类) 让电脑拉取入池 → 全传完顶条汇总+清空已选；⑤新增纯函数 格式字节/格式时长/手机条目文本/添加底条文本/添加对象键 node 可断言；⑥v1.75 本地优先选区逻辑零回退：添加页产生的池变化走 pull/lib 广播，不动 sync 口径；XML text 属性值无半角<；storages 键不动）
  *       1.75（2026-12-17 选区本地优先+一口气同步（老板令：操作有点卡顿，比如选中或全选——不该跟服务器一来一回，手机上操作完，一口气发任务过去才确认）——①池内选区操作全本地化：镜像项单勾/取消、全选/全撤、长按移出，一律只改本地镜像勾选字段+一次性重渲染，操作瞬间零联网；全选本地循环置位后渲染一次，不再发 checkall 帧（造checkAll 保留不再调用）；②新指令 sync：造syncSel()={t:"sync",sel:{ref:[勾选全量路径],tgt:[...]}}，防抖1.5秒静默后一口气发（期间新操作重置计时）；③强指令前置：run/stop 发出前若 sync 挂着，先冲发 sync 再发原指令（保顺序）；④st{sync:1} 回执只记日志+顶条轻提示「已同步电脑」，绝不触发重渲染；⑤mirror/lib 广播合并规则：有未落地的本地选区操作时勾选字段以本地为准（叠本地勾选），其余字段照广播，防旧广播冲掉刚点的勾；⑥失败：sync err/20秒超时→顶条「同步电脑失败，稍后重试」+重排一次；v1.73 单笔回滚保留适配；⑦选图页「参/目」入库（切勾选→pick）保留联网：sync 协议按规格只改勾选布尔、找不到的路径忽略，无法新增池成员，入库必须走 pick（详见回报）；⑧新增纯函数 造syncSel/勾选路径s node 可断言）
  *       1.73（2026-12-17 老板真机四条整改——①勾选即时反馈：点镜像项本地立即翻转勾选态并重画（勾选=粗亮绿边+左上角✓徽标+全不透明，未勾=降透明度0.45+细灰边，三管齐下一眼可见）+顶条闪「已勾选/已取消勾选：文件名」，不再干等服务器；电脑端报错15秒窗口内自动回滚显示；②发布任务确认弹窗：对齐电脑端 主界面.pyw _task_summary 口径（一条任务=一张参考脸×一个目标，K=M×N），点发起先弹 rcGoMask 确认卡=计划摘要行（参考图M×目标N=K个任务，视频x/图片y）+参考图/目标勾选明细列表+参数改动行+「开始执行/取消」两钮，确认才发 run；③滚动模块重做（老板最不满）：页面本身不滚——根布局非ScrollView，输入页/成果页各=固定竖排框：两池维持固定高3行池内ScrollView、电脑目录区/素材库区=固定框(权重分配)框内滚、成果清单/最近产出=固定框框内滚，「框本身不动、内容在框里滚」；任务区两钮并排省高；④新增纯函数 任务计划算 node 可断言；⑤单实例守卫/小眼睛/三段式反馈/FOX协议/镜像对账/storages键/v1.72两页签与取回手机全保留）
@@ -34,7 +35,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.77";   // v1.77：添加页两级收敛——入口层只留两大钮，phoneAddArea 默认 gone；「从手机添加」改 toggle（展开即扫媒体库，钮文随态变）；切离添加页自动收起复位；纯函数 手机添加钮文本 node 可断言
+var APP_VERSION = "1.78";   // v1.78：成果页缩略图+编号缓存对账——tasks 带编号(素材同口径)、成果文字列表→缩略网格(点格=取回)、收 tasks 先对 成品缓存.json 对账(纯函数 成品对账)：命中编号用本地 缩略缓存 复用、缺号 thb_need{kind:'out'} 批量≤30拉、号消失删格清缓存、号不变零传输；失败重试一次
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -1727,6 +1728,11 @@ function 收缺号缩略(m) {
         收++;
     }
     if (!收) return;
+    if (m.kind === "out") {   // v1.78：成品缩略到货——落盘缓存后直接重画成果网格
+        画成品清单();
+        记日志("成品缩略补到 " + 收 + " 张（kind=out）");
+        return;
+    }
     var 挂 = function (列) {
         for (var j = 0; j < 列.length; j++) {
             var it = 列[j];
@@ -1966,7 +1972,8 @@ function 拉成品清单(静默) {
     }
     成品.拉刻 = now;
 }
-// 纯函数：tasks 回包 → 扁平列表 [{批次,时间,名,路径,大小}]（node 可断言）
+// 纯函数：tasks 回包 → 扁平列表 [{批次,时间,名,路径,大小,编号}]（node 可断言）
+// v1.78：带 编号（服务端 md5(路径|mtime|size)[:16]，素材同口径）；无编号（旧服务端）兼容照收
 function 成品展平(任务s) {
     var 出 = [];
     if (!Array.isArray(任务s)) return 出;
@@ -1979,11 +1986,53 @@ function 成品展平(任务s) {
             if (!it || !it["路径"]) continue;
             出.push({ 批次: String(t["批次"] || ""), 时间: String(t["时间"] || ""),
                       名: String(it["名"] || ""), 路径: String(it["路径"]),
-                      大小: Number(it["大小"]) || 0 });
+                      大小: Number(it["大小"]) || 0, 编号: String(it["编号"] || "") });
         }
     }
     return 出;
 }
+// 纯函数：成品编号对账（node 可断言，v1.78 老板令「凭缩略图号增删补改」）——
+//   新清单 vs 旧表{编号:条目}：新增=旧表没有的（拉缩略）；消失=旧表有新清单没有的（删格+清缓存文件）；
+//   号不变=零传输零重拉。新清单里没编号的条目（旧服务端）按路径归进 新表 但不进新增（没号拉不了缩略，照旧渲染）
+function 成品对账(新清单, 旧表) {
+    旧表 = 旧表 || {};
+    var 新表 = {}, 新增 = [];
+    for (var i = 0; i < (新清单 || []).length; i++) {
+        var it = 新清单[i];
+        if (!it || !it.路径) continue;
+        var k = it.编号 || ("路:" + it.路径);
+        if (!新表[k]) {
+            新表[k] = it;
+            if (!旧表[k]) 新增.push(it);
+        }
+    }
+    var 消失 = [];
+    for (var kk in 旧表) if (!新表[kk]) 消失.push(kk);
+    return { 新增: 新增, 消失: 消失, 不变数: (新清单 || []).length - 新增.length, 新表: 新表 };
+}
+// v1.78 成果缓存持久化（原子写：.tmp + move，与 镜像缓存.json 同款）——{编号: {名,路径,编号,批次,时间,大小,视频}}
+var 成品缓存文件 = 痕迹目录 + "/成品缓存.json";
+var 成品缓存表 = {};          // 编号 → 条目（内存真值；读盘只在启动/对账兜底）
+function 读成品缓存() {
+    if (Object.keys(成品缓存表).length) return 成品缓存表;
+    try {
+        if (typeof files === "undefined" || !files.exists(成品缓存文件)) return 成品缓存表;
+        var d = JSON.parse(files.read(成品缓存文件));
+        if (d && typeof d === "object") 成品缓存表 = d;
+    } catch (e) { 记日志("读成品缓存失败：" + e); }
+    return 成品缓存表;
+}
+function 存成品缓存() {
+    try {
+        if (typeof files === "undefined") return;
+        files.ensureDir(痕迹目录 + "/");
+        var 临时 = 成品缓存文件 + ".tmp";
+        files.write(临时, JSON.stringify(成品缓存表));
+        try { files.remove(成品缓存文件); } catch (e0) {}
+        files.move(临时, 成品缓存文件);
+    } catch (e) { 记日志("成品缓存落盘失败：" + e); }
+}
+function 成品类型布尔(名) { return 成品类型徽标(名) === "🎬" ? 1 : 0; }
 // 纯函数：成品文件类型徽标（node 可断言）——按扩展名分 🖼图 / 🎬视频 / 📄其他（v1.72 成果页）
 function 成品类型徽标(名) {
     var 低 = String(名 || "").toLowerCase();
@@ -1995,16 +2044,69 @@ function 成品类型徽标(名) {
         if (低.length >= 视s[j].length && 低.substring(低.length - 视s[j].length) === 视s[j]) return "🎬";
     return "📄";
 }
+var 成品缩略已重试 = {};      // 编号 -> 1（v1.78：缺号补拉失败只重试一次，防死循环）
 function 收成品清单(m) {
     成品.任务s = 成品展平(m["任务s"]);
     if (m["截断"] === 1) 顶条闪("批次较多，只显示了最新一部分");
+    // v1.78 编号对账：新增=拉缩略；消失=删格+清缓存文件；号不变=零传输零重拉（老板令）
+    var 旧表 = 读成品缓存();
+    var 差 = 成品对账(成品.任务s, 旧表);
+    成品缓存表 = 差.新表;
+    var 清掉 = 0;
+    for (var i = 0; i < 差.消失.length; i++) {
+        var id = 差.消失[i];
+        if (id.indexOf("路:") === 0) continue;      // 无编号旧条目没有缩略缓存可清
+        try { if (typeof files !== "undefined" && files.exists(缩略缓存路径(id))) files.remove(缩略缓存路径(id)); } catch (e0) {}
+        delete 缩略内存[id];
+        delete 成品缩略已重试[id];
+        清掉++;
+    }
+    var 缺 = 成品缺号收拢(成品.任务s);
+    存成品缓存();
     画成品清单();
-    记日志("成品清单已收：" + 成品.任务s.length + " 个文件");
+    if (清掉) 记日志("成品对账：消失 " + 清掉 + " 个（已删格+清缩略缓存文件）");
+    if (缺.length) 成品缺号补拉(缺);
+    记日志("成品清单已收：" + 成品.任务s.length + " 个文件（新增 " + 差.新增.length +
+           " / 不变 " + 差.不变数 + "，缺缩略 " + 缺.length + "）");
 }
-function 大小说(s) {
-    if (s >= 1048576) return (s / 1048576).toFixed(1) + "MB";
-    if (s >= 1024) return (s / 1024).toFixed(0) + "KB";
-    return String(s) + "B";
+// 收拢缺缩略的成品编号（依赖 缩略取自缓存，非纯；对账纯函数是 成品对账）
+function 成品缺号收拢(清单) {
+    var 出 = [];
+    for (var i = 0; i < (清单 || []).length; i++) {
+        var it = 清单[i];
+        if (it && it.编号 && !缩略取自缓存(it.编号)) 出.push(it.编号);
+    }
+    return 出;
+}
+// 缺号分批补拉（≤30/批+400ms 间隔，照 收镜像 同款）；失败重试一次（8秒后仍缺且未重试过的再补，不拦整体）
+function 成品缺号补拉(缺号) {
+    var 首轮 = [];
+    for (var i = 0; i < 缺号.length; i++) if (!成品缩略已重试[缺号[i]]) 首轮.push(缺号[i]);
+    if (首轮.length) {
+        new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+            run: function () {
+                try {
+                    var 批s = 编号分批(首轮, 30);
+                    for (var i = 0; i < 批s.length; i++) {
+                        if (!发指令(造thbNeed("out", 批s[i]))) 记日志("thb_need out 发送失败（" + 批s[i].length + "个）");
+                        if (i < 批s.length - 1) 歇(400);   // 批间隔，防大帧挤兑
+                    }
+                } catch (e) { 记日志("成品缺号补拉线程异常：" + e); }
+            }
+        })).start();
+        setTimeout(function () {   // v1.78：8 秒后复查，仍缺且未重试过的补一次
+            try {
+                var 仍缺 = 成品缺号收拢(成品.任务s), 再补 = [];
+                for (var j = 0; j < 仍缺.length; j++) {
+                    if (!成品缩略已重试[仍缺[j]]) { 成品缩略已重试[仍缺[j]] = 1; 再补.push(仍缺[j]); }
+                }
+                if (再补.length) {
+                    记日志("成品缩略 8 秒仍缺 " + 再补.length + " 个，重试一次");
+                    成品缺号补拉(再补);
+                }
+            } catch (e2) {}
+        }, 8000);
+    }
 }
 function 画成品清单() {
     界面跑(function () {
@@ -2017,7 +2119,9 @@ function 画成品清单() {
                 ui.rcOutList.addView(空);
                 return;
             }
-            var 当前批 = "";
+            // v1.78：缩略图网格（沿用两池 6 列做法）——批次标题行保留，文件行改格
+            var 格宽 = 池格宽(屏宽());
+            var 当前批 = "", 行 = null, 行内 = 0;
             for (var i = 0; i < 成品.任务s.length; i++) {
                 var it = 成品.任务s[i];
                 if (it.批次 !== 当前批) {
@@ -2027,38 +2131,85 @@ function 画成品清单() {
                     批行.setTextSize(11); 批行.setTextColor(0xFF9CDC9C | 0);
                     批行.setPadding(dp(2), dp(4), dp(2), dp(2));
                     ui.rcOutList.addView(批行);
+                    行 = null; 行内 = 0;
                 }
-                ui.rcOutList.addView(成品文件行(it));
+                if (!行 || 行内 % 6 === 0) {
+                    行 = new android.widget.LinearLayout(context);
+                    行.setOrientation(0);
+                    行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+                    行.setPadding(dp(1), dp(1), dp(1), dp(1));
+                    ui.rcOutList.addView(行);
+                    行内 = 0;
+                }
+                try { 行.addView(成品格视图(it, 格宽)); } catch (e2) { 记日志("成品格异常：" + e2); }
+                行内++;
             }
         } catch (e) { 记日志("画成品清单异常：" + e); }
     });
 }
-// 成品文件行（v1.72 成果页升级）：类型徽标+名字+大小+「取回手机」按钮；整行与按钮都可点=取回
-function 成品文件行(it) {
-    var 行 = new android.widget.LinearLayout(context);
-    行.setOrientation(0);
-    行.setGravity(android.view.Gravity.CENTER_VERTICAL);
-    行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
-    行.setPadding(dp(10), dp(3), dp(2), dp(3));
-    var 文 = new android.widget.TextView(context);
-    文.setText(成品类型徽标(it.名) + " " + it.名 + "（" + 大小说(it.大小) + "）");
-    文.setTextSize(11);
-    文.setTextColor(0xFFDDDDDD | 0);
-    var lp文 = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
-    文.setLayoutParams(lp文);
-    行.addView(文);
-    var 取 = new android.widget.TextView(context);
-    取.setText("取回手机");
-    取.setTextSize(11);
-    取.setTextColor(0xFFFFFFFF | 0);
-    取.setGravity(android.view.Gravity.CENTER);
-    取.setPadding(dp(10), dp(5), dp(10), dp(5));
-    圆角(取, 0xFF24516B, 8);
-    行.addView(取);
-    var 点 = function () { 取回成品(it); };
-    行.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, { onClick: 点 }));
-    取.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, { onClick: 点 }));
-    return 行;
+// 成品格（v1.78 缩略图展示）：凭 编号 读 缩略缓存（与素材共用缓存夹，同号=同一文件）；
+// 无缩略先占位后补；视频▶角标；点格=取回手机（get 行为不变）
+function 成品格视图(项, 项宽) {
+    var 宽 = 项宽 || dp(64);
+    var 格 = new android.widget.LinearLayout(context);
+    格.setOrientation(1);
+    var lp格 = new android.widget.LinearLayout.LayoutParams(宽, -2);
+    lp格.setMargins(dp(2), dp(1), dp(2), dp(1));
+    格.setLayoutParams(lp格);
+    var 面 = new android.widget.FrameLayout(context);
+    面.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, 宽));
+    格.addView(面);
+    var b64 = 项.编号 ? 缩略取自缓存(项.编号) : null;
+    var 已图 = false;
+    if (b64) {
+        try {
+            var 字节 = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            var bmp = android.graphics.BitmapFactory.decodeByteArray(字节, 0, 字节.length);
+            if (bmp) {
+                var iv = new android.widget.ImageView(context);
+                iv.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
+                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                iv.setImageBitmap(bmp);
+                面.addView(iv);
+                已图 = true;
+            }
+        } catch (e) {}
+    }
+    if (!已图) {   // 无缩略先占位后补（占位=类型徽标/名字首字）
+        var 占 = new android.widget.TextView(context);
+        占.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
+        占.setGravity(android.view.Gravity.CENTER);
+        var 徽 = 成品类型徽标(项.名);
+        占.setText(徽 === "🖼" ? (项.名 || "？").charAt(0) : 徽);
+        占.setTextSize(18);
+        占.setTextColor(0xFFEEEEEE | 0);
+        占.setBackgroundColor(0xFF22262C | 0);
+        面.addView(占);
+    }
+    if (成品类型布尔(项.名)) {   // 视频▶角标
+        var 角 = new android.widget.TextView(context);
+        var lp角 = new android.widget.FrameLayout.LayoutParams(-2, -2);
+        lp角.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT;
+        角.setLayoutParams(lp角);
+        角.setText("▶");
+        角.setTextSize(11);
+        角.setTextColor(0xFFFFB300 | 0);
+        角.setBackgroundColor(0x99000000 | 0);
+        角.setPadding(dp(2), 0, dp(2), 0);
+        面.addView(角);
+    }
+    var 名 = new android.widget.TextView(context);
+    名.setText(镜像项名(项.名));
+    名.setTextSize(8);
+    名.setTextColor(0xFFCCCCCC | 0);
+    名.setSingleLine(true);
+    名.setGravity(android.view.Gravity.CENTER);
+    名.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, -2));
+    格.addView(名);
+    格.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function (v) { 取回成品(项); }
+    }));
+    return 格;
 }
 function 取回成品(it) {
     if (成品等键) { 顶条闪("上一个还在取回，稍等"); return; }
@@ -3660,6 +3811,7 @@ if (typeof module !== "undefined" && module.exports) {
         格式字节: 格式字节, 格式时长: 格式时长, 格式日期: 格式日期,
         手机条目文本: 手机条目文本, 添加底条文本: 添加底条文本, 添加对象键: 添加对象键,
         模式按钮文本: 模式按钮文本, 添加进度行: 添加进度行, 手机添加钮文本: 手机添加钮文本,
+        成品展平: 成品展平, 成品对账: 成品对账,
         造mirrorSlim: 造mirrorSlim, 造thbNeed: 造thbNeed,
         缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
         缓存条目: 缓存条目, 镜像指纹算: 镜像指纹算,
