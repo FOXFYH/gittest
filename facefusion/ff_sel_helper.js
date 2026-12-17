@@ -21,7 +21,8 @@
  *       orig↔og / pick{kind,p,f,on}↔st{ok,ref,tgt}+lib广播 / lib{ref,tgt}。
  * 界面：分页「遥控」「选图」「素材库」+设置弹层；竖屏暗色；全程静默（无声音无震动），
  *       有回执才动 UI。
- * 版本：1.75（2026-12-17 选区本地优先+一口气同步（老板令：操作有点卡顿，比如选中或全选——不该跟服务器一来一回，手机上操作完，一口气发任务过去才确认）——①池内选区操作全本地化：镜像项单勾/取消、全选/全撤、长按移出，一律只改本地镜像勾选字段+一次性重渲染，操作瞬间零联网；全选本地循环置位后渲染一次，不再发 checkall 帧（造checkAll 保留不再调用）；②新指令 sync：造syncSel()={t:"sync",sel:{ref:[勾选全量路径],tgt:[...]}}，防抖1.5秒静默后一口气发（期间新操作重置计时）；③强指令前置：run/stop 发出前若 sync 挂着，先冲发 sync 再发原指令（保顺序）；④st{sync:1} 回执只记日志+顶条轻提示「已同步电脑」，绝不触发重渲染；⑤mirror/lib 广播合并规则：有未落地的本地选区操作时勾选字段以本地为准（叠本地勾选），其余字段照广播，防旧广播冲掉刚点的勾；⑥失败：sync err/20秒超时→顶条「同步电脑失败，稍后重试」+重排一次；v1.73 单笔回滚保留适配；⑦选图页「参/目」入库（切勾选→pick）保留联网：sync 协议按规格只改勾选布尔、找不到的路径忽略，无法新增池成员，入库必须走 pick（详见回报）；⑧新增纯函数 造syncSel/勾选路径s node 可断言）
+ * 版本：1.76（2026-12-17 添加页（老板令：全选这边新增一个「添加」按钮，跳转专门的添加页面，两种方式添加——一个从电脑上添加，一个从手机上添加）——①页签 2→3：「输入in/成果out」＋新「添加add」，遥控页两池按钮行（全选/全撤处）各加「＋添加」小钮同跳添加页；②添加页顶部两大入口：「从电脑添加」＝跳输入页（dir/thumb/参目入库那套现成能力，不重复造）+顶条提示；「从手机添加」＝新做手机本地添加子区：MediaStore 查询图片+视频（media_type IN(1,3)，近500条按日期倒序，带 大小/日期/时长/路径），files.listDir 目录浏览兜底（DCIM/Pictures/Download 起步，不碰 Android/data）；③多选：点行选/取消（选中绿底），底条「已选 N 项」+「添加到：参考图池/目标池」两钮；④确认后逐个 R2 SigV4 直传（复用 R2整文件PUT 同款签名/流式 1MB 分片写，新增进度回调出 单文件百分比；pull 端 boto3 整件下载决定只能单对象，失败自动重试一次，单文件失败标红不拦整体）→ 传完一个立即发 造pull(键,类) 让电脑拉取入池 → 全传完顶条汇总+清空已选；⑤新增纯函数 格式字节/格式时长/手机条目文本/添加底条文本/添加对象键 node 可断言；⑥v1.75 本地优先选区逻辑零回退：添加页产生的池变化走 pull/lib 广播，不动 sync 口径；XML text 属性值无半角<；storages 键不动）
+ *       1.75（2026-12-17 选区本地优先+一口气同步（老板令：操作有点卡顿，比如选中或全选——不该跟服务器一来一回，手机上操作完，一口气发任务过去才确认）——①池内选区操作全本地化：镜像项单勾/取消、全选/全撤、长按移出，一律只改本地镜像勾选字段+一次性重渲染，操作瞬间零联网；全选本地循环置位后渲染一次，不再发 checkall 帧（造checkAll 保留不再调用）；②新指令 sync：造syncSel()={t:"sync",sel:{ref:[勾选全量路径],tgt:[...]}}，防抖1.5秒静默后一口气发（期间新操作重置计时）；③强指令前置：run/stop 发出前若 sync 挂着，先冲发 sync 再发原指令（保顺序）；④st{sync:1} 回执只记日志+顶条轻提示「已同步电脑」，绝不触发重渲染；⑤mirror/lib 广播合并规则：有未落地的本地选区操作时勾选字段以本地为准（叠本地勾选），其余字段照广播，防旧广播冲掉刚点的勾；⑥失败：sync err/20秒超时→顶条「同步电脑失败，稍后重试」+重排一次；v1.73 单笔回滚保留适配；⑦选图页「参/目」入库（切勾选→pick）保留联网：sync 协议按规格只改勾选布尔、找不到的路径忽略，无法新增池成员，入库必须走 pick（详见回报）；⑧新增纯函数 造syncSel/勾选路径s node 可断言）
  *       1.73（2026-12-17 老板真机四条整改——①勾选即时反馈：点镜像项本地立即翻转勾选态并重画（勾选=粗亮绿边+左上角✓徽标+全不透明，未勾=降透明度0.45+细灰边，三管齐下一眼可见）+顶条闪「已勾选/已取消勾选：文件名」，不再干等服务器；电脑端报错15秒窗口内自动回滚显示；②发布任务确认弹窗：对齐电脑端 主界面.pyw _task_summary 口径（一条任务=一张参考脸×一个目标，K=M×N），点发起先弹 rcGoMask 确认卡=计划摘要行（参考图M×目标N=K个任务，视频x/图片y）+参考图/目标勾选明细列表+参数改动行+「开始执行/取消」两钮，确认才发 run；③滚动模块重做（老板最不满）：页面本身不滚——根布局非ScrollView，输入页/成果页各=固定竖排框：两池维持固定高3行池内ScrollView、电脑目录区/素材库区=固定框(权重分配)框内滚、成果清单/最近产出=固定框框内滚，「框本身不动、内容在框里滚」；任务区两钮并排省高；④新增纯函数 任务计划算 node 可断言；⑤单实例守卫/小眼睛/三段式反馈/FOX协议/镜像对账/storages键/v1.72两页签与取回手机全保留）
  *       1.72（2026-12-17 分页精简重构（老板令：分页适当减少一些，重点做输入页/成果页·取回手机两大重点）——①页签 4→2：遥控rc/选图sel/素材库lib/设置set → 「输入in」+「成果out」，设置从页签降级为弹层（顶栏⚙按钮弹出 setMask，内容原样）；②输入页＝选图+素材库+电脑任务卡镜像（小眼睛/全选全撤/参数弹层照常）+发起/停止+进度栏+目录导航，一页贯通素材输入全流程；③成果页＝成品展示（类型徽标 🖼图/🎬视频/📄其他+名字+大小+「取回手机」按钮）+拉成品清单+最近产出区（prog帧产出文件独立容器 rcProdList，不再与成品清单抢 rcOutList）；④取回链路沿用 get→电脑传R2→手机 R2 SigV4 GET 下载→del 清理（成品目录仍 Download/FF成品/）；⑤新增纯函数 成品类型徽标 node 可断言；⑥顺手修 v1.71 遗留：遮挡占位 setBackgroundColor 三元表达式缺 |0（真机抓包打回项），并全文件自查一遍 8 位色值；⑦单实例守卫/回前台自愈/FOX帧协议/镜像对账/thb_need/按钮三段式反馈/小眼睛全保留，storages 键原样不动）
  *       1.71（2026-12-17 手机版小眼睛（老板令：手机版也需要小眼睛功能，参考电脑做法）——①遥控页素材区标题行加「👁遮挡/👁明图」开关按钮；②开=遮挡态：两池所有缩略图渲染层换成眼睛占位（👁文本占位，本地内置不联网），原图缩略不显示；关=明图态恢复原图缩略；只换显示不动数据：镜像状态/缩略缓存拉取照常跑；③启动默认=遮挡态（对齐电脑主界面.pyw :1056「进来一律把素材藏进小眼睛，下次重启再藏回来」→ 不持久化，每次启动一律遮挡）；④切眼睛即时本地反馈（顶条闪+按钮换色换字，纯渲染不联网不走等待表）；⑤新增纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言）
@@ -32,7 +33,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.75";   // v1.75：选区本地优先+一口气同步——池内单勾/全选全撤/长按移出全本地零联网，防抖1.5秒发 sync 全量勾选；run/stop 前冲同步保顺序；mirror 广播勾选以未落地本地操作为准；造syncSel/勾选路径s node 可断言
+var APP_VERSION = "1.76";   // v1.76：添加页——页签+添加add；遥控页两池按钮行加「＋添加」；从电脑添加=跳输入页；从手机添加=MediaStore近500条/目录兜底+多选+R2直传(1MB流式分片+进度回调+失败重试一次)+pull逐个入池；纯函数 格式字节/格式时长/手机条目文本/添加底条文本/添加对象键 node 可断言
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -417,7 +418,12 @@ function 造get(路径) { return { t: "get", 路径: String(路径 || "") }; }
 // 删云端中转件（成品下载完必发；只许 成品/ 与 手机上传/ 前缀）
 function 造del(键) { return { t: "del", 键: String(键 || "") }; }
 // 手机素材上传登记（PUT R2 成功后发；回 受理 + 完成 st{ok,阶段:'完成',路径,名,大小,键}）
-function 造pull(键, 类) { return { t: "pull", 键: String(键 || ""), 类: String(类 || "") }; }
+// v1.76：第三参 名 可选——批量上传时对象键带序号防重名，池内登记名用干净原名（电脑端 pull 本就收 名 字段）
+function 造pull(键, 类, 名) {
+    var o = { t: "pull", 键: String(键 || ""), 类: String(类 || "") };
+    if (名) o["名"] = String(名);
+    return o;
+}
 // ---- v1.67 编号对账缩略 ----
 // slim 对证：只回 编号+路径+mtime+名+视频+勾选，不带缩略b64（省流两步走第一步）
 function 造mirrorSlim() { return { t: "mirror", slim: 1 }; }
@@ -645,7 +651,8 @@ function 裸读尽(流) {
     return 包.toByteArray();
 }
 // 整文件流式 PUT 到 R2（对象键任意前缀下）；成功 return {ok:1,大小}，失败 {ok:0,err}
-function R2整文件PUT(本地, 对象键) {
+// v1.76：第三参 进度回调(已传字节,总字节) 可选——1MB 分片流式写，每写一片报一次进度（线上协议不变）
+function R2整文件PUT(本地, 对象键, 进度回调) {
     var 凭据 = 取R2凭据();
     if (!凭据) return { ok: 0, err: "手机未找到 R2 凭据（r2_config.ini [R2]）" };
     if (!files.exists(本地)) return { ok: 0, err: "本地文件不存在：" + 本地 };
@@ -693,7 +700,16 @@ function R2整文件PUT(本地, 对象键) {
             }
             var os = 连.getOutputStream();
             var buf = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 1024 * 1024);
-            try { var n2; while ((n2 = fis.read(buf)) > 0) os.write(buf, 0, n2); os.flush(); }
+            var 已传 = 0;
+            try {
+                var n2;
+                while ((n2 = fis.read(buf)) > 0) {
+                    os.write(buf, 0, n2);
+                    已传 += n2;                                 // v1.76：1MB 分片写，每片报进度
+                    if (进度回调) { try { 进度回调(已传, 大小); } catch (e6) {} }
+                }
+                os.flush();
+            }
             finally { try { os.close(); } catch (e2) {} }
             var 码 = 连.getResponseCode();
             if (码 >= 200 && 码 < 300) return { ok: 1, 大小: 大小 };
@@ -702,6 +718,17 @@ function R2整文件PUT(本地, 对象键) {
             return { ok: 0, err: "HTTP " + 码 + " " + 错.substring(0, 300) };
         } finally { try { 连.disconnect(); } catch (e4) {} }
     } finally { try { fis.close(); } catch (e5) {} }
+}
+// v1.76：直传+失败自动重试一次（间隔1.2s；重试从头重传本件——pull 端 boto3 整件下载，
+// 单对象形态不变，做不到真·断点续传；首传带进度回调，重试不带防顶条乱跳）
+function R2直传重试(本地, 对象键, 进度回调) {
+    var r = null;
+    for (var 次 = 0; 次 < 2; 次++) {
+        r = R2整文件PUT(本地, 对象键, 次 === 0 ? 进度回调 : null);
+        if (r.ok) return r;
+        if (次 === 0) { try { java.lang.Thread.sleep(1200); } catch (e0) {} }
+    }
+    return r;
 }
 // R2 GET 对象流式落盘；成功 {ok:1,大小}，失败 {ok:0,err}
 function R2对象GET(对象键, 落盘路径) {
@@ -2168,6 +2195,300 @@ function 执行上传(项, 类) {
 }
 
 // ============================================================
+// 三F、添加页（v1.76 老板令：全选这边新增「添加」按钮→专门添加页；从电脑添加 / 从手机添加）
+// ============================================================
+// ---- 纯函数（node 可断言）----
+function 格式字节(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + "B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + "KB";
+    if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + "MB";
+    return (n / (1024 * 1024 * 1024)).toFixed(2) + "GB";
+}
+function 格式时长(ms) {
+    var s = Math.round((Number(ms) || 0) / 1000);
+    if (s < 60) return s + "秒";
+    return Math.floor(s / 60) + "分" + (s % 60) + "秒";
+}
+function 格式日期(秒) {
+    var t = (Number(秒) || 0) * 1000;
+    if (!t) return "";
+    var d = new Date(t);
+    var 两 = function (x) { return (x < 10 ? "0" : "") + x; };
+    return d.getFullYear() + "-" + 两(d.getMonth() + 1) + "-" + 两(d.getDate()) +
+           " " + 两(d.getHours()) + ":" + 两(d.getMinutes());
+}
+// 手机媒体行文本（node 可断言）：▶/🖼 + 名 + 大小 + 时长(仅视频) + 日期
+function 手机条目文本(项) {
+    if (!项) return "？";
+    var 段 = [项.视频 ? "▶" : "🖼", 项.名, 格式字节(项.大小)];
+    if (项.视频) 段.push(格式时长(项.时长));
+    if (项.日期) 段.push(格式日期(项.日期));
+    return 段.join(" · ");
+}
+// 底条文本（node 可断言）
+function 添加底条文本(已选n) { return "已选 " + (Number(已选n) || 0) + " 项"; }
+// 添加对象键（node 可断言）：复用 v1.66 上传键 手机上传/<时刻戳>_<名>，加序号防重名覆盖
+function 添加对象键(时刻戳, 序号, 名) { return 上传对象键(时刻戳, 序号 + "_" + 名); }
+// 模式按钮文本（node 可断言）：按目录↔按媒体库 两态互指
+function 模式按钮文本(模式) { return 模式 === "dir" ? "按媒体库" : "按目录"; }
+// 上传进度行（node 可断言）：x/N + 名 + 单文件百分比（钳 0-100）
+function 添加进度行(序, 总数, 名, 百分比) {
+    var p = Math.max(0, Math.min(100, Number(百分比) || 0));
+    return "上传 " + (Number(序) || 0) + "/" + (Number(总数) || 0) + "：" + (名 || "") + " " + Math.round(p) + "%";
+}
+// ---- 状态（内存态，不进 storages——storages 键不动是硬规矩）----
+var 手机媒体 = [];                // media 模式列表 [{名,路径,视频,大小,日期,时长}]
+var 手机当前目录 = "";            // dir 模式当前目录
+var 手机当前目录列表 = [];        // dir 模式当前目录内容 [{夹,名,路径,视频,大小}]
+var 手机已选表 = {};              // 路径 -> 1
+var 手机失败表 = {};              // 路径 -> err（标红可重试）
+var 手机模式 = "media";           // "media"=MediaStore / "dir"=files.listDir 兜底
+var 手机上传在跑 = false;         // 上传中防重入
+var 手机目录根 = "/storage/emulated/0/DCIM";   // 目录浏览起步（Pictures/Download 沿上级钮走到）
+// ---- MediaStore 查询：图片(1)+视频(3) 近500条按日期倒序；异常返回 null（调用方回落目录扫描）----
+// 不扫 Android/data|obb（Android 11 沙箱挡，白耗）；只读不写
+function 查手机媒体(上限) {
+    var 出 = [];
+    try {
+        var cr = context.getContentResolver();
+        var uri = android.provider.MediaStore.Files.getContentUri("external");
+        var proj = ["_display_name", "_data", "media_type", "_size", "date_modified", "duration"];
+        var c = cr.query(uri, proj, "media_type IN (1,3)", null, "date_modified DESC");
+        if (!c) return null;
+        try {
+            while (c.moveToNext() && 出.length < (上限 || 500)) {
+                try {
+                    var 全路 = String(c.getString(1) || "");
+                    if (!全路 || 全路.indexOf("/Android/data/") >= 0 || 全路.indexOf("/Android/obb/") >= 0) continue;
+                    var 类型 = c.getInt(2);
+                    出.push({
+                        名: String(c.getString(0) || 路名(全路)),
+                        路径: 全路,
+                        视频: (类型 === 3) ? 1 : 0,
+                        大小: Number(c.getLong(3)) || 0,
+                        日期: Number(c.getLong(4)) || 0,
+                        时长: (类型 === 3) ? (Number(c.getLong(5)) || 0) : 0
+                    });
+                } catch (er) {}
+            }
+        } finally { try { c.close(); } catch (e2) {} }
+        return 出;
+    } catch (e) { 记日志("MediaStore 查询失败（回落目录扫描）：" + e); return null; }
+}
+// ---- 目录浏览兜底（files.listDir；DCIM 起步，↑上级可走到 Pictures/Download）----
+function 手机目录项(目录) {
+    var 出 = [];
+    try {
+        var 列表 = files.listDir(目录) || [];
+        for (var i = 0; i < 列表.length; i++) {
+            var 名 = String(列表[i]);
+            var 全路 = 目录 + "/" + 名;
+            if (files.isDir(全路)) { 出.push({ 夹: 1, 名: 名, 路径: 全路, 视频: 0, 大小: 0 }); continue; }
+            var 低 = 名.toLowerCase(), 视 = 0, 图 = 0;
+            for (var e2 = 0; e2 < 上传视频扩展.length; e2++)
+                if (低.indexOf(上传视频扩展[e2]) === 低.length - 上传视频扩展[e2].length && 低.length >= 上传视频扩展[e2].length) { 视 = 1; break; }
+            for (var e3 = 0; e3 < 上传图片扩展.length; e3++)
+                if (低.indexOf(上传图片扩展[e3]) === 低.length - 上传图片扩展[e3].length && 低.length >= 上传图片扩展[e3].length) { 图 = 1; break; }
+            if (!视 && !图) continue;
+            var 大小 = 0;
+            try { 大小 = new java.io.File(全路).length(); } catch (e4) {}
+            出.push({ 夹: 0, 名: 名, 路径: 全路, 视频: 视, 大小: 大小, 日期: 0, 时长: 0 });
+        }
+    } catch (e) { 记日志("目录浏览失败：" + 目录 + " " + e); }
+    return 出;
+}
+function 手机按路径(路) {
+    for (var i = 0; i < 手机媒体.length; i++) if (手机媒体[i].路径 === 路) return 手机媒体[i];
+    for (var j = 0; j < 手机当前目录列表.length; j++) if (手机当前目录列表[j].路径 === 路) return 手机当前目录列表[j];
+    return null;
+}
+// 行文本（含选中/失败态；纯部分已拆 手机条目文本 供 node 断言）
+function 手机行文本(项) {
+    var 已选 = !!手机已选表[项.路径];
+    var 失败 = 手机失败表[项.路径];
+    return (已选 ? "✓ " : "") + (项.夹 ? "📁 " : "") + (项.夹 ? 项.名 : 手机条目文本(项)) +
+           (失败 ? "（失败，再点重试）" : "");
+}
+function 建手机空行(文本) {
+    var t = new android.widget.TextView(activity);
+    t.setText(文本); t.setTextSize(11); t.setTextColor(0xFF8A8F98);
+    t.setPadding(dp(8), dp(6), dp(8), dp(6));
+    return t;
+}
+function 建手机行(项) {
+    var 行 = new android.widget.LinearLayout(activity);
+    行.setOrientation(0);
+    行.setPadding(dp(6), dp(4), dp(6), dp(4));
+    行.setBackgroundColor(手机已选表[项.路径] ? 0xFF1E3A1E : 0xFF141518);
+    var t = new android.widget.TextView(activity);
+    t.setTextSize(12);
+    t.setTextColor(手机失败表[项.路径] ? 0xFFEF5350 : 0xFFF2F2F2);
+    t.setText(手机行文本(项));
+    行.addView(t, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+    项._行 = 行; 项._文 = t;
+    行.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () {
+            if (项.夹) { 手机当前目录 = 项.路径; 手机当前目录列表 = 手机目录项(项.路径); 画手机列表(); return; }
+            手机项点击(项);
+        }
+    }));
+    return 行;
+}
+function 画手机列表() {
+    界面跑(function () {
+        try {
+            var 容 = ui.phoneList;
+            容.removeAllViews();
+            var 列 = (手机模式 === "media") ? 手机媒体 : 手机当前目录列表;
+            if (!列 || !列.length) {
+                容.addView(建手机空行(手机模式 === "media" ?
+                    "媒体库没扫到图片/视频，可点「按目录」浏览" :
+                    "这个目录没有图片/视频/子文件夹"));
+            } else {
+                for (var i = 0; i < 列.length; i++) 容.addView(建手机行(列[i]));
+            }
+            更新底条();
+        } catch (e) { 记日志("画手机列表异常：" + e); }
+    });
+}
+function 更新底条() {
+    var n = 0;
+    for (var p in 手机已选表) n++;
+    try { ui.phoneSelText.setText(添加底条文本(n)); } catch (e0) {}
+}
+function 手机项点击(项) {
+    var 已选;
+    if (手机已选表[项.路径]) { delete 手机已选表[项.路径]; 已选 = false; }
+    else { 手机已选表[项.路径] = 1; delete 手机失败表[项.路径]; 已选 = true; }
+    try {                                    // 就地刷行底色/文本，不整列重画（防500行全刷卡顿）
+        if (项._行) 项._行.setBackgroundColor(已选 ? 0xFF1E3A1E : 0xFF141518);
+        if (项._文) 项._文.setText(手机行文本(项));
+    } catch (e0) {}
+    更新底条();
+}
+function 手机模式切换() {
+    手机模式 = (手机模式 === "media") ? "dir" : "media";
+    if (手机模式 === "dir" && !手机当前目录) 手机当前目录 = 手机目录根;
+    if (手机模式 === "dir") 手机当前目录列表 = 手机目录项(手机当前目录);
+    try { ui.btnPhoneMode.setText(模式按钮文本(手机模式)); } catch (e0) {}
+    顶条闪(手机模式 === "media" ? "按媒体库：全机图片/视频近500条（按日期倒序）" : "按目录：DCIM 起步，↑上级可走到 Pictures/Download");
+    刷手机列表();
+}
+function 手机目录上级() {
+    if (手机模式 !== "dir") { 顶条闪("目录浏览才用得上↑上级"); return; }
+    var 父 = 父目录(手机当前目录);
+    if (!父 || 父 === 手机当前目录 || 父.length < "/storage/emulated/0".length) { 顶条闪("已经在顶了"); return; }
+    手机当前目录 = 父;
+    手机当前目录列表 = 手机目录项(手机当前目录);
+    try { ui.phonePathText.setText(手机当前目录); } catch (e0) {}
+    画手机列表();
+}
+function 刷手机列表() {
+    if (手机模式 !== "media") {
+        try { ui.phonePathText.setText(手机当前目录 || 手机目录根); } catch (e0) {}
+        画手机列表();
+        return;
+    }
+    顶条闪("正在扫本机媒体库…");
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            try {
+                var 列 = 查手机媒体(500);
+                if (列 === null) {                 // MediaStore 不可用 → 目录扫描兜底
+                    手机模式 = "dir";
+                    手机当前目录 = 手机目录根;
+                    手机当前目录列表 = 手机目录项(手机当前目录);
+                    界面跑(function () {
+                        try { ui.btnPhoneMode.setText(模式按钮文本(手机模式)); } catch (e0) {}
+                        try { ui.phonePathText.setText(手机当前目录); } catch (e1) {}
+                        画手机列表();
+                    });
+                    return;
+                }
+                手机媒体 = 列;
+                界面跑(function () {
+                    try { ui.phonePathText.setText("—— 手机媒体库 ——（近" + 手机媒体.length + "条，按日期倒序；点行选/取消）"); } catch (e1) {}
+                    画手机列表();
+                });
+            } catch (e2) { 记日志("刷手机列表异常：" + e2); }
+        }
+    })).start();
+}
+function 开手机添加区() {
+    try { ui.phoneAddArea.setVisibility(0); } catch (e0) {}
+    刷手机列表();
+}
+// 从电脑添加＝跳输入页（dir/thumb/参目入库现成能力，选图页零改动；提示放切页后防被对证等待话术盖掉）
+function 从电脑添加() {
+    切页("in");
+    顶条闪("请浏览电脑目录，点参/目入库");
+    记日志("添加页：从电脑添加→跳输入页");
+}
+// 确认上传：多选逐个 R2 直传（1MB 流式分片+单文件百分比；失败标红不拦整体），传完一个立即 pull 入池
+function 添加页确认上传(类) {
+    if (手机上传在跑) { 顶条闪("上一批还在传，稍候"); return; }
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再添加"); return; }
+    if (!取R2凭据()) { 顶条闪("手机没有 r2_config.ini [R2] 凭据，传不了"); return; }
+    var 全部 = [];
+    for (var p in 手机已选表) { var 项 = 手机按路径(p); if (项) 全部.push(项); }
+    if (!全部.length) { 顶条闪("先点行选中要添加的文件"); return; }
+    var 名单 = [], 跳视频 = 0;
+    for (var i = 0; i < 全部.length; i++) {
+        if (类 === "ref" && 全部[i].视频) { 跳视频++; continue; }   // 参考图池只收图片（电脑端同规矩）
+        名单.push(全部[i]);
+    }
+    if (!名单.length) { 顶条闪("参考图池只收图片，选中的全是视频"); return; }
+    手机上传在跑 = true;
+    var ts = 时间戳十四位();
+    var 总数 = 名单.length;
+    记日志("添加页开传：" + 总数 + " 项 → " + (类 === "ref" ? "参考图池" : "目标池") + (跳视频 ? "（跳过" + 跳视频 + "个视频）" : ""));
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            var 成 = 0, 败 = 0;
+            try {
+                for (var i = 0; i < 名单.length; i++) {
+                    var 项 = 名单[i];
+                    var 键 = 添加对象键(ts, i + 1, 项.名);
+                    var r = R2直传重试(项.路径, 键, function (已, 总) {
+                        var p = 总 ? (已 / 总 * 100) : 0;
+                        界面跑(function () {
+                            try { ui.phoneProg.setText(添加进度行(i + 1, 总数, 项.名, p)); } catch (e1) {}
+                        });
+                    });
+                    if (r.ok) {
+                        if (!发指令(造pull(键, 类, 项.名))) {   // 传完一个立即让电脑拉取入池
+                            败++; 手机失败表[项.路径] = "已传R2但登记没发出去（WS未连）";
+                            记日志("已传 R2 但 pull 没发出：" + 键);
+                            continue;
+                        }
+                        成++;
+                        delete 手机已选表[项.路径];
+                        记日志("已传 R2 并发 pull：" + R2总前缀 + "/" + 键 + " 类=" + 类 + " 名=" + 项.名);
+                    } else {
+                        败++;
+                        手机失败表[项.路径] = r.err || "上传失败";
+                        界面跑(function () {
+                            try { ui.phoneProg.setText("上传失败：" + 项.名 + "（已标红，点它重试）"); } catch (e2) {}
+                        });
+                        记日志("上传失败 " + 键 + "：" + (r.err || "?"));
+                    }
+                }
+            } catch (e) { 败++; 记日志("添加页上传线程异常：" + e); }
+            var 汇总 = "已上传 " + 成 + " 项，电脑已入池" + (败 ? "（失败 " + 败 + " 项标红，可重试）" : "");
+            界面跑(function () {
+                try { ui.phoneProg.setText(汇总); } catch (e3) {}
+                顶条闪(汇总);
+                画手机列表();
+                更新底条();
+            });
+            记日志("添加页传完：" + 汇总);
+            手机上传在跑 = false;
+        }
+    })).start();
+}
+
+// ============================================================
 // 四、素材库状态（lib 对账）
 // ============================================================
 var 库ref = [], 库tgt = [];       // [{p,f,path,键}]
@@ -2620,6 +2941,7 @@ var 布局 =
     '  <horizontal id="tabRow" layout_width="match_parent" layout_height="36" bg="#FF141518" gravity="center_vertical" padding="4">' +
     '   <TextView id="tabIn" text="输入" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2E7D32" margin="2"/>' +
     '   <TextView id="tabOut" text="成果" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '   <TextView id="tabAdd" text="添加" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '  </horizontal>' +
     '  <horizontal id="pathRow" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="8" paddingRight="8" paddingTop="4" paddingBottom="4">' +
     '   <TextView id="btnUp" text="↑上级" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
@@ -2650,12 +2972,14 @@ var 布局 =
     '     <TextView id="rcRefText" text="参考图 0 张" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1"/>' +
     '     <TextView id="btnRefAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
     '     <TextView id="btnRefNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '     <TextView id="btnRefAdd" text="＋添加" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF24516B" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
     '    </horizontal>' +
     '    <vertical id="rcRefRow" layout_width="match_parent" layout_height="wrap_content" marginTop="1"/>' +
     '    <horizontal layout_width="match_parent" gravity="center_vertical" marginTop="3">' +
     '     <TextView id="rcTgtText" text="目标 0 个" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1"/>' +
     '     <TextView id="btnTgtAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
     '     <TextView id="btnTgtNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '     <TextView id="btnTgtAdd" text="＋添加" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF24516B" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
     '    </horizontal>' +
     '    <vertical id="rcTgtRow" layout_width="match_parent" layout_height="wrap_content" marginTop="1"/>' +
     '   </vertical>' +
@@ -2699,6 +3023,30 @@ var 布局 =
     '    <scroll id="prodScr" layout_width="match_parent" layout_height="0" layout_weight="1" marginTop="2">' +
     '     <vertical id="rcProdList" layout_width="match_parent" layout_height="wrap_content"/>' +
     '    </scroll>' +
+    '   </vertical>' +
+    '  </vertical>' +
+    // —— v1.76 添加页（addPage）：顶部两大入口 + 手机本地添加子区（页面不滚，列表框内滚）——
+    '  <vertical id="addPage" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone">' +
+    '   <horizontal layout_width="match_parent" layout_height="wrap_content" marginTop="4" paddingLeft="12" paddingRight="12">' +
+    '    <TextView id="btnAddPc" text="从电脑添加" textSize="15" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="52" gravity="center" bg="#FF2E7D32"/>' +
+    '    <TextView id="btnAddPhone" text="从手机添加" textSize="15" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="52" gravity="center" bg="#FF24516B" marginLeft="6"/>' +
+    '   </horizontal>' +
+    '   <vertical id="phoneAddArea" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone" bg="#FF141518" marginTop="4" marginBottom="4" paddingTop="6" paddingLeft="12" paddingRight="12">' +
+    '    <horizontal layout_width="match_parent" gravity="center_vertical">' +
+    '     <TextView id="btnPhoneMode" text="按目录" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8"/>' +
+    '     <TextView id="phonePathText" text="—— 手机媒体库 ——（点行选/取消，再选池子）" textSize="11" textColor="#FF8A8F98" layout_weight="1" singleLine="true" paddingLeft="8"/>' +
+    '     <TextView id="btnPhoneUp" text="↑上级" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '     <TextView id="btnPhoneRf" text="刷新" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '    </horizontal>' +
+    '    <TextView id="phoneProg" text="" textSize="11" textColor="#FFFFB300" marginTop="2" maxLines="2"/>' +
+    '    <scroll id="phoneScr" layout_width="match_parent" layout_height="0" layout_weight="1" marginTop="2">' +
+    '     <vertical id="phoneList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
+    '    </scroll>' +
+    '    <horizontal layout_width="match_parent" gravity="center_vertical" paddingTop="4">' +
+    '     <TextView id="phoneSelText" text="已选 0 项" textSize="12" textColor="#FFFFFFFF" layout_weight="1"/>' +
+    '     <TextView id="btnAddToRef" text="添加到：参考图池" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF2E7D32" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '     <TextView id="btnAddToTgt" text="添加到：目标池" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF24516B" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '    </horizontal>' +
     '   </vertical>' +
     '  </vertical>' +
     ' </vertical>' +
@@ -2813,6 +3161,7 @@ function 画tab() {
     try {
         圆角(ui.tabIn, (当前页 === "in" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.tabOut, (当前页 === "out" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
+        圆角(ui.tabAdd, (当前页 === "add" ? 0xFF2E7D32 : 0xFF2A2D33), 9);   // v1.76 三页签
         圆角(ui.setWs4, (优先线 === "ws4" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs5, (优先线 === "ws5" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.btnUp, 0xFF2A2D33, 8);
@@ -2828,6 +3177,15 @@ function 画tab() {
         圆角(ui.btnParamRf, 0xFF2A2D33, 8);
         圆角(ui.btnRcRun, 0xFF2E7D32, 10);
         圆角(ui.btnRcStop, 0xFF3A3D43, 10);
+        圆角(ui.btnRefAdd, 0xFF24516B, 8);    // v1.76 两池「＋添加」
+        圆角(ui.btnTgtAdd, 0xFF24516B, 8);
+        圆角(ui.btnAddPc, 0xFF2E7D32, 10);    // v1.76 添加页
+        圆角(ui.btnAddPhone, 0xFF24516B, 10);
+        圆角(ui.btnPhoneMode, 0xFF2A2D33, 8);
+        圆角(ui.btnPhoneUp, 0xFF2A2D33, 8);
+        圆角(ui.btnPhoneRf, 0xFF2A2D33, 8);
+        圆角(ui.btnAddToRef, 0xFF2E7D32, 8);
+        圆角(ui.btnAddToTgt, 0xFF24516B, 8);
         圆角(ui.btnRcGoYes, 0xFF2E7D32, 8);   // v1.73 发起确认卡
         圆角(ui.btnRcGoNo, 0xFF2A2D33, 8);
         圆角(ui.btnSet, 0xFF2A2D33, 9);
@@ -2951,14 +3309,15 @@ function 更新计数() {
         更新状态栏();
     });
 }
-var 当前页 = "in";              // "in"=输入（v1.72 默认首页：选图+素材库+任务卡镜像+发起停止）/ "out"=成果（v1.72 成果展示+取回手机）
+var 当前页 = "in";              // "in"=输入（v1.72 默认首页）/ "out"=成果 / "add"=添加（v1.76 三页签）
 function 切页(m, 保目录) {
-    当前页 = (m === "out") ? "out" : "in";
+    当前页 = (m === "out" || m === "add") ? m : "in";
     画tab();
     var 看图占 = 看图开;
     try {
         ui.inPage.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
         ui.outPage.setVisibility(!看图占 && 当前页 === "out" ? 0 : 8);
+        ui.addPage.setVisibility(!看图占 && 当前页 === "add" ? 0 : 8);   // v1.76
         ui.pathRow.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
     } catch (e) {}
     if (当前页 === "in") {
@@ -2969,6 +3328,9 @@ function 切页(m, 保目录) {
         画镜像区();                   // 再用已收到的内存镜像画一版（回执/广播到了会再刷）
         带反馈发送(造mirrorSlim(), null, "正在跟电脑对证任务卡…");   // v1.67 slim 对证（v1.68 统一反馈；去掉了此前进页双发的重复帧）
         画素材库页();                 // v1.72：素材库并入输入页，进页照常画
+    }
+    else if (当前页 === "add") {
+        更新底条();                   // v1.76：进添加页只刷底条，不自动扫媒体库（点「从手机添加」才扫，省电省流）
     }
     else {
         画成品清单();
@@ -3030,6 +3392,38 @@ function 绑定() {
     }));
     ui.tabOut.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 切页("out"); }
+    }));
+    // v1.76：第三页签「添加」＋两池「＋添加」小钮（都跳添加页）
+    ui.tabAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 切页("add"); }
+    }));
+    ui.btnRefAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 切页("add"); }
+    }));
+    ui.btnTgtAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 切页("add"); }
+    }));
+    // v1.76：添加页两大入口 + 手机添加子区各钮
+    ui.btnAddPc.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 从电脑添加(); }
+    }));
+    ui.btnAddPhone.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 开手机添加区(); }
+    }));
+    ui.btnPhoneMode.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 手机模式切换(); }
+    }));
+    ui.btnPhoneUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 手机目录上级(); }
+    }));
+    ui.btnPhoneRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 刷手机列表(); }
+    }));
+    ui.btnAddToRef.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 添加页确认上传("ref"); }
+    }));
+    ui.btnAddToTgt.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 添加页确认上传("tgt"); }
     }));
     // v1.72：设置不再占页签——顶栏 ⚙（btnSet）弹出 setMask 弹层，内容原样
     ui.btnUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
@@ -3167,6 +3561,11 @@ function 绑定() {
         try { if (ui.setMask.getVisibility() === 0) { 弹设置关(); return; } } catch (eS) {}
         try { if (ui.paramMask.getVisibility() === 0) { ui.paramMask.setVisibility(8); return; } } catch (eP) {}
         try { if (ui.rcGoMask.getVisibility() === 0) { ui.rcGoMask.setVisibility(8); 顶条闪("已取消发起"); return; } } catch (eG) {}
+        // v1.76：添加页返回键——目录模式先逐级上级，否则退回输入页（不直接退应用）
+        if (当前页 === "add") {
+            if (手机模式 === "dir" && 手机当前目录 && 手机当前目录 !== "/storage/emulated/0") { 手机目录上级(); return; }
+            切页("in"); return;
+        }
         if (当前页 === "in" && 当前目录) { 要目录(父目录(当前目录)); return; }   // 返回键＝上一级（v1.72 输入页）
         try { activity.finish(); } catch (er2) {}
         try { exit(); } catch (er3) {}
@@ -3244,6 +3643,9 @@ if (typeof module !== "undefined" && module.exports) {
         造paramsGet: 造paramsGet, 造run: 造run, 造stop: 造stop, 造mirror: 造mirror,
         造check: 造check, 造checkAll: 造checkAll, 造tasks: 造tasks, 造get: 造get, 造del: 造del, 造pull: 造pull,
         造syncSel: 造syncSel, 勾选路径s: 勾选路径s,
+        格式字节: 格式字节, 格式时长: 格式时长, 格式日期: 格式日期,
+        手机条目文本: 手机条目文本, 添加底条文本: 添加底条文本, 添加对象键: 添加对象键,
+        模式按钮文本: 模式按钮文本, 添加进度行: 添加进度行,
         造mirrorSlim: 造mirrorSlim, 造thbNeed: 造thbNeed,
         缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
         缓存条目: 缓存条目, 镜像指纹算: 镜像指纹算,
