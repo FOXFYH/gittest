@@ -21,7 +21,8 @@
  *       orig↔og / pick{kind,p,f,on}↔st{ok,ref,tgt}+lib广播 / lib{ref,tgt}。
  * 界面：分页「遥控」「选图」「素材库」+设置弹层；竖屏暗色；全程静默（无声音无震动），
  *       有回执才动 UI。
- * 版本：1.71（2026-12-17 手机版小眼睛（老板令：手机版也需要小眼睛功能，参考电脑做法）——①遥控页素材区标题行加「👁遮挡/👁明图」开关按钮；②开=遮挡态：两池所有缩略图渲染层换成眼睛占位（👁文本占位，本地内置不联网），原图缩略不显示；关=明图态恢复原图缩略；只换显示不动数据：镜像状态/缩略缓存拉取照常跑；③启动默认=遮挡态（对齐电脑主界面.pyw :1056「进来一律把素材藏进小眼睛，下次重启再藏回来」→ 不持久化，每次启动一律遮挡）；④切眼睛即时本地反馈（顶条闪+按钮换色换字，纯渲染不联网不走等待表）；⑤新增纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言）
+ * 版本：1.72（2026-12-17 分页精简重构（老板令：分页适当减少一些，重点做输入页/成果页·取回手机两大重点）——①页签 4→2：遥控rc/选图sel/素材库lib/设置set → 「输入in」+「成果out」，设置从页签降级为弹层（顶栏⚙按钮弹出 setMask，内容原样）；②输入页＝选图+素材库+电脑任务卡镜像（小眼睛/全选全撤/参数弹层照常）+发起/停止+进度栏+目录导航，一页贯通素材输入全流程；③成果页＝成品展示（类型徽标 🖼图/🎬视频/📄其他+名字+大小+「取回手机」按钮）+拉成品清单+最近产出区（prog帧产出文件独立容器 rcProdList，不再与成品清单抢 rcOutList）；④取回链路沿用 get→电脑传R2→手机 R2 SigV4 GET 下载→del 清理（成品目录仍 Download/FF成品/）；⑤新增纯函数 成品类型徽标 node 可断言；⑥顺手修 v1.71 遗留：遮挡占位 setBackgroundColor 三元表达式缺 |0（真机抓包打回项），并全文件自查一遍 8 位色值；⑦单实例守卫/回前台自愈/FOX帧协议/镜像对账/thb_need/按钮三段式反馈/小眼睛全保留，storages 键原样不动）
+ *       1.71（2026-12-17 手机版小眼睛（老板令：手机版也需要小眼睛功能，参考电脑做法）——①遥控页素材区标题行加「👁遮挡/👁明图」开关按钮；②开=遮挡态：两池所有缩略图渲染层换成眼睛占位（👁文本占位，本地内置不联网），原图缩略不显示；关=明图态恢复原图缩略；只换显示不动数据：镜像状态/缩略缓存拉取照常跑；③启动默认=遮挡态（对齐电脑主界面.pyw :1056「进来一律把素材藏进小眼睛，下次重启再藏回来」→ 不持久化，每次启动一律遮挡）；④切眼睛即时本地反馈（顶条闪+按钮换色换字，纯渲染不联网不走等待表）；⑤新增纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言）
  *       1.62（2026-12-17 新增「遥控」页并设为默认首页：tab改遥控/选图/素材库/设置；v1.61进度栏挪遥控页顶部；素材区两栏计数+去选图；参数区进页自动发params把10项渲染成列表（有选择弹窗选、数字/文本/逗号分隔list输入），改动暂存storages键"遥控参数"；操作区发起/停止互斥置灰+run前置校验两栏非零；产出区列最近任务产出文件；st回执新增判别：参数数组→渲染参数区/批次→run回执/文本+20秒内发过stop→stop回执）
  *       1.61（2026-12-17 进度接收+主动刷新：收prog帧选图页顶部进度栏，收帧只更新UI绝不回帧；「刷新进度」按钮发 stat，60秒节流；收st含"状态"字段同UI更新）
  *       1.60（2026-12-17 设置页扩四区：线路可调/电脑端配置cfg/R2快传只读/关于）
@@ -29,7 +30,8 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.71";   // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
+var APP_VERSION = "1.72";   // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
+// v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
 // v1.70：修「转后台回来不可见」+功能对齐补缺（老板报病+对齐令）——①单实例守卫：启动先 engines.all() 扫同源（getSource含FF选图助手）旧引擎逐个 forceStop（跳过自己），根治部署 execScriptFile 旧引擎不死=双实例同频道抢帧、旧UI盖新UI的病；②回前台自愈：ui.emitter.on("resume") 回前台时 画镜像区()重渲染两池+更新电脑指示+更新计数+更新进度栏+顶条闪「已回到面板」，弹层状态不动；③params 全量：服务端 回参数清单 支持 全量:1 回全量参数（按参数清单.json 分组，白名单10项照旧作默认），手机参数弹层加「全量参数」开关分组渲染；④输出目录展示：cfg 回包带 输出目录，手机设置页电脑端配置区只读显示
 // v1.69：双向在线显示（老板令：手机要看见电脑在不在线，电脑也要看见手机在不在线）——①顶栏加常驻「电脑：●在线/○离线/○离线·连接中」指示，判定复用现有握手状态零新增帧：任一线握手成功=在线、两线全断=离线、有连接未握手=离线·连接中；②纯函数 电脑在线态(四参) node 可断言；③握手/断线/重连三态切换全走 更新电脑指示()（挂 更新点 里，所有线路状态变化处自动刷新）；④追加：池网格4列改6列（一行6个最多显3行=18个，其余池内滚动），池格宽 6列纯等分不设40px下限保证正好一行6个，名字标签降一号+≤7字截断防撑高3行；在线指示是本地显示不加任何心跳帧
 // v1.68：按钮即时反馈（老板令：点按钮必须有反应，要联网的必须说清"正在跟电脑通信"）——①统一封装 带反馈发送(指令,钮,等待话术,完成话术,超时秒)：点下200ms内顶条长显等待话术+按钮置灰防重复，回执一到即恢复+成功提示，15秒无回执自动恢复+「电脑没回应（可能不在线），稍后重试」15秒长提示；②等待状态机 等待表/回执算t/回执清等待 挂在 处理消息 开头（对应指令的回执自动清等待，ok0/err 也算有回应）；③断线 onClosed/onFailure 即清全部等待+「线路断开」长提示；④接入统一封装的按钮：刷新进度/刷新镜像/参数弹层拉取/参数重拉/拉成品清单/素材库刷新/cfg读写/目录导航(要目录)/原图查看/镜像项点选check/长按移出pick/选图页参目勾选pick/成品取回get/上传登记pull；⑤追加7：两池网格改4列×可视高固定3行（池内ScrollView上下滑动看余量），图块等分屏宽自适应，滚动中长按不触发移出（OnScrollChange记时刻）；⑥顺手修掉 v1.67 进遥控页双发 slim 的重复帧；⑦发起/停止已有互斥置灰+即时话术保持原机制不重复造；纯本地动作（切页tab高亮/弹层遮罩/参数弹窗）视觉反馈已有。服务端零改动
@@ -696,7 +698,7 @@ function 标记握手(名) {
     if (!握手完成) {
         握手完成 = true;
         发指令(造mirrorSlim());       // v1.67：握手成功先发 slim 对证（省流两步走），缺号由收镜像自动补拉
-        if (当前页 === "rc") 发指令(造paramsGet());   // 启动时就在遥控页：握手一成补拉参数（进页那次发早了还没连上）
+        if (当前页 === "in") 发指令(造paramsGet());   // 启动时就在输入页：握手一成补拉参数（进页那次发早了还没连上）
         要目录(当前目录);
     }
     更新点();
@@ -981,7 +983,7 @@ function 收进度(m) {
 function 更新进度栏() {
     界面跑(function () {
         try {
-            var 显 = (当前页 === "rc");
+            var 显 = (当前页 === "in");   // v1.72：进度栏归输入页
             ui.progRow.setVisibility(显 ? 0 : 8);
             if (!显) return;
             if (!进度态) {
@@ -1233,18 +1235,19 @@ function 参数选中(项, 值, 值v) {
     try { 值v.setText(参数显示值(项)); } catch (e) {}
     try { 存.put("遥控参数", JSON.stringify(遥控参数)); } catch (e2) {}
 }
-// 产出区：进度态.产出 非空列文件名（点击显示完整路径）
+// 产出区：进度态.产出 非空列文件名（点击显示完整路径）——v1.72 起归成果页「最近产出」容器 rcProdList
+// （原先与成品清单抢写 rcOutList 互相冲掉，v1.72 拆开）
 function 画产出() {
     界面跑(function () {
-        try { ui.rcOutList.removeAllViews(); } catch (e) {}
+        try { ui.rcProdList.removeAllViews(); } catch (e) {}
         var 产 = (进度态 && Array.isArray(进度态.产出)) ? 进度态.产出 : [];
         if (!产.length) {
-            弹窗行(ui.rcOutList, "（暂无产出）", function () {}, "#FF8A8F98");
+            弹窗行(ui.rcProdList, "（暂无产出——发起任务后电脑端产出的文件会列在这里）", function () {}, "#FF8A8F98");
             return;
         }
         for (var i = 0; i < 产.length; i++) {
             (function (p) {
-                弹窗行(ui.rcOutList, "📄 " + 路名(p), function () { 顶条闪(String(p)); }, "#FF9CDC9C");
+                弹窗行(ui.rcProdList, 成品类型徽标(路名(p)) + " " + 路名(p), function () { 顶条闪(String(p)); }, "#FF9CDC9C");
             })(String(产[i]));
         }
     });
@@ -1471,7 +1474,7 @@ function 收镜像(m) {
     画镜像区();
     更新计数();
     刷新所有徽();
-    if (当前页 === "lib") 画素材库页();
+    if (当前页 === "in") 画素材库页();
     存镜像缓存();
     // 缺号分批补拉：ref/tgt 各自归池（编号在哪个池就算哪池），每批≤30，后台线程带间隔发
     var 需ref = [], 需tgt = [];
@@ -1737,6 +1740,17 @@ function 成品展平(任务s) {
     }
     return 出;
 }
+// 纯函数：成品文件类型徽标（node 可断言）——按扩展名分 🖼图 / 🎬视频 / 📄其他（v1.72 成果页）
+function 成品类型徽标(名) {
+    var 低 = String(名 || "").toLowerCase();
+    var 图s = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"];
+    var 视s = [".mp4", ".avi", ".mov", ".mkv", ".flv", ".webm", ".wmv"];
+    for (var i = 0; i < 图s.length; i++)
+        if (低.length >= 图s[i].length && 低.substring(低.length - 图s[i].length) === 图s[i]) return "🖼";
+    for (var j = 0; j < 视s.length; j++)
+        if (低.length >= 视s[j].length && 低.substring(低.length - 视s[j].length) === 视s[j]) return "🎬";
+    return "📄";
+}
 function 收成品清单(m) {
     成品.任务s = 成品展平(m["任务s"]);
     if (m["截断"] === 1) 顶条闪("批次较多，只显示了最新一部分");
@@ -1754,7 +1768,7 @@ function 画成品清单() {
             ui.rcOutList.removeAllViews();
             if (!成品.任务s.length) {
                 var 空 = new android.widget.TextView(context);
-                空.setText("还没有成品。先发起任务，完成后点「拉成品清单」。");
+                空.setText("还没有成品。先在输入页发起任务，完成后点「拉成品清单」。");
                 空.setTextSize(11); 空.setTextColor(0xFF8A8F98 | 0);
                 ui.rcOutList.addView(空);
                 return;
@@ -1775,14 +1789,31 @@ function 画成品清单() {
         } catch (e) { 记日志("画成品清单异常：" + e); }
     });
 }
+// 成品文件行（v1.72 成果页升级）：类型徽标+名字+大小+「取回手机」按钮；整行与按钮都可点=取回
 function 成品文件行(it) {
-    var 行 = new android.widget.TextView(context);
-    行.setText("  " + it.名 + "（" + 大小说(it.大小) + "）— 点取回");
-    行.setTextSize(11); 行.setTextColor(0xFFDDDDDD | 0);
+    var 行 = new android.widget.LinearLayout(context);
+    行.setOrientation(0);
+    行.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
     行.setPadding(dp(10), dp(3), dp(2), dp(3));
-    行.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function (v) { 取回成品(it); }
-    }));
+    var 文 = new android.widget.TextView(context);
+    文.setText(成品类型徽标(it.名) + " " + it.名 + "（" + 大小说(it.大小) + "）");
+    文.setTextSize(11);
+    文.setTextColor(0xFFDDDDDD | 0);
+    var lp文 = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+    文.setLayoutParams(lp文);
+    行.addView(文);
+    var 取 = new android.widget.TextView(context);
+    取.setText("取回手机");
+    取.setTextSize(11);
+    取.setTextColor(0xFFFFFFFF | 0);
+    取.setGravity(android.view.Gravity.CENTER);
+    取.setPadding(dp(10), dp(5), dp(10), dp(5));
+    圆角(取, 0xFF24516B, 8);
+    行.addView(取);
+    var 点 = function () { 取回成品(it); };
+    行.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, { onClick: 点 }));
+    取.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, { onClick: 点 }));
     return 行;
 }
 function 取回成品(it) {
@@ -1984,7 +2015,7 @@ function 画目录(m) {
 function 清空网格() {
     try { ui.gridList.removeAllViews(); } catch (e) {}
     格表 = {};
-    try { ui.gridScroll.scrollTo(0, 0); } catch (e2) {}
+    try { ui.inScroll.scrollTo(0, 0); } catch (e2) {}
 }
 function 弹窗行(容器, 文本, 点击, 色字) {
     try {
@@ -2153,7 +2184,7 @@ function 切勾选(kind, p, f) {
     }
     更新计数();
     刷新所有徽();
-    if (当前页 === "lib") 画素材库页();
+    if (当前页 === "in") 画素材库页();
     记日志("勾选 " + kind + " " + (on ? "加入" : "移除") + " " + joinPath(p, f));
 }
 function 应用批量缩略(m) {
@@ -2204,8 +2235,8 @@ function 打开远端图(bmp, 名) {
     看图开 = true;
     try {
         ui.viewerPanel.setVisibility(0);
-        ui.gridScroll.setVisibility(8);
-        ui.libScroll.setVisibility(8);
+        ui.inScroll.setVisibility(8);
+        ui.outScroll.setVisibility(8);
         ui.pathRow.setVisibility(8);
         ui.progRow.setVisibility(8);
         ui.bottomBar.setVisibility(8);
@@ -2369,10 +2400,8 @@ var 布局 =
     '   <TextView id="btnSet" text="⚙" textSize="18" textColor="#FFFFFFFF" layout_width="38" layout_height="38" gravity="center" bg="#FF2A2D33"/>' +
     '  </horizontal>' +
     '  <horizontal id="tabRow" layout_width="match_parent" layout_height="36" bg="#FF141518" gravity="center_vertical" padding="4">' +
-    '   <TextView id="tabRc" text="遥控" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2E7D32" margin="2"/>' +
-    '   <TextView id="tabSel" text="选图" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
-    '   <TextView id="tabLib" text="素材库" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
-    '   <TextView id="tabSet" text="设置" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '   <TextView id="tabIn" text="输入" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2E7D32" margin="2"/>' +
+    '   <TextView id="tabOut" text="成果" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '  </horizontal>' +
     '  <horizontal id="pathRow" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="8" paddingRight="8" paddingTop="4" paddingBottom="4">' +
     '   <TextView id="btnUp" text="↑上级" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
@@ -2380,9 +2409,10 @@ var 布局 =
     '   <TextView id="btnRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
     '  </horizontal>' +
     '  <TextView id="statusText" text="正在准备…" textSize="11" textColor="#FF8A8F98" bg="#FF0F1012" paddingLeft="12" paddingRight="12" paddingTop="2" paddingBottom="4" maxLines="2"/>' +
-    '  <scroll id="rcScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012" visibility="gone">' +
+    // —— v1.72 输入页（inScroll）：进度栏+任务卡镜像（小眼睛/参数/全选全撤）+发起停止+电脑目录+素材库，一页贯通 ——
+    '  <scroll id="inScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012">' +
     '   <vertical layout_width="match_parent" layout_height="wrap_content" paddingBottom="34">' +
-    // —— 进度栏（v1.62：v1.61 的 progRow 原样挪到遥控页顶部，三态摘要照旧）——
+    // —— 进度栏（v1.62 起；v1.72 归输入页顶部）——
     '    <horizontal id="progRow" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="12" paddingRight="6" paddingTop="3" paddingBottom="3">' +
     '     <vertical layout_width="0" layout_weight="1" layout_height="wrap_content">' +
     '      <TextView id="progMain" text="" textSize="12" textColor="#FFFFB300" singleLine="true"/>' +
@@ -2390,7 +2420,7 @@ var 布局 =
     '     </vertical>' +
     '     <TextView id="btnProgRf" text="刷新进度" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
     '    </horizontal>' +
-    // —— 素材区（v1.66：两池纵向网格全量展示，主界面腾给图；点=切勾选 长按=移除）——
+    // —— 素材区（v1.66 两池网格；v1.71 小眼睛；v1.72 归输入页）——
     '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
     '     <horizontal layout_width="match_parent" gravity="center_vertical">' +
     '      <TextView text="—— 电脑任务卡（实时镜像）——" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
@@ -2398,7 +2428,7 @@ var 布局 =
     '      <TextView id="btnRcParam" text="参数" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '      <TextView id="btnRcMirrorRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '     </horizontal>' +
-    '     <TextView id="rcMirrorHint" text="电脑端还没选素材——去电脑GUI选，或去选图页勾" textSize="11" textColor="#FF8A8F98" marginTop="4"/>' +
+    '     <TextView id="rcMirrorHint" text="电脑端还没选素材——去电脑GUI选，或在下方电脑目录里勾「参」「目」" textSize="11" textColor="#FF8A8F98" marginTop="4"/>' +
     '     <TextView id="rcRefText" text="参考图 0 张" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" marginTop="4"/>' +
     '     <TextView id="btnRefAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginTop="4"/>' +
     '     <TextView id="btnRefNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6" marginTop="4"/>' +
@@ -2407,32 +2437,43 @@ var 布局 =
     '     <TextView id="btnTgtAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginTop="4"/>' +
     '     <TextView id="btnTgtNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6" marginTop="4"/>' +
     '     <vertical id="rcTgtRow" layout_width="match_parent" layout_height="wrap_content" marginTop="2"/>' +
-    '     <TextView id="btnRcGoSel" text="去选图" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="40" gravity="center" bg="#FF2A2D33" marginTop="6"/>' +
     '    </vertical>' +
-    // —— 操作区（v1.66：参数区收进弹层，主界面只剩素材+任务+成品）——
+    // —— 任务区（发起/停止；参数在弹层，按钮在素材区标题行）——
     '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
     '     <TextView text="—— 任务 ——（发起＝全量两栏＋改动参数）" textSize="11" textColor="#FF9CDC9C"/>' +
     '     <TextView id="btnRcRun" text="发起任务" textSize="16" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="52" gravity="center" bg="#FF2E7D32" marginTop="6"/>' +
     '     <TextView id="btnRcStop" text="停止任务" textSize="16" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="52" gravity="center" bg="#FF3A3D43" marginTop="6"/>' +
     '    </vertical>' +
-    // —— 成品区（v1.66：任务完成区，拉清单→点文件取回→自动下载+del清理）——
-    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" marginBottom="10" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
+    // —— 电脑目录区（v1.72：原「选图」页 gridList 并进输入页）——
+    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingTop="8" paddingBottom="8">' +
+    '     <TextView text="—— 电脑目录 ——（浏览电脑文件夹；点图看原图，「参」「目」入库）" textSize="11" textColor="#FF9CDC9C" paddingLeft="12" paddingRight="12"/>' +
+    '     <vertical id="gridList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
+    '    </vertical>' +
+    // —— 素材库区（v1.72：原「素材库」页 libList 并进输入页）——
+    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" marginBottom="10" paddingTop="8" paddingBottom="8">' +
+    '     <TextView text="—— 素材库 ——（电脑已入库清单，点「移除」可撤）" textSize="11" textColor="#FF9CDC9C" paddingLeft="12" paddingRight="12"/>' +
+    '     <horizontal layout_width="match_parent" marginTop="4" paddingLeft="12" paddingRight="12">' +
+    '      <TextView id="btnLibRf" text="刷新素材库" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="40" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '      <TextView id="btnLibUp" text="上传本机素材" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="40" gravity="center" bg="#FF24516B" margin="2"/>' +
+    '     </horizontal>' +
+    '     <vertical id="libList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
+    '    </vertical>' +
+    '   </vertical>' +
+    '  </scroll>' +
+    // —— v1.72 成果页（outScroll）：成果展示+取回手机+最近产出 ——
+    '  <scroll id="outScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012" visibility="gone">' +
+    '   <vertical layout_width="match_parent" layout_height="wrap_content" paddingBottom="34">' +
+    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
     '     <horizontal layout_width="match_parent" gravity="center_vertical">' +
-    '      <TextView text="—— 成品 ——（任务完成区：点文件取回下载）" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
+    '      <TextView text="—— 成品 ——（点文件或「取回手机」＝拉回本机 Download/FF成品）" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
     '      <TextView id="btnRcTasks" text="拉成品清单" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '     </horizontal>' +
     '     <vertical id="rcOutList" layout_width="match_parent" layout_height="wrap_content" marginTop="4"/>' +
     '    </vertical>' +
-    '   </vertical>' +
-    '  </scroll>' +
-    '  <scroll id="gridScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012">' +
-    '   <vertical id="gridList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2" paddingBottom="34"/>' +
-    '  </scroll>' +
-    '  <scroll id="libScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012" visibility="gone">' +
-    '   <vertical layout_width="match_parent" layout_height="wrap_content">' +
-    '    <TextView id="btnLibRf" text="刷新素材库" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="40" gravity="center" bg="#FF2A2D33" margin="6"/>' +
- '    <TextView id="btnLibUp" text="上传本地素材到电脑" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="40" gravity="center" bg="#FF24516B" margin="6"/>' +
-    '    <vertical id="libList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2" paddingBottom="34"/>' +
+    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" marginBottom="10" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
+    '     <TextView text="—— 最近产出 ——（电脑端任务产出文件，点看路径）" textSize="11" textColor="#FF9CDC9C"/>' +
+    '     <vertical id="rcProdList" layout_width="match_parent" layout_height="wrap_content" marginTop="4"/>' +
+    '    </vertical>' +
     '   </vertical>' +
     '  </scroll>' +
     ' </vertical>' +
@@ -2526,17 +2567,14 @@ function 圆角(v, 色, 半径dp, 描边色, 描边dp) {
 }
 function 画tab() {
     try {
-        圆角(ui.tabRc, (当前页 === "rc" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
-        圆角(ui.tabSel, (当前页 === "sel" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
-        圆角(ui.tabLib, (当前页 === "lib" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
-        圆角(ui.tabSet, 0xFF2A2D33, 9);
+        圆角(ui.tabIn, (当前页 === "in" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
+        圆角(ui.tabOut, (当前页 === "out" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs4, (优先线 === "ws4" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs5, (优先线 === "ws5" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.btnUp, 0xFF2A2D33, 8);
         圆角(ui.btnRf, 0xFF2A2D33, 8);
         圆角(ui.btnProgRf, 0xFF2A2D33, 8);
         圆角(ui.btnLibRf, 0xFF2A2D33, 8);
-        圆角(ui.btnRcGoSel, 0xFF2A2D33, 8);
         圆角(ui.btnRcMirrorRf, 0xFF2A2D33, 8);
         圆角(ui.btnRcEye, 眼睛按钮色(眼睛遮挡), 8);   // v1.71：小眼睛按钮底色随遮挡态走
         圆角(ui.btnRcParam, 0xFF24516B, 8);
@@ -2646,12 +2684,12 @@ function 带反馈发送(指令, 钮, 等待话术, 完成话术, 超时秒) {
 }
 function 更新状态栏() {
     var ws = 握手完成 ? "在线" : (线表.ws4.就绪 || 线表.ws5.就绪 ? "连接中" : "未连");
-    if (当前页 === "rc") {
-        设置状态("遥控 · 参 " + 计数参 + " · 目 " + 计数目 + " · " + ws);
+    if (当前页 === "in") {
+        设置状态("输入 · 参 " + 计数参 + " · 目 " + 计数目 + " · " + ws);
         return;
     }
-    if (当前页 === "lib") {
-        设置状态("素材库 · 参 " + 计数参 + " · 目 " + 计数目 + " · " + ws);
+    if (当前页 === "out") {
+        设置状态("成果 " + 成品.任务s.length + " 个 · " + ws);
         return;
     }
     var 块 = 当前目录 || "根目录（盘符列表）";
@@ -2667,29 +2705,29 @@ function 更新计数() {
         更新状态栏();
     });
 }
-var 当前页 = "rc";              // "rc"=遥控（默认首页） / "sel"=选图 / "lib"=素材库（v1.62）
+var 当前页 = "in";              // "in"=输入（v1.72 默认首页：选图+素材库+任务卡镜像+发起停止）/ "out"=成果（v1.72 成果展示+取回手机）
 function 切页(m, 保目录) {
-    当前页 = (m === "lib") ? "lib" : ((m === "sel") ? "sel" : "rc");
+    当前页 = (m === "out") ? "out" : "in";
     画tab();
     var 看图占 = 看图开;
     try {
-        ui.rcScroll.setVisibility(!看图占 && 当前页 === "rc" ? 0 : 8);
-        ui.gridScroll.setVisibility(!看图占 && 当前页 === "sel" ? 0 : 8);
-        ui.libScroll.setVisibility(!看图占 && 当前页 === "lib" ? 0 : 8);
-        ui.pathRow.setVisibility(!看图占 && 当前页 === "sel" ? 0 : 8);
+        ui.inScroll.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
+        ui.outScroll.setVisibility(!看图占 && 当前页 === "out" ? 0 : 8);
+        ui.pathRow.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
     } catch (e) {}
-    if (当前页 === "rc") {
+    if (当前页 === "in") {
         存参数输入();                 // 先收正在编辑的参数值，防重画丢输入
         发指令(造paramsGet());        // 每次进页拉一次电脑端参数（不轮询）
         画参数区();
         读镜像缓存渲染();             // v1.67：先用本地缓存重现上次的池子（不等服务器）
         画镜像区();                   // 再用已收到的内存镜像画一版（回执/广播到了会再刷）
         带反馈发送(造mirrorSlim(), null, "正在跟电脑对证任务卡…");   // v1.67 slim 对证（v1.68 统一反馈；去掉了此前进页双发的重复帧）
-        画成品清单();
-        拉成品清单(true);             // v1.66：进页静默拉一次成品清单（进区即拉，无 toast）
+        画素材库页();                 // v1.72：素材库并入输入页，进页照常画
     }
-    else if (当前页 === "lib") 画素材库页();
-    else if (!保目录) { /* 目录页保持现状，不重发请求 */ }
+    else {
+        画成品清单();
+        拉成品清单(true);             // v1.66：进成果页静默拉一次成品清单（进区即拉，无 toast）
+    }
     更新进度栏();
     更新状态栏();
 }
@@ -2741,18 +2779,13 @@ function 弹设置关() {
     try { ui.setMask.setVisibility(8); 记日志("弹设置：已关闭"); } catch (e) { 记日志("弹设置关异常：" + e); }
 }
 function 绑定() {
-    ui.tabSel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 切页("sel"); }
+    ui.tabIn.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 切页("in"); }
     }));
-    ui.tabRc.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 切页("rc"); }
+    ui.tabOut.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 切页("out"); }
     }));
-    ui.tabSet.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 弹设置开(); }
-    }));
-    ui.tabLib.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 切页("lib"); }
-    }));
+    // v1.72：设置不再占页签——顶栏 ⚙（btnSet）弹出 setMask 弹层，内容原样
     ui.btnUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { if (当前目录) 要目录(父目录(当前目录)); else 顶条闪("已经在根了"); }
     }));
@@ -2792,9 +2825,6 @@ function 绑定() {
     }));
     ui.btnProgRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 刷新进度(); }
-    }));
-    ui.btnRcGoSel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 切页("sel"); }
     }));
     ui.btnRcMirrorRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
@@ -2883,7 +2913,7 @@ function 绑定() {
         if (看图开) { 关闭看图(); return; }
         try { if (ui.setMask.getVisibility() === 0) { 弹设置关(); return; } } catch (eS) {}
         try { if (ui.paramMask.getVisibility() === 0) { ui.paramMask.setVisibility(8); return; } } catch (eP) {}
-        if (当前页 === "sel" && 当前目录) { 要目录(父目录(当前目录)); return; }   // 返回键＝上一级
+        if (当前页 === "in" && 当前目录) { 要目录(父目录(当前目录)); return; }   // 返回键＝上一级（v1.72 输入页）
         try { activity.finish(); } catch (er2) {}
         try { exit(); } catch (er3) {}
     }
@@ -2927,7 +2957,7 @@ function 启动() {
     清旧实例();   // v1.70：先杀同源旧引擎，永不双开
     try { ui.statusText.setText("FF选图助手 v" + APP_VERSION + " 启动…"); } catch (e) {}
     读镜像缓存渲染();   // v1.67：启动即重现上次池子（本地缓存+缩略缓存，不等服务器）
-    切页("rc");   // v1.62：默认首页＝遥控页（发 lib/params 此刻还没连上，静默失败；握手完成后补拉）
+    切页("in");   // v1.72：默认首页＝输入页（发 lib/params 此刻还没连上，静默失败；握手完成后补拉）
     绑定();
     挂看手势();
     更新点();
@@ -2969,6 +2999,7 @@ if (typeof module !== "undefined" && module.exports) {
         md5hex: md5hex, 镜像指纹算: 镜像指纹算, 镜像项规整: 镜像项规整, 镜像勾选库: 镜像勾选库,
         镜像项名: 镜像项名,
         眼睛占位文本: 眼睛占位文本, 眼睛按钮文本: 眼睛按钮文本, 眼睛按钮色: 眼睛按钮色,
+        成品类型徽标: 成品类型徽标,
         st回执判别: st回执判别, 遥控钮态: 遥控钮态, 参数转换: 参数转换,
         参数改动汇总: 参数改动汇总, 库路径s: 库路径s,
         参数组名单: 参数组名单,
