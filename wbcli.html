@@ -3283,6 +3283,10 @@ function snapCacheGet(sid){
   let best = null;
   for (const k in S.snapCache){
     if (!k || k.slice(-suf.length) !== suf) continue;
+    /* 4.36（2026-12-17 老板报「换服务器聊天记录串台」）：后缀兜底只认本服务器的
+       账——normSrv 放行 local↔实例号漂移（同一台），别的服务器实例号的键一律跳过，
+       绝不把上一台的同 sid 账捞进这台。 */
+    if (k.indexOf('|') >= 0 && normSrv(String(k).split('|')[0]) !== srvKey()) continue;
     const r = S.snapCache[k];
     if (!r || !Array.isArray(r.msgs) || !r.msgs.length) continue;
     if (!best || (r.ts || 0) > (best.ts || 0)) best = r;
@@ -3308,7 +3312,10 @@ async function idbGetSnapAny(sid){
         const c = rq.result;
         if (!c){ res(best || exact || null); return; }
         const k = String(c.key), v = c.value || {};
-        if ((k === sid || k.slice(-suf.length) === suf)
+        /* 4.36：后缀扫库只认本服务器的键（normSrv 放行 local↔实例号漂移）——
+           别台的账不进候选；turnsSwitchTo 的「顺手归到当前前缀」也就再无别台账可移植。 */
+        if ((k === sid || (k.slice(-suf.length) === suf
+             && (!(k.indexOf('|') >= 0) || normSrv(String(k).split('|')[0]) === srvKey())))
             && Array.isArray(v.msgs) && v.msgs.length
             && (!best || (v.ts || 0) > (best.ts || 0))){
           best = v;
@@ -3480,12 +3487,19 @@ async function idbLoadLatestSnap(){
            否则家里/宿舍两台服务端的账会互相顶掉，铺屏就铺成别人家的账。 */
         const _keySrv = String(c.key).split('|')[0];
         /* 3.13：旧账可能落在 local 前缀（实例号到手前写的）——同机旧账也要认，
-           否则冷启动第一屏永远铺不出小账本。 */
-        if ((_keySrv === _sk || _keySrv === 'local')
+           否则冷启动第一屏永远铺不出小账本。
+           4.36（2026-12-17 老板报「换服务器聊天记录串台」）：local 前缀是各台共池，
+           记录级 srv 有值的必须与当前服务器对上才认（normSrv 放行漂移）；
+           srv 为空的旧账照旧认（向后兼容，冷启动第一屏不破）。 */
+        const _ksOk = (_keySrv === _sk)
+                   || (_keySrv === 'local'
+                       && (!v.srv || normSrv(String(v.srv || '')) === normSrv(_sk)));
+        if (_ksOk
             && Array.isArray(v.msgs) && v.msgs.length
             && (!best || (v.ts || 0) > (best.ts || 0))){
           best = {msgs: v.msgs, idle: v.idle, finish: v.finish || null,
-                  ts: v.ts || 0, sid: String(c.key).split('|').pop()};
+                  ts: v.ts || 0, sid: String(c.key).split('|').pop(),
+                  srv: String(v.srv || '')};
         }
         c.continue();
       };
@@ -5513,7 +5527,15 @@ const LS_ANCHOR = 'wb_cli_anchor';
 function anchorGet(){
   try {
     const o = JSON.parse(localStorage.getItem(LS_ANCHOR) || 'null');
-    if (o && o.sid) return o;
+    if (o && o.sid){
+      /* 4.36（2026-12-17 老板报「换服务器聊天记录串台」）：锚定带服务器维度——
+         记录里 srv 有值且与当前服务器对不上（换了台）→ 本台不认这把锚，
+         normSrv 放行 local↔实例号漂移；旧记录无 srv 照旧认（同机语义不变）。
+         一闸堵三路：sendConvId 拿旧 sid 当发送目标、prepaintFromIDB 拿旧锚铺账、
+         anchorFollow 拿旧锚自动补切。 */
+      if (o.srv && normSrv(String(o.srv)) !== normSrv(srvKey())) return null;
+      return o;
+    }
   } catch(e){}
   return null;
 }
@@ -5523,7 +5545,8 @@ function anchorSet(sid, disp){
   try {
     const old = anchorGet();
     const nm = String(disp || (old && old.sid === sid ? old.disp : '') || '');
-    localStorage.setItem(LS_ANCHOR, JSON.stringify({sid: sid, disp: nm, ts: Date.now()}));
+    /* 4.36：锚定落盘带上当时的服务器实例号——换台后旧锚自动失效，切回来还能用 */
+    localStorage.setItem(LS_ANCHOR, JSON.stringify({sid: sid, disp: nm, srv: srvKey(), ts: Date.now()}));
   } catch(e){}
   S.anchor_tried = false;      /* 又点了一次 → 允许按新目标再对一次 */
   S.anchor_hold = false;
@@ -7165,7 +7188,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.24';   /* 4.35（2026-12-17 老板令「网页版发出去的消息不许丢·永远挂卡」）：①wsRetry 60 次上限废除——离线没发出去的无限重试，联网即自动发出；②销卡判据⑤「超时信任池子」豁免 wsretry（真凶：没出门的消息挂满 5 分钟被当成已送达撤卡写墓碑＝静默丢件）；③2 小时 TTL 自动撤豁免 wsretry；④pendRestore 恢复 wsretry 卡并重启自动补发定时器（此前刷新即 timeout 哑火）；⑤wsretry 卡给改写/丢弃/重发三键（永远挂卡也要甩得掉）。4.34（2026-12-16 14:02）：老板令「切换的时候服务器清单要留着，除非手动点刷新才变更实际存在」——pickCur 不再删选中记忆、不再替用户改选「先广播到的那台」；记忆那台不在名册时按离线条目补回并保持选中；自动接管第一台只留给从未选过的全新环境。名册仍只增（7 天未出现才清），切会话链路完全不碰名册。3.22 死锚定（老板 2026-12-15 23:00 令「我在这边选中谁，那就是定下来了，接下来永远就是它了。我所有的操作发出去，要操作的就是它了，不用等待服务器告诉我有没有切换成功」）：发送目标以网页本机选中为权威——sendConvId() 重写为「在途切换目标（sw_tgt/switch_pend）> 锚定（本机最后点选，失败/断网/刷新不撤）> 服务端快照当前」权威链，锚定不在本服务器会话名册（换电脑）退回当前防必败；cmd() 四处 curConvId() 兜底误用全部改 sendConvId()（离线占位卡/离线 outbox/在线占位卡/S.verify.conv）——修「明明选中了某会话、消息却送错对象」（切换在途时 curConvId()=旧会话）。3.21（ST 落·已部署）：切会话即显目标会话本地账——S.sw_tgt 目标备忘（目标快照到位或 90 秒才撤），在途只画目标账、无账空白，修切换后来回拉扯。3.20 双条目：①锚定终身号补焊（本会话落）——switched 认领兜底收紧只认 sid、resolveTimes 时间缓存键改「端口|会话sid|指纹」。②销卡判据⑤「超时信任池子」（ST 落）——S.pend_trust 5 分钟无回执即采信待发箱撤卡写墓碑。3.19 排队条即时亮＋去占位卡＋按钮发送中。3.18 切会话即时亮占位卡。3.17 销卡整改。 */
+const VER = '3.25';   /* 4.36（2026-12-17 老板报「聊天记录从一个服务器切到另一个服务器会串，是网页版自己没处理好」）跨服串台五处根治：①switchSrv 补 resetPaging——换会话都清翻页窗，唯独换服务器漏了，上一台翻出的老历史被 curMsgs() 连上这台的屏；②snapCacheGet 后缀兜底加服务器闸（normSrv 只放行 local↔实例号漂移，别台实例号键跳过）；③idbGetSnapAny 盘上后缀扫库同闸——堵死 turnsSwitchTo「顺手归到当前前缀」移植别台账；④idbLoadLatestSnap 换台预铺对 local 共池记录做 srv 复核（记录级 srv 与当前台不符不认，空 srv 旧账向后兼容）；⑤锚定落盘带 srv、anchorGet 校验——别台的锚在本台不认，sendConvId 旧 sid 发送目标／prepaint 旧锚铺账／anchorFollow 旧锚补切三路全堵。4.35（2026-12-17 老板令「网页版发出去的消息不许丢·永远挂卡」）：①wsRetry 60 次上限废除——离线没发出去的无限重试，联网即自动发出；②销卡判据⑤「超时信任池子」豁免 wsretry（真凶：没出门的消息挂满 5 分钟被当成已送达撤卡写墓碑＝静默丢件）；③2 小时 TTL 自动撤豁免 wsretry；④pendRestore 恢复 wsretry 卡并重启自动补发定时器（此前刷新即 timeout 哑火）；⑤wsretry 卡给改写/丢弃/重发三键（永远挂卡也要甩得掉）。4.34（2026-12-16 14:02）：老板令「切换的时候服务器清单要留着，除非手动点刷新才变更实际存在」——pickCur 不再删选中记忆、不再替用户改选「先广播到的那台」；记忆那台不在名册时按离线条目补回并保持选中；自动接管第一台只留给从未选过的全新环境。名册仍只增（7 天未出现才清），切会话链路完全不碰名册。3.22 死锚定（老板 2026-12-15 23:00 令「我在这边选中谁，那就是定下来了，接下来永远就是它了。我所有的操作发出去，要操作的就是它了，不用等待服务器告诉我有没有切换成功」）：发送目标以网页本机选中为权威——sendConvId() 重写为「在途切换目标（sw_tgt/switch_pend）> 锚定（本机最后点选，失败/断网/刷新不撤）> 服务端快照当前」权威链，锚定不在本服务器会话名册（换电脑）退回当前防必败；cmd() 四处 curConvId() 兜底误用全部改 sendConvId()（离线占位卡/离线 outbox/在线占位卡/S.verify.conv）——修「明明选中了某会话、消息却送错对象」（切换在途时 curConvId()=旧会话）。3.21（ST 落·已部署）：切会话即显目标会话本地账——S.sw_tgt 目标备忘（目标快照到位或 90 秒才撤），在途只画目标账、无账空白，修切换后来回拉扯。3.20 双条目：①锚定终身号补焊（本会话落）——switched 认领兜底收紧只认 sid、resolveTimes 时间缓存键改「端口|会话sid|指纹」。②销卡判据⑤「超时信任池子」（ST 落）——S.pend_trust 5 分钟无回执即采信待发箱撤卡写墓碑。3.19 排队条即时亮＋去占位卡＋按钮发送中。3.18 切会话即时亮占位卡。3.17 销卡整改。 */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
@@ -8185,6 +8208,10 @@ function switchSrv(nm){
   S.loadingConv = null;               /* 1.28：换服务端，加载占位作废 */
   S.switch_target = null;             /* 1.28：目标备忘作废 */
   S.sw_tgt = null;                    /* 4.33：换服务端，切换目标备忘作废 */
+  /* 4.36（2026-12-17 老板报「换服务器聊天记录串台」）：翻页窗作废——换会话
+     （applySwitch）都会 resetPaging，唯独换服务器漏了，S.older 里上一台翻出来的
+     老历史被 curMsgs() 原样连到这台的快照窗口前面＝串台实锤之一。 */
+  S.histConv = ''; resetPaging();
   S.busy = false; S.model_busy = false;
   S.model_pin = null; S.verify = null; S.model_sel = '';   /* 1.50：模型校验态作废 */
   S.points = '—'; el.points.textContent = '积分 —';
