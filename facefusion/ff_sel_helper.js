@@ -55,7 +55,8 @@
  *   A调C 37处、B调C 74处（C区两边各带一份的依据）
  * 【拆分姿势】按上面行号区间「直接连续剪切」：A区整体+其调用的C区函数 → FF文件浏览器；B区整体+其调用的C区函数 → FaceFusion遥控；布局XML与绑定按各软件界面裁剪；处理消息里对方区的帧处理分支删除。
  * ═══════ 两部分切割说明结束 ═══════
- * 版本：1.82（2026-12-17 ⑩文件浏览器照抄重做（老板原话：手机版文件浏览器，请你照抄网页图片批量下载器的相册管理…几乎照抄，代码连改都别改，完整集成以后做减法。分成两个功能，一个是浏览本地文件，一个是浏览云端电脑文件，共同部分共同，不用各自造轮子）——①文件管理器大页内部整体按下载器相册方案重做：树形夹列表+可展开夹卡（四宫格封面+勾圈+⋮）+4列网格+长按进多选+底部两条（图片条alSelBar/夹条fdSelBar，常驻View visibility切换非弹层）+剪贴板（移动/复制→点目标夹→粘贴）+建夹（所在夹内/夹外/自定位置）+夹改名/夹删除/批量删除；②双岔路共用一套界面：本地岔路=files.listDir 直读手机文件系统（全功能管理）；云端岔路=服务端 dir/thumb/thb_need 指令喂数（只读浏览+勾选取回手机=走现有 get/R2 链路+参/目入库=pick）；岔路开关钮切模式，共同件（多选/徽圈/底部条/剪贴板/建夹/夹卡渲染）只写一份；③剥离：.fox加密态文案/云同步钩子/排序位机制/回收站60秒撤回（删除=files.remove 直接删）；④多选核心（相册选中{}字典+选序[]保序+连选起徽）与 徽圈（圈背景/设格徽/起徽）照抄下载器 15120-15514；⑤APP_VERSION 1.81→1.82；⑧切割标注注释与分区行号表同步更新）
+ * 版本：1.83（2026-12-17 ⑪成果页并入统一文件浏览器（老板原话：结果页面你现在设计的这些可以直接拆除，一样是复用我们的本地文件浏览器。把云端的结果文件夹做成定向访问的，只能浏览这个文件夹。多选、勾选、取回本地。取回本地以后也不用专门的显示区，就在它的文件图像上新增『已下载到本地』的徽章。查看远端和查看本地可以重叠成一个功能一个页面）——①outPage 专门成果页整块拆除（成品网格/最近产出/selBar 底条 XML+渲染函数+tasks 拉取链全退役）；②成果场景走⑩统一浏览器 fm 云端岔路「定向锁定模式」：FF大页「成果」子页签=进 addPage 锁定云端输出目录（fm成果模式：岔路钮隐藏、fm上级不越过输出目录顶层、返回键在顶层退回输入页）；输出目录路径=握手后静默 cfgGet 从电脑端配置回包取（c["输出目录"]），storages 缓存；③多选勾选→「传电脑钮」在锁定模式下=「取回」（fm取回选中 复用 v1.80 成品批链路 20秒看门狗落地 Download/FF成品 不变）；④徽章：批量收键下载成功记 已取回账本.json（远端路径→1，痕迹目录），fm铺云端网格 对已取回路径盖「已下载到本地」绿徽，取回完成自动重刷可见；⑤查看远端/查看本地重叠=⑩双岔路本就一页两面，锁定模式只是预选了云端方向+指定了起点目录；⑥减法：v1.78 成果缩略对账整链（收成品清单/成品展平/成品对账/成品缓存/缺号补拉/thb kind=out 分支/画成品清单/成品格视图/取回成品/成品多选组/批量取回开始/批量取消）+⑩旧添加页 dead code（从电脑添加/开手机添加区/收手机添加区/收电脑添加区/手机模式切换/手机目录上级/刷手机列表/添加页确认上传/手机本地上传/MediaStore 扫描/文本纯函数们）全删；⑦APP_VERSION 1.82→1.83）
+ *       1.82（2026-12-17 ⑩文件浏览器照抄重做（老板原话：手机版文件浏览器，请你照抄网页图片批量下载器的相册管理…几乎照抄，代码连改都别改，完整集成以后做减法。分成两个功能，一个是浏览本地文件，一个是浏览云端电脑文件，共同部分共同，不用各自造轮子）——①文件管理器大页内部整体按下载器相册方案重做：树形夹列表+可展开夹卡（四宫格封面+勾圈+⋮）+4列网格+长按进多选+底部两条（图片条alSelBar/夹条fdSelBar，常驻View visibility切换非弹层）+剪贴板（移动/复制→点目标夹→粘贴）+建夹（所在夹内/夹外/自定位置）+夹改名/夹删除/批量删除；②双岔路共用一套界面：本地岔路=files.listDir 直读手机文件系统（全功能管理）；云端岔路=服务端 dir/thumb/thb_need 指令喂数（只读浏览+勾选取回手机=走现有 get/R2 链路+参/目入库=pick）；岔路开关钮切模式，共同件（多选/徽圈/底部条/剪贴板/建夹/夹卡渲染）只写一份；③剥离：.fox加密态文案/云同步钩子/排序位机制/回收站60秒撤回（删除=files.remove 直接删）；④多选核心（相册选中{}字典+选序[]保序+连选起徽）与 徽圈（圈背景/设格徽/起徽）照抄下载器 15120-15514；⑤APP_VERSION 1.81→1.82；⑧切割标注注释与分区行号表同步更新）
  *       1.81（2026-12-17 ⑨顶部分页拆分（老板原话：这款叫 FaceFusion 的顶部分页要拆成两大部分，一部分是 FaceFusion 分页，还有部分是文件管理器服务器这部分）——①顶栏三大页签→两大页签「FaceFusion / 文件管理器」（tabFF 新增 / tabAdd 沿用id改「文件管理器」语义，历史绑定零改）；②FaceFusion 大页=B区界面组：子页签「输入/成果」（tabSubRow 仅 FF 大页显示，tabIn/tabOut 降为子页签）；文件管理器大页=A区界面组（addPage：手机本地上传/电脑目录浏览，原添加页整组，给⑩重做浏览器留干净接口，内部零打磨）；③纯函数 大页算() node 可断言，画tab 凭它刷大页高亮+子页签显隐；④切页=大页分发唯一入口，注释写明分发语义，各页专属收尾（离add收A浏览区/离out退成果多选）集中不变；⑤⑧切割标注注释全保留；逻辑零改动仅分页骨架重排；XML text 属性值无半角<；storages 键不动）
  *       1.80（2026-12-17 成果批量取回（老板原话：成果可视化，也就是这里可展开查看各个成果，我可以单个拿，也可以批量拿货）——①成果网格多选：长按任意成品格进多选（该格先勾上），多选态点格=勾/取消（✔角标），再长按或「取消」退出；底条「已选 N 项」+「⬇ 批量取回」+「取消」（沿用手机添加区底条样式）；②批量取回=逐个走现有 get 链路（落地 Download/FF成品 不变）：逐项进度（x/N+文件名）+完成汇总+单项失败标红不拦整体、失败项勾保留可重试；进行中防重入（长按/点格/再点批量全拦）；③单个拿=点格即取（v1.78 行为）不变，del/编号对账/缩略缓存全不动；④切离成果页自动退出多选并取消批量；⑤新增纯函数 多选底条文本/批量进度文本 node 可断言；v1.75~1.79 行为零回退；XML text 属性值无半角<；storages 键不动）
  *       1.79（2026-12-17 输入页=任务台（老板两条：①主界面有一个行写着上级还写着刷新，主界面又不需要浏览，有添加按钮就行了，这一行没有意义②主界面最重要的按钮我没看到，就是创建任务啊，我勾选完这些图片就是为了形成任务）——①输入页两池上方加「▶ 创建任务」大钮＝打开参数弹层 rcParamMask（参数确认+发起，run 链路零改动；弹参数层() 抽函数与「参数」小钮共用）；②输入页移除常驻浏览工具行（pathRow：↑上级/路径/刷新），返回键在输入页不再触发隐形目录加载；③电脑目录浏览整体迁入添加页 pcAddArea（pathRow+btnUp+btnRf+dirScroll/gridList 代码平移 id 不变零重写）：「从电脑添加」改 toggle 展开+当场要目录，钮文 电脑添加钮文本(展开) 纯函数可断言，与手机浏览区互斥（开一个收另一个），切离添加页自动收起；rcMirrorHint 提示语改「点＋添加从电脑目录勾参目」；④其余刷新钮/素材库/两池/镜像/进度全保留；v1.75~1.78 行为零回退；XML text 属性值无半角<；storages 键不动）
@@ -73,7 +74,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.82";   // v1.82⑩：文件浏览器照抄下载器相册重做——树形夹卡+网格+长按多选+底部两条+剪贴板+建夹；双岔路（本地listDir直读/云端dir指令喂数）共用一套界面
+var APP_VERSION = "1.83";   // v1.83⑪：成果页拆除并入统一浏览器——FM成果锁定模式（云端输出目录定向）+已取回徽章+减法
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -361,6 +362,9 @@ function 造mirror() { return { t: "mirror" }; }
 var R2总前缀 = "FaceFusion中转";
 var 手机上传前缀 = "手机上传";        // 手机传素材的对象键前缀（R2总前缀下）
 var 成品前缀 = "成品";                // get 取回成品的对象键前缀（R2总前缀下）
+// 纯函数：上传对象键拼法（node 可断言）——手机上传/<时刻戳>_<名>（电脑端自动归到 FaceFusion中转/ 下）
+// v1.83⑪ 从 B 区收回（fm传电脑 活引用；原物理夹在手机上传链中间被误删）
+function 上传对象键(时刻戳, 名) { return 手机上传前缀 + "/" + String(时刻戳) + "_" + String(名); }
 // 切勾选（≠pick！pick是进出池子，check只动勾选=建卡/撤卡；勾选态随镜像自动回）
 function 造check(kind, p, f, on) { return { t: "check", kind: kind, p: String(p || ""), f: String(f || ""), on: !!on }; }
 // v1.70：整池全选/全撤（服务端写 check_all 指令，主界面逐项建/撤任务卡）
@@ -471,6 +475,27 @@ function 造mirrorSlim() { return { t: "mirror", slim: 1 }; }
 // 缺号拉取：单批≤30个编号；回 thb{kind,items:[{编号,图}]}（复用 thb 通道分段发送）
 function 造thbNeed(kind, ids) { return { t: "thb_need", kind: String(kind || ""), ids: (ids || []).slice(0, 30) }; }
 // 纯函数：缩略落盘缓存路径（node 可断言）——痕迹目录下 缩略缓存/<编号>.png
+// —— 公共格式化件（v1.83⑪ 从 B 区收回：原物理夹在手机上传链中间被误删，恢复）——
+function 格式字节(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + "B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + "KB";
+    if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + "MB";
+    return (n / (1024 * 1024 * 1024)).toFixed(2) + "GB";
+}
+function 格式时长(ms) {
+    var s = Math.round((Number(ms) || 0) / 1000);
+    if (s < 60) return s + "秒";
+    return Math.floor(s / 60) + "分" + (s % 60) + "秒";
+}
+function 格式日期(秒) {
+    var t = (Number(秒) || 0) * 1000;
+    if (!t) return "";
+    var d = new Date(t);
+    var 两 = function (x) { return (x < 10 ? "0" : "") + x; };
+    return d.getFullYear() + "-" + 两(d.getMonth() + 1) + "-" + 两(d.getDate()) +
+           " " + 两(d.getHours()) + ":" + 两(d.getMinutes());
+}
 // ═══════ 【公共底座·缩略缓存编号对账】开始 ═══════（编号=md5(路径|mtime|size)[:16]；素材池与成品格共用，拆分时两边各带）
 var 缩略缓存目录 = "/storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/缩略缓存";
 var 镜像缓存文件 = "/storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/镜像缓存.json";
@@ -852,6 +877,7 @@ function 标记握手(名) {
     if (!握手完成) {
         握手完成 = true;
         发指令(造mirrorSlim());       // v1.67：握手成功先发 slim 对证（省流两步走），缺号由收镜像自动补拉
+        发指令(造cfgGet());           // v1.83⑪：静默拉一次电脑端配置——抓输出目录供成果锁定模式（展示电脑配置 落 FM输出目录）
         if (当前页 === "in") 发指令(造paramsGet());   // 启动时就在输入页：握手一成补拉参数（进页那次发早了还没连上）
         要目录(当前目录);
         if (同步排队) {               // v1.75：握手前积压的本地选区操作，握手一成尽快冲出去
@@ -1021,7 +1047,7 @@ function 处理消息(m, 线名) {
             记日志("sync 回执：电脑已落盘（改 " + (m.改 != null ? m.改 : "?") + " 项）");
             return;
         }
-        if (m["任务s"] != null && typeof m["任务s"] === "object") { 收成品清单(m); return; }   // v1.66 tasks 回执
+        // v1.83⑪：tasks 回执分支随成果页拆除（成果走统一浏览器 fm 云端岔路，不再拉清单）
         if (m["阶段"] === "受理") { 顶条闪("电脑已受理，处理中…"); return; }                   // v1.66 pull/get 受理帧
         if (m["阶段"] === "完成" && m["键"]) { 收成品键(m); return; }                           // v1.66 get 终帧（云端键就绪）
         if (m["阶段"] === "完成" && (m.kind === "ref" || m.kind === "tgt")) { 顶条闪("素材已入电脑池子：" + 路名(String(m["路径"] || ""))); return; }   // v1.66 pull 终帧
@@ -1091,6 +1117,15 @@ function 首个非空() {
 function 展示电脑配置(c) {
     cfg等 = null;
     var r2 = (c && typeof c.r2 === "object" && c.r2 != null) ? c.r2 : {};
+    // v1.83⑪：抓输出目录供成果锁定模式用（storages 缓存，重启免重拉）
+    var 取输出 = 首个非空(c["输出目录"], c.out);
+    if (取输出 && 取输出 !== "（空）" && 取输出 !== FM输出目录归一()) {
+        FM输出目录 = 取输出;
+        try { 存.put("FM输出目录", FM输出目录); } catch (eO) {}
+        记日志("输出目录已取：" + FM输出目录);
+        // 成果入口等着输出目录：抓到后若还在文件管理器页就自动补锁进页
+        if (fm成果模式 && 当前页 === "add" && !fm在输出顶层()) { fm成果锁(); return; }
+    }
     var 文 = [
         "—— 电脑端配置（" + 现在() + " 取回）——",
         "频道：" + 首个非空(c["频道"], c.chan),
@@ -1175,7 +1210,7 @@ function 更新进度栏() {
                 ui.progSub.setVisibility(s.文 ? 0 : 8);
             }
         } catch (e) {}
-        try { 画产出(); } catch (e2) {}
+        // v1.83⑪：画产出 调用随 outPage 拆除（进度态.产出 不再有专门显示区）
         try { 更新遥控钮(); } catch (e3) {}
     });
 }
@@ -1414,23 +1449,7 @@ function 参数选中(项, 值, 值v) {
     try { 值v.setText(参数显示值(项)); } catch (e) {}
     try { 存.put("遥控参数", JSON.stringify(遥控参数)); } catch (e2) {}
 }
-// 产出区：进度态.产出 非空列文件名（点击显示完整路径）——v1.72 起归成果页「最近产出」容器 rcProdList
-// （原先与成品清单抢写 rcOutList 互相冲掉，v1.72 拆开）
-function 画产出() {
-    界面跑(function () {
-        try { ui.rcProdList.removeAllViews(); } catch (e) {}
-        var 产 = (进度态 && Array.isArray(进度态.产出)) ? 进度态.产出 : [];
-        if (!产.length) {
-            弹窗行(ui.rcProdList, "（暂无产出——发起任务后电脑端产出的文件会列在这里）", function () {}, "#FF8A8F98");
-            return;
-        }
-        for (var i = 0; i < 产.length; i++) {
-            (function (p) {
-                弹窗行(ui.rcProdList, 成品类型徽标(路名(p)) + " " + 路名(p), function () { 顶条闪(String(p)); }, "#FF9CDC9C");
-            })(String(产[i]));
-        }
-    });
-}
+// v1.83⑪：画产出 函数已删（rcProdList「最近产出」容器随 outPage 拆除）
 // 发起/停止互斥置灰（进度态.任务==="run"：发起灰、停止单亮）
 function 更新遥控钮() {
     var 态 = 遥控钮态(进度态);
@@ -1519,6 +1538,12 @@ function 停止遥控任务() {
 var 镜像 = { 参考图: [], 目标: [], 更新时间: "" };   // 电脑GUI任务卡的实时镜像
 var 镜像指纹 = "";                                  // 上次已画内容的 md5（没变不重画）
 var 缩略内存 = {};                                  // v1.67 编号→b64（进程内缓存，与落盘缓存二级）
+// 纯函数：路径拆分（v1.83⑪ 从 B 区误删找回——镜像项规整/素材库账本活引用）
+function split路径(s) {
+    var t = String(s || "").replace(/\\/g, "/");
+    var i = t.lastIndexOf("/");
+    return { p: i < 0 ? "" : t.slice(0, i), f: t.slice(i + 1) };
+}
 // 纯函数：镜像项 {名,路径,视频,勾选,缩略,编号} → 统一结构（拆父目录+名，键=fullPath 口径与老lib一致；node 可断言）
 //   v1.67：透传「编号」；缩略字段保留（slim 对证帧没有缩略→null，由对账补）
 function 镜像项规整(arr) {
@@ -1771,11 +1796,7 @@ function 收缺号缩略(m) {
         收++;
     }
     if (!收) return;
-    if (m.kind === "out") {   // v1.78：成品缩略到货——落盘缓存后直接重画成果网格
-        画成品清单();
-        记日志("成品缩略补到 " + 收 + " 张（kind=out）");
-        return;
-    }
+    // v1.83⑪：kind=out 分支随成果页拆除（成品缩略不再单独补拉重画；素材 kind 分支照旧）
     var 挂 = function (列) {
         for (var j = 0; j < 列.length; j++) {
             var it = 列[j];
@@ -1996,14 +2017,10 @@ function 镜像项长按(kind, 项) {
 }
 
 // ============================================================
-// 三E、任务完成区（成品）与本地素材上传（v1.66 R2 中转）
+// 三E、成品批量取回链路（v1.80；v1.83⑪ 成果专门页已拆除，链路供统一浏览器 fm 云端取回复用）
 // ============================================================
-var 成品 = { 任务s: [], 拉刻: 0 };
-var 成品等键 = null;            // 发过 get 后等终帧（同一时刻只允许一个取回）
 var 成品目录 = "/storage/emulated/0/Download/FF成品/";
-// v1.80 成果多选+批量取回状态
-var 成品多选 = false;           // 多选态（长按进/再长按出）
-var 成品勾 = {};                // 勾选集：路径 → 1（失败项留勾可重试）
+// v1.80 批量取回状态（fm取回选中 填队列）
 var 成品批中 = false;           // 批量取回进行中（防重入）
 var 成品批队列 = [];            // 剩余待取项
 var 成品批总 = 0;               // 本轮总数
@@ -2012,83 +2029,6 @@ var 成品批完 = 0;               // 已成功项数
 var 成品批败 = {};              // 路径 → 错误（红名标示，可重试）
 var 成品批定时 = null;          // 单项看门狗（get 发出 20 秒没等到键判失败）
 var 成品批在途 = null;          // 已发 get 等键的当前项
-var 上传登记 = [];              // 本机可上传素材缓存
-function 拉成品清单(静默) {
-    if (!握手完成) { if (!静默) 顶条闪("还没跟电脑端握手，稍候再点"); return; }
-    var now = Date.now();
-    if (!静默 && now - 成品.拉刻 < 60000) { 顶条闪("刚拉过清单，稍候再点"); return; }
-    // v1.68：手点=统一反馈（置灰+等待话术）；进页静默拉=不发话术不置灰
-    if (!静默) {
-        if (!带反馈发送(造tasks(), (typeof ui !== "undefined" && ui.btnRcTasks) || null,
-                "正在跟电脑扫成品…", "成品清单已到")) return;
-    } else {
-        if (!发指令(造tasks())) return;
-    }
-    成品.拉刻 = now;
-}
-// 纯函数：tasks 回包 → 扁平列表 [{批次,时间,名,路径,大小,编号}]（node 可断言）
-// v1.78：带 编号（服务端 md5(路径|mtime|size)[:16]，素材同口径）；无编号（旧服务端）兼容照收
-function 成品展平(任务s) {
-    var 出 = [];
-    if (!Array.isArray(任务s)) return 出;
-    for (var i = 0; i < 任务s.length; i++) {
-        var t = 任务s[i];
-        if (!t || typeof t !== "object") continue;
-        var fs = Array.isArray(t["文件"]) ? t["文件"] : [];
-        for (var j = 0; j < fs.length; j++) {
-            var it = fs[j];
-            if (!it || !it["路径"]) continue;
-            出.push({ 批次: String(t["批次"] || ""), 时间: String(t["时间"] || ""),
-                      名: String(it["名"] || ""), 路径: String(it["路径"]),
-                      大小: Number(it["大小"]) || 0, 编号: String(it["编号"] || "") });
-        }
-    }
-    return 出;
-}
-// 纯函数：成品编号对账（node 可断言，v1.78 老板令「凭缩略图号增删补改」）——
-//   新清单 vs 旧表{编号:条目}：新增=旧表没有的（拉缩略）；消失=旧表有新清单没有的（删格+清缓存文件）；
-//   号不变=零传输零重拉。新清单里没编号的条目（旧服务端）按路径归进 新表 但不进新增（没号拉不了缩略，照旧渲染）
-function 成品对账(新清单, 旧表) {
-    旧表 = 旧表 || {};
-    var 新表 = {}, 新增 = [];
-    for (var i = 0; i < (新清单 || []).length; i++) {
-        var it = 新清单[i];
-        if (!it || !it.路径) continue;
-        var k = it.编号 || ("路:" + it.路径);
-        if (!新表[k]) {
-            新表[k] = it;
-            if (!旧表[k]) 新增.push(it);
-        }
-    }
-    var 消失 = [];
-    for (var kk in 旧表) if (!新表[kk]) 消失.push(kk);
-    return { 新增: 新增, 消失: 消失, 不变数: (新清单 || []).length - 新增.length, 新表: 新表 };
-}
-// v1.78 成果缓存持久化（原子写：.tmp + move，与 镜像缓存.json 同款）——{编号: {名,路径,编号,批次,时间,大小,视频}}
-var 成品缓存文件 = 痕迹目录 + "/成品缓存.json";
-var 成品缓存表 = {};          // 编号 → 条目（内存真值；读盘只在启动/对账兜底）
-function 读成品缓存() {
-    if (Object.keys(成品缓存表).length) return 成品缓存表;
-    try {
-        if (typeof files === "undefined" || !files.exists(成品缓存文件)) return 成品缓存表;
-        var d = JSON.parse(files.read(成品缓存文件));
-        if (d && typeof d === "object") 成品缓存表 = d;
-    } catch (e) { 记日志("读成品缓存失败：" + e); }
-    return 成品缓存表;
-}
-function 存成品缓存() {
-    try {
-        if (typeof files === "undefined") return;
-        files.ensureDir(痕迹目录 + "/");
-        var 临时 = 成品缓存文件 + ".tmp";
-        files.write(临时, JSON.stringify(成品缓存表));
-        try { files.remove(成品缓存文件); } catch (e0) {}
-        files.move(临时, 成品缓存文件);
-    } catch (e) { 记日志("成品缓存落盘失败：" + e); }
-}
-function 成品类型布尔(名) { return 成品类型徽标(名) === "🎬" ? 1 : 0; }
-// v1.80 纯函数：多选底条文本（node 可断言）——「已选 N 项」
-function 多选底条文本(勾数) { return "已选 " + (parseInt(勾数, 10) || 0) + " 项"; }
 // v1.80 纯函数：批量进度文本（node 可断言）——「取回 x/N 名」；序钳到 1..N，总数非法=就绪提示
 function 批量进度文本(序, 总, 名) {
     总 = parseInt(总, 10) || 0;
@@ -2109,263 +2049,21 @@ function 成品类型徽标(名) {
         if (低.length >= 视s[j].length && 低.substring(低.length - 视s[j].length) === 视s[j]) return "🎬";
     return "📄";
 }
-var 成品缩略已重试 = {};      // 编号 -> 1（v1.78：缺号补拉失败只重试一次，防死循环）
-function 收成品清单(m) {
-    成品.任务s = 成品展平(m["任务s"]);
-    if (m["截断"] === 1) 顶条闪("批次较多，只显示了最新一部分");
-    // v1.78 编号对账：新增=拉缩略；消失=删格+清缓存文件；号不变=零传输零重拉（老板令）
-    var 旧表 = 读成品缓存();
-    var 差 = 成品对账(成品.任务s, 旧表);
-    成品缓存表 = 差.新表;
-    var 清掉 = 0;
-    for (var i = 0; i < 差.消失.length; i++) {
-        var id = 差.消失[i];
-        if (id.indexOf("路:") === 0) continue;      // 无编号旧条目没有缩略缓存可清
-        try { if (typeof files !== "undefined" && files.exists(缩略缓存路径(id))) files.remove(缩略缓存路径(id)); } catch (e0) {}
-        delete 缩略内存[id];
-        delete 成品缩略已重试[id];
-        清掉++;
-    }
-    var 缺 = 成品缺号收拢(成品.任务s);
-    存成品缓存();
-    画成品清单();
-    if (清掉) 记日志("成品对账：消失 " + 清掉 + " 个（已删格+清缩略缓存文件）");
-    if (缺.length) 成品缺号补拉(缺);
-    记日志("成品清单已收：" + 成品.任务s.length + " 个文件（新增 " + 差.新增.length +
-           " / 不变 " + 差.不变数 + "，缺缩略 " + 缺.length + "）");
-}
-// 收拢缺缩略的成品编号（依赖 缩略取自缓存，非纯；对账纯函数是 成品对账）
-function 成品缺号收拢(清单) {
-    var 出 = [];
-    for (var i = 0; i < (清单 || []).length; i++) {
-        var it = 清单[i];
-        if (it && it.编号 && !缩略取自缓存(it.编号)) 出.push(it.编号);
-    }
-    return 出;
-}
-// 缺号分批补拉（≤30/批+400ms 间隔，照 收镜像 同款）；失败重试一次（8秒后仍缺且未重试过的再补，不拦整体）
-function 成品缺号补拉(缺号) {
-    var 首轮 = [];
-    for (var i = 0; i < 缺号.length; i++) if (!成品缩略已重试[缺号[i]]) 首轮.push(缺号[i]);
-    if (首轮.length) {
-        new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
-            run: function () {
-                try {
-                    var 批s = 编号分批(首轮, 30);
-                    for (var i = 0; i < 批s.length; i++) {
-                        if (!发指令(造thbNeed("out", 批s[i]))) 记日志("thb_need out 发送失败（" + 批s[i].length + "个）");
-                        if (i < 批s.length - 1) 歇(400);   // 批间隔，防大帧挤兑
-                    }
-                } catch (e) { 记日志("成品缺号补拉线程异常：" + e); }
-            }
-        })).start();
-        setTimeout(function () {   // v1.78：8 秒后复查，仍缺且未重试过的补一次
-            try {
-                var 仍缺 = 成品缺号收拢(成品.任务s), 再补 = [];
-                for (var j = 0; j < 仍缺.length; j++) {
-                    if (!成品缩略已重试[仍缺[j]]) { 成品缩略已重试[仍缺[j]] = 1; 再补.push(仍缺[j]); }
-                }
-                if (再补.length) {
-                    记日志("成品缩略 8 秒仍缺 " + 再补.length + " 个，重试一次");
-                    成品缺号补拉(再补);
-                }
-            } catch (e2) {}
-        }, 8000);
-    }
-}
-function 画成品清单() {
-    界面跑(function () {
-        try {
-            ui.rcOutList.removeAllViews();
-            if (!成品.任务s.length) {
-                var 空 = new android.widget.TextView(context);
-                空.setText("还没有成品。先在输入页发起任务，完成后点「拉成品清单」。");
-                空.setTextSize(11); 空.setTextColor(0xFF8A8F98 | 0);
-                ui.rcOutList.addView(空);
-                return;
-            }
-            // v1.78：缩略图网格（沿用两池 6 列做法）——批次标题行保留，文件行改格
-            var 格宽 = 池格宽(屏宽());
-            var 当前批 = "", 行 = null, 行内 = 0;
-            for (var i = 0; i < 成品.任务s.length; i++) {
-                var it = 成品.任务s[i];
-                if (it.批次 !== 当前批) {
-                    当前批 = it.批次;
-                    var 批行 = new android.widget.TextView(context);
-                    批行.setText("▸ 批次 " + it.批次 + "（" + it.时间 + "）");
-                    批行.setTextSize(11); 批行.setTextColor(0xFF9CDC9C | 0);
-                    批行.setPadding(dp(2), dp(4), dp(2), dp(2));
-                    ui.rcOutList.addView(批行);
-                    行 = null; 行内 = 0;
-                }
-                if (!行 || 行内 % 6 === 0) {
-                    行 = new android.widget.LinearLayout(context);
-                    行.setOrientation(0);
-                    行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
-                    行.setPadding(dp(1), dp(1), dp(1), dp(1));
-                    ui.rcOutList.addView(行);
-                    行内 = 0;
-                }
-                try { 行.addView(成品格视图(it, 格宽)); } catch (e2) { 记日志("成品格异常：" + e2); }
-                行内++;
-            }
-        } catch (e) { 记日志("画成品清单异常：" + e); }
-    });
-}
-// 成品格（v1.78 缩略图展示）：凭 编号 读 缩略缓存（与素材共用缓存夹，同号=同一文件）；
-// 无缩略先占位后补；视频▶角标；点格=取回手机（get 行为不变）
-function 成品格视图(项, 项宽) {
-    var 宽 = 项宽 || dp(64);
-    var 格 = new android.widget.LinearLayout(context);
-    格.setOrientation(1);
-    var lp格 = new android.widget.LinearLayout.LayoutParams(宽, -2);
-    lp格.setMargins(dp(2), dp(1), dp(2), dp(1));
-    格.setLayoutParams(lp格);
-    var 面 = new android.widget.FrameLayout(context);
-    面.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, 宽));
-    格.addView(面);
-    var b64 = 项.编号 ? 缩略取自缓存(项.编号) : null;
-    var 已图 = false;
-    if (b64) {
-        try {
-            var 字节 = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
-            var bmp = android.graphics.BitmapFactory.decodeByteArray(字节, 0, 字节.length);
-            if (bmp) {
-                var iv = new android.widget.ImageView(context);
-                iv.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
-                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                iv.setImageBitmap(bmp);
-                面.addView(iv);
-                已图 = true;
-            }
-        } catch (e) {}
-    }
-    if (!已图) {   // 无缩略先占位后补（占位=类型徽标/名字首字）
-        var 占 = new android.widget.TextView(context);
-        占.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
-        占.setGravity(android.view.Gravity.CENTER);
-        var 徽 = 成品类型徽标(项.名);
-        占.setText(徽 === "🖼" ? (项.名 || "？").charAt(0) : 徽);
-        占.setTextSize(18);
-        占.setTextColor(0xFFEEEEEE | 0);
-        占.setBackgroundColor(0xFF22262C | 0);
-        面.addView(占);
-    }
-    if (成品类型布尔(项.名)) {   // 视频▶角标
-        var 角 = new android.widget.TextView(context);
-        var lp角 = new android.widget.FrameLayout.LayoutParams(-2, -2);
-        lp角.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT;
-        角.setLayoutParams(lp角);
-        角.setText("▶");
-        角.setTextSize(11);
-        角.setTextColor(0xFFFFB300 | 0);
-        角.setBackgroundColor(0x99000000 | 0);
-        角.setPadding(dp(2), 0, dp(2), 0);
-        面.addView(角);
-    }
-    var 名 = new android.widget.TextView(context);
-    名.setText(镜像项名(项.名));
-    名.setTextSize(8);
-    名.setTextColor(成品批败[项.路径] ? (0xFFFF5252 | 0) : (0xFFCCCCCC | 0));   // v1.80 批量失败标红可重试
-    名.setSingleLine(true);
-    名.setGravity(android.view.Gravity.CENTER);
-    名.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, -2));
-    格.addView(名);
-    // v1.80 多选勾角标（左下 ✔，多选态才显）
-    var 勾标 = new android.widget.TextView(context);
-    var lp勾 = new android.widget.FrameLayout.LayoutParams(-2, -2);
-    lp勾.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.LEFT;
-    勾标.setLayoutParams(lp勾);
-    勾标.setText("✔");
-    勾标.setTextSize(11);
-    勾标.setTextColor(0xFFFFFFFF | 0);
-    勾标.setBackgroundColor(0xFF2E7D32 | 0);
-    勾标.setPadding(dp(2), 0, dp(2), 0);
-    勾标.setVisibility(成品勾[项.路径] ? 0 : 8);
-    面.addView(勾标);
-    // v1.80 多选态点格=勾/取消；非多选点格=取回（v1.78 行为不变）；长按=进/出多选
-    格.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function (v) {
-            if (成品批中) { 顶条闪("批量取回进行中，稍等"); return; }
-            if (!成品多选) { 取回成品(项); return; }
-            if (成品勾[项.路径]) { delete 成品勾[项.路径]; 勾标.setVisibility(8); }
-            else { 成品勾[项.路径] = 1; 勾标.setVisibility(0); }
-            更新多选底条();
-        }
-    }));
-    格.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
-        onLongClick: function (v) {
-            if (成品批中) { 顶条闪("批量取回进行中，稍等"); return true; }
-            if (!成品多选) { 成品多选 = true; 成品勾 = {}; 成品勾[项.路径] = 1; 显批量底条(); }
-            else { 收成品多选(); }        // 再长按退出多选（清勾）
-            画成品清单();
-            return true;
-        }
-    }));
-    return 格;
-}
-function 取回成品(it) {
-    if (成品等键) { 顶条闪("上一个还在取回，稍等"); return; }
-    // v1.68：统一反馈（get 受理帧即算电脑回应，等待即刻解除）
-    if (!带反馈发送(造get(it.路径), null, "正在跟电脑传成品上R2…")) return;
-    成品等键 = { 名: it.名, 大小: it.大小 };
-}
 function 收成品键(m) {
     var 键 = String(m["键"] || "");
     if (成品批中) { 批量收键(键); return; }   // v1.80 批量链路接管（逐个走 get）
-    var 等 = 成品等键; 成品等键 = null;
-    var 名 = (等 && 等.名) || 路名(键);
-    顶条闪("云端就绪，开始下载 " + 名 + " …");
-    var 落盘 = 成品目录 + 名;
-    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
-        run: function () {
-            try {
-                files.ensureDir(成品目录);
-                var r = R2对象GET(键, 落盘);
-                if (!r.ok) { 顶条闪("下载失败：" + r.err); 记日志("成品下载失败 " + 键 + "：" + r.err); return; }
-                记日志("成品已下载：" + 落盘 + "（" + r.大小 + "B）");
-                var d = R2对象DEL(键);   // 清理约定：下载完即删云端中转件
-                记日志("del " + 键 + "：" + (d.ok ? "已清" : ("失败 " + d.err)));
-                顶条闪("已下载到 Download/FF成品/" + 名);
-            } catch (e) { 记日志("成品下载线程异常：" + e); 顶条闪("下载线程异常：" + e); }
-        }
-    })).start();
+    // v1.83⑪：单件取回入口已随成果页拆除（点格=看远端图；取回=多选勾选+取回钮走批量），帧到但无批量在途=忽略
+    记日志("收到成品键但无批量在途，忽略：" + 键);
 }
 // —— v1.80 成果多选底条 + 批量取回（老板令「可以单个拿，也可以批量拿货」）——
 // 逐个走现有 get 链路：批量取回开始→步（发get+20秒看门狗）→收成品键 批量分支→R2下载线程→完成/失败→下一项；
 // 失败标红不拦整体、失败项勾保留可重试；进行中防重入（长按/点格/再点批量全拦）
-function 成品勾数() { var n = 0; for (var k in 成品勾) n++; return n; }
-function 显批量底条() {
-    界面跑(function () {
-        try { ui.selBar.setVisibility(0); } catch (e) {}
-        try { ui.selProg.setText(""); } catch (e2) {}
-        try { ui.selCount.setText(多选底条文本(成品勾数())); } catch (e3) {}
-    });
-}
-function 收成品多选() {
-    成品多选 = false; 成品勾 = {};
-    界面跑(function () { try { ui.selBar.setVisibility(8); } catch (e) {} });
-}
-function 更新多选底条() {
-    界面跑(function () { try { ui.selCount.setText(多选底条文本(成品勾数())); } catch (e) {} });
-}
-function 批量取回开始() {
-    if (成品批中) { 顶条闪("批量取回进行中，别急"); return; }
-    if (!成品多选) { 顶条闪("先长按成品格进多选"); return; }
-    var 单s = [];
-    for (var i = 0; i < 成品.任务s.length; i++) { if (成品勾[成品.任务s[i].路径]) 单s.push(成品.任务s[i]); }
-    if (!单s.length) { 顶条闪("先勾上要取回的成品格"); return; }
-    成品批中 = true; 成品批队列 = 单s; 成品批总 = 单s.length;
-    成品批序 = 0; 成品批完 = 0; 成品批败 = {}; 成品批在途 = null;
-    顶条闪("批量取回开始，共 " + 成品批总 + " 项");
-    批量取回步();
-}
 function 批量取回步() {
     if (!成品批中) return;
     if (!成品批队列.length) { 批量收尾(); return; }
     成品批序++;
     var it = 成品批队列[0];
-    界面跑(function () { try { ui.selProg.setText(批量进度文本(成品批序, 成品批总, it.名)); } catch (e) {} });
+    界面跑(function () { try { ui.fmAsInfo.setText(批量进度文本(成品批序, 成品批总, it.名)); } catch (e) {} });   // v1.83⑪：进度行归统一浏览器 fmAsInfo（selBar 已拆除）
     成品批定时 = setTimeout(function () {     // 看门狗：get 发出 20 秒没等到键判失败进下一项
         if (!成品批中) return;
         成品批定时 = null;
@@ -2396,6 +2094,7 @@ function 批量收键(键) {                     // 收成品键 批量分支：
                 if (!r.ok) { 败 = r.err; 记日志("批量下载失败 " + 键 + "：" + 败); }
                 else {
                     记日志("成品已下载：" + 落盘 + "（" + r.大小 + "B）");
+                    记已取回(it.路径 || 键);   // v1.83⑪：徽章账本记账（远端路径→1），取回成功的云端格盖「已下载到本地」
                     var d = R2对象DEL(键);   // 清理约定同单个：下载完即删云端中转件
                     记日志("del " + 键 + "：" + (d.ok ? "已清" : ("失败 " + d.err)));
                 }
@@ -2420,32 +2119,15 @@ function 批量标败(it, err) {
 function 批量收尾() {
     成品批中 = false; 成品批在途 = null;
     var 败N = 0; for (var k in 成品批败) 败N++;
-    // 成功项移出勾选（失败项留着可重试）
-    for (var i = 0; i < 成品.任务s.length; i++) {
-        var p = 成品.任务s[i].路径;
-        if (!成品批败[p] && 成品勾[p]) delete 成品勾[p];
-    }
     界面跑(function () {
-        try { ui.selProg.setText(""); } catch (e0) {}
+        try { ui.fmAsInfo.setText(""); } catch (e0) {}   // v1.83⑪：进度行归 fmAsInfo（selBar 已拆除）
         if (败N) {
-            顶条长闪("已取回 " + 成品批完 + "/" + 成品批总 + " 项到 Download/FF成品/，" + 败N + " 项失败已标红（勾着可再点批量取回重试）", 9000);
-            if (!成品勾数()) 收成品多选();
-            else { try { ui.selCount.setText(多选底条文本(成品勾数())); } catch (e1) {} }
+            顶条长闪("已取回 " + 成品批完 + "/" + 成品批总 + " 项到 Download/FF成品/，" + 败N + " 项失败（重进多选勾上可重试）", 9000);
         } else {
-            顶条长闪("已取回 " + 成品批完 + " 项到 Download/FF成品/", 6000);
-            收成品多选();
+            顶条长闪("已取回 " + 成品批完 + " 项到 Download/FF成品/，已盖「已下载到本地」徽章", 6000);
         }
-        画成品清单();     // 重画：失败红名/勾角标状态刷新
+        if (fm岔路 === "cloud") fm刷当前();     // 重刷云端视图：新取回的格立刻显徽章
     });
-}
-function 批量取消(静默) {
-    var 进行中 = 成品批中;
-    成品批中 = false;
-    if (成品批定时) { clearTimeout(成品批定时); 成品批定时 = null; }
-    成品批队列 = []; 成品批在途 = null;
-    收成品多选();
-    画成品清单();
-    if (!静默 && 进行中) 顶条闪("批量取回已取消");
 }
 // ============================================================
 // v1.82⑩ 文件管理器浏览器（照抄 网页图片批量下载器 相册模块，拆解报告 _相册模块拆解报告_261217.md）
@@ -2474,6 +2156,36 @@ var fm载图工在跑 = false;
 var fm格宽px = 320;
 var fm图扩展 = /\.(jpe?g|png|webp|gif|bmp)$/i;
 var fm视扩展 = /\.(mp4|avi|mov|mkv|flv|webm|wmv|3gp)$/i;
+// —— v1.83⑪ 成果锁定模式 + 已取回徽章账本 ——
+var fm成果模式 = false;               // true=「成果」入口定向锁定：云端岔路锁定电脑输出目录（岔路钮隐藏/fm上级不越过顶层）
+var FM输出目录 = "";                  // 电脑端输出目录（握手后静默 cfgGet 从 展示电脑配置 抓取；storages 缓存）
+var FM已取回 = {};                    // 远端路径 → 1（已成功取回到本地的文件；云端格盖「已下载到本地」徽章的判定）
+var 已取回账本文件 = 痕迹目录 + "/已取回账本.json";
+function 读已取回账本() {             // 启动时调一次；账本小（路径键字典），直读直写不做原子
+    try {
+        if (typeof files === "undefined" || !files.exists(已取回账本文件)) return FM已取回;
+        var d = JSON.parse(files.read(已取回账本文件));
+        if (d && typeof d === "object") FM已取回 = d;
+    } catch (e) { 记日志("读已取回账本失败：" + e); }
+    return FM已取回;
+}
+function 记已取回(远端路径) {          // 批量收键/单件下载成功处调；落盘+若在云端岔路重刷让徽章立现
+    if (!远端路径) return;
+    FM已取回[String(远端路径)] = 1;
+    try {
+        if (typeof files !== "undefined") {
+            files.ensureDir(痕迹目录 + "/");
+            files.write(已取回账本文件, JSON.stringify(FM已取回));
+        }
+    } catch (e) { 记日志("写已取回账本失败：" + e); }
+    if (fm岔路 === "cloud") { 界面跑(function () { try { fm刷当前(); } catch (e2) {} }); }
+}
+function FM输出目录归一() { return String(FM输出目录 || "").replace(/\/+$/, ""); }
+function fm在输出顶层() {             // 锁定模式下当前云端目录是否已是输出目录顶层（fm上级/返回键拦）
+    var 目标 = FM输出目录归一();
+    if (!目标) return false;
+    return String(fm云端目录 || "").replace(/\/+$/, "") === 目标;
+}
 // 纯函数：多选底条计数文本（node 可断言，照抄 已选 x / y 口径）
 function fm底条文本(勾数, 总数) {
     勾数 = parseInt(勾数, 10) || 0; 总数 = parseInt(总数, 10) || 0;
@@ -2751,6 +2463,15 @@ function fm刷选择条() {
 }
 function fm刷岔路钮() {
     try {
+        if (fm成果模式) {   // ⑪成果锁定：岔路钮整行隐藏（只能浏览输出目录这个文件夹），路径行显示「输出目录」
+            ui.fmModeLocal.setVisibility(8);
+            ui.fmModeCloud.setVisibility(8);
+            try { ui.fmPath.setText("输出目录（定向）" + (fm云端目录 ? " · " + 路名(fm云端目录) : "")); } catch (eP) {}
+            ui.fmNewDir.setVisibility(8);
+            return;
+        }
+        ui.fmModeLocal.setVisibility(0);
+        ui.fmModeCloud.setVisibility(0);
         圆角(ui.fmModeLocal, fm岔路 === "local" ? 0xFF24516B : 0xFF2A2D33, 8);
         圆角(ui.fmModeCloud, fm岔路 === "cloud" ? 0xFF24516B : 0xFF2A2D33, 8);
         ui.fmNewDir.setVisibility(fm岔路 === "local" ? 0 : 8);
@@ -3578,6 +3299,20 @@ function fm铺云端网格(容器, 图) {   // 云端格：占位徽+▶；缩�
                 占.setTextColor(0xFFEEEEEE | 0);
                 占.setBackgroundColor(0xFF22262C | 0);
                 try { 框.addView(占); } catch (eV) {}
+                // v1.83⑪ 已取回徽章：账本里有此远端路径＝已成功取回到本地，盖「已下载到本地」绿徽（底部整条）
+                if (FM已取回[路径]) {
+                    var 徽 = new android.widget.TextView(context);
+                    var lp徽 = new android.widget.FrameLayout.LayoutParams(-1, -2);
+                    lp徽.gravity = android.view.Gravity.BOTTOM;
+                    徽.setLayoutParams(lp徽);
+                    徽.setText("已下载到本地");
+                    徽.setTextSize(9);
+                    徽.setTextColor(0xFFFFFFFF | 0);
+                    徽.setBackgroundColor(0xCC2E7D32 | 0);
+                    徽.setGravity(android.view.Gravity.CENTER);
+                    徽.setPadding(0, Math.round(1 * 密), 0, Math.round(1 * 密));
+                    try { 框.addView(徽); } catch (eB) {}
+                }
                 框.setClickable(true);
                 try { 格表[fullPath(当前目录, f名)] = { iv: img, f: f名, vid: 是视 ? 1 : 0 }; } catch (eG) {}
                 (function (格框, pth) {
@@ -3603,17 +3338,48 @@ function fm铺云端网格(容器, 图) {   // 云端格：占位徽+▶；缩�
     }
     铺一批();
 }
-function fm上级() {   // ↑上级：本地=pop 目录（到根为止）；云端=pop 云端目录（""=盘符列表）
+function fm上级() {   // ↑上级：本地=pop 目录（到根为止）；云端=pop 云端目录（""=盘符列表）；⑪成果锁定=不越过输出目录顶层
     if (fm选择模式 || fm夹选模式) { fm退出选择(); return; }
     if (fm岔路 === "local") {
         if (fm本地目录.replace(/\/+$/, "") === fm本地根) { 顶条闪("已经在本地根目录"); return; }
         fm本地目录 = fm本地目录.replace(/\/+$/, "").replace(/\/[^\/]*$/, "") || fm本地根;
         fm刷本地();
     } else {
+        if (fm成果模式 && fm在输出顶层()) { 顶条闪("已经在输出目录顶层"); return; }
         if (!fm云端目录) { 顶条闪("已经在云端根目录"); return; }
         fm云端目录 = fm云端目录.replace(/\/+$/, "").replace(/\/[^\/]*$/, "");
+        if (fm成果模式 && FM输出目录归一() && String(fm云端目录).replace(/\/+$/, "").indexOf(FM输出目录归一()) < 0) {
+            fm云端目录 = FM输出目录归一();   // 兜底：万一 pop 越过输出目录，弹回顶层
+        }
         要目录(fm云端目录);
     }
+}
+// v1.83⑪ 「成果」入口：定向锁定模式——云端岔路锁定电脑输出目录，只能浏览这个文件夹（老板令）
+// 输出目录没拿到（还没 cfg 回包）时先静默 cfgGet 拉一次，展示电脑配置 抓到后自动补锁进页
+function fm成果进页() {
+    if (成品批中) { 顶条闪("批量取回进行中，稍等"); return; }
+    fm成果模式 = true;
+    fm退出选择();
+    切页("add");   // 先落到文件管理器页（本地岔路兜底视图），拿到输出目录后 fm成果锁 切云端锁定
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点成果"); return; }
+    if (!FM输出目录归一()) {
+        顶条闪("正在向电脑要输出目录…");
+        发指令(造cfgGet());
+        return;   // 展示电脑配置 抓到 FM输出目录 后若仍在 add 页会自动 fm成果锁()
+    }
+    fm成果锁();
+}
+function fm成果锁() {   // 真正锁定：云端岔路+目录=输出顶层+进页刷（fm成果进页/展示电脑配置 两处调）
+    fm成果模式 = true;
+    fm岔路 = "cloud";
+    fm云端目录 = FM输出目录归一();
+    fm剪贴板 = null; fm剪贴目标 = "";
+    fm刷新圈外观();
+    fm进页();
+    fm刷岔路钮();
+}
+function fm成果解() {   // 回自由浏览：点岔路钮/tabAdd 时解除锁定
+    fm成果模式 = false;
 }
 function fm进页() {   // 切页 add 分支入口：按岔路刷
     fm刷岔路钮();
@@ -3622,6 +3388,7 @@ function fm进页() {   // 切页 add 分支入口：按岔路刷
     else { if (握手完成) 要目录(fm云端目录); else fm刷云端数据(); }
 }
 function fm切岔路(m) {
+    fm成果解();   // ⑪：手动切岔路=退出成果锁定，回自由浏览
     var 新 = (m === "cloud") ? "cloud" : "local";
     if (新 === fm岔路) return;
     fm退出选择();
@@ -3699,486 +3466,6 @@ function fm入池(类) {   // 云端多选→pick 入池（切勾选=入库，�
 // —— 云端格缩略：thb 回包经 应用缩略项 按 格表[fullPath(p, f)] 回填（fm铺云端网格 已注册），零新协议 ——
 // —— 岔路口径纯函数自检（node 断言用）——
 
-// ═══════ 【文件浏览器部分】开始 ═══════（手机本地上传扫素材+MediaStore扫描+添加页手机浏览 toggle；拆分=独立「FF文件浏览器」App）
-var 上传扫描目录 = ["/storage/emulated/0/DCIM", "/storage/emulated/0/Pictures", "/storage/emulated/0/Download"];
-var 上传图片扩展 = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"];
-var 上传视频扩展 = [".mp4", ".avi", ".mov", ".mkv", ".flv", ".webm", ".wmv"];
-// 纯函数：上传对象键拼法（node 可断言）——手机上传/<时刻戳>_<名>（电脑端自动归到 FaceFusion中转/ 下）
-function 上传对象键(时刻戳, 名) { return 手机上传前缀 + "/" + String(时刻戳) + "_" + String(名); }
-function 扫本地素材() {
-    var 出 = [];
-    var 是媒体 = function (低) {
-        for (var e = 0; e < 上传图片扩展.length; e++) if (低.indexOf(上传图片扩展[e]) === 低.length - 上传图片扩展[e].length && 低.length >= 上传图片扩展[e].length) return true;
-        for (var e2 = 0; e2 < 上传视频扩展.length; e2++) if (低2(低, 上传视频扩展[e2])) return true;
-        return false;
-    };
-    var 低2 = function (低, 后缀) {
-        if (低.length < 后缀.length) return false;
-        return 低.substring(低.length - 后缀.length) === 后缀;
-    };
-    var 收夹 = function (夹) {
-        try {
-            if (!files.exists(夹) || 出.length >= 300) return;
-            var 列表 = files.listDir(夹) || [];
-            for (var j = 0; j < 列表.length && 出.length < 300; j++) {
-                var 名 = String(列表[j]);
-                var 全路 = 夹 + "/" + 名;
-                if (!files.isFile(全路)) continue;
-                var 低 = 名.toLowerCase();
-                if (!是媒体(低)) continue;
-                var 视 = false;
-                for (var e3 = 0; e3 < 上传视频扩展.length; e3++) if (低2(低, 上传视频扩展[e3])) 视 = true;
-                出.push({ 名: 名, 路径: 全路, 视频: 视 ? 1 : 0 });
-            }
-        } catch (e4) {}
-    };
-    for (var i = 0; i < 上传扫描目录.length; i++) {
-        var 根 = 上传扫描目录[i];
-        收夹(根);
-        try {
-            if (!files.exists(根)) continue;
-            var 子夹 = files.listDir(根) || [];
-            for (var s = 0; s < 子夹.length && 出.length < 300; s++) {
-                var 子 = String(子夹[s]);
-                if (!files.isDir(根 + "/" + 子)) continue;
-                收夹(根 + "/" + 子);   // 子夹一层（DCIM/Camera 等）
-            }
-        } catch (e5) {}
-        if (出.length >= 300) break;
-    }
-    return 出;
-}
-function 上传入口() {
-    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再传"); return; }
-    if (!取R2凭据()) { 顶条闪("手机没有 r2_config.ini [R2] 凭据，传不了"); return; }
-    顶条闪("正在扫本机素材…");
-    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
-        run: function () {
-            try {
-                上传登记 = 扫本地素材();
-                if (!上传登记.length) { 顶条闪("DCIM/Pictures/Download 没扫到图片或视频"); return; }
-                界面跑(function () { 弹上传选择(); });
-            } catch (e) { 记日志("扫素材异常：" + e); 顶条闪("扫素材异常：" + e); }
-        }
-    })).start();
-}
-function 弹上传选择() {
-    try {
-        var 名单 = [];
-        for (var i = 0; i < 上传登记.length && i < 60; i++) {
-            var it = 上传登记[i];
-            名单.push((it.视频 ? "▶ " : "") + it.名 + "  (" + 路名(it.路径) + ")");
-        }
-        new android.app.AlertDialog.Builder(activity)
-            .setTitle("选要上传的素材（前" + 名单.length + "个）")
-            .setItems(名单, new JavaAdapter(android.content.DialogInterface.OnClickListener, {
-                onClick: function (d, w) { 弹上传类(上传登记[w]); }
-            }))
-            .setNegativeButton("取消", null)
-            .show();
-    } catch (e) { 记日志("弹上传选择异常：" + e); 顶条闪("弹窗失败：" + e); }
-}
-function 弹上传类(项) {
-    try {
-        new android.app.AlertDialog.Builder(activity)
-            .setTitle("上传到哪个池子？\n" + 项.名)
-            .setItems(["参考图（只收图片）", "目标（图片/视频）"], new JavaAdapter(android.content.DialogInterface.OnClickListener, {
-                onClick: function (d, w) { 执行上传(项, w === 0 ? "ref" : "tgt"); }
-            }))
-            .setNegativeButton("取消", null)
-            .show();
-    } catch (e) { 记日志("弹上传类异常：" + e); }
-}
-function 执行上传(项, 类) {
-    var ts = 时间戳十四位();
-    var 键 = 上传对象键(ts, 项.名);
-    顶条闪("上传中：" + 项.名 + " …");
-    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
-        run: function () {
-            try {
-                var r = R2整文件PUT(项.路径, 键);
-                if (!r.ok) { 顶条长闪("上传失败：" + r.err, 10000); 记日志("上传失败 " + 键 + "：" + r.err); return; }
-                记日志("已传 R2：" + R2总前缀 + "/" + 键 + "（" + r.大小 + "B），发 pull 类=" + 类);
-                // v1.68：统一反馈（pull 受理帧即清；R2 上传本身耗时，先给足等待话术）
-                if (!带反馈发送(造pull(键, 类), null, "云端已传好，正在等电脑拉取入库…")) {
-                    顶条长闪("R2已传好但登记没发出去（WS未连），电脑端收不到", 15000);
-                }
-            } catch (e) { 记日志("上传线程异常：" + e); 顶条闪("上传线程异常：" + e); }
-        }
-    })).start();
-}
-
-// ============================================================
-// 三F、添加页（v1.76 老板令：全选这边新增「添加」按钮→专门添加页；从电脑添加 / 从手机添加）
-// ============================================================
-// ---- 纯函数（node 可断言）----
-function 格式字节(n) {
-    n = Number(n) || 0;
-    if (n < 1024) return n + "B";
-    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + "KB";
-    if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + "MB";
-    return (n / (1024 * 1024 * 1024)).toFixed(2) + "GB";
-}
-function 格式时长(ms) {
-    var s = Math.round((Number(ms) || 0) / 1000);
-    if (s < 60) return s + "秒";
-    return Math.floor(s / 60) + "分" + (s % 60) + "秒";
-}
-function 格式日期(秒) {
-    var t = (Number(秒) || 0) * 1000;
-    if (!t) return "";
-    var d = new Date(t);
-    var 两 = function (x) { return (x < 10 ? "0" : "") + x; };
-    return d.getFullYear() + "-" + 两(d.getMonth() + 1) + "-" + 两(d.getDate()) +
-           " " + 两(d.getHours()) + ":" + 两(d.getMinutes());
-}
-// 手机媒体行文本（node 可断言）：▶/🖼 + 名 + 大小 + 时长(仅视频) + 日期
-function 手机条目文本(项) {
-    if (!项) return "？";
-    var 段 = [项.视频 ? "▶" : "🖼", 项.名, 格式字节(项.大小)];
-    if (项.视频) 段.push(格式时长(项.时长));
-    if (项.日期) 段.push(格式日期(项.日期));
-    return 段.join(" · ");
-}
-// 底条文本（node 可断言）
-function 添加底条文本(已选n) { return "已选 " + (Number(已选n) || 0) + " 项"; }
-// 添加对象键（node 可断言）：复用 v1.66 上传键 手机上传/<时刻戳>_<名>，加序号防重名覆盖
-function 添加对象键(时刻戳, 序号, 名) { return 上传对象键(时刻戳, 序号 + "_" + 名); }
-// 模式按钮文本（node 可断言）：按目录↔按媒体库 两态互指
-function 模式按钮文本(模式) { return 模式 === "dir" ? "按媒体库" : "按目录"; }
-// 上传进度行（node 可断言）：x/N + 名 + 单文件百分比（钳 0-100）
-function 添加进度行(序, 总数, 名, 百分比) {
-    var p = Math.max(0, Math.min(100, Number(百分比) || 0));
-    return "上传 " + (Number(序) || 0) + "/" + (Number(总数) || 0) + "：" + (名 || "") + " " + Math.round(p) + "%";
-}
-// ---- 状态（内存态，不进 storages——storages 键不动是硬规矩）----
-var 手机媒体 = [];                // media 模式列表 [{名,路径,视频,大小,日期,时长}]
-var 手机当前目录 = "";            // dir 模式当前目录
-var 手机当前目录列表 = [];        // dir 模式当前目录内容 [{夹,名,路径,视频,大小}]
-var 手机已选表 = {};              // 路径 -> 1
-var 手机失败表 = {};              // 路径 -> err（标红可重试）
-var 手机模式 = "media";           // "media"=MediaStore / "dir"=files.listDir 兜底
-var 手机上传在跑 = false;         // 上传中防重入
-var 手机目录根 = "/storage/emulated/0/DCIM";   // 目录浏览起步（Pictures/Download 沿上级钮走到）
-// ---- MediaStore 查询：图片(1)+视频(3) 近500条按日期倒序；异常返回 null（调用方回落目录扫描）----
-// 不扫 Android/data|obb（Android 11 沙箱挡，白耗）；只读不写
-function 查手机媒体(上限) {
-    var 出 = [];
-    try {
-        var cr = context.getContentResolver();
-        var uri = android.provider.MediaStore.Files.getContentUri("external");
-        var proj = ["_display_name", "_data", "media_type", "_size", "date_modified", "duration"];
-        var c = cr.query(uri, proj, "media_type IN (1,3)", null, "date_modified DESC");
-        if (!c) return null;
-        try {
-            while (c.moveToNext() && 出.length < (上限 || 500)) {
-                try {
-                    var 全路 = String(c.getString(1) || "");
-                    if (!全路 || 全路.indexOf("/Android/data/") >= 0 || 全路.indexOf("/Android/obb/") >= 0) continue;
-                    var 类型 = c.getInt(2);
-                    出.push({
-                        名: String(c.getString(0) || 路名(全路)),
-                        路径: 全路,
-                        视频: (类型 === 3) ? 1 : 0,
-                        大小: Number(c.getLong(3)) || 0,
-                        日期: Number(c.getLong(4)) || 0,
-                        时长: (类型 === 3) ? (Number(c.getLong(5)) || 0) : 0
-                    });
-                } catch (er) {}
-            }
-        } finally { try { c.close(); } catch (e2) {} }
-        return 出;
-    } catch (e) { 记日志("MediaStore 查询失败（回落目录扫描）：" + e); return null; }
-}
-// ---- 目录浏览兜底（files.listDir；DCIM 起步，↑上级可走到 Pictures/Download）----
-function 手机目录项(目录) {
-    var 出 = [];
-    try {
-        var 列表 = files.listDir(目录) || [];
-        for (var i = 0; i < 列表.length; i++) {
-            var 名 = String(列表[i]);
-            var 全路 = 目录 + "/" + 名;
-            if (files.isDir(全路)) { 出.push({ 夹: 1, 名: 名, 路径: 全路, 视频: 0, 大小: 0 }); continue; }
-            var 低 = 名.toLowerCase(), 视 = 0, 图 = 0;
-            for (var e2 = 0; e2 < 上传视频扩展.length; e2++)
-                if (低.indexOf(上传视频扩展[e2]) === 低.length - 上传视频扩展[e2].length && 低.length >= 上传视频扩展[e2].length) { 视 = 1; break; }
-            for (var e3 = 0; e3 < 上传图片扩展.length; e3++)
-                if (低.indexOf(上传图片扩展[e3]) === 低.length - 上传图片扩展[e3].length && 低.length >= 上传图片扩展[e3].length) { 图 = 1; break; }
-            if (!视 && !图) continue;
-            var 大小 = 0;
-            try { 大小 = new java.io.File(全路).length(); } catch (e4) {}
-            出.push({ 夹: 0, 名: 名, 路径: 全路, 视频: 视, 大小: 大小, 日期: 0, 时长: 0 });
-        }
-    } catch (e) { 记日志("目录浏览失败：" + 目录 + " " + e); }
-    return 出;
-}
-function 手机按路径(路) {
-    for (var i = 0; i < 手机媒体.length; i++) if (手机媒体[i].路径 === 路) return 手机媒体[i];
-    for (var j = 0; j < 手机当前目录列表.length; j++) if (手机当前目录列表[j].路径 === 路) return 手机当前目录列表[j];
-    return null;
-}
-// 行文本（含选中/失败态；纯部分已拆 手机条目文本 供 node 断言）
-function 手机行文本(项) {
-    var 已选 = !!手机已选表[项.路径];
-    var 失败 = 手机失败表[项.路径];
-    return (已选 ? "✓ " : "") + (项.夹 ? "📁 " : "") + (项.夹 ? 项.名 : 手机条目文本(项)) +
-           (失败 ? "（失败，再点重试）" : "");
-}
-function 建手机空行(文本) {
-    var t = new android.widget.TextView(activity);
-    t.setText(文本); t.setTextSize(11); t.setTextColor(0xFF8A8F98);
-    t.setPadding(dp(8), dp(6), dp(8), dp(6));
-    return t;
-}
-function 建手机行(项) {
-    var 行 = new android.widget.LinearLayout(activity);
-    行.setOrientation(0);
-    行.setPadding(dp(6), dp(4), dp(6), dp(4));
-    行.setBackgroundColor(手机已选表[项.路径] ? 0xFF1E3A1E : 0xFF141518);
-    var t = new android.widget.TextView(activity);
-    t.setTextSize(12);
-    t.setTextColor(手机失败表[项.路径] ? 0xFFEF5350 : 0xFFF2F2F2);
-    t.setText(手机行文本(项));
-    行.addView(t, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
-    项._行 = 行; 项._文 = t;
-    行.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () {
-            if (项.夹) { 手机当前目录 = 项.路径; 手机当前目录列表 = 手机目录项(项.路径); 画手机列表(); return; }
-            手机项点击(项);
-        }
-    }));
-    return 行;
-}
-function 画手机列表() {
-    界面跑(function () {
-        try {
-            var 容 = ui.phoneList;
-            容.removeAllViews();
-            var 列 = (手机模式 === "media") ? 手机媒体 : 手机当前目录列表;
-            if (!列 || !列.length) {
-                容.addView(建手机空行(手机模式 === "media" ?
-                    "媒体库没扫到图片/视频，可点「按目录」浏览" :
-                    "这个目录没有图片/视频/子文件夹"));
-            } else {
-                for (var i = 0; i < 列.length; i++) 容.addView(建手机行(列[i]));
-            }
-            更新底条();
-        } catch (e) { 记日志("画手机列表异常：" + e); }
-    });
-}
-function 更新底条() {
-    var n = 0;
-    for (var p in 手机已选表) n++;
-    try { ui.phoneSelText.setText(添加底条文本(n)); } catch (e0) {}
-}
-function 手机项点击(项) {
-    var 已选;
-    if (手机已选表[项.路径]) { delete 手机已选表[项.路径]; 已选 = false; }
-    else { 手机已选表[项.路径] = 1; delete 手机失败表[项.路径]; 已选 = true; }
-    try {                                    // 就地刷行底色/文本，不整列重画（防500行全刷卡顿）
-        if (项._行) 项._行.setBackgroundColor(已选 ? 0xFF1E3A1E : 0xFF141518);
-        if (项._文) 项._文.setText(手机行文本(项));
-    } catch (e0) {}
-    更新底条();
-}
-function 手机模式切换() {
-    手机模式 = (手机模式 === "media") ? "dir" : "media";
-    if (手机模式 === "dir" && !手机当前目录) 手机当前目录 = 手机目录根;
-    if (手机模式 === "dir") 手机当前目录列表 = 手机目录项(手机当前目录);
-    try { ui.btnPhoneMode.setText(模式按钮文本(手机模式)); } catch (e0) {}
-    顶条闪(手机模式 === "media" ? "按媒体库：全机图片/视频近500条（按日期倒序）" : "按目录：DCIM 起步，↑上级可走到 Pictures/Download");
-    刷手机列表();
-}
-function 手机目录上级() {
-    if (手机模式 !== "dir") { 顶条闪("目录浏览才用得上↑上级"); return; }
-    var 父 = 父目录(手机当前目录);
-    if (!父 || 父 === 手机当前目录 || 父.length < "/storage/emulated/0".length) { 顶条闪("已经在顶了"); return; }
-    手机当前目录 = 父;
-    手机当前目录列表 = 手机目录项(手机当前目录);
-    try { ui.phonePathText.setText(手机当前目录); } catch (e0) {}
-    画手机列表();
-}
-function 刷手机列表() {
-    if (手机模式 !== "media") {
-        try { ui.phonePathText.setText(手机当前目录 || 手机目录根); } catch (e0) {}
-        画手机列表();
-        return;
-    }
-    顶条闪("正在扫本机媒体库…");
-    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
-        run: function () {
-            try {
-                var 列 = 查手机媒体(500);
-                if (列 === null) {                 // MediaStore 不可用 → 目录扫描兜底
-                    手机模式 = "dir";
-                    手机当前目录 = 手机目录根;
-                    手机当前目录列表 = 手机目录项(手机当前目录);
-                    界面跑(function () {
-                        try { ui.btnPhoneMode.setText(模式按钮文本(手机模式)); } catch (e0) {}
-                        try { ui.phonePathText.setText(手机当前目录); } catch (e1) {}
-                        画手机列表();
-                    });
-                    return;
-                }
-                手机媒体 = 列;
-                界面跑(function () {
-                    try { ui.phonePathText.setText("—— 手机媒体库 ——（近" + 手机媒体.length + "条，按日期倒序；点行选/取消）"); } catch (e1) {}
-                    画手机列表();
-                });
-            } catch (e2) { 记日志("刷手机列表异常：" + e2); }
-        }
-    })).start();
-}
-// v1.77 纯函数：手机添加钮文本（node 可断言）——收起态=入口层「从手机添加」，展开态=「收起手机浏览」
-function 手机添加钮文本(展开) { return 展开 ? "收起手机浏览" : "从手机添加"; }
-var 手机添加区展开 = false;    // phoneAddArea 当前是否展开（v1.77 两级收敛：入口层不摆浏览工具）
-function 收手机添加区(静默) {
-    手机添加区展开 = false;
-    try { ui.phoneAddArea.setVisibility(8); } catch (e0) {}
-    try { ui.btnAddPhone.setText(手机添加钮文本(false)); } catch (e1) {}
-    if (!静默) 顶条闪("已收起手机浏览");
-}
-function 开手机添加区() {      // v1.77：toggle——点一次展开+立即扫媒体库，再点收起
-    if (手机添加区展开) { 收手机添加区(); return; }
-    手机添加区展开 = true;
-    try { ui.phoneAddArea.setVisibility(0); } catch (e0) {}
-    try { ui.btnAddPhone.setText(手机添加钮文本(true)); } catch (e1) {}
-    if (电脑添加区展开) 收电脑添加区(true);   // v1.79：两个浏览区互斥，开一个收另一个
-    刷手机列表();
-}
-// v1.79 纯函数：电脑添加钮文本（node 可断言）——收起态=入口层「从电脑添加」，展开态=「收起电脑浏览」
-function 电脑添加钮文本(展开) { return 展开 ? "收起电脑浏览" : "从电脑添加"; }
-var 电脑添加区展开 = false;    // pcAddArea 当前是否展开（v1.79 电脑目录浏览整体迁入添加页）
-function 收电脑添加区(静默) {
-    电脑添加区展开 = false;
-    try { ui.pcAddArea.setVisibility(8); } catch (e0) {}
-    try { ui.btnAddPc.setText(电脑添加钮文本(false)); } catch (e1) {}
-    if (!静默) 顶条闪("已收起电脑浏览");
-}
-// 从电脑添加（v1.79 改 toggle）：展开 pcAddArea（路径行+上级+刷新+目录缩略墙+参目入库，
-// 代码平移自输入页零重写）+当场要一次目录；再点收起。原「跳输入页」行为废止（老板令）
-function 从电脑添加() {
-    if (电脑添加区展开) { 收电脑添加区(); return; }
-    电脑添加区展开 = true;
-    try { ui.pcAddArea.setVisibility(0); } catch (e0) {}
-    try { ui.pathRow.setVisibility(0); } catch (e3) {}   // 看远端图曾把 pathRow 藏掉，展开时强制恢复
-    try { ui.btnAddPc.setText(电脑添加钮文本(true)); } catch (e1) {}
-    if (手机添加区展开) 收手机添加区(true);   // v1.79：两个浏览区互斥
-    要目录(当前目录);                         // 展开即扫（有缓存目录接着看，没有从根开始；等待话术由 v1.68 统一反馈给）
-    顶条闪("请浏览电脑目录，点参/目入库");     // 提示放要目录之后（盖掉等待话术，指路比进度重要）
-    记日志("添加页：从电脑添加→展开电脑浏览区");
-}
-// 确认上传：多选逐个 R2 直传（1MB 流式分片+单文件百分比；失败标红不拦整体），传完一个立即 pull 入池
-function 添加页确认上传(类) {
-    if (手机上传在跑) { 顶条闪("上一批还在传，稍候"); return; }
-    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再添加"); return; }
-    if (!取R2凭据()) { 顶条闪("手机没有 r2_config.ini [R2] 凭据，传不了"); return; }
-    var 全部 = [];
-    for (var p in 手机已选表) { var 项 = 手机按路径(p); if (项) 全部.push(项); }
-    if (!全部.length) { 顶条闪("先点行选中要添加的文件"); return; }
-    var 名单 = [], 跳视频 = 0;
-    for (var i = 0; i < 全部.length; i++) {
-        if (类 === "ref" && 全部[i].视频) { 跳视频++; continue; }   // 参考图池只收图片（电脑端同规矩）
-        名单.push(全部[i]);
-    }
-    if (!名单.length) { 顶条闪("参考图池只收图片，选中的全是视频"); return; }
-    手机上传在跑 = true;
-    var ts = 时间戳十四位();
-    var 总数 = 名单.length;
-    记日志("添加页开传：" + 总数 + " 项 → " + (类 === "ref" ? "参考图池" : "目标池") + (跳视频 ? "（跳过" + 跳视频 + "个视频）" : ""));
-    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
-        run: function () {
-            var 成 = 0, 败 = 0;
-            try {
-                for (var i = 0; i < 名单.length; i++) {
-                    var 项 = 名单[i];
-                    var 键 = 添加对象键(ts, i + 1, 项.名);
-                    var r = R2直传重试(项.路径, 键, function (已, 总) {
-                        var p = 总 ? (已 / 总 * 100) : 0;
-                        界面跑(function () {
-                            try { ui.phoneProg.setText(添加进度行(i + 1, 总数, 项.名, p)); } catch (e1) {}
-                        });
-                    });
-                    if (r.ok) {
-                        if (!发指令(造pull(键, 类, 项.名))) {   // 传完一个立即让电脑拉取入池
-                            败++; 手机失败表[项.路径] = "已传R2但登记没发出去（WS未连）";
-                            记日志("已传 R2 但 pull 没发出：" + 键);
-                            continue;
-                        }
-                        成++;
-                        delete 手机已选表[项.路径];
-                        记日志("已传 R2 并发 pull：" + R2总前缀 + "/" + 键 + " 类=" + 类 + " 名=" + 项.名);
-                    } else {
-                        败++;
-                        手机失败表[项.路径] = r.err || "上传失败";
-                        界面跑(function () {
-                            try { ui.phoneProg.setText("上传失败：" + 项.名 + "（已标红，点它重试）"); } catch (e2) {}
-                        });
-                        记日志("上传失败 " + 键 + "：" + (r.err || "?"));
-                    }
-                }
-            } catch (e) { 败++; 记日志("添加页上传线程异常：" + e); }
-            var 汇总 = "已上传 " + 成 + " 项，电脑已入池" + (败 ? "（失败 " + 败 + " 项标红，可重试）" : "");
-            界面跑(function () {
-                try { ui.phoneProg.setText(汇总); } catch (e3) {}
-                顶条闪(汇总);
-                画手机列表();
-                更新底条();
-            });
-            记日志("添加页传完：" + 汇总);
-            手机上传在跑 = false;
-        }
-    })).start();
-}
-
-// ============================================================
-// 四、素材库状态（lib 对账）
-// ============================================================
-// ═══════ 【FaceFusion部分·续】素材库账本 ═══════（库ref/存库/在库，池子持久化）
-var 库ref = [], 库tgt = [];       // [{p,f,path,键}]
-var 计数参 = 0, 计数目 = 0;
-function split路径(s) {
-    var t = String(s || "").replace(/\\/g, "/");
-    var i = t.lastIndexOf("/");
-    return { p: i < 0 ? "" : t.slice(0, i), f: t.slice(i + 1) };
-}
-function 规整库(arr) {
-    var 出 = [];
-    var 列 = (arr && arr.length) ? arr : [];
-    for (var i = 0; i < 列.length; i++) {
-        var it = 列[i];
-        if (it == null) continue;
-        if (typeof it === "string") {
-            if (!it) continue;
-            var sp = split路径(it);
-            出.push({ p: sp.p, f: sp.f, path: it, 键: normKey(it) });
-        } else if (typeof it === "object" && it.f) {
-            var p = String(it.p || ""), f = String(it.f);
-            出.push({ p: p, f: f, path: joinPath(p, f), 键: fullPath(p, f) });
-        }
-    }
-    return 出;
-}
-function 存库(m) {
-    库ref = 规整库(m.ref);
-    库tgt = 规整库(m.tgt);
-    计数参 = 库ref.length;
-    计数目 = 库tgt.length;
-    更新计数();
-    画素材库页();
-    刷新所有徽();
-    记日志("素材库对账：参 " + 计数参 + " / 目 " + 计数目);
-    if (m["镜像"] != null && typeof m["镜像"] === "object") 收镜像(m);   // v1.64：lib 回包带镜像→镜像口径为准（覆盖上面老结构计数）
-}
-function 在库(kind, p, f) {
-    var 键 = fullPath(p, f), 列 = (kind === "ref") ? 库ref : 库tgt;
-    for (var i = 0; i < 列.length; i++) if (列[i].键 === 键) return true;
-    return false;
-}
-
-// ============================================================
-// 五、目录浏览（选图页）
-// ============================================================
 // ═══════ 【文件浏览器部分·续】电脑目录浏览+看图器 ═══════（要目录/画目录/建目录页/造格/看原图手势缩放；调B区切勾选入库）
 var 当前目录 = "";               // "" = 根 = 盘符列表
 var 目录数据 = { folders: [], imgs: [], vids: [], trunc: 0 };
@@ -4421,8 +3708,7 @@ function 打开远端图(bmp, 名) {
     try {
         ui.viewerPanel.setVisibility(0);
         ui.inPage.setVisibility(8);
-        ui.outPage.setVisibility(8);
-        ui.addPage.setVisibility(8);   // v1.82⑩：pathRow 已随旧浏览器退役，遮罩改藏文件管理器大页
+        ui.addPage.setVisibility(8);   // v1.82⑩：pathRow 已随旧浏览器退役，遮罩改藏文件管理器大页（v1.83⑪ outPage 亦退役）
         ui.progRow.setVisibility(8);
         ui.bottomBar.setVisibility(8);
         ui.viewPrev.setVisibility(8);
@@ -4516,6 +3802,42 @@ function 挂看手势() {
 // ============================================================
 // 七、素材库页
 // ============================================================
+// ═══════ 【FaceFusion部分·续】素材库账本 ═══════（库ref/存库/在库，池子持久化）
+var 库ref = [], 库tgt = [];       // [{p,f,path,键}]
+var 计数参 = 0, 计数目 = 0;
+function 规整库(arr) {
+    var 出 = [];
+    var 列 = (arr && arr.length) ? arr : [];
+    for (var i = 0; i < 列.length; i++) {
+        var it = 列[i];
+        if (it == null) continue;
+        if (typeof it === "string") {
+            if (!it) continue;
+            var sp = split路径(it);
+            出.push({ p: sp.p, f: sp.f, path: it, 键: normKey(it) });
+        } else if (typeof it === "object" && it.f) {
+            var p = String(it.p || ""), f = String(it.f);
+            出.push({ p: p, f: f, path: joinPath(p, f), 键: fullPath(p, f) });
+        }
+    }
+    return 出;
+}
+function 存库(m) {
+    库ref = 规整库(m.ref);
+    库tgt = 规整库(m.tgt);
+    计数参 = 库ref.length;
+    计数目 = 库tgt.length;
+    更新计数();
+    画素材库页();
+    刷新所有徽();
+    记日志("素材库对账：参 " + 计数参 + " / 目 " + 计数目);
+    if (m["镜像"] != null && typeof m["镜像"] === "object") 收镜像(m);   // v1.64：lib 回包带镜像→镜像口径为准（覆盖上面老结构计数）
+}
+function 在库(kind, p, f) {
+    var 键 = fullPath(p, f), 列 = (kind === "ref") ? 库ref : 库tgt;
+    for (var i = 0; i < 列.length; i++) if (列[i].键 === 键) return true;
+    return false;
+}
 // ═══════ 【FaceFusion部分·续】素材库页+小眼睛 ═══════
 function 画素材库页() {
     try { ui.libList.removeAllViews(); } catch (e) {}
@@ -4573,7 +3895,7 @@ function 眼睛占位文本(遮挡, 名) {
 function 眼睛按钮文本(遮挡) { return 遮挡 ? "👁遮挡" : "👁明图"; }
 // 纯函数：眼睛按钮底色（node 可断言）——遮挡=亮绿提醒当前处于遮挡，明图=常规深灰
 function 眼睛按钮色(遮挡) { return 遮挡 ? 0xFF2E7D32 : 0xFF2A2D33; }
-// ═══════ 【公共底座·界面布局XML】开始 ═══════（A/B 两区界面混排：addPage/pcAddArea/phoneAddArea=浏览器A；inPage/outPage/参数弹层/设置=FaceFusion B；拆分时各自裁剪）
+// ═══════ 【公共底座·界面布局XML】开始 ═══════（addPage=浏览器（v1.83⑪ 成果锁定也落这页）；inPage/参数弹层/设置=FaceFusion；outPage 已拆除）
 var 布局 =
     '<frame>' +
     ' <vertical id="mainCol" layout_width="match_parent" layout_height="match_parent" bg="#FF0F1012" paddingBottom="30">' +
@@ -4651,33 +3973,8 @@ var 布局 =
     '    </scroll>' +
     '   </vertical>' +
     '  </vertical>' +
-    // —— v1.73 成果页（outPage）：页面不滚，成品框/最近产出框各固定高框内滚 ——
-    '  <vertical id="outPage" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone">' +
-    '   <vertical layout_width="match_parent" layout_height="0" layout_weight="3" bg="#FF141518" marginTop="4" paddingTop="6" paddingLeft="12" paddingRight="12">' +
-    '    <horizontal layout_width="match_parent" gravity="center_vertical">' +
-    '     <TextView text="—— 成品 ——（点文件或「取回手机」＝拉回本机 Download/FF成品）" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
-    '     <TextView id="btnRcTasks" text="拉成品清单" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
-    '    </horizontal>' +
-    '    <scroll id="outScr" layout_width="match_parent" layout_height="0" layout_weight="1" marginTop="2">' +
-    '     <vertical id="rcOutList" layout_width="match_parent" layout_height="wrap_content"/>' +
-    '    </scroll>' +
-    '   </vertical>' +
-    '   <vertical layout_width="match_parent" layout_height="0" layout_weight="2" bg="#FF141518" marginTop="4" marginBottom="4" paddingTop="6" paddingLeft="12" paddingRight="12">' +
-    '    <TextView text="—— 最近产出 ——（电脑端任务产出文件，点看路径）" textSize="11" textColor="#FF9CDC9C"/>' +
-    '    <scroll id="prodScr" layout_width="match_parent" layout_height="0" layout_weight="1" marginTop="2">' +
-    '     <vertical id="rcProdList" layout_width="match_parent" layout_height="wrap_content"/>' +
-    '    </scroll>' +
-    '   </vertical>' +
-    // —— v1.80 成果多选底条（默认 gone）：长按成品格进多选才显；「已选 N 项」+⬇批量取回+取消 ——
-    '   <vertical id="selBar" layout_width="match_parent" layout_height="wrap_content" visibility="gone" bg="#FF141518" marginTop="2" marginBottom="2" paddingTop="6" paddingLeft="12" paddingRight="12">' +
-    '    <TextView id="selProg" text="" textSize="11" textColor="#FFFFB300" maxLines="2"/>' +
-    '    <horizontal layout_width="match_parent" gravity="center_vertical" paddingTop="4">' +
-    '     <TextView id="selCount" text="已选 0 项" textSize="12" textColor="#FFFFFFFF" layout_weight="1"/>' +
-    '     <TextView id="btnSelCancel" text="取消" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF3A3D43" paddingLeft="12" paddingRight="12" marginLeft="6"/>' +
-    '     <TextView id="btnSelGo" text="⬇ 批量取回" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF2E7D32" paddingLeft="12" paddingRight="12" marginLeft="6"/>' +
-    '    </horizontal>' +
-    '   </vertical>' +
-    '  </vertical>' +
+    // v1.83⑪：outPage 专门成果页整块拆除（老板令「结果页面直接拆除，复用本地文件浏览器」）——
+    //   成果=tabOut→fm成果进页()：addPage 云端岔路锁定电脑输出目录；取回后云端格盖「已下载到本地」徽章
     // —— v1.82⑩ 文件管理器大页（addPage）：照抄下载器相册方案重做——岔路行（本地/云端）+路径行+树形夹卡/网格+底部两条+剪贴板条 ——
     '  <vertical id="addPage" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone">' +
     '   <horizontal layout_width="match_parent" layout_height="wrap_content" marginTop="4" paddingLeft="12" paddingRight="12">' +
@@ -4830,7 +4127,7 @@ function 圆角(v, 色, 半径dp, 描边色, 描边dp) {
         v.setBackground(d);
     } catch (e) {}
 }
-// v1.81⑨ 纯函数：大页归属（node 可断言）——"ff"=FaceFusion界面组(inPage+outPage) / "fm"=文件管理器界面组(addPage)
+// v1.81⑨ 纯函数：大页归属（node 可断言）——"ff"=FaceFusion界面组(inPage；v1.83⑪ outPage 已拆除) / "fm"=文件管理器界面组(addPage)
 function 大页算() { return 当前页 === "add" ? "fm" : "ff"; }
 function 画tab() {
     try {
@@ -4839,7 +4136,7 @@ function 画tab() {
         圆角(ui.tabAdd, (大 === "fm" ? 0xFF24516B : 0xFF2A2D33), 9);   // id 沿用 tabAdd（历史绑定/断言兼容），语义=文件管理器大页签
         ui.tabSubRow.setVisibility(大 === "ff" ? 0 : 8);               // 子页签（输入/成果）只在 FaceFusion 大页显示
         圆角(ui.tabIn, (大 === "ff" && 当前页 === "in" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
-        圆角(ui.tabOut, (大 === "ff" && 当前页 === "out" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
+        圆角(ui.tabOut, (当前页 === "add" && fm成果模式 ? 0xFF2E7D32 : 0xFF2A2D33), 9);   // v1.83⑪：成果=锁定视图（跨大页高亮在 FM 大页时点亮）
         圆角(ui.setWs4, (优先线 === "ws4" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs5, (优先线 === "ws5" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.btnProgRf, 0xFF2A2D33, 8);
@@ -4847,11 +4144,10 @@ function 画tab() {
         圆角(ui.btnRcMirrorRf, 0xFF2A2D33, 8);
         圆角(ui.btnRcEye, 眼睛按钮色(眼睛遮挡), 8);   // v1.71：小眼睛按钮底色随遮挡态走
         圆角(ui.btnRcParam, 0xFF24516B, 8);
-        圆角(ui.btnRcTasks, 0xFF24516B, 8);
+        圆角(ui.btnRcRun, 0xFF2E7D32, 10);
         圆角(ui.btnLibUp, 0xFF24516B, 8);
         圆角(ui.btnParamClose, 0xFF2A2D33, 8);
         圆角(ui.btnParamRf, 0xFF2A2D33, 8);
-        圆角(ui.btnRcRun, 0xFF2E7D32, 10);
         圆角(ui.btnRcStop, 0xFF3A3D43, 10);
         圆角(ui.btnCreateTask, 0xFF2E7D32, 10);   // v1.79 输入页创建任务大钮
         圆角(ui.btnRefAdd, 0xFF24516B, 8);    // v1.76 两池「＋添加」
@@ -4862,8 +4158,6 @@ function 画tab() {
         圆角(ui.fmUp, 0xFF2A2D33, 8);
         圆角(ui.fmNewDir, 0xFF2A2D33, 8);
         圆角(ui.fmRf, 0xFF2A2D33, 8);
-        圆角(ui.btnSelGo, 0xFF2E7D32, 8);     // v1.80 成果多选底条
-        圆角(ui.btnSelCancel, 0xFF3A3D43, 8);
         圆角(ui.btnRcGoYes, 0xFF2E7D32, 8);   // v1.73 发起确认卡
         圆角(ui.btnRcGoNo, 0xFF2A2D33, 8);
         圆角(ui.btnSet, 0xFF2A2D33, 9);
@@ -4970,11 +4264,7 @@ function 更新状态栏() {
         设置状态("输入 · 参 " + 计数参 + " · 目 " + 计数目 + " · " + ws);
         return;
     }
-    if (当前页 === "out") {
-        设置状态("成果 " + 成品.任务s.length + " 个 · " + ws);
-        return;
-    }
-    var 块 = 当前目录 || "根目录（盘符列表）";
+    var 块 = fm成果模式 ? ("输出目录 " + (fm云端目录 ? 路名(fm云端目录) : "")) : (当前目录 || "根目录（盘符列表）");
     设置状态(块 + (目录数据.trunc ? "（已截断）" : "") + " · 图 " + 目录数据.imgs.length +
         " · 视频 " + 目录数据.vids.length + " · " + ws);
 }
@@ -4987,28 +4277,19 @@ function 更新计数() {
         更新状态栏();
     });
 }
-// ═══════ 【FaceFusion部分·续】页签导航+设置+参数弹层 ═══════（切页兼管A区两浏览区收起；拆分时A软件自写导航）
-var 当前页 = "in";              // "in"=输入（v1.72 默认首页）/ "out"=成果 / "add"=添加（v1.76 三页签）
-// v1.81⑨ 切页=大页分发唯一入口：m="in"/"out"→FaceFusion界面组（inPage/outPage，B区）；m="add"→文件管理器界面组（addPage，A区）。
-//       大页高亮/子页签显隐由 画tab() 凭 大页算() 刷；各页专属收尾动作（离add收A浏览区、离out退成果多选）也集中在这，拆两软件时按大页一分为二
+// ═══════ 【FaceFusion部分·续】页签导航+设置+参数弹层 ═══════
+var 当前页 = "in";              // "in"=输入（默认首页）/ "add"=文件管理器（⑪成果锁定也落这页，fm成果模式 区分）
+// v1.81⑨ 切页=大页分发唯一入口；v1.83⑪ "out" 页退役：成果=tabOut→fm成果进页()（addPage 锁定云端输出目录）
+//       大页高亮/子页签显隐由 画tab() 凭 大页算() 刷
 function 切页(m, 保目录) {
-    当前页 = (m === "out" || m === "add") ? m : "in";
-    // v1.77/v1.79：切离添加页自动收起两个浏览区（手机媒体/电脑目录），下次进页重新从入口层开始
-    if (当前页 !== "add") {
-        if (手机添加区展开) 收手机添加区(true);
-        if (电脑添加区展开) 收电脑添加区(true);
-    }
-    // v1.80：切离成果页自动退出多选；批量进行中则停止后续项（在途一件照常收尾）
-    if (当前页 !== "out") {
-        if (成品多选) 收成品多选();
-        if (成品批中) 批量取消(true);
-    }
+    当前页 = (m === "add") ? m : "in";
+    // v1.83⑪：切离文件管理器页时退出成果锁定（回自由浏览态）
+    if (当前页 !== "add") fm成果解();
     画tab();
     var 看图占 = 看图开;
     try {
         ui.inPage.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
-        ui.outPage.setVisibility(!看图占 && 当前页 === "out" ? 0 : 8);
-        ui.addPage.setVisibility(!看图占 && 当前页 === "add" ? 0 : 8);   // v1.76
+        ui.addPage.setVisibility(!看图占 && 当前页 === "add" ? 0 : 8);
     } catch (e) {}
     if (当前页 === "in") {
         存参数输入();                 // 先收正在编辑的参数值，防重画丢输入
@@ -5019,12 +4300,8 @@ function 切页(m, 保目录) {
         带反馈发送(造mirrorSlim(), null, "正在跟电脑对证任务卡…");   // v1.67 slim 对证（v1.68 统一反馈；去掉了此前进页双发的重复帧）
         画素材库页();                 // v1.72：素材库并入输入页，进页照常画
     }
-    else if (当前页 === "add") {
-        fm进页();                     // v1.82⑩：文件管理器大页=新浏览器（照抄下载器相册），进页按岔路刷
-    }
     else {
-        画成品清单();
-        拉成品清单(true);             // v1.66：进成果页静默拉一次成品清单（进区即拉，无 toast）
+        fm进页();                     // v1.82⑩：文件管理器大页=新浏览器（照抄下载器相册），进页按岔路刷
     }
     更新进度栏();
     更新状态栏();
@@ -5089,22 +4366,23 @@ function 绑定() {
     ui.tabIn.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 切页("in"); }
     }));
+    // v1.83⑪：成果子页签=进统一浏览器定向锁定模式（addPage 云端岔路锁输出目录），"out" 页已拆除
     ui.tabOut.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 切页("out"); }
+        onClick: function () { fm成果进页(); }
     }));
-    // v1.76：第三页签「添加」＋两池「＋添加」小钮（都跳添加页）
+    // v1.76：第三页签「添加」＋两池「＋添加」小钮（都跳添加页）；⑪点自由入口=解除成果锁定
     ui.tabAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 切页("add"); }
+        onClick: function () { fm成果解(); 切页("add"); }
     }));
     // v1.81⑨ FaceFusion 大页签：回 FF 界面组默认进输入子页（已在本大页则不动，子页由 tabIn/tabOut 自己切）
     ui.tabFF.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { if (大页算() !== "ff") 切页("in"); }
     }));
     ui.btnRefAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 切页("add"); }
+        onClick: function () { fm成果解(); 切页("add"); }
     }));
     ui.btnTgtAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 切页("add"); }
+        onClick: function () { fm成果解(); 切页("add"); }
     }));
     // v1.82⑩：文件浏览器（照抄下载器相册管理）——双岔路钮+路径行+底部三条+夹条+剪贴板条全套绑定
     ui.fmModeLocal.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
@@ -5260,18 +4538,9 @@ function 绑定() {
     ui.btnParamClose.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { try { ui.paramMask.setVisibility(8); } catch (e) {} }
     }));
-    ui.btnRcTasks.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 拉成品清单(false); }
-    }));
-    // v1.80 成果多选底条两钮：⬇批量取回=逐个走 get 链路；取消=清勾退出多选（批量进行中=停止后续项）
-    ui.btnSelGo.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 批量取回开始(); }
-    }));
-    ui.btnSelCancel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 批量取消(false); }
-    }));
+    // v1.83⑪：btnRcTasks/btnSelGo/btnSelCancel 三绑定随 outPage 拆除（成果=统一浏览器 fm 取回链路）
     ui.btnLibUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 上传入口(); }
+        onClick: function () { 切页("add"); fm切岔路("local"); }   // v1.83⑪：「上传本机素材」语义改＝统一浏览器本地岔路勾选→选池→fm传电脑
     }));
     ui.btnParamRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
@@ -5325,6 +4594,8 @@ function 绑定() {
             if (fm岔路 === "local") {
                 if (fm本地目录.replace(/\/+$/, "") !== fm本地根) { fm上级(); return; }
             } else {
+                // v1.83⑪：成果锁定模式在输出目录顶层=直接退回输入页（锁定不许越过顶层）
+                if (fm成果模式 && fm在输出顶层()) { 切页("in"); return; }
                 if (fm云端目录) { fm上级(); return; }
             }
             切页("in"); return;
@@ -5373,6 +4644,8 @@ function 启动() {
     清旧实例();   // v1.70：先杀同源旧引擎，永不双开
     try { ui.statusText.setText("FF选图助手 v" + APP_VERSION + " 启动…"); } catch (e) {}
     读镜像缓存渲染();   // v1.67：启动即重现上次池子（本地缓存+缩略缓存，不等服务器）
+    读已取回账本();     // v1.83⑪：已取回徽章账本（远端路径→1）
+    try { FM输出目录 = String(存.get("FM输出目录") || ""); } catch (eS) {}   // ⑪：输出目录 storages 缓存，握手后 cfgGet 会刷新
     切页("in");   // v1.72：默认首页＝输入页（发 lib/params 此刻还没连上，静默失败；握手完成后补拉）
     绑定();
     挂看手势();
@@ -5407,16 +4680,14 @@ if (typeof module !== "undefined" && module.exports) {
         造check: 造check, 造checkAll: 造checkAll, 造tasks: 造tasks, 造get: 造get, 造del: 造del, 造pull: 造pull,
         造syncSel: 造syncSel, 勾选路径s: 勾选路径s,
         格式字节: 格式字节, 格式时长: 格式时长, 格式日期: 格式日期,
-        手机条目文本: 手机条目文本, 添加底条文本: 添加底条文本, 添加对象键: 添加对象键,
-        模式按钮文本: 模式按钮文本, 添加进度行: 添加进度行, 手机添加钮文本: 手机添加钮文本, 电脑添加钮文本: 电脑添加钮文本, 多选底条文本: 多选底条文本, 批量进度文本: 批量进度文本,
-        成品展平: 成品展平, 成品对账: 成品对账,
+        批量进度文本: 批量进度文本,
         造mirrorSlim: 造mirrorSlim, 造thbNeed: 造thbNeed,
         缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
         缓存条目: 缓存条目, 镜像指纹算: 镜像指纹算,
         带反馈发送依赖: { 等待超时: 等待超时, 回执算t: 回执算t },
         池格宽: 池格宽, 池可视高: 池可视高, 电脑在线态: 电脑在线态,
         R2总前缀: R2总前缀, 手机上传前缀: 手机上传前缀, 成品前缀: 成品前缀,
-        上传对象键: 上传对象键, 成品展平: 成品展平, 镜像池上限: 镜像池上限, 镜像截取: 镜像截取,
+        上传对象键: 上传对象键, 镜像池上限: 镜像池上限, 镜像截取: 镜像截取,
         md5hex: md5hex, 镜像指纹算: 镜像指纹算, 镜像项规整: 镜像项规整, 镜像勾选库: 镜像勾选库,
         镜像项名: 镜像项名,
         眼睛占位文本: 眼睛占位文本, 眼睛按钮文本: 眼睛按钮文本, 眼睛按钮色: 眼睛按钮色,
@@ -5425,7 +4696,10 @@ if (typeof module !== "undefined" && module.exports) {
         st回执判别: st回执判别, 遥控钮态: 遥控钮态, 参数转换: 参数转换,
         参数改动汇总: 参数改动汇总, 库路径s: 库路径s,
         参数组名单: 参数组名单,
-        split路径: split路径, 规整库: 规整库,
+        split路径: split路径,
+        规整库: 规整库, 存库: 存库, 在库: 在库,   // v1.83⑪：B区误删已恢复，照 v1.82 面挂回
+        fm成果进页: fm成果进页, fm成果锁: fm成果锁, fm成果解: fm成果解, fm在输出顶层: fm在输出顶层, FM输出目录归一: FM输出目录归一,
+        读已取回账本: 读已取回账本, 记已取回: 记已取回,   // v1.83⑪：成果锁定模式+徽章账本
         fm底条文本: fm底条文本, fm岔路钮文本: fm岔路钮文本
     };
 }
