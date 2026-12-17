@@ -21,7 +21,8 @@
  *       orig↔og / pick{kind,p,f,on}↔st{ok,ref,tgt}+lib广播 / lib{ref,tgt}。
  * 界面：分页「遥控」「选图」「素材库」+设置弹层；竖屏暗色；全程静默（无声音无震动），
  *       有回执才动 UI。
- * 版本：1.72（2026-12-17 分页精简重构（老板令：分页适当减少一些，重点做输入页/成果页·取回手机两大重点）——①页签 4→2：遥控rc/选图sel/素材库lib/设置set → 「输入in」+「成果out」，设置从页签降级为弹层（顶栏⚙按钮弹出 setMask，内容原样）；②输入页＝选图+素材库+电脑任务卡镜像（小眼睛/全选全撤/参数弹层照常）+发起/停止+进度栏+目录导航，一页贯通素材输入全流程；③成果页＝成品展示（类型徽标 🖼图/🎬视频/📄其他+名字+大小+「取回手机」按钮）+拉成品清单+最近产出区（prog帧产出文件独立容器 rcProdList，不再与成品清单抢 rcOutList）；④取回链路沿用 get→电脑传R2→手机 R2 SigV4 GET 下载→del 清理（成品目录仍 Download/FF成品/）；⑤新增纯函数 成品类型徽标 node 可断言；⑥顺手修 v1.71 遗留：遮挡占位 setBackgroundColor 三元表达式缺 |0（真机抓包打回项），并全文件自查一遍 8 位色值；⑦单实例守卫/回前台自愈/FOX帧协议/镜像对账/thb_need/按钮三段式反馈/小眼睛全保留，storages 键原样不动）
+ * 版本：1.73（2026-12-17 老板真机四条整改——①勾选即时反馈：点镜像项本地立即翻转勾选态并重画（勾选=粗亮绿边+左上角✓徽标+全不透明，未勾=降透明度0.45+细灰边，三管齐下一眼可见）+顶条闪「已勾选/已取消勾选：文件名」，不再干等服务器；电脑端报错15秒窗口内自动回滚显示；②发布任务确认弹窗：对齐电脑端 主界面.pyw _task_summary 口径（一条任务=一张参考脸×一个目标，K=M×N），点发起先弹 rcGoMask 确认卡=计划摘要行（参考图M×目标N=K个任务，视频x/图片y）+参考图/目标勾选明细列表+参数改动行+「开始执行/取消」两钮，确认才发 run；③滚动模块重做（老板最不满）：页面本身不滚——根布局非ScrollView，输入页/成果页各=固定竖排框：两池维持固定高3行池内ScrollView、电脑目录区/素材库区=固定框(权重分配)框内滚、成果清单/最近产出=固定框框内滚，「框本身不动、内容在框里滚」；任务区两钮并排省高；④新增纯函数 任务计划算 node 可断言；⑤单实例守卫/小眼睛/三段式反馈/FOX协议/镜像对账/storages键/v1.72两页签与取回手机全保留）
+ *       1.72（2026-12-17 分页精简重构（老板令：分页适当减少一些，重点做输入页/成果页·取回手机两大重点）——①页签 4→2：遥控rc/选图sel/素材库lib/设置set → 「输入in」+「成果out」，设置从页签降级为弹层（顶栏⚙按钮弹出 setMask，内容原样）；②输入页＝选图+素材库+电脑任务卡镜像（小眼睛/全选全撤/参数弹层照常）+发起/停止+进度栏+目录导航，一页贯通素材输入全流程；③成果页＝成品展示（类型徽标 🖼图/🎬视频/📄其他+名字+大小+「取回手机」按钮）+拉成品清单+最近产出区（prog帧产出文件独立容器 rcProdList，不再与成品清单抢 rcOutList）；④取回链路沿用 get→电脑传R2→手机 R2 SigV4 GET 下载→del 清理（成品目录仍 Download/FF成品/）；⑤新增纯函数 成品类型徽标 node 可断言；⑥顺手修 v1.71 遗留：遮挡占位 setBackgroundColor 三元表达式缺 |0（真机抓包打回项），并全文件自查一遍 8 位色值；⑦单实例守卫/回前台自愈/FOX帧协议/镜像对账/thb_need/按钮三段式反馈/小眼睛全保留，storages 键原样不动）
  *       1.71（2026-12-17 手机版小眼睛（老板令：手机版也需要小眼睛功能，参考电脑做法）——①遥控页素材区标题行加「👁遮挡/👁明图」开关按钮；②开=遮挡态：两池所有缩略图渲染层换成眼睛占位（👁文本占位，本地内置不联网），原图缩略不显示；关=明图态恢复原图缩略；只换显示不动数据：镜像状态/缩略缓存拉取照常跑；③启动默认=遮挡态（对齐电脑主界面.pyw :1056「进来一律把素材藏进小眼睛，下次重启再藏回来」→ 不持久化，每次启动一律遮挡）；④切眼睛即时本地反馈（顶条闪+按钮换色换字，纯渲染不联网不走等待表）；⑤新增纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言）
  *       1.62（2026-12-17 新增「遥控」页并设为默认首页：tab改遥控/选图/素材库/设置；v1.61进度栏挪遥控页顶部；素材区两栏计数+去选图；参数区进页自动发params把10项渲染成列表（有选择弹窗选、数字/文本/逗号分隔list输入），改动暂存storages键"遥控参数"；操作区发起/停止互斥置灰+run前置校验两栏非零；产出区列最近任务产出文件；st回执新增判别：参数数组→渲染参数区/批次→run回执/文本+20秒内发过stop→stop回执）
  *       1.61（2026-12-17 进度接收+主动刷新：收prog帧选图页顶部进度栏，收帧只更新UI绝不回帧；「刷新进度」按钮发 stat，60秒节流；收st含"状态"字段同UI更新）
@@ -30,7 +31,8 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.72";   // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
+var APP_VERSION = "1.73";   // v1.73：老板真机四条整改——勾选本地即时反馈（✓徽标+亮边+透明度三管齐下+失败回滚）；发起任务先弹确认卡（对齐电脑 K=M×N 口径）；滚动模块重做（页面不滚、区块固定高框内滚）；纯函数 任务计划算 node 可断言
+// v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
 // v1.70：修「转后台回来不可见」+功能对齐补缺（老板报病+对齐令）——①单实例守卫：启动先 engines.all() 扫同源（getSource含FF选图助手）旧引擎逐个 forceStop（跳过自己），根治部署 execScriptFile 旧引擎不死=双实例同频道抢帧、旧UI盖新UI的病；②回前台自愈：ui.emitter.on("resume") 回前台时 画镜像区()重渲染两池+更新电脑指示+更新计数+更新进度栏+顶条闪「已回到面板」，弹层状态不动；③params 全量：服务端 回参数清单 支持 全量:1 回全量参数（按参数清单.json 分组，白名单10项照旧作默认），手机参数弹层加「全量参数」开关分组渲染；④输出目录展示：cfg 回包带 输出目录，手机设置页电脑端配置区只读显示
 // v1.69：双向在线显示（老板令：手机要看见电脑在不在线，电脑也要看见手机在不在线）——①顶栏加常驻「电脑：●在线/○离线/○离线·连接中」指示，判定复用现有握手状态零新增帧：任一线握手成功=在线、两线全断=离线、有连接未握手=离线·连接中；②纯函数 电脑在线态(四参) node 可断言；③握手/断线/重连三态切换全走 更新电脑指示()（挂 更新点 里，所有线路状态变化处自动刷新）；④追加：池网格4列改6列（一行6个最多显3行=18个，其余池内滚动），池格宽 6列纯等分不设40px下限保证正好一行6个，名字标签降一号+≤7字截断防撑高3行；在线指示是本地显示不加任何心跳帧
@@ -859,7 +861,7 @@ function 处理消息(m, 线名) {
         if (m["阶段"] === "受理") { 顶条闪("电脑已受理，处理中…"); return; }                   // v1.66 pull/get 受理帧
         if (m["阶段"] === "完成" && m["键"]) { 收成品键(m); return; }                           // v1.66 get 终帧（云端键就绪）
         if (m["阶段"] === "完成" && (m.kind === "ref" || m.kind === "tgt")) { 顶条闪("素材已入电脑池子：" + 路名(String(m["路径"] || ""))); return; }   // v1.66 pull 终帧
-        if (m.ok === 1 && m.on != null && (m.kind === "ref" || m.kind === "tgt")) { 顶条闪("勾选已切换，等电脑端镜像刷新…"); return; }   // v1.66 check 确认帧（勾选态随后随镜像自动回）
+        if (m.ok === 1 && m.on != null && (m.kind === "ref" || m.kind === "tgt")) { /* v1.73：check 成功回执静默（本地即时反馈已给足，镜像广播随后覆盖真值） */ return; }
         var 回类 = st回执判别(m, Date.now() - 停止等刻);   // v1.62：参数数组/批次/stop文本 三类新回执判别
         if (回类 === "参数") { 收参数(m); return; }
         if (回类 === "run") { 顶条闪("任务已发起 批次 " + String(m["批次"])); return; }
@@ -878,7 +880,11 @@ function 处理消息(m, 线名) {
             }
             return;
         }
-        if (m.ok === 0 || m.v === "err") { 顶条闪("电脑：" + String(m.err || m.msg || "操作失败")); return; }
+        if (m.ok === 0 || m.v === "err") {
+            勾选失败回滚();   // v1.73：本地即时勾选若被电脑端拒绝，15秒窗口内回滚显示
+            顶条闪("电脑：" + String(m.err || m.msg || "操作失败"));
+            return;
+        }
         return;
     }
     if (t === "lib") { 存库(m); return; }
@@ -1279,23 +1285,49 @@ function 弹确认(标题, 文本, 确认, 确认字) {
         return true;
     } catch (e) { 记日志("弹确认异常：" + e); return false; }
 }
-// 「发起任务」：校验（没在跑/已握手/两栏非零）→ 确认框 → 发 run（v1.64 只发改动参数，两栏用电脑当前勾选）
+// 「发起任务」（v1.73 老板令对齐电脑）：校验 → 弹确认卡（计划摘要+勾选明细+参数改动）→ 点「开始执行」才发 run
+// 电脑口径：一条任务 = 一张参考脸 × 一个目标（主界面.pyw _task_summary），K = M×N
 function 发起遥控任务() {
     if (!遥控钮态(进度态).可发起) { 顶条闪("任务正在跑，先「停止任务」再发起"); return; }
     if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
-    if (!计数参 || !计数目) { 顶条闪("电脑任务卡还有空栏（参" + 计数参 + " 目" + 计数目 + "），去电脑GUI勾或「选图」页入库"); return; }
+    if (!计数参 || !计数目) { 顶条闪("电脑任务卡还有空栏（参" + 计数参 + " 目" + 计数目 + "），去电脑GUI勾或下方电脑目录里入库"); return; }
+    if (!画发起确认()) { 顶条闪("弹确认卡失败，请重试"); return; }
+}
+// 画发起确认卡（rcGoMask 弹层，setMask 同款 mask 风格）：填摘要+明细+参数改动，显示等老板拍板
+function 画发起确认() {
+    try {
+        var 勾目 = 库tgt, 勾参 = 库ref;
+        var 目视频 = 0;
+        for (var i = 0; i < 镜像.目标.length; i++) {
+            var it = 镜像.目标[i];
+            if (it.勾选 && it.视频) 目视频++;
+        }
+        var 计 = 任务计划算(勾参.length, 勾目.length, 目视频);
+        ui.rcGoSummary.setText("按电脑当前勾选：" + 计.摘要);
+        ui.rcGoRefList.removeAllViews();
+        if (!勾参.length) 弹窗行(ui.rcGoRefList, "（无勾选参考图）", function () {}, "#FF8A8F98");
+        for (var a = 0; a < 勾参.length; a++)
+            弹窗行(ui.rcGoRefList, "🖼 " + 勾参[a].f + "（" + 路名(勾参[a].p) + "）", function () {}, "#FFDDDDDD");
+        ui.rcGoTgtList.removeAllViews();
+        if (!勾目.length) 弹窗行(ui.rcGoTgtList, "（无勾选目标）", function () {}, "#FF8A8F98");
+        for (var b = 0; b < 勾目.length; b++)
+            弹窗行(ui.rcGoTgtList, 成品类型徽标(勾目[b].f) + " " + 勾目[b].f + "（" + 路名(勾目[b].p) + "）", function () {}, "#FFDDDDDD");
+        var 改 = 参数改动汇总UI();
+        var ks = [];
+        for (var k in 改) ks.push(k);
+        ui.rcGoParams.setText("参数改动：" + (ks.length ? ks.join("、") : "无（全部用电脑端默认）"));
+        ui.rcGoMask.setVisibility(0);
+        记日志("发起确认卡已弹：" + 计.摘要);
+        return true;
+    } catch (e) { 记日志("画发起确认异常：" + e); return false; }
+}
+// 确认卡「开始执行」：收参数改动发 run（两栏用电脑当前勾选）
+function 发起任务执行() {
+    try { ui.rcGoMask.setVisibility(8); } catch (e0) {}
     var 改 = 参数改动汇总UI();
-    var ks = [];
-    for (var k in 改) ks.push(k);
-    var 改文 = ks.length ? ks.join("、") : "无（全部用电脑端默认）";
-    var ok = 弹确认("发起 FaceFusion 任务",
-        "按电脑当前勾选发起：参 " + 计数参 + " × 目 " + 计数目 + "\n参数改动：" + 改文,
-        function () {
-            var 改2 = 参数改动汇总UI();
-            if (!发指令(造run(改2))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
-            顶条闪("已发任务，等电脑端回执…");
-        });
-    if (!ok) 顶条闪("弹窗失败，请重试");
+    if (!发指令(造run(改))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
+    顶条闪("已发任务，等电脑端回执…");
+    记日志("发起任务：老板已确认开始执行");
 }
 // 「停止任务」：发 stop，记时刻供回执判别（20 秒窗口）
 function 停止遥控任务() {
@@ -1346,6 +1378,15 @@ function 镜像勾选库(列) {
         出.push({ p: it.p, f: it.f, path: it.路径, 键: it.键 });
     }
     return 出;
+}
+// 纯函数：发起任务计划（node 可断言）——v1.73 对齐电脑端 主界面.pyw _task_summary 口径：
+//   「一条任务 = 一张参考脸 × 一个目标」，K = M×N；摘要格式照抄电脑：
+//   「参考图 M × 目标 N（视频 x / 图片 y）＝ K 个任务」
+function 任务计划算(勾选参考数, 勾选目标数, 目标视频数) {
+    var M = Math.max(0, Number(勾选参考数) || 0), N = Math.max(0, Number(勾选目标数) || 0);
+    var 视 = Math.min(Math.max(0, Number(目标视频数) || 0), N);
+    return { M: M, N: N, K: M * N, 视频: 视, 图片: N - 视,
+             摘要: "参考图 " + M + " × 目标 " + N + "（视频 " + 视 + " / 图片 " + (N - 视) + "）＝ " + (M * N) + " 个任务" };
 }
 // 纯函数：内容指纹（node 可断言）——v1.67 只按 编号+勾选 算，与缩略有无无关：
 //   slim 对证帧和全量广播帧指到同一个指纹，内容没变就不重画不重拉（省流）
@@ -1672,9 +1713,26 @@ function 镜像项视图(项, kind, 项宽) {
     名.setGravity(android.view.Gravity.CENTER);
     名.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, -2));
     格.addView(名);
-    // 勾选态：勾选=绿边框亮起；未勾=半透明灰边（v1.66：勾选组成命令是主交互）
-    if (项.勾选) 圆角(格, 0xFF1E3A26, 8, 0xFF4CAF50, 2);
-    else 圆角(格, 0x00000000, 8, 0x66444A52, 1);
+    // 勾选态三管齐下（v1.73 老板令：一眼能看见）——勾选=粗亮绿边+左上角✓徽标+全不透明；
+    // 未勾=细灰边+整格降透明度 0.45，勾与不勾对比强烈
+    if (项.勾选) {
+        圆角(格, 0xFF1E3A26, 8, 0xFF4CAF50, 3);
+        格.setAlpha(1);
+        var 勾徽 = new android.widget.TextView(context);
+        var lp徽 = new android.widget.FrameLayout.LayoutParams(-2, -2);
+        lp徽.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
+        勾徽.setLayoutParams(lp徽);
+        勾徽.setText("✓");
+        勾徽.setTextSize(10);
+        勾徽.setTypeface(null, android.graphics.Typeface.BOLD);
+        勾徽.setTextColor(0xFFFFFFFF | 0);
+        勾徽.setBackgroundColor(0xFF4CAF50 | 0);
+        勾徽.setPadding(dp(3), 0, dp(3), 0);
+        面.addView(勾徽);
+    } else {
+        圆角(格, 0x00000000, 8, 0x66444A52, 1);
+        格.setAlpha(0.45);
+    }
     格.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function (v) { 镜像项点击(kind, 项); }
     }));
@@ -1683,12 +1741,48 @@ function 镜像项视图(项, kind, 项宽) {
     }));
     return 格;
 }
-// 点镜像项：直接切勾选（不弹窗）——check{kind,p,f,on:!当前}，电脑建卡/撤卡，镜像自动回（v1.66）
+// v1.73：本地即时勾选翻转的回滚依据（电脑端 err 回执时按 15 秒窗口回滚显示）
+var 最近勾翻 = null;   // {kind, 键, 上次, 刻} | null
+// 点镜像项（v1.73 老板令重做）：本地立即翻转勾选态+重画（✓徽标/透明度一眼可见）+顶条闪文件名，
+// 不再干等服务器；check 照发，电脑端回执出错才回滚显示（镜像广播始终以服务器为准）
 function 镜像项点击(kind, 项) {
     var on = !项.勾选;
-    // v1.68：统一反馈（无钮可灰，靠顶条长显；check 回执/镜像刷新即清）
-    带反馈发送(造check(kind, 项.p, 项.f, on), null,
-        on ? "正在跟电脑建卡（勾选）…" : "正在跟电脑撤卡（取消勾选）…");
+    var 上次 = 项.勾选 ? 1 : 0;
+    项.勾选 = on ? 1 : 0;                      // 本地先动（只动显示态，不动缩略/编号）
+    最近勾翻 = { kind: kind, 键: 项.键, 上次: 上次, 刻: Date.now() };
+    同步库自镜像();                             // 计数/在库判断跟着本地态走
+    画镜像区();
+    更新计数();
+    顶条闪((on ? "已勾选：" : "已取消勾选：") + 项.名);
+    记日志("勾选(本地即时) " + kind + " " + (on ? "加入" : "移除") + " " + 项.名);
+    // 直发不进等待表（等待话术会覆盖本地反馈；回执失败走 勾选失败回滚，15秒超时无碍——
+    // 镜像广播随后以服务器真值覆盖，语义不会漂）
+    if (!发指令(造check(kind, 项.p, 项.f, on))) {
+        项.勾选 = 上次;
+        最近勾翻 = null;
+        同步库自镜像();
+        画镜像区();
+        更新计数();
+        顶条闪("没发出去（WS 未连），勾选已还原：" + 项.名);
+    }
+}
+// 电脑端报错时回滚本地即时勾选（15 秒窗口内且键对得上才滚）
+function 勾选失败回滚() {
+    if (!最近勾翻 || Date.now() - 最近勾翻.刻 > 15000) { 最近勾翻 = null; return; }
+    var 列 = (最近勾翻.kind === "ref") ? 镜像.参考图 : 镜像.目标;
+    for (var i = 0; i < 列.length; i++) {
+        var it = 列[i];
+        if (it.键 !== 最近勾翻.键) continue;
+        it.勾选 = 最近勾翻.上次;
+        最近勾翻 = null;
+        同步库自镜像();
+        画镜像区();
+        更新计数();
+        顶条闪("电脑端没改成（已回滚显示）：" + it.名);
+        记日志("勾选回滚：" + it.名);
+        return;
+    }
+    最近勾翻 = null;
 }
 // 长按镜像项：确认后移出池子——pick{kind,p,f,on:false}（v1.66 降为次交互）
 function 镜像项长按(kind, 项) {
@@ -2015,7 +2109,7 @@ function 画目录(m) {
 function 清空网格() {
     try { ui.gridList.removeAllViews(); } catch (e) {}
     格表 = {};
-    try { ui.inScroll.scrollTo(0, 0); } catch (e2) {}
+    try { ui.dirScroll.scrollTo(0, 0); } catch (e2) {}   // v1.73：目录区固定框内滚，回到框顶
 }
 function 弹窗行(容器, 文本, 点击, 色字) {
     try {
@@ -2235,8 +2329,8 @@ function 打开远端图(bmp, 名) {
     看图开 = true;
     try {
         ui.viewerPanel.setVisibility(0);
-        ui.inScroll.setVisibility(8);
-        ui.outScroll.setVisibility(8);
+        ui.inPage.setVisibility(8);
+        ui.outPage.setVisibility(8);
         ui.pathRow.setVisibility(8);
         ui.progRow.setVisibility(8);
         ui.bottomBar.setVisibility(8);
@@ -2409,73 +2503,80 @@ var 布局 =
     '   <TextView id="btnRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
     '  </horizontal>' +
     '  <TextView id="statusText" text="正在准备…" textSize="11" textColor="#FF8A8F98" bg="#FF0F1012" paddingLeft="12" paddingRight="12" paddingTop="2" paddingBottom="4" maxLines="2"/>' +
-    // —— v1.72 输入页（inScroll）：进度栏+任务卡镜像（小眼睛/参数/全选全撤）+发起停止+电脑目录+素材库，一页贯通 ——
-    '  <scroll id="inScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012">' +
-    '   <vertical layout_width="match_parent" layout_height="wrap_content" paddingBottom="34">' +
-    // —— 进度栏（v1.62 起；v1.72 归输入页顶部）——
-    '    <horizontal id="progRow" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="12" paddingRight="6" paddingTop="3" paddingBottom="3">' +
-    '     <vertical layout_width="0" layout_weight="1" layout_height="wrap_content">' +
-    '      <TextView id="progMain" text="" textSize="12" textColor="#FFFFB300" singleLine="true"/>' +
-    '      <TextView id="progSub" text="" textSize="10" textColor="#FF8A8F98" singleLine="true"/>' +
-    '     </vertical>' +
-    '     <TextView id="btnProgRf" text="刷新进度" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    // —— v1.73 输入页（inPage）：页面本身不滚，各区块=固定高框，内容在框里滚（老板令「框本身是不动的」）——
+    '  <vertical id="inPage" layout_width="match_parent" layout_height="0" layout_weight="1">' +
+    // —— 进度栏（固定不滚）——
+    '   <horizontal id="progRow" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="12" paddingRight="6" paddingTop="3" paddingBottom="3">' +
+    '    <vertical layout_width="0" layout_weight="1" layout_height="wrap_content">' +
+    '     <TextView id="progMain" text="" textSize="12" textColor="#FFFFB300" singleLine="true"/>' +
+    '     <TextView id="progSub" text="" textSize="10" textColor="#FF8A8F98" singleLine="true"/>' +
+    '    </vertical>' +
+    '    <TextView id="btnProgRf" text="刷新进度" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    '   </horizontal>' +
+    // —— 素材区：两池各=固定高3行框，池内 ScrollView 上下滚（框不动，内容滚）——
+    '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="4" paddingLeft="12" paddingRight="12" paddingTop="6" paddingBottom="6">' +
+    '    <horizontal layout_width="match_parent" gravity="center_vertical">' +
+    '     <TextView text="—— 电脑任务卡（实时镜像）——" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
+    '     <TextView id="btnRcEye" text="👁遮挡" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2E7D32" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '     <TextView id="btnRcParam" text="参数" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '     <TextView id="btnRcMirrorRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '    </horizontal>' +
-    // —— 素材区（v1.66 两池网格；v1.71 小眼睛；v1.72 归输入页）——
-    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
-    '     <horizontal layout_width="match_parent" gravity="center_vertical">' +
-    '      <TextView text="—— 电脑任务卡（实时镜像）——" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
-    '      <TextView id="btnRcEye" text="👁遮挡" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2E7D32" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
-    '      <TextView id="btnRcParam" text="参数" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
-    '      <TextView id="btnRcMirrorRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
-    '     </horizontal>' +
-    '     <TextView id="rcMirrorHint" text="电脑端还没选素材——去电脑GUI选，或在下方电脑目录里勾「参」「目」" textSize="11" textColor="#FF8A8F98" marginTop="4"/>' +
-    '     <TextView id="rcRefText" text="参考图 0 张" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" marginTop="4"/>' +
-    '     <TextView id="btnRefAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginTop="4"/>' +
-    '     <TextView id="btnRefNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6" marginTop="4"/>' +
-    '     <vertical id="rcRefRow" layout_width="match_parent" layout_height="wrap_content" marginTop="2"/>' +
-    '     <TextView id="rcTgtText" text="目标 0 个" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" marginTop="4"/>' +
-    '     <TextView id="btnTgtAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginTop="4"/>' +
-    '     <TextView id="btnTgtNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6" marginTop="4"/>' +
-    '     <vertical id="rcTgtRow" layout_width="match_parent" layout_height="wrap_content" marginTop="2"/>' +
-    '    </vertical>' +
-    // —— 任务区（发起/停止；参数在弹层，按钮在素材区标题行）——
-    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
-    '     <TextView text="—— 任务 ——（发起＝全量两栏＋改动参数）" textSize="11" textColor="#FF9CDC9C"/>' +
-    '     <TextView id="btnRcRun" text="发起任务" textSize="16" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="52" gravity="center" bg="#FF2E7D32" marginTop="6"/>' +
-    '     <TextView id="btnRcStop" text="停止任务" textSize="16" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="52" gravity="center" bg="#FF3A3D43" marginTop="6"/>' +
-    '    </vertical>' +
-    // —— 电脑目录区（v1.72：原「选图」页 gridList 并进输入页）——
-    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingTop="8" paddingBottom="8">' +
-    '     <TextView text="—— 电脑目录 ——（浏览电脑文件夹；点图看原图，「参」「目」入库）" textSize="11" textColor="#FF9CDC9C" paddingLeft="12" paddingRight="12"/>' +
+    '    <TextView id="rcMirrorHint" text="电脑端还没选素材——去电脑GUI选，或在下方电脑目录里勾「参」「目」" textSize="11" textColor="#FF8A8F98" marginTop="3"/>' +
+    '    <horizontal layout_width="match_parent" gravity="center_vertical" marginTop="3">' +
+    '     <TextView id="rcRefText" text="参考图 0 张" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1"/>' +
+    '     <TextView id="btnRefAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '     <TextView id="btnRefNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '    </horizontal>' +
+    '    <vertical id="rcRefRow" layout_width="match_parent" layout_height="wrap_content" marginTop="1"/>' +
+    '    <horizontal layout_width="match_parent" gravity="center_vertical" marginTop="3">' +
+    '     <TextView id="rcTgtText" text="目标 0 个" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1"/>' +
+    '     <TextView id="btnTgtAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '     <TextView id="btnTgtNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '    </horizontal>' +
+    '    <vertical id="rcTgtRow" layout_width="match_parent" layout_height="wrap_content" marginTop="1"/>' +
+    '   </vertical>' +
+    // —— 任务区：发起/停止并排一行（省竖向空间给固定框）——
+    '   <horizontal layout_width="match_parent" layout_height="wrap_content" marginTop="4" paddingLeft="12" paddingRight="12">' +
+    '    <TextView id="btnRcRun" text="发起任务" textSize="15" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="44" gravity="center" bg="#FF2E7D32"/>' +
+    '    <TextView id="btnRcStop" text="停止任务" textSize="15" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="44" gravity="center" bg="#FF3A3D43" marginLeft="6"/>' +
+    '   </horizontal>' +
+    // —— 电脑目录区：固定框（权重分配高度），框内滚 ——
+    '   <vertical layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF141518" marginTop="4" paddingTop="4" paddingLeft="12" paddingRight="12">' +
+    '    <TextView text="—— 电脑目录 ——（点图看原图，「参」「目」入库）" textSize="11" textColor="#FF9CDC9C"/>' +
+    '    <scroll id="dirScroll" layout_width="match_parent" layout_height="0" layout_weight="1">' +
     '     <vertical id="gridList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
-    '    </vertical>' +
-    // —— 素材库区（v1.72：原「素材库」页 libList 并进输入页）——
-    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" marginBottom="10" paddingTop="8" paddingBottom="8">' +
-    '     <TextView text="—— 素材库 ——（电脑已入库清单，点「移除」可撤）" textSize="11" textColor="#FF9CDC9C" paddingLeft="12" paddingRight="12"/>' +
-    '     <horizontal layout_width="match_parent" marginTop="4" paddingLeft="12" paddingRight="12">' +
-    '      <TextView id="btnLibRf" text="刷新素材库" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="40" gravity="center" bg="#FF2A2D33" margin="2"/>' +
-    '      <TextView id="btnLibUp" text="上传本机素材" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="40" gravity="center" bg="#FF24516B" margin="2"/>' +
-    '     </horizontal>' +
+    '    </scroll>' +
+    '   </vertical>' +
+    // —— 素材库区：固定框（权重分配高度），框内滚 ——
+    '   <vertical layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF141518" marginTop="4" marginBottom="4" paddingTop="4" paddingLeft="12" paddingRight="12">' +
+    '    <horizontal layout_width="match_parent" gravity="center_vertical">' +
+    '     <TextView text="—— 素材库 ——（点「移除」可撤）" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
+    '     <TextView id="btnLibRf" text="刷新素材库" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '     <TextView id="btnLibUp" text="上传本机素材" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF24516B" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
+    '    </horizontal>' +
+    '    <scroll id="libScr" layout_width="match_parent" layout_height="0" layout_weight="1">' +
     '     <vertical id="libList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
-    '    </vertical>' +
+    '    </scroll>' +
     '   </vertical>' +
-    '  </scroll>' +
-    // —— v1.72 成果页（outScroll）：成果展示+取回手机+最近产出 ——
-    '  <scroll id="outScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012" visibility="gone">' +
-    '   <vertical layout_width="match_parent" layout_height="wrap_content" paddingBottom="34">' +
-    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
-    '     <horizontal layout_width="match_parent" gravity="center_vertical">' +
-    '      <TextView text="—— 成品 ——（点文件或「取回手机」＝拉回本机 Download/FF成品）" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
-    '      <TextView id="btnRcTasks" text="拉成品清单" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
-    '     </horizontal>' +
-    '     <vertical id="rcOutList" layout_width="match_parent" layout_height="wrap_content" marginTop="4"/>' +
-    '    </vertical>' +
-    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" marginBottom="10" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
-    '     <TextView text="—— 最近产出 ——（电脑端任务产出文件，点看路径）" textSize="11" textColor="#FF9CDC9C"/>' +
-    '     <vertical id="rcProdList" layout_width="match_parent" layout_height="wrap_content" marginTop="4"/>' +
-    '    </vertical>' +
+    '  </vertical>' +
+    // —— v1.73 成果页（outPage）：页面不滚，成品框/最近产出框各固定高框内滚 ——
+    '  <vertical id="outPage" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone">' +
+    '   <vertical layout_width="match_parent" layout_height="0" layout_weight="3" bg="#FF141518" marginTop="4" paddingTop="6" paddingLeft="12" paddingRight="12">' +
+    '    <horizontal layout_width="match_parent" gravity="center_vertical">' +
+    '     <TextView text="—— 成品 ——（点文件或「取回手机」＝拉回本机 Download/FF成品）" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
+    '     <TextView id="btnRcTasks" text="拉成品清单" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '    </horizontal>' +
+    '    <scroll id="outScr" layout_width="match_parent" layout_height="0" layout_weight="1" marginTop="2">' +
+    '     <vertical id="rcOutList" layout_width="match_parent" layout_height="wrap_content"/>' +
+    '    </scroll>' +
     '   </vertical>' +
-    '  </scroll>' +
+    '   <vertical layout_width="match_parent" layout_height="0" layout_weight="2" bg="#FF141518" marginTop="4" marginBottom="4" paddingTop="6" paddingLeft="12" paddingRight="12">' +
+    '    <TextView text="—— 最近产出 ——（电脑端任务产出文件，点看路径）" textSize="11" textColor="#FF9CDC9C"/>' +
+    '    <scroll id="prodScr" layout_width="match_parent" layout_height="0" layout_weight="1" marginTop="2">' +
+    '     <vertical id="rcProdList" layout_width="match_parent" layout_height="wrap_content"/>' +
+    '    </scroll>' +
+    '   </vertical>' +
+    '  </vertical>' +
     ' </vertical>' +
 
     ' <frame id="viewerPanel" layout_width="match_parent" layout_height="match_parent" bg="#FF000000" visibility="gone">' +
@@ -2501,6 +2602,25 @@ var 布局 =
  '    </horizontal>' +
  '    <vertical id="rcParamList" layout_width="match_parent" layout_height="wrap_content"/>' +
  '    <TextView id="btnParamClose" text="关闭" textSize="13" textColor="#FFFFFFFF" layout_height="42" gravity="center" bg="#FF2A2D33" marginTop="10"/>' +
+ '   </vertical>' +
+ '  </scroll>' +
+ ' </frame>' +
+
+ // —— v1.73 发起任务确认卡（对齐电脑端：先给任务清单，老板拍板才开始）——
+ ' <frame id="rcGoMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone">' +
+ '  <scroll layout_width="match_parent" layout_height="match_parent">' +
+ '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF1A1C20" padding="14" margin="14">' +
+ '    <TextView text="—— 发起任务确认 ——（一条任务＝一张参考脸×一个目标）" textSize="14" textColor="#FFFFFFFF"/>' +
+ '    <TextView id="rcGoSummary" text="" textSize="13" textColor="#FFFFB300" marginTop="6"/>' +
+ '    <TextView text="—— 参考图明细 ——（已勾选）" textSize="11" textColor="#FF9CDC9C" marginTop="8"/>' +
+ '    <vertical id="rcGoRefList" layout_width="match_parent" layout_height="wrap_content"/>' +
+ '    <TextView text="—— 目标明细 ——（已勾选）" textSize="11" textColor="#FF9CDC9C" marginTop="8"/>' +
+ '    <vertical id="rcGoTgtList" layout_width="match_parent" layout_height="wrap_content"/>' +
+ '    <TextView id="rcGoParams" text="" textSize="10" textColor="#FF8A8F98" marginTop="8"/>' +
+ '    <horizontal layout_width="match_parent" marginTop="10">' +
+ '     <TextView id="btnRcGoYes" text="开始执行" textSize="14" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="44" gravity="center" bg="#FF2E7D32"/>' +
+ '     <TextView id="btnRcGoNo" text="取消" textSize="14" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="44" gravity="center" bg="#FF2A2D33" marginLeft="6"/>' +
+ '    </horizontal>' +
  '   </vertical>' +
  '  </scroll>' +
  ' </frame>' +
@@ -2584,6 +2704,8 @@ function 画tab() {
         圆角(ui.btnParamRf, 0xFF2A2D33, 8);
         圆角(ui.btnRcRun, 0xFF2E7D32, 10);
         圆角(ui.btnRcStop, 0xFF3A3D43, 10);
+        圆角(ui.btnRcGoYes, 0xFF2E7D32, 8);   // v1.73 发起确认卡
+        圆角(ui.btnRcGoNo, 0xFF2A2D33, 8);
         圆角(ui.btnSet, 0xFF2A2D33, 9);
         圆角(ui.btnSetClose, 0xFF2A2D33, 8);
         圆角(ui.btnSaveLine, 0xFF2E7D32, 8);
@@ -2711,8 +2833,8 @@ function 切页(m, 保目录) {
     画tab();
     var 看图占 = 看图开;
     try {
-        ui.inScroll.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
-        ui.outScroll.setVisibility(!看图占 && 当前页 === "out" ? 0 : 8);
+        ui.inPage.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
+        ui.outPage.setVisibility(!看图占 && 当前页 === "out" ? 0 : 8);
         ui.pathRow.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
     } catch (e) {}
     if (当前页 === "in") {
@@ -2895,6 +3017,13 @@ function 绑定() {
     ui.btnRcStop.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 停止遥控任务(); }
     }));
+    // v1.73：发起确认卡两钮——开始执行/取消
+    ui.btnRcGoYes.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 发起任务执行(); }
+    }));
+    ui.btnRcGoNo.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { try { ui.rcGoMask.setVisibility(8); 顶条闪("已取消发起"); } catch (eG) {} }
+    }));
     ui.viewBack.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 关闭看图(); }
     }));
@@ -2913,6 +3042,7 @@ function 绑定() {
         if (看图开) { 关闭看图(); return; }
         try { if (ui.setMask.getVisibility() === 0) { 弹设置关(); return; } } catch (eS) {}
         try { if (ui.paramMask.getVisibility() === 0) { ui.paramMask.setVisibility(8); return; } } catch (eP) {}
+        try { if (ui.rcGoMask.getVisibility() === 0) { ui.rcGoMask.setVisibility(8); 顶条闪("已取消发起"); return; } } catch (eG) {}
         if (当前页 === "in" && 当前目录) { 要目录(父目录(当前目录)); return; }   // 返回键＝上一级（v1.72 输入页）
         try { activity.finish(); } catch (er2) {}
         try { exit(); } catch (er3) {}
@@ -3000,6 +3130,7 @@ if (typeof module !== "undefined" && module.exports) {
         镜像项名: 镜像项名,
         眼睛占位文本: 眼睛占位文本, 眼睛按钮文本: 眼睛按钮文本, 眼睛按钮色: 眼睛按钮色,
         成品类型徽标: 成品类型徽标,
+        任务计划算: 任务计划算,
         st回执判别: st回执判别, 遥控钮态: 遥控钮态, 参数转换: 参数转换,
         参数改动汇总: 参数改动汇总, 库路径s: 库路径s,
         参数组名单: 参数组名单,
