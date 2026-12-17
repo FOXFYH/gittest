@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.46";  // v6.46 翻页抖动根治（老板 12-17：从定格图切到下一张，下一张会抖一下像黑屏闪动；正常图互切反而稳）——真凶＝引擎载图在旧图还挂着显示时就立刻应用变换复位：放大铺满的旧图被瞬间拍回1倍、四周黑边露出＝黑一下，随后新图换帧＝又闪一下；修＝喂图只重置内部变量不动画面，复位/定格全并入 onload 换帧那一拍（夹紧+定格收+应用变换本来就在那），旧图原样保持到换帧、单帧完成切换零闪动
+var APP_VERSION = "v6.47";  // v6.47 收藏置顶同步+顶条避刘海（老板 12-17 两报）：①资料同步并网抄别机网址收藏时带上 顶 置顶标志（此前只抄 u/t，B 机列表永远不置顶；上传侧本就带全字段无需改）②网页模式顶部横幅 flashBar 原样显示压在地址栏上，改为每次显示时动态取刘海 safeInsetTop 下移到刘海区下方（横竖屏各跟各的），不再遮挡地址栏
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -3462,7 +3462,7 @@ function 同_资料一轮() {
             for (var b2 = 0; b2 < j.length; b2++) {
                 e2 = j[b2];
                 if (!e2 || !e2.u || 见[e2.u]) continue;
-                见[e2.u] = 1; 本列.push({ u: String(e2.u), t: String(e2.t || "") }); 加++;
+                见[e2.u] = 1; 本列.push({ u: String(e2.u), t: String(e2.t || ""), 顶: !!e2.顶 }); 加++;   // v6.47：置顶状态跟着同步（老板 12-17：收藏夹同步了、置顶没同步——此前抄别机只带 u/t，顶 标志被丢，B 机列表永远不置顶）
             }
         }
         return 加;
@@ -4503,7 +4503,14 @@ function 顶条闪(文字) {
     上次闪文 = 文; 上次闪时 = 现;
     var 代 = ++闪条代;
     ui.run(function () {
-        try { ui.flashBar.setText(文); ui.flashBar.setVisibility(0); } catch (e) {}
+        try {
+            ui.flashBar.setText(文);
+            try {   // v6.47：flashBar 挂在最外层 frame 左上，原样显示正好压住地址栏（老板 12-17 再令：推到刘海区下方）——每次显示时动态取刘海 inset，横竖屏各自跟正
+                var lpF = ui.flashBar.getLayoutParams();
+                if (lpF) { lpF.topMargin = 取刘海顶px() + Math.round(2 * (密度() || 2.6)); ui.flashBar.setLayoutParams(lpF); }
+            } catch (eF1) {}
+            ui.flashBar.setVisibility(0);
+        } catch (e) {}
     });
     threads.start(function () {
         try { sleep(1000); } catch (e) { return; }
