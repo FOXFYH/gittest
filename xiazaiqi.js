@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.53";  // v6.53 网页单图顶条定妆（老板 12-17 令：只动网页版单图）：singleInfo 底色 #00000000→#80000000（半透明黑，不再镂空透图）+字号 10→11；本地看图器 进入看图() 锁死原镂空浮字+10号不受牵连；进入单图() 动态定妆（底色/字号/清阴影）防本地看图先跑过残留样式
+var APP_VERSION = "v6.54";  // v6.54 单图顶条精修（老板 12-17 令）：网页单图字色 #80FFFFFF→#FFFFFF 实白去透明+顶条下移 2px；本地看图（相册单图）只下移 2px 其他一律不动（字仍半透白/镂空/10号）；两处 topMargin 均绝对值写法（-4dp 基准+2px）防多次进入累积
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -3900,7 +3900,7 @@ ui.layout(
         '<img id="imgA" layout_width="match_parent" layout_height="match_parent" scaleType="fitCenter"/>' +
         '<img id="imgB" layout_width="match_parent" layout_height="match_parent" scaleType="fitCenter"/>' +
         '<webview id="单图web" layout_width="match_parent" layout_height="match_parent" visibility="gone"/>' +
-        '<TextView id="singleInfo" layout_width="match_parent" layout_height="wrap_content" layout_gravity="top" layout_marginTop="-4" text="" textSize="11" textColor="#80FFFFFF" gravity="center" paddingLeft="6" paddingRight="6" paddingTop="0" paddingBottom="6" bg="#80000000" singleLine="true" ellipsize="end"/>' +
+        '<TextView id="singleInfo" layout_width="match_parent" layout_height="wrap_content" layout_gravity="top" layout_marginTop="-4" text="" textSize="11" textColor="#FFFFFF" gravity="center" paddingLeft="6" paddingRight="6" paddingTop="0" paddingBottom="6" bg="#80000000" singleLine="true" ellipsize="end"/>' +
       '</frame>' +
     '</vertical>' +
     '<vertical id="albumPanel" layout_width="match_parent" layout_height="match_parent"' +
@@ -7902,10 +7902,13 @@ function 进入单图(起, 跳过检查) {
     try { ui.gridPanel.setVisibility(8); } catch (e) {}
     try { ui.singlePanel.setVisibility(0); } catch (e) {}
     本地看图 = false;
-    try {   // v6.53：单图顶条定妆＝半透明黑底（不镂空）+11号字——先跑过本地看图会把透明底/阴影/10号字残留过来，这里统一定回网页单图样式（老板令：顶部信息不用透明、字号大一号）
+    try {   // v6.53：单图顶条定妆＝半透明黑底（不镂空）+11号字——先跑过本地看图会把透明底/阴影/10号字残留过来，这里统一定回网页单图样式（老板令：顶部信息不用透明、字号大一号）；v6.54：字色实白去透明+整条下移 2px（老板令；绝对值写法防多次进入累积）
         ui.singleInfo.setBackgroundColor(android.graphics.Color.parseColor("#80000000"));
         ui.singleInfo.setTextSize(11);
+        ui.singleInfo.setTextColor(android.graphics.Color.parseColor("#FFFFFF"));
         ui.singleInfo.setShadowLayer(0, 0, 0, 0);
+        var lpS = ui.singleInfo.getLayoutParams();
+        if (lpS) { lpS.topMargin = Math.round(-4 * (密度() || 2.6)) + 2; ui.singleInfo.setLayoutParams(lpS); }
     } catch (eSI53) {}
     懒挂单图Web();                                   // v6.12：网页单图改用 WebView 引擎（原图分辨率解码治放大拉丝；原生降级备用+剪切专用）
     单图Web开关(true);
@@ -13719,9 +13722,9 @@ function 进入看图(路径表, 起点) {
         ui.singleInfo.setTextSize(10);   // v6.53：本地看图锁死原镂空浮字样式（XML 已改 11 号给网页单图用），老板令只动网页版单图
         ui.singleInfo.setTextColor(android.graphics.Color.parseColor("#80FFFFFF"));
         ui.singleInfo.setShadowLayer(4, 0, 1, android.graphics.Color.parseColor("#CC000000"));
-        try {   // v4.53：钉回图片顶部（frame 默认可能居中）
+        try {   // v4.53：钉回图片顶部（frame 默认可能居中）；v6.54：顶条下移 2px 避刘海挖孔（老板令：本地看图只移这两个像素，其他不改；绝对值写法防累积）
             var lp0 = ui.singleInfo.getLayoutParams();
-            if (lp0 && lp0 instanceof android.widget.FrameLayout.LayoutParams) { lp0.gravity = android.view.Gravity.TOP; ui.singleInfo.setLayoutParams(lp0); }
+            if (lp0 && lp0 instanceof android.widget.FrameLayout.LayoutParams) { lp0.gravity = android.view.Gravity.TOP; lp0.topMargin = Math.round(-4 * (密度() || 2.6)) + 2; ui.singleInfo.setLayoutParams(lp0); }
         } catch (eG0) {}
     } catch (eSH) {}
     try { ui.albumPanel.setVisibility(8); } catch (e) {}    // 单图面板在相册之下 → 先把相册藏起来
