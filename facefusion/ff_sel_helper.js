@@ -31,7 +31,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.73";   // v1.73：老板真机四条整改——勾选本地即时反馈（✓徽标+亮边+透明度三管齐下+失败回滚）；发起任务先弹确认卡（对齐电脑 K=M×N 口径）；滚动模块重做（页面不滚、区块固定高框内滚）；纯函数 任务计划算 node 可断言
+var APP_VERSION = "1.74";   // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
 // v1.70：修「转后台回来不可见」+功能对齐补缺（老板报病+对齐令）——①单实例守卫：启动先 engines.all() 扫同源（getSource含FF选图助手）旧引擎逐个 forceStop（跳过自己），根治部署 execScriptFile 旧引擎不死=双实例同频道抢帧、旧UI盖新UI的病；②回前台自愈：ui.emitter.on("resume") 回前台时 画镜像区()重渲染两池+更新电脑指示+更新计数+更新进度栏+顶条闪「已回到面板」，弹层状态不动；③params 全量：服务端 回参数清单 支持 全量:1 回全量参数（按参数清单.json 分组，白名单10项照旧作默认），手机参数弹层加「全量参数」开关分组渲染；④输出目录展示：cfg 回包带 输出目录，手机设置页电脑端配置区只读显示
@@ -2483,7 +2483,7 @@ function 眼睛按钮文本(遮挡) { return 遮挡 ? "👁遮挡" : "👁明图
 function 眼睛按钮色(遮挡) { return 遮挡 ? 0xFF2E7D32 : 0xFF2A2D33; }
 var 布局 =
     '<frame>' +
-    ' <vertical id="mainCol" layout_width="match_parent" layout_height="match_parent" bg="#FF0F1012">' +
+    ' <vertical id="mainCol" layout_width="match_parent" layout_height="match_parent" bg="#FF0F1012" paddingBottom="30">' +
     '  <horizontal id="topBar" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="12" paddingRight="8" paddingTop="8" paddingBottom="6">' +
     '   <TextView text="FF选图助手" textSize="16" textColor="#FFFFFFFF" layout_weight="1" singleLine="true"/>' +
     '   <TextView id="verText" text="v' + APP_VERSION + '" textSize="10" textColor="#FF8A8F98" paddingRight="6"/>' +
@@ -2579,7 +2579,7 @@ var 布局 =
     '  </vertical>' +
     ' </vertical>' +
 
-    ' <frame id="viewerPanel" layout_width="match_parent" layout_height="match_parent" bg="#FF000000" visibility="gone">' +
+    ' <frame id="viewerPanel" layout_width="match_parent" layout_height="match_parent" bg="#FF000000" visibility="gone" paddingBottom="30">' +
     '  <ImageView id="viewImg" layout_width="match_parent" layout_height="match_parent" scaleType="fitCenter"/>' +
     '  <horizontal id="viewTop" layout_width="match_parent" layout_height="wrap_content" layout_gravity="top" bg="#99000000" gravity="center_vertical" padding="8">' +
     '   <TextView id="viewBack" text="←" textSize="22" textColor="#FFFFFFFF" layout_width="44" layout_height="40" gravity="center"/>' +
@@ -2592,7 +2592,7 @@ var 布局 =
     '  </horizontal>' +
     ' </frame>' +
 
-    ' <frame id="paramMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone">' +
+    ' <frame id="paramMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone" paddingBottom="30">' +
  '  <scroll layout_width="match_parent" layout_height="match_parent">' +
  '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF1A1C20" padding="14" margin="14">' +
  '    <horizontal layout_width="match_parent" gravity="center_vertical" paddingBottom="8">' +
@@ -2607,7 +2607,7 @@ var 布局 =
  ' </frame>' +
 
  // —— v1.73 发起任务确认卡（对齐电脑端：先给任务清单，老板拍板才开始）——
- ' <frame id="rcGoMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone">' +
+ ' <frame id="rcGoMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone" paddingBottom="30">' +
  '  <scroll layout_width="match_parent" layout_height="match_parent">' +
  '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF1A1C20" padding="14" margin="14">' +
  '    <TextView text="—— 发起任务确认 ——（一条任务＝一张参考脸×一个目标）" textSize="14" textColor="#FFFFFFFF"/>' +
