@@ -17,10 +17,19 @@ try { var _src = String(engines.myEngine().source || ""); 是打包壳 = (私有
 var 日志路径 = "";
 try { var _ext = String(context.getExternalFilesDir(null)); if (_ext && _ext !== "null") 日志路径 = _ext + "/启动日志.txt"; } catch (e) {}
 if (!日志路径) { 日志路径 = 私有根 + "/启动日志.txt"; }
+function 滚启动日志(p) {   // v6.14：启动日志 >3MB 截断留尾部 300KB（老板令：日志要有保留时限，不无限累计）
+    try {
+        var f = new java.io.File(p);
+        if (f.exists() && f.length() > 3145728) {
+            var 全 = files.read(p);
+            files.write(p, "…[滚动截断 " + new Date().toLocaleString() + "]\n" + 全.substring(全.length - 307200));
+        }
+    } catch (e) {}
+}
 function 记(s) {
     var 行 = "[" + new Date().toLocaleString() + "] " + s + "\n";
-    try { files.append(日志路径, 行); } catch (e) {}
-    try { if (公共日志) files.append(公共日志 + "启动日志.txt", 行); } catch (e2) {}
+    try { 滚启动日志(日志路径); files.append(日志路径, 行); } catch (e) {}
+    try { if (公共日志) { 滚启动日志(公共日志 + "启动日志.txt"); files.append(公共日志 + "启动日志.txt", 行); } } catch (e2) {}
 }
 function 读健康() { try { return JSON.parse(files.read(健康文件)); } catch (e) { return null; } }
 function 写健康(o) { try { files.write(健康文件, JSON.stringify(o)); } catch (e) {} }
@@ -43,14 +52,14 @@ function 是坏版(v) {
 // ★v5.11 堆内存心跳：每 30 秒把本进程 Java 堆四项写到公共痕迹目录（狐狸助手设置页「下载器堆」行读它做监控）
 var 心跳文件 = "/storage/emulated/0/脚本/痕迹/软件痕迹/网页图片批量下载器/堆内存心跳.txt";
 try { files.ensureDir(心跳文件.substring(0, 心跳文件.lastIndexOf("/")) + "/"); } catch (e) {}
-setInterval(function () {
+function 职责_堆心跳() {   // v6.36 并入总心跳（原 setInterval 30s）
     try {
         var rt = java.lang.Runtime.getRuntime();
         var 限 = Math.round(rt.maxMemory() / 1048576), 分 = Math.round(rt.totalMemory() / 1048576);
         var 用 = Math.round((rt.totalMemory() - rt.freeMemory()) / 1048576);
         files.write(心跳文件, "上限=" + 限 + "M 已分=" + 分 + "M 已用=" + 用 + "M 空闲=" + (分 - 用) + "M 运行=" + (是打包壳 ? "独立APK" : "主壳") + " 心跳=" + new Date().toLocaleTimeString());
     } catch (e) {}
-}, 30000);
+}
 // 热更必须放在函数里跑：eval 的新版落在函数作用域，不污染底座、不互相踩界面
 function 跑热更() {
     try {
@@ -103,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v5.38";  // v5.38：清除相册设置面板底部残留的「新建文件夹」按钮（老板令：之前建错的残留，路径条已有＋夹入口，按钮/绑定/孤儿函数一并删）；v5.37：云端账本信息显示（老板令）——面板显示云端账本 版本/文件数/大小/账名/定稿时间，本地留底优先零网络（最后由本机发布就不上去获取），↻云端按钮手动联网刷新，点信息行弹详细（含持上传权/登记版本/与留底对比）；v5.36：账本级变更计数（老板令：SHA没变但账本行变了也要显示 N 处变更未同步，免得以为不用同步）——差异账加账本变字段（时间重排/加密转换/改名解密/定格变都计），账本变>0也触发同步并强制发布新账本；面板显示 该传X 该删Y 变更N处；v5.35：差异账源头过滤（老板令：不许把历史欠账算成待传300）——记增前查近同账（云端早有该代号=不用传，不记）；记删前查近同账（云端本来没有=无从删，不记）；差异账从源头只记真差异；v5.34：账本内存快缓存（老板令：所有操作零卡顿）——流水账/近同账文件没变直接用内存包（stat级O(1)），触发同步/补丁/撤行/填面板不再反复解析5MB；v5.33：差异账钩子后台化（老板令：截图不卡）——替换/另存的 SHA 计算＋查账引用全甩 threads 后台，UI 线程零账本零哈希；v5.32：剪贴板横幅整改（老板令 12-15）——悬浮改底部实体占位（永不遮盖内容）、高度减半、提示语全部改顶部胶囊提示（横幅只留按钮+目标一句话）；v5.31：差异账增量记账（老板令 12-15）——平时每笔操作当场记增删SHA（下载落盘/另存/截图替换/删除撤行/生账兜底），快速检测=读差异账+阻止排查零运算张口报数（不再扫盘），快速上传=生账认领差异账免重算+账本最后传，自动上传=差异账非空才触发（节流30秒可调）；v5.30：快速检测抓内容替换——三本账一起对：流水账对磁盘现状（大小/修改时间stat级零哈希）抓 内容已变/新增/已删，流水账vs近同账算 该传/该删SHA；替换场景=新SHA+1、旧SHA云端该删、账册行重写；快速上传链条=检测完自动接上传；v5.29：自动上传节流默认30秒可调——30秒内多次变化累加成一轮，两次上传至少隔30秒，面板±可调（旧默认10视为未设置自动升30）；v5.28：面板四钮体系；v5.27：精准继承收紧；v5.26：面板全SHA语言；v5.25：对账口径纠正；v5.24：话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核——本地照片仅展示，账面全是SHA：本地SHA/云端SHA/该上传几个/该删几个/已一致几个；按钮改名「上传到云端」「精准上传」（精准=云端全量SHA名单+本地全量重算对到无差异再传账）；上传次序整改：该删的SHA先删净、新增传完，账本最后传+回读校验+近同账留底；永远只上传，无上传权的新设备申权时才云端镜像回本地一次；v5.25：对账口径纠正；v5.24：面板话术清旧；v5.23：面板常显两本账；v5.22：查重动态收缩；v5.21：查重钮挪位；v5.20：展开体子夹过滤；v5.19：父夹速查表；v5.18：原视图减法；v5.17：翻账挪后台；v5.16：边看边删收紧；v5.15：查重钮上线；v5.14：云相册内核换芯——FOX云相册/ 单上传权模型（账本.json+文件库内容ID+账本历史留20版+登记.json），加密沿用原版（上传侧内存加密±9口径、落盘形态跟夹加密偏好、超50MB不传）；软件内改名/搬夹/复制/删除直改云相册账本；自动同步、远程命令、续传全走新内核（/proc差分采样＋thermal_zone，5秒一刷零阻塞）＋内存哨兵80%硬释放档（池收到4＋二次GC）＋哨兵提速12秒一拍；v5.12：设置面板自显示堆内存四项（自己看自己不借屏，5秒一刷）+预留前台主动释放；v5.11：堆内存心跳——每30秒把本进程Java堆四项(上限/已分/已用/空闲+运行模式)写公共痕迹目录，狐狸助手设置页「下载器堆」行监控；v5.10：★加壳改造——文件头加"底座"（打包壳专用：先试私有目录最新.js→eval 代跑，坏版自愈弃用）；业务全量包进 本体()；启动尾报健康+后台查 Pages 新版；AutoX 主壳行为零改动  // v4.78：剪贴板工具条按钮一左一右——粘贴最左、放弃最右，中间夹名，防误触；v4.77：复制/移动改图形化剪贴板（点开目标夹再粘贴/放弃、待命时锁住其他动作）；v4.76：图片多选加复制、两条多选条改半透明浮层；v4.75：图片/文件夹多选菜单区分；v4.74：删图片多选加密按钮；v4.73：二次连选加固；v4.72：起徽纯镂空/黑底变青；v4.71：路径选择器屏蔽内部夹；v4.70：起徽底纹；v4.69：起徽两态与任意终点连选；v4.68：文件夹前缀与图片统一；文件夹排序位；路径显示器屏蔽时间；
+var APP_VERSION = "v6.41";  // v6.41 上传权显示三态（老板 12-17：取得过上传权的机器一登上来就显示"不是上传机"不对）：新增本地标志 上传权标志.json（只是标注，最终以上网核验为准）——申请成功/核验确认是我时落标；有标志启动/开面板先显示「已取得（正在验证…）」黄色，云端核验出结论才改口：确认是我→保留标志，确认不是→取消标志；网络失败=无结论，标志不动显示停在「正在验证」；没标志的机器维持原样
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -120,6 +129,31 @@ try { files.ensureDir(痕迹目录 + "/"); } catch (e) {}
 var 命令文件 = 痕迹目录 + "/网页图片批量下载器_命令.txt";
 var 状态文件 = 痕迹目录 + "/网页图片批量下载器_状态.txt";
 var 日志文件 = 痕迹目录 + "/网页图片批量下载器_日志.txt";
+function 痕迹清尘() {   // v6.14：一次性凭证/诊断件定清理（老板令：痕迹要有保留时限，不无限累计）
+    threads.start(function () {
+        try {
+            var fs3 = new java.io.File(痕迹目录).listFiles();
+            if (!fs3) return;
+            var 现ms = Date.now(), 七天 = 7 * 24 * 3600 * 1000;
+            var 台账 = [], 干 = 0;
+            for (var i = 0; i < fs3.length; i++) {
+                var fo = fs3[i], nm = String(fo.getName());
+                if (/^时间重排台账_/.test(nm) || /^_整理台账_/.test(nm)) { 台账.push({ f: fo, t: fo.lastModified() }); continue; }   // 一次性台账：只留最近 1 份（v6.23 老板令：账本只留一份）
+                if (/^(取证_|_取证)/.test(nm) && 现ms - fo.lastModified() > 七天) { try { fo.delete(); 干++; } catch (eD1) {} }   // 诊断取证图：7 天过期
+                else if (/^(预签|_合并重排_完成|_整理日志|_整理模式|_整理计划)/.test(nm) && 现ms - fo.lastModified() > 七天) { try { fo.delete(); 干++; } catch (eD2) {} }   // 操作工作件：7 天过期
+            }
+            if (台账.length > 1) {
+                台账.sort(function (a, b) { return b.t - a.t; });
+                for (var j = 1; j < 台账.length; j++) { try { 台账[j].f.delete(); 干++; } catch (eD3) {} }
+            }
+            if (干 > 0) 记日志("痕迹清尘：清掉 " + 干 + " 个过期凭证/取证件");
+        } catch (eD0) {}
+    });
+}
+try { 痕迹清尘(); } catch (eD) {}   // v6.14 启动清一次
+try { threads.start(function () { try { sleep(30000); 核_宽高补账(); } catch (eW0) { } }); } catch (eW1) { }   // v6.28 启动 30 秒后后台补摸存量宽高（平时记账老板令：摸过一次永久入账，之后筛查零卡顿）
+try { threads.start(function () { sleep(30000); try { if (核_本地仓) 核_清仓账本(); } catch (eC1) {} }); } catch (eC0) {}   // v6.23：启动 30 秒后清一次本地仓存量（核_留账数=1，只留当前账一本，旧本即删）
+try { threads.start(function () { sleep(35000); try { if (files.exists(夹全规范标志文件)) { 记日志("夹格式化：全库已规范（有标志），本次启动跳过巡检"); } else { 夹格式化巡检(); } } catch (eF0) {} }); } catch (eF1) {}   // v6.34：启动巡检加全规范标志——巡检过且零改动就写标志，之后每次启动不再全库扫树（老板 12-17 问：每次打开都重算？）；设置页手动按钮仍强制跑
 var 上次日志文件 = 痕迹目录 + "/网页图片批量下载器_上次日志.txt";
 公共日志 = 痕迹目录 + "/";   // 加壳：底座层记()的公共副本落点（电脑端可读，私有目录读不到）
 // ★加壳：体检记录（外壳判"上一轮跑起来没有"）
@@ -253,10 +287,6 @@ function 线程该死() {
         if (!活) { 已收摊 = true; return true; }    // 引擎没了：就地立flag，别的循环也省得再查
     } catch (eE) { return true; }                    // 查不了引擎状态＝环境已崩，也该死
     try { return java.lang.Thread.currentThread().isInterrupted(); } catch (e) { return true; }
-}
-function 自身路径() {
-    try { var s = String(engines.myEngine().source || ""); if (s) return s; } catch (e) {}
-    return _目录 + "/" + 本脚本名;
 }
 function 现在() {
     var d = new Date();
@@ -421,6 +451,7 @@ var 设置版本 = 3;
 var 设置 = {
     设置版本: 2,
     最小宽: 0, 最小高: 0, 最大宽: 0, 最大高: 0,   // 0＝不限
+    横竖判据: 10,   // v6.29：横/竖图筛选判据（百分比）——横图＝宽比高大 ≥判据%，竖图＝高比宽大 ≥判据%，中间算方图只在"全部"出现；老板令默认 10%、设置面板 ±5 自由可调
     顺序: "网页",
     倒序: false,
     目录: "/storage/emulated/0/批量下载",
@@ -448,11 +479,14 @@ var 设置 = {
     单图按钮: "底部",
     单图按钮X: -1,
     单图按钮Y: -1,
+    单图按钮X横: -1,
+    单图按钮Y横: -1,
     单图按钮边: 54,
     看图播完: "下一个",
     裁剪比例: "自由",        // v4.30：剪切框比例预设（自由/1:1/4:3/3:4/16:9/9:16/2:3/3:2），记住最后一次
     看图解码上限: 2048,
     单图层型: "硬",
+    视野限制: true,          // v5.53：单图放大后拖动不许露出图外黑区（默认开）
     缩略显示: "截取",        // v3.71：缩略图显示策略——"截取"＝铺满正方格裁边（默认）；"全比例"＝整张塞进格子、空处填咖啡底
     本地收藏: []
 };
@@ -491,33 +525,25 @@ function 读设置() {
 //   规则（用户 2026-10-21 定）：
 var 同步设置文件 = 痕迹目录 + "同步设置.json";
 var 同步设置 = { 自动开: false, 间隔秒: 300, 节流秒: 30 };
-(function 读同步设置() {
-    try {
-        var j = JSON.parse(files.read(同步设置文件));
-        if (j && typeof j === "object") {
-            if (typeof j.自动开 === "boolean") 同步设置.自动开 = j.自动开;
-            if (typeof j.间隔秒 === "number" && j.间隔秒 >= 60) 同步设置.间隔秒 = j.间隔秒;
-            if (typeof j.节流秒 === "number" && j.节流秒 >= 3 && j.节流秒 !== 10) 同步设置.节流秒 = j.节流秒;   // v5.29：节流默认30秒，旧默认10视为未设置
-        }
-    } catch (e) {}
-})();
 function 存同步设置() { try { files.write(同步设置文件, JSON.stringify(同步设置)); } catch (e) {} }
 
 var 实例文件 = 痕迹目录 + "实例.json";
 var 本机实例 = "";
-(function 备实例号() {
+var 实例落盘 = false;   // v5.47：实例号必须能落盘才算"真机"，临时号不许抢上传权
+function 同_实例号载() {   // v5.95：恢复实例号初始化（v5.94 整改时整块丢失 → 本机报不出身份 → 默认上传机丢）
     try {
         var j = JSON.parse(files.read(实例文件));
-        if (j && j.实例号 && /^S3-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(String(j.实例号))) { 本机实例 = String(j.实例号); return; }
-    } catch (e) {}
-    var 字母 = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // 去掉 I O，防看错
-    var 随 = new java.util.Random(), a = "", b = "", i;
-    for (i = 0; i < 4; i++) a += 字母.charAt(随.nextInt(字母.length));
-    for (i = 0; i < 4; i++) b += 字母.charAt(随.nextInt(字母.length));
-    本机实例 = "S3-" + a + "-" + b;
-    try { files.write(实例文件, JSON.stringify({ 实例号: 本机实例, 生成时间: Date.now() })); } catch (e) {}
-    记日志("云同步：生成实例号 " + 本机实例);
-})();
+        if (j && j.实例号 && /^S3-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(String(j.实例号))) {
+            本机实例 = String(j.实例号);
+            实例落盘 = true;
+            记日志("实例号载入：" + 本机实例 + "（已落盘，身份有效）");
+            return;
+        }
+        记日志("实例文件内容异常，本机按临时号运行：" + JSON.stringify(j).substring(0, 80));
+    } catch (e) {
+        记日志("实例文件读不到（" + e + "），本机按临时号运行，不许申请上传权");
+    }
+}
 
 var 同步态 = {
     忙: false, 阶段: "空闲", 说明: "",
@@ -526,8 +552,20 @@ var 同步态 = {
     本地数: 0, 账本数: 0, 云端数: 0, 扫描毫秒: 0, 线路: "",
     总: 0, 当前: "", 外部: false, 心跳时: 0,
     版本: 0, 云端版本: 0, 基线: "未读", 基线说明: "",
-    待删云端: 0, 已删: 0, 我能写: false, 接管中: false
+    待删云端: 0, 已删: 0, 我能写: false, 接管中: false,
+    验权中: null, 权已核: false,   // v6.41 上传权显示三态：null=标志未读 / true=有本地标志且云端还没核验完（显示「正在验证」） / 核验有结论后归 false；网络失败不下结论不取消
+    本账: "", 云账: "", 已检: false, 小账本: ""
 };
+// v5.42：检测结果 60 秒内有效——检测完 1 分钟内点对应执行，直接沿用结果，不再重复调查
+var 核_快检缓存 = null, 核_重检缓存 = null;
+function 核_缓存看(缓存) {
+    try {
+        if (!缓存) return null;
+        if (Date.now() - 缓存.时 > 60000) return null;
+        if (String(缓存.根) !== String(核_占根())) return null;
+        return 缓存;
+    } catch (e) { return null; }
+}
 
 var 同_云端根 = "相册备份/";
 var 同_镜像前缀 = "相册备份/";
@@ -543,7 +581,7 @@ var 同_封到 = 0, 同_退避档 = 0, 同_退避表 = [30, 60, 120, 240, 480, 9
 
 /* =====================================================================
  * ★v5.14 云相册内核（FOX云相册/ 单上传权模型）注入块
- * 云端键：FOX云相册/账本.json｜云端空账.json｜文件库/<代号>｜账本历史/账本_vNNNNN.json(留20)｜登记.json
+ * 云端键：FOX云相册/账本.json｜云端空账.json｜文件库/<代号>｜登记.json（v6.23 起不再写 账本历史/，存量由剪历史清零）
  * 账本行：文件名(下载目录相对路径)/字节数/SHA256/修改时间/修改时间戳/终身代号(SHA256-字节数)/来源/代号来源/定格/类型
  * 代号=内容ID（明文口径：本地是密文就解密后算，落盘形态不摆布ID）
  * 加密沿用软件自带逻辑：上传侧读到明文先内存加密再上云（密文恒多9字节，云端永无明文）；
@@ -556,11 +594,13 @@ var 核_空账键 = 核_云端根 + "云端空账.json";
 var 核_库前缀 = 核_云端根 + "文件库/";
 var 核_史前缀 = 核_云端根 + "账本历史/";
 var 核_登记键 = 核_云端根 + "登记.json";
-var 核_史保留 = 20;
+var 核_缩放账键 = 核_云端根 + "缩放账.json";   // v5.91：定格账独立成账（本地一本+云端一本，两本都齐才算同步完毕）
+var 核_史保留 = 0;   // v6.23 老板令：账本只留一份——云端历史版本一个不留（>0 时才写历史件；剪历史按此数删多余）
+var 核_史已剪 = false;   // v6.23：每轮进程首次同步动作剪一次云端历史存量
 var 核_批删上限 = 1000;
 var 核_状态根 = "/storage/emulated/0/脚本/网页图片批量下载器_云相册内核";
 var 核_本地仓 = 核_状态根 + "/本地仓";
-var 核_留账数 = 5;
+var 核_留账数 = 1;   // v6.23 老板令：本地仓只留当前定稿账一本
 var 核_锁 = new java.util.concurrent.locks.ReentrantLock();
 var 核_忙 = false;
 var 核_凭据缓存 = null;
@@ -623,15 +663,6 @@ function 核_字节MD5hex(字节) {
     md.update(字节);
     return 核_十六(md.digest());
 }
-function 核_文件SHA256流式(路径) {
-    var md = java.security.MessageDigest.getInstance("SHA-256");
-    var 进 = new java.io.FileInputStream(路径);
-    var 缓 = util.java.array("byte", 1048576);
-    var n;
-    while ((n = 进.read(缓)) > 0) md.update(缓, 0, n);
-    进.close();
-    return 核_十六(md.digest());
-}
 function 核_HMAC字节(密钥字节, 数据字节) {
     var mac = javax.crypto.Mac.getInstance("HmacSHA256");
     mac.init(new javax.crypto.spec.SecretKeySpec(密钥字节, "HmacSHA256"));
@@ -672,10 +703,6 @@ function 核_取凭据() {
     核_凭据缓存 = { 访问键: c.ak, 密钥: c.sk, 端点: c.基址, 主机: c.主机, 桶: c.桶, 区域: 区域 };
     return 核_凭据缓存;
 }
-function 核_重读凭据() {
-    核_凭据缓存 = null;
-    try { 同_重读凭据(); } catch (e) { }
-}
 function 核_该跳过(名) {
     var n = String(名);
     if (!n) return true;
@@ -687,6 +714,10 @@ function 核_该跳过(名) {
 
 /* ---------- 纯逻辑层（与电脑版内核逐条对齐） ---------- */
 function 核_PY字符串(s) {
+    s = String(s);
+    // v5.49：快路——整串没有需要转义的字符就直接返回。账本 9626 行×十几个字段全走逐字循环，
+    // 一次落盘要拼 4.3MB，主线程被拖死 5 秒+ → 排序位改名后直接退桌面。
+    if (!/[\"\\\u0000-\u001f]/.test(s)) return '"' + s + '"';
     var 出 = '"';
     for (var i = 0; i < s.length; i++) {
         var c = s.charAt(i), code = s.charCodeAt(i);
@@ -718,6 +749,7 @@ function 核_py比较(a, b) {
     if (余a !== 余b) return 余a < 余b ? -1 : 1;
     return 0;
 }
+var 核_行串缓存 = new java.util.HashMap();   // v5.49：原生JSON指纹 → 规范串；行内容一变指纹就变（天然失效），跨账本代也能复用
 function 核_规范JSON(v) {
     if (v === null || v === undefined) return "null";
     var t = typeof v;
@@ -732,9 +764,20 @@ function 核_规范JSON(v) {
         for (var i = 0; i < v.length; i++) 件.push(核_规范JSON(v[i]));
         return "[" + 件.join(", ") + "]";
     }
+    var 是行 = (v["文件名"] !== undefined && v["类型"] !== undefined);
+    var 指纹 = null, 旧指 = null;
+    if (是行) {
+        try {
+            指纹 = JSON.stringify(v);   // 原生指纹：行内容一变指纹就变
+            旧指 = 核_行串缓存.get(指纹);
+            if (旧指 !== null && 旧指 !== undefined) return String(旧指);
+        } catch (eC0) { 指纹 = null; }
+    }
     var 键 = Object.keys(v).sort(核_py比较), 项 = [];
     for (var j = 0; j < 键.length; j++) 项.push(核_PY字符串(键[j]) + ": " + 核_规范JSON(v[键[j]]));
-    return "{" + 项.join(", ") + "}";
+    var 串0 = "{" + 项.join(", ") + "}";
+    if (是行 && 指纹) { try { if (核_行串缓存.size() > 40000) 核_行串缓存.clear(); 核_行串缓存.put(指纹, 串0); } catch (eC1) {} }
+    return 串0;
 }
 function 核_账本内容MD5(包) {
     var 区 = {}, 键 = Object.keys(包);
@@ -755,6 +798,54 @@ function 核_文件行(相对路径, 字节数, 修改毫秒值, sha256hex) {
     return { "文件名": 相对路径, "字节数": 字节数, "SHA256": sha256hex || "", "修改时间": 时串,
         "修改时间戳": 秒, "终身代号": sha256hex ? (sha256hex + "-" + 字节数) : "",
         "来源": "", "代号来源": "", "定格": 时串 + "|" + 字节数, "类型": "文件" };
+}
+function 核_摸宽高(绝对) {
+    // v6.28 老板令：摸图宽高只读头不解码——明文读前 64KB 就够（JPEG/PNG/WebP/GIF 的尺寸都在文件头部）；
+    // FOX 密文必须整件解密才能摸；摸头失败的兜底＝明文整件再摸一次（个别格式头在后段）；都失败回 null
+    try {
+        var f = new java.io.File(绝对);
+        if (!f.exists() || f.isDirectory() || f.length() <= 0) return null;
+        var 头 = null;
+        try {
+            var fis = new java.io.FileInputStream(f);
+            var n = Math.min(f.length(), 65536);
+            头 = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, n);
+            var 已 = 0;
+            while (已 < n) { var r0 = fis.read(头, 已, n - 已); if (r0 < 0) break; 已 += r0; }
+            fis.close();
+            if (已 <= 0) return null;
+        } catch (eR0) { return null; }
+        var 字节 = 头;
+        try { if (是FOX头(头)) 字节 = 解密字节(核_读全字节(绝对)); } catch (eF0) { 字节 = 头; }
+        if (!字节 || 字节.length <= 0) return null;
+        var o0 = new android.graphics.BitmapFactory.Options(); o0.inJustDecodeBounds = true;
+        try { android.graphics.BitmapFactory.decodeByteArray(字节, 0, 字节.length, o0); } catch (eD0) { return null; }
+        var w0 = o0.outWidth || 0, h0 = o0.outHeight || 0;
+        if ((w0 <= 0 || h0 <= 0) && 字节 === 头) {   // 明文摸头没出 → 整件兜底再摸
+            try {
+                var 全0 = 核_读全字节(绝对);
+                var o1 = new android.graphics.BitmapFactory.Options(); o1.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(全0, 0, 全0.length, o1);
+                w0 = o1.outWidth || 0; h0 = o1.outHeight || 0;
+            } catch (eD1) { }
+        }
+        if (w0 <= 0 || h0 <= 0) return null;
+        return { w: w0, h: h0 };
+    } catch (eM0) { return null; }
+}
+function 核_剥宽高行(清单) {
+    // v6.28：发布给云端前剥掉行上的 w/h——分辨率只住本地实时账，不占云端位置（老板令）
+    var 出 = [];
+    if (!清单) return 出;
+    for (var i = 0; i < 清单.length; i++) {
+        var 行 = 清单[i];
+        if (行 && (行["w"] !== undefined || 行["h"] !== undefined)) {
+            var 新 = {}, ks = Object.keys(行);
+            for (var q = 0; q < ks.length; q++) if (ks[q] !== "w" && ks[q] !== "h") 新[ks[q]] = 行[ks[q]];
+            出.push(新);
+        } else 出.push(行);
+    }
+    return 出;
 }
 function 核_镜像动作(云行, 本行, 本地同代号路径s) {
     if (云行["类型"] === "空文件夹") {
@@ -967,7 +1058,7 @@ function 核_批量删(键s, 进度) {
             核_字节SHA256(体), 体, null, 0);
         if (响.状态 !== 200) throw new Error("批量删 HTTP " + 响.状态 + "：" + (响.体 ? 核_字节转文字(响.体).slice(0, 300) : ""));
         总 += 批.length;
-        if (进度) 进度("已删 " + 总 + "/" + 键s.length);
+        if (进度) 进度("正在删除 " + 总 + "/" + 键s.length);
     }
     var 剩 = 核_列举代号(), 残 = [];
     for (var k = 0; k < 键s.length; k++) {
@@ -977,16 +1068,30 @@ function 核_批量删(键s, 进度) {
 }
 
 /* ---------- 云端账本/登记 ---------- */
-function 核_云端账本状态() {
+function 核_云端账本状态(许免下载) {
     try {
         if (核_对象存在(核_空账键).在) return { 账: null, 坏: null };
     } catch (e0) { }
+    // v5.41：快速模式投机取巧——登记里账本版本＝近同账版本、持权还是本机，说明云端最新账本就是本机最后发那本，直接读近同账，整个账本免下载
+    if (许免下载) {
+        try {
+            var 册快 = 核_读登记云(), 近快 = 核_近同账读();
+            if (册快 && 近快 && Number(册快["账本版本"]) === Number(近快["版本号"]) && String(册快["持上传权"] || "") === 核_谁()) {
+                return { 账: 近快, 坏: null, 免下载: true, 来源: "本机最后发那本" };
+            }
+            var 留快 = 核_云账留底读();
+            if (册快 && 留快 && Number(册快["账本版本"]) === Number(留快["版本号"])) {
+                return { 账: 留快, 坏: null, 免下载: true, 来源: "以前下载过" };
+            }
+        } catch (eFd) { }
+    }
     try {
         var 数据 = 核_取对象(核_账本键);
         if (数据 == null) return { 账: null, 坏: null };
         var 包 = JSON.parse(核_字节转文字(数据));
         if (!包 || !包["清单"]) return { 账: null, 坏: "结构不对" };
         if (核_账本内容MD5(包) !== 包["内容MD5"]) return { 账: null, 坏: "内容MD5不符" };
+        try { 核_云账留底写(包); } catch (eLB) { }
         return { 账: 包, 坏: null };
     } catch (e) {
         var es = String(e);
@@ -994,6 +1099,23 @@ function 核_云端账本状态() {
         if (/Interrupted|SocketException|SocketTimeout|Connection|SSL|stream was reset/i.test(es)) throw new Error("云端暂时读不上（" + es.substring(0, 80) + "），下轮再试");
         return { 账: null, 坏: es };
     }
+}
+function 核_云账留底读() {
+    // 以前下载过的云端账本留底：登记里版本号没变就直接用，不再重下
+    try {
+        var f = new java.io.File(核_状态根 + "/云账留底.json");
+        if (!f.exists()) return null;
+        var 包 = JSON.parse(核_读文本(核_状态根 + "/云账留底.json"));
+        if (包 && 包["清单"] && 核_账本内容MD5(包) === 包["内容MD5"]) return 包;
+    } catch (e) { }
+    return null;
+}
+function 核_云账留底写(包) {
+    try {
+        var 旧 = 核_云账留底读();
+        if (旧 && Number(旧["版本号"]) === Number(包["版本号"]) && 旧["内容MD5"] === 包["内容MD5"]) return;
+        核_写文本(核_状态根 + "/云账留底.json", JSON.stringify(包));
+    } catch (e) { }
 }
 function 核_取云端账本安全() { return 核_云端账本状态().账; }
 function 核_取云端账本() {
@@ -1025,7 +1147,14 @@ function 核_刷权显() {
         var 持 = 核_查持权();
         同步态.默认实例 = 持 || "";
         同步态.我能写 = !!持 && 持 === 核_谁();
-    } catch (e) { }
+        同步态.权已核 = true;
+        同步态.验权中 = false;
+        if (同步态.我能写) { 核_写权标(true); }
+        else { 核_写权标(false); }   // v6.41 云端明确没给本机 → 才取消本地标志
+    } catch (e) {
+        // v6.41 网络瞬时失败＝检测无结论：标志不动、显示继续停在「正在验证」，绝不当成「你不是上传机」
+        try { 记日志("刷权显：云端登记读不到（" + String(e).substring(0, 60) + "），上传权标志维持现状待重验"); } catch (e2) { }
+    }
 }
 
 /* ---------- 本地账本仓 ---------- */
@@ -1038,6 +1167,19 @@ function 核_读登记册() {
 }
 function 核_写登记册(册) {
     核_写文本(核_状态根 + "/下级模块/登记册.json", JSON.stringify(册));
+}
+/* ---------- v6.41 上传权本地标志（老板 12-17：只是看看的标注，最终以上网核验为准） ----------
+ * 有标志的机器启动/开面板先显示「已取得（正在验证…）」，云端核验有结论才改口：
+ * 确认是我→标志保留；确认不是→标志取消；网络失败=无结论，标志不动、显示停在「正在验证」。 */
+function 核_读权标() {
+    try {
+        var 文 = 核_读文本(核_状态根 + "/下级模块/上传权标志.json");
+        if (文) return JSON.parse(文).有 === true;
+    } catch (e) { }
+    return false;
+}
+function 核_写权标(有) {
+    try { 核_写文本(核_状态根 + "/下级模块/上传权标志.json", JSON.stringify({ 有: !!有, 时: 核_现在时间串() })); } catch (e) { }
 }
 function 核_登记来源(代号, 来源) {
     var 册 = 核_读登记册();
@@ -1063,17 +1205,18 @@ function 核_清仓账本() {
 }
 var 核_补丁缓存 = null;   // 直改账本内存缓存 { 路径, 包, 脏 }
 var 核_补丁计时 = null;
+var 核_补丁静默 = false;   // v6.32：静默期（全库巡检）直改账本只攒内存不落盘，收尾一次排空——原先每批改名触发整本落盘 3.5 秒＝CPU 元凶
 var 核_账快 = null;        // v5.34 流水账快缓存 { 路径, 包, 刻 }——文件没换直接回内存包
 var 核_近快 = null;        // v5.34 近同账快缓存 { 刻, 包 }
 function 核_补丁落盘() {
     if (!核_补丁缓存 || !核_补丁缓存.脏) return;
-    var c = 核_补丁缓存;
+    var c = 核_补丁缓存, 起刻0 = Date.now();
     c.包["定稿时间"] = 核_现在时间串();
     c.包["内容MD5"] = 核_账本内容MD5(c.包);
     核_写文本(c.路径, JSON.stringify(c.包, null, 1));
     c.脏 = false;
     try { 核_账快 = { 路径: c.路径, 包: c.包, 刻: new java.io.File(c.路径).lastModified() }; } catch (eK2) { }   // v5.34：排空后快缓存跟上，零重读
-    核_痕迹落盘("直改账本落盘");
+    核_痕迹落盘("直改账本落盘 用时" + (Date.now() - 起刻0) + "ms/" + String(c.包["清单"] ? c.包["清单"].length : 0) + "行");
 }
 function 核_补丁排空() {
     if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC) { } 核_补丁计时 = null; }
@@ -1089,11 +1232,70 @@ function 核_定稿账本(清单, 根目录) {
         if (!f.exists()) f.mkdirs();
         var 账名 = "本地账_" + 核_现在账名后缀();
         var 包 = { "账名": 账名, "定稿时间": 核_现在时间串(), "根目录": 根目录, "文件数": 清单.length, "清单": 清单 };
+        包["夹索引"] = 核_算夹索引(清单);   // v5.46：夹摘要入账，下次整本比对用
         包["内容MD5"] = 核_账本内容MD5(包);
         核_写文本(核_本地仓 + "/" + 账名 + ".json", JSON.stringify(包, null, 1));
         核_清仓账本();
         return 核_本地仓 + "/" + 账名 + ".json";
     } finally { try { 核_锁.unlock(); } catch (eU) { } }
+}
+function 核_转正快照账(清单, 根目录) {   // v6.24：同步收尾＝发起时快照账转正（老板令：同步结束转正快照账、不转正实时账——实时账一直在变，活账改动留在内存留给下一轮快检）
+    try { 核_补丁排空(); } catch (eP) { }   // 同步期间的活账改动先落旧账存档，防清仓误删后无底账
+    核_账快 = null;   // 现行账要换，快缓存作废
+    核_锁.lock();
+    try {
+        var f = new java.io.File(核_本地仓);
+        if (!f.exists()) f.mkdirs();
+        var 账名 = "本地账_" + 核_现在账名后缀();
+        var 包 = { "账名": 账名, "定稿时间": 核_现在时间串(), "根目录": 根目录, "文件数": 清单.length, "清单": 清单 };
+        包["夹索引"] = 核_算夹索引(清单);
+        包["内容MD5"] = 核_账本内容MD5(包);
+        var 落点 = 核_本地仓 + "/" + 账名 + ".json";
+        核_写文本(落点, JSON.stringify(包, null, 1));
+        if (核_补丁缓存) 核_补丁缓存.路径 = 落点;   // 实时账（内存活账）不判空继续活，只把落盘路径重挂到新正式账——下次增行落盘整包写回，重启也不丢活账
+        核_清仓账本();
+        return 落点;
+    } finally { try { 核_锁.unlock(); } catch (eU) { } }
+}
+function 核_实时账吸收(清单) {   // v6.40：精准上传发布后，实时账智能吸收校正结果（老板 12-17 令：精准账反哺实时账、但不能直接取代——实时账还在变）
+    // 规则：①同路径行——实时账缺 终身代号 才从清单抄入（有就不动＝实时账是正身，上传期间它自己变过的以它为准）；②实时账独有行（上传期间新增）保留；③清单独有而实时账没有的行（上传期间被删）不复活——吸收只补缺、不删行、不整本取代
+    try {
+        核_锁.lock();
+        try {
+            if (!核_补丁缓存) {
+                var r = 核_现行账路径();
+                if (!r) return;
+                核_补丁缓存 = { 路径: r.路径, 包: r.包, 脏: false };
+            }
+            var c = 核_补丁缓存;
+            var 本清单 = c.包["清单"];
+            if (!本清单) return;
+            var 按 = {};
+            for (var i = 0; i < 清单.length; i++) {
+                if (清单[i]["类型"] !== "空文件夹" && 清单[i]["终身代号"]) 按[清单[i]["文件名"]] = 清单[i];
+            }
+            var 补n = 0;
+            for (var j = 0; j < 本清单.length; j++) {
+                var 行 = 本清单[j];
+                if (行["类型"] === "空文件夹" || 行["终身代号"]) continue;
+                var 源 = 按[行["文件名"]];
+                if (源 && 源["终身代号"]) {
+                    行["终身代号"] = 源["终身代号"];
+                    if (源["SHA256"]) 行["SHA256"] = 源["SHA256"];
+                    行["代号来源"] = "校正吸收";
+                    补n++;
+                }
+            }
+            if (补n > 0) {
+                c.脏 = true;
+                try { 核_痕迹落盘("实时账吸收：补代号 " + 补n + " 行（缺才补、有不动、不复活已删行）"); } catch (eL0) { }
+                if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC0) { } }
+                核_补丁计时 = setTimeout(function () { 核_补丁计时 = null; threads.start(function () { try { 核_补丁排空(); } catch (eD0) { } }); }, 800);
+            } else {
+                try { 核_痕迹落盘("实时账吸收：无缺代号行，零补"); } catch (eL1) { }
+            }
+        } finally { try { 核_锁.unlock(); } catch (eU0) { } }
+    } catch (e) { try { 核_痕迹落盘("实时账吸收失败(忽略): " + e); } catch (e2) { } }
 }
 function 核_现行账路径() {
     try { 核_补丁排空(); } catch (eP) { }   // 直改缓存先落盘，保证读到最新
@@ -1122,61 +1324,51 @@ function 核_现行账() {
     var r = 核_现行账路径();
     return r ? r.包 : null;
 }
+function 核_实时账包() {
+    // v5.96：快速路径的本地账＝实时账本体（内存直改缓存优先，没在改就读盘上账），不再重建
+    var 包 = (核_补丁缓存 && 核_补丁缓存.包) ? 核_补丁缓存.包 : 核_现行账();
+    if (!包 || !包["清单"]) return null;
+    return 包;
+}
 
 /* ---------- 普查/生本地账（含密文正身落盘） ---------- */
 function 核_普查(根目录, 进度) {
-    var 清单 = [], 计数 = 0;
+    // v5.45：一遍遍历搞定（原来收夹要再全目录 listFiles 一遍），File 对象也只建一次
+    var 清单 = [], 计数 = 0, 空夹s = [];
     function 走(目录绝对, 相对目录) {
         var arr = new java.io.File(目录绝对).listFiles();
         if (arr == null) return;
         var 项 = [];
-        for (var q = 0; q < arr.length; q++) 项.push(String(arr[q].getAbsolutePath()));
-        项.sort();
-        var i, 绝对, 名;
+        for (var q = 0; q < arr.length; q++) 项.push(arr[q]);
+        项.sort(function (a, b) {
+            var x = String(a.getAbsolutePath()), y = String(b.getAbsolutePath());
+            return x < y ? -1 : (x > y ? 1 : 0);
+        });
+        var 有夹 = false, 有件 = false, i, 名, 是夹;
         for (i = 0; i < 项.length; i++) {
-            绝对 = 项[i];
-            名 = 绝对.replace(/^.*[\\/]/, "");
-            if (!new java.io.File(绝对).isDirectory()) {
-                if (核_该跳过(名)) continue;
-                var 大小b = new java.io.File(绝对).length();
-                if (大小b > 52428800) continue;   // 原版规矩：单文件超 50MB 不传
-                var 相对 = 相对目录 ? (相对目录 + "/" + 名) : 名;
-                清单.push(核_文件行(相对, 大小b, new java.io.File(绝对).lastModified(), ""));
-                计数++;
-                if (进度 && 计数 % 100 === 0) 进度("扫描 " + 计数);
-            }
+            是夹 = 项[i].isDirectory();
+            if (是夹) { 有夹 = true; continue; }
+            有件 = true;
+            名 = String(项[i].getName());
+            if (核_该跳过(名)) continue;
+            var 大小b = 项[i].length();
+            if (大小b > 52428800) continue;   // 原版规矩：单文件超 50MB 不传
+            var 相对 = 相对目录 ? (相对目录 + "/" + 名) : 名;
+            清单.push(核_文件行(相对, 大小b, 项[i].lastModified(), ""));
+            计数++;
+            if (进度 && 计数 % 100 === 0) 进度("扫描 " + 计数);
         }
+        if (!有夹 && !有件) { 空夹s.push(相对目录); return; }
         for (i = 0; i < 项.length; i++) {
-            绝对 = 项[i];
-            名 = 绝对.replace(/^.*[\\/]/, "");
-            if (new java.io.File(绝对).isDirectory()) {
-                if (核_该跳过(名)) continue;
-                走(绝对, 相对目录 ? (相对目录 + "/" + 名) : 名);
-            }
+            if (!项[i].isDirectory()) continue;
+            名 = String(项[i].getName());
+            if (核_该跳过(名)) continue;
+            走(String(项[i].getAbsolutePath()), 相对目录 ? (相对目录 + "/" + 名) : 名);
         }
     }
     走(根目录, "");
-    var 全部目录 = [];
-    function 收夹(目录绝对, 相对目录) {
-        var arr = new java.io.File(目录绝对).listFiles();
-        if (arr == null) return;
-        var 有子夹 = false, 文件数 = 0;
-        for (var q = 0; q < arr.length; q++) {
-            if (arr[q].isDirectory()) 有子夹 = true;
-            else 文件数++;
-        }
-        if (!有子夹 && 文件数 === 0) { 全部目录.push(相对目录); return; }
-        for (var i = 0; i < arr.length; i++) {
-            if (arr[i].isDirectory()) {
-                var 名 = String(arr[i].getName());
-                if (核_该跳过(名)) continue;
-                收夹(String(arr[i].getAbsolutePath()), 相对目录 ? (相对目录 + "/" + 名) : 名);
-            }
-        }
-    }
-    收夹(根目录, "");
-    全部目录.sort(核_py比较);
-    for (var i2 = 0; i2 < 全部目录.length; i2++) 清单.push(核_空夹行(全部目录[i2]));
+    空夹s.sort(核_py比较);
+    for (var i2 = 0; i2 < 空夹s.length; i2++) 清单.push(核_空夹行(空夹s[i2]));
     return 清单;
 }
 var 核_进度存 = 核_状态根 + "/扫描继承点.json";
@@ -1190,12 +1382,48 @@ function 核_进度载(根目录) {
 function 核_进度落(根目录, 表) {
     try { 核_写文本(核_进度存, JSON.stringify({ "根目录": 根目录, "行s": 表 })); } catch (e) { }
 }
+function 核_夹名(相对) { var i = String(相对).lastIndexOf("/"); return i < 0 ? "" : String(相对).substring(0, i); }
+function 核_算夹索引(清单) {
+    // v5.46：每个文件夹一行摘要——文件数|字节合计|最新修改时间(毫秒)|名长合计；末行带总行数，整本可直接字符串比对
+    var 夹s = {};
+    for (var i = 0; i < 清单.length; i++) {
+        var 行 = 清单[i];
+        if (行["类型"] !== "文件") continue;
+        var 夹 = 核_夹名(行["文件名"]);
+        var a = 夹s[夹] || (夹s[夹] = { n: 0, 字节: 0, 最: 0, 名长: 0 });
+        a.n++;
+        a.字节 += Number(行["字节数"]) || 0;
+        var 刻 = Math.round((Number(行["修改时间戳"]) || 0) * 1000);
+        if (刻 > a.最) a.最 = 刻;
+        a.名长 += String(行["文件名"]).length;
+    }
+    var 键s = Object.keys(夹s).sort(核_py比较), 出 = [];
+    for (var j = 0; j < 键s.length; j++) {
+        var b = 夹s[键s[j]];
+        出.push(键s[j] + "|" + b.n + "|" + b.字节 + "|" + b.最 + "|" + b.名长);
+    }
+    return 出.join("\n") + "\n#总行数|" + 清单.length;
+}
 function 核_生本地账(根目录, 进度, 精准云账) {
     // 精准云账=云端真账本：只信它里面 路径+字节数+修改时间完全没变 的优质行（继承SHA），其余全部重算，
     // 本地流水账/继承点/代号认领在精准模式一律不采信（老板令）；不传精准云账=普通模式（沿用+继承点+认领）
     var 登册 = 核_读登记册();
+    var 建刻 = Date.now();
     var 清单 = 核_普查(根目录, 进度);
+    var 扫描ms = Date.now() - 建刻;
     var 旧 = 核_现行账();
+    // v5.46：整本快路——扫完先比夹索引；全等说明一个文件夹都没动，整本抄近期同步账，零逐行比对、零SHA
+    if (!精准云账 && 旧 && String(旧["根目录"] || "") === String(根目录) && 旧["夹索引"]) {
+        var 新索 = 核_算夹索引(清单);
+        if (新索 === 旧["夹索引"]) {
+            var 快清单 = 旧["清单"], 快件 = 0;
+            for (var kf = 0; kf < 快清单.length; kf++) if (快清单[kf]["类型"] === "文件") 快件++;
+            if (进度) 进度("夹索引全等 → 整本抄近期账（" + 快件 + " 个文件，一个都没比）");
+            var 快路 = 核_现行账路径();
+            return { 落点: 快路 ? 快路.路径 : null, 清单: 快清单, 重算: 0, 沿用: 快件, 继承: 0, 认领: 0, 夹继承: 快件,
+                扫描ms: 扫描ms, 算IDms: 0, 建账ms: 扫描ms, 全抄: 1 };
+        }
+    }
     var 旧按路径 = {};
     if (!精准云账 && 旧) for (var q = 0; q < 旧["清单"].length; q++) 旧按路径[旧["清单"][q]["文件名"]] = 旧["清单"][q];
     var 精按 = null;
@@ -1203,7 +1431,35 @@ function 核_生本地账(根目录, 进度, 精准云账) {
         精按 = {};
         for (var q2 = 0; q2 < 精准云账["清单"].length; q2++) 精按[精准云账["清单"][q2]["文件名"]] = 精准云账["清单"][q2];
     }
-    var 重算 = 0, 沿用 = 0, 继承 = 0, 认领 = 0;
+    var 重算 = 0, 沿用 = 0, 继承 = 0, 认领 = 0, 夹继承 = 0;
+    // 夹级继承：整夹的文件名+字节数+修改时间一个没动 → 整夹直接抄旧账，不再逐行比对；
+    //   夹里任何一行缺SHA/缺代号，或夹签名对不上，就退回逐行沿用/继承点/认领/重算
+    var 夹可直接 = null;
+    if (!精准云账 && 旧 && String(旧["根目录"] || "") === String(根目录)) {
+        var 旧夹 = {};
+        for (var q6 = 0; q6 < 旧["清单"].length; q6++) {
+            var o6 = 旧["清单"][q6];
+            if (o6["类型"] !== "文件" || !o6["SHA256"] || !o6["终身代号"]) continue;
+            var 夹6 = 核_夹名(o6["文件名"]);
+            var a6 = 旧夹[夹6] || (旧夹[夹6] = { n: 0, 字节: 0, 刻: 0, 名长: 0, 按名: {} });
+            a6.n++; a6.字节 += Number(o6["字节数"]) || 0; a6.刻 += Math.round((Number(o6["修改时间戳"]) || 0) * 1000); a6.名长 += String(o6["文件名"]).length;
+            a6.按名[o6["文件名"]] = o6;
+        }
+        var 新夹 = {};
+        for (var q7 = 0; q7 < 清单.length; q7++) {
+            var r7 = 清单[q7];
+            if (r7["类型"] !== "文件") continue;
+            var 夹7 = 核_夹名(r7["文件名"]);
+            var a7 = 新夹[夹7] || (新夹[夹7] = { n: 0, 字节: 0, 刻: 0, 名长: 0 });
+            a7.n++; a7.字节 += Number(r7["字节数"]) || 0; a7.刻 += Math.round((Number(r7["修改时间戳"]) || 0) * 1000); a7.名长 += String(r7["文件名"]).length;
+        }
+        夹可直接 = {};
+        for (var f8 in 新夹) {
+            var oa8 = 旧夹[f8];
+            if (oa8 && oa8.n === 新夹[f8].n && oa8.字节 === 新夹[f8].字节 && oa8.刻 === 新夹[f8].刻 && oa8.名长 === 新夹[f8].名长) 夹可直接[f8] = oa8;
+        }
+        if (进度 && 夹可直接) 进度("夹签名比对完，整夹可抄 " + Object.keys(夹可直接).length + " 个夹");
+    }
     var 认领集 = {};
     var 旧按指纹 = null;
     if (!精准云账 && 旧) {
@@ -1220,6 +1476,22 @@ function 核_生本地账(根目录, 进度, 精准云账) {
     for (var i = 0; i < 清单.length; i++) {
         var 行 = 清单[i];
         if (行["类型"] === "空文件夹") continue;
+        if (夹可直接) {
+            var 夹A = 夹可直接[核_夹名(行["文件名"])];
+            if (夹A) {
+                var 旧夹行 = 夹A.按名[行["文件名"]];
+                if (旧夹行) {
+                    行["SHA256"] = 旧夹行["SHA256"];
+                    行["终身代号"] = 旧夹行["终身代号"];
+                    行["来源"] = 旧夹行["来源"] || 登册[行["终身代号"]] || "扫描";
+                    行["代号来源"] = "夹继承";
+                    if (旧夹行["w"]) { 行["w"] = 旧夹行["w"]; 行["h"] = 旧夹行["h"]; }   // v6.28：宽高跟旧账走
+                    夹继承++;
+                    if (进度 && 夹继承 % 500 === 0) 进度("夹继承 " + 夹继承 + " 行（整夹没动，直接抄旧账）");
+                    continue;
+                }
+            }
+        }
         var 绝对 = 根目录 + "/" + 行["文件名"];
         var 旧行 = 精按 ? (精按[行["文件名"]] || null) : 旧按路径[行["文件名"]];
         if (核_可沿用(旧行, 行) && 旧行["SHA256"]) {
@@ -1227,6 +1499,7 @@ function 核_生本地账(根目录, 进度, 精准云账) {
             行["终身代号"] = 旧行["终身代号"] || (旧行["SHA256"] + "-" + 行["字节数"]);
             行["来源"] = 旧行["来源"] || "扫描";
             行["代号来源"] = 精按 ? "沿用" : (旧行["代号来源"] || "沿用");
+            if (旧行["w"]) { 行["w"] = 旧行["w"]; 行["h"] = 旧行["h"]; }   // v6.28：宽高跟旧账走
             沿用++;
         } else {
             var 进 = 精按 ? null : 进表[行["文件名"]];      // 精准模式不采信继承点
@@ -1255,21 +1528,25 @@ function 核_生本地账(根目录, 进度, 精准云账) {
                     }
                 }
                 if (!行["SHA256"]) {
-                    // 差异账认领（v5.31）：平时钩子算过的（下载落盘/另存/替换）直接查，不重算
+                    // 实时账行认领（v5.94 小账退役）：活账里同路径同行本来就有代号，直接抄，不重算
                     try {
-                        var 增册 = 核_差异账载()["增"], 增键s = Object.keys(增册);
-                        for (var za = 0; za < 增键s.length; za++) {
-                            var 增行 = 增册[增键s[za]];
-                            if (增行["文件名"] === 行["文件名"] && Number(增行["字节数"]) === Number(行["字节数"])
-                                && Math.abs(Number(增行["修改时间戳"] || 0) - Number(行["修改时间戳"] || 0)) < 0.002) {
-                                行["SHA256"] = 增键s[za].split("-")[0];
-                                行["终身代号"] = 增键s[za];
-                                行["来源"] = 登册[行["终身代号"]] || "扫描";
-                                行["代号来源"] = "预记";
-                                进表[行["文件名"]] = { "SHA256": 行["SHA256"], "终身代号": 行["终身代号"], "字节数": 行["字节数"], "修改时间戳": 行["修改时间戳"] };
-                                if (!登册[行["终身代号"]]) 核_登记来源(行["终身代号"], 行["来源"]);
-                                if (进度) 进度("算ID " + (i + 1) + "/" + 清单.length + " 预记认领（差异账）");
-                                break;
+                        var 活账 = (核_补丁缓存 && 核_补丁缓存.脏) ? 核_补丁缓存.包 : 核_现行账();
+                        if (活账 && 活账["清单"] && String(活账["根目录"] || "") === String(根目录 || "").replace(/\/+$/, "")) {
+                            for (var za = 0; za < 活账["清单"].length; za++) {
+                                var 活行 = 活账["清单"][za];
+                                if (活行["文件名"] === 行["文件名"] && Number(活行["字节数"]) === Number(行["字节数"])
+                                    && Math.abs(Number(活行["修改时间戳"] || 0) - Number(行["修改时间戳"] || 0)) < 0.002
+                                    && 活行["终身代号"]) {
+                                    行["SHA256"] = String(活行["终身代号"]).split("-")[0];
+                                    行["终身代号"] = String(活行["终身代号"]);
+                                    行["来源"] = 登册[行["终身代号"]] || 活行["来源"] || "扫描";
+                                    行["代号来源"] = "预记";
+                                    if (活行["w"]) { 行["w"] = 活行["w"]; 行["h"] = 活行["h"]; }   // v6.28：宽高跟活账走
+                                    进表[行["文件名"]] = { "SHA256": 行["SHA256"], "终身代号": 行["终身代号"], "字节数": 行["字节数"], "修改时间戳": 行["修改时间戳"] };
+                                    if (!登册[行["终身代号"]]) 核_登记来源(行["终身代号"], 行["来源"]);
+                                    if (进度) 进度("算ID " + (i + 1) + "/" + 清单.length + " 预记认领（实时账）");
+                                    break;
+                                }
                             }
                         }
                     } catch (eZa) { }
@@ -1291,6 +1568,11 @@ function 核_生本地账(根目录, 进度, 精准云账) {
                     行["来源"] = 登册[行["终身代号"]] || "扫描";
                     行["代号来源"] = "重算";
                     重算++;
+                    try {   // v6.28：明文字节在手顺手摸宽高，零额外 IO
+                        var oB = new android.graphics.BitmapFactory.Options(); oB.inJustDecodeBounds = true;
+                        android.graphics.BitmapFactory.decodeByteArray(明, 0, 明.length, oB);
+                        if ((oB.outWidth || 0) > 0 && (oB.outHeight || 0) > 0) { 行["w"] = oB.outWidth; 行["h"] = oB.outHeight; }
+                    } catch (eB2) { }
                     if (!登册[行["终身代号"]]) 核_登记来源(行["终身代号"], 行["来源"]);
                     进表[行["文件名"]] = { "SHA256": 行["SHA256"], "终身代号": 行["终身代号"], "字节数": 行["字节数"], "修改时间戳": 行["修改时间戳"] };
                     if (Date.now() - 上次进存 > 5000) {
@@ -1303,14 +1585,23 @@ function 核_生本地账(根目录, 进度, 精准云账) {
         }
         if (进度 && i % 20 === 0) 进度("算ID " + (i + 1) + "/" + 清单.length + " 重算" + 重算 + " 沿用" + 沿用 + " 继承" + 继承 + " 认领" + 认领);
     }
+    var 算IDms = Date.now() - 建刻 - 扫描ms;
+    // v5.45：整本全抄旧账（零重算/零认领/零继承点，行数也对得上）→ 不重写整本账、不重扫差异账，直接沿用旧账
+    var 件行 = 0;
+    for (var wc = 0; wc < 清单.length; wc++) if (清单[wc]["类型"] === "文件") 件行++;
+    var 全抄 = (!精准云账 && 旧 && String(旧["根目录"] || "") === String(根目录)
+        && 重算 === 0 && 认领 === 0 && 继承 === 0 && 件行 === ((沿用 || 0) + (夹继承 || 0))
+        && 清单.length === 旧["清单"].length);
     // 收尾剪枝：继承点只留本轮还在的文件
     var 新表 = {};
-    for (var w = 0; w < 清单.length; w++) {
-        if (清单[w]["类型"] !== "空文件夹" && 进表[清单[w]["文件名"]]) 新表[清单[w]["文件名"]] = 进表[清单[w]["文件名"]];
+    if (!全抄) {
+        for (var w = 0; w < 清单.length; w++) {
+            if (清单[w]["类型"] !== "空文件夹" && 进表[清单[w]["文件名"]]) 新表[清单[w]["文件名"]] = 进表[清单[w]["文件名"]];
+        }
+        核_进度落(根目录, 新表);
     }
-    核_进度落(根目录, 新表);
     try {   // ★ 差异账兜底（v5.31）：旧流水账 vs 新清单，外部改动/漏网之鱼全进差异账
-        if (旧 && String(旧["根目录"] || "") === String(根目录)) {
+        if (!全抄 && 旧 && String(旧["根目录"] || "") === String(根目录)) {
             var 旧按B = {}, 新按B = {};
             for (var b1 = 0; b1 < 旧["清单"].length; b1++) { var r1 = 旧["清单"][b1]; if (r1["类型"] === "文件" && r1["终身代号"]) 旧按B[r1["文件名"]] = r1; }
             for (var b2 = 0; b2 < 清单.length; b2++) { var r2 = 清单[b2]; if (r2["类型"] === "文件" && r2["终身代号"]) 新按B[r2["文件名"]] = r2; }
@@ -1335,15 +1626,18 @@ function 核_生本地账(根目录, 进度, 精准云账) {
             核_账本变记(变B);
         }
     } catch (eBz) { }
-    var 落点 = 核_定稿账本(清单, 根目录);
-    return { 落点: 落点, 清单: 清单, 重算: 重算, 沿用: 沿用, 继承: 继承 };
+    var 落点 = null;
+    if (全抄 && 旧 && 旧["夹索引"]) { var 现 = 核_现行账路径(); 落点 = 现 ? 现.路径 : null; }
+    if (!落点) 落点 = 核_定稿账本(清单, 根目录);   // 没夹索引或是新账：写一次带上索引，下次走整本快路
+    return { 落点: 落点, 清单: 清单, 重算: 重算, 沿用: 沿用, 继承: 继承, 认领: 认领, 夹继承: 夹继承, 扫描ms: 扫描ms, 算IDms: 算IDms, 建账ms: 扫描ms + 算IDms, 全抄: 全抄 ? 1 : 0 };
 }
 
 /* ---------- 发布/传新/首次初始化 ---------- */
 function 核_要求上传权() {
     var 谁 = 核_查持权();
     var 本机 = 核_谁();
-    if (谁 && 谁 !== 本机) throw new Error("上传权在 [" + 谁 + "]，本机 [" + 本机 + "] 无权上传。请先申请上传权（镜像到零差异后）。");
+    if (!谁) throw new Error("云端还没指定上传机（上传机只手动指定，本机不会自动上岗）。请点「设为默认上传机」。");
+    if (谁 !== 本机) throw new Error("上传权在 [" + 谁 + "]，本机 [" + 本机 + "] 无权上传。要抢必须先把云端账本镜像到零差异，再点「设为默认上传机」。");
     return 本机;
 }
 function 核_历史版本列表() {
@@ -1365,6 +1659,14 @@ function 核_历史版本列表() {
     出.sort(function (a, b) { return a.版 - b.版; });
     return 出;
 }
+function 核_剪云端历史() {   // v6.23 抽出：按 核_史保留 剪云端账本历史（=0 时存量全删净；发布后与同步开头都调）
+    var 版s = 核_历史版本列表();
+    if (版s.length > 核_史保留) {
+        var 多余 = [];
+        for (var j = 0; j < 版s.length - 核_史保留; j++) 多余.push(版s[j].键);
+        if (多余.length) 核_批量删(多余, null);
+    }
+}
 function 核_发布账本(账包, 进度) {
     var 本机 = 核_要求上传权();
     var 云账 = 核_取云端账本安全();
@@ -1373,21 +1675,15 @@ function 核_发布账本(账包, 进度) {
     var 键s = Object.keys(账包);
     for (var i = 0; i < 键s.length; i++) 新包[键s[i]] = 账包[键s[i]];
     新包["版本号"] = 版本号 + 1;
+    新包["清单"] = 核_剥宽高行(账包["清单"]);   // v6.28 老板令：分辨率只住本地实时账，发布给云端前剥掉——账包原件不动，转正快照账照带宽高；近同账=云端留底也跟着不带
     新包["内容MD5"] = 核_账本内容MD5(新包);
     var 数据 = 核_取字节(JSON.stringify(新包, null, 1));
     核_放对象(核_账本键, 数据);
     var 回 = JSON.parse(核_字节转文字(核_取对象(核_账本键)));   // v5.36b：修复 账本键 未定义笔误（v5.14 换芯埋雷）
     if (核_账本内容MD5(回) !== 新包["内容MD5"] || 回["账名"] !== 新包["账名"]) throw new Error("账本发布回读校验失败");
     try { 核_写文本(核_状态根 + "/近同账.json", JSON.stringify(新包, null, 1)); } catch (eN) { }   // ★ 近同账：最后一次成功发布的云端账留本地底，云端该有几个随时可读
-    核_放对象(核_史前缀 + "账本_v" + 核_补零(新包["版本号"], 5) + ".json", 核_取字节(JSON.stringify(新包, null, 1)));
-    try {
-        var 版s = 核_历史版本列表();
-        if (版s.length > 核_史保留) {
-            var 多余 = [];
-            for (var j = 0; j < 版s.length - 核_史保留; j++) 多余.push(版s[j].键);
-            if (多余.length) 核_批量删(多余, 进度);
-        }
-    } catch (e) { 核_痕迹落盘("剪历史失败(忽略): " + e); }
+    if (核_史保留 > 0) 核_放对象(核_史前缀 + "账本_v" + 核_补零(新包["版本号"], 5) + ".json", 核_取字节(JSON.stringify(新包, null, 1)));   // v6.23：账本只留一份，历史件不再上传（核_史保留=0）
+    try { 核_剪云端历史(); } catch (e) { 核_痕迹落盘("剪历史失败(忽略): " + e); }
     var 册 = 核_读登记云();
     册["持上传权"] = 本机;
     册["账本版本"] = 新包["版本号"];
@@ -1425,7 +1721,7 @@ function 核_传新文件(清单, 根目录, 云代号集, 进度) {
                 try { 失败.push(行["文件名"] + "：" + e); } finally { try { 并发锁.unlock(); } catch (eL3) { } }
             }
             并发锁.lock();
-            try { if (进度 && 传了.n % 5 === 0) 进度("已传 " + 传了.n + "/" + 总); } finally { try { 并发锁.unlock(); } catch (eL4) { } }
+            try { if (进度) 进度("正在上传 " + 传了.n + "/" + 总); } finally { try { 并发锁.unlock(); } catch (eL4) { } }
         }
     }
     var 线程们 = [];
@@ -1485,6 +1781,7 @@ function 核_镜像计划(云清单, 本地清单) {
 }
 function 核_执行镜像(计划, 多出, 根目录, 账本总行数, 进度) {
     var 统 = { 流转: 0, 下载: 0, 建空夹: 0, 跟随删: 0, 刹车: 0 };
+    var 待下 = [];   // v6.15：R2 下载攒队列八路并行（老板 12-17：怎么一个个传——上传补传/下载镜像此前都是串行 for）
     for (var i = 0; i < 计划.length; i++) {
         var 云行 = 计划[i].行, 动作 = 计划[i].动作, 相对 = 云行["文件名"];
         try {
@@ -1496,18 +1793,51 @@ function 核_执行镜像(计划, 多出, 根目录, 账本总行数, 进度) {
                     if (父 != null && !父.exists()) 父.mkdirs();
                     var a = new java.io.File(源绝对), b = new java.io.File(目标绝对);
                     if (!a.renameTo(b)) { 核_痕迹落盘("流转失败 " + 相对); }
-                    else { 统.流转++; if (进度) 进度("已流转 " + 统.流转 + " 个"); }
+                    else {
+                        统.流转++; if (进度) 进度("已流转 " + 统.流转 + " 个");
+                        try { 核_账本补丁(动作.slice("流转 ← ".length), 相对, false, false); } catch (eL0) { }   // v5.96：实时账同步改名
+                    }
                 }
             } else if (动作 === "建空夹") {
                 var f = new java.io.File(根目录 + "/" + 相对);
                 if (!f.exists()) f.mkdirs();
                 统.建空夹++;
+                try {   // v5.96：实时账补空夹行（已有则不动）
+                    核_锁.lock();
+                    var 有空 = false;
+                    if (核_补丁缓存) { for (var zj = 0; zj < 核_补丁缓存.包["清单"].length; zj++) if (核_补丁缓存.包["清单"][zj]["文件名"] === 相对) { 有空 = true; break; } }
+                    if (!有空 && 核_补丁缓存) { 核_补丁缓存.包["清单"].push(核_空夹行(相对)); 核_补丁缓存.脏 = true; }
+                } catch (eL1) { } finally { try { 核_锁.unlock(); } catch (eU0) { } }
             } else if (动作 === "R2下载" || 动作 === "R2下载·云端更新") {
-                核_下载对象(云行["终身代号"], 根目录 + "/" + 相对, 相对);
-                统.下载++;
-                if (进度) 进度("已下 " + 统.下载 + " 个");
+                待下.push({ 云行: 云行, 相对: 相对 });   // v6.15：攒队列，循环后八路并行下
             }
         } catch (e) { if (进度) 进度("失败 " + 相对 + "：" + e); }
+    }
+    if (待下.length && 进度) 进度("待下 " + 待下.length + " 个，八路并行");
+    if (待下.length) {
+        var 下一个M = { n: 0 }, 下成M = { n: 0 };
+        var 并锁M = new java.util.concurrent.locks.ReentrantLock();
+        function 下载工() {
+            while (true) {
+                var 序 = -1;
+                并锁M.lock();
+                try { if (下一个M.n < 待下.length) { 序 = 下一个M.n; 下一个M.n++; } } finally { try { 并锁M.unlock(); } catch (eL) { } }
+                if (序 < 0) return;
+                var 单M = 待下[序];
+                try {
+                    核_下载对象(单M.云行["终身代号"], 根目录 + "/" + 单M.相对, 单M.相对);
+                    try { 核_账本增行(根目录 + "/" + 单M.相对, 单M.相对, 单M.云行["终身代号"], "云端下载"); } catch (eL2) { }   // v5.96：实时账同步增行/换行
+                    并锁M.lock();
+                    try { 下成M.n++; } finally { try { 并锁M.unlock(); } catch (eU1) { } }
+                } catch (eM) { if (进度) { 并锁M.lock(); try { 进度("失败 " + 单M.相对 + "：" + eM); } finally { try { 并锁M.unlock(); } catch (eU2) { } } } }
+                并锁M.lock();
+                try { if (进度) 进度("已下 " + 下成M.n + "/" + 待下.length + " 个"); } finally { try { 并锁M.unlock(); } catch (eU3) { } }
+            }
+        }
+        var 工sM = [];
+        for (var wM = 0; wM < Math.min(8, 待下.length); wM++) 工sM.push(threads.start(下载工));
+        for (var jM = 0; jM < 工sM.length; jM++) { try { 工sM[jM].join(); } catch (eJ) { } }
+        统.下载 = 下成M.n;
     }
     var 待删 = [];
     for (var j = 0; j < 多出.length; j++) if (多出[j].动作.indexOf("跟随删") === 0) 待删.push(多出[j].行);
@@ -1523,6 +1853,7 @@ function 核_执行镜像(计划, 多出, 根目录, 账本总行数, 进度) {
             else f2.delete();
             统.跟随删++;
             if (进度) 进度("已跟删 " + 统.跟随删 + " 个");
+            try { 核_账本撤行(待删[k]["文件名"]); } catch (eL3) { }   // v5.96：实时账同步撤行
         } catch (e2) { }
     }
     return 统;
@@ -1531,8 +1862,9 @@ function 核_下载机镜像(云账, 根目录, 进度, 最大轮数) {
     最大轮数 = 最大轮数 || 5;
     var 总 = { 流转: 0, 下载: 0, 建空夹: 0, 跟随删: 0, 刹车: 0, 轮数: 0 };
     for (var 轮 = 0; 轮 < 最大轮数; 轮++) {
-        var r = 核_生本地账(根目录, 进度);
-        var 计 = 核_镜像计划(云账["清单"], r.清单);
+        var 实包0 = 核_实时账包();   // v5.96：镜像计划直接拿实时账当本地清单（动作已当场直改账本，轮次间自然跟上）
+        var 本清单0 = (实包0 && String(实包0["根目录"] || "") === String(根目录)) ? 实包0["清单"] : [];
+        var 计 = 核_镜像计划(云账["清单"], 本清单0);
         var 待办 = 0;
         for (var i = 0; i < 计.计划.length; i++) if (计.计划[i].动作 !== "一致") 待办++;
         if (待办 === 0 && 计.多出.length === 0) break;
@@ -1544,7 +1876,8 @@ function 核_下载机镜像(云账, 根目录, 进度, 最大轮数) {
         if (!s.账) break;
         云账 = s.账;
     }
-    var r2 = 核_生本地账(根目录, 进度);
+    var 实包2 = 核_实时账包();   // v5.96：收尾不再重建——镜像动作已当场直改实时账，直接拿实时账定稿
+    var r2 = { 清单: (实包2 && String(实包2["根目录"] || "") === String(根目录)) ? 实包2["清单"] : [] };
     var 云按路径 = {}, 登册 = 核_读登记册();
     for (var q = 0; q < 云账["清单"].length; q++) 云按路径[云账["清单"][q]["文件名"]] = 云账["清单"][q];
     for (var w = 0; w < r2.清单.length; w++) {
@@ -1559,21 +1892,41 @@ function 核_下载机镜像(云账, 根目录, 进度, 最大轮数) {
 }
 
 /* ---------- 角色分流 + 上传机同步 ---------- */
-function 核_同步本体(根目录, 进度) {
-    var s = 核_云端账本状态();
-    if (!s.账) return 核_首次初始化上传(根目录, 进度);
+function 核_同步本体(根目录, 进度, 缓存) {
+    if (!核_史已剪) { 核_史已剪 = true; try { 核_剪云端历史(); } catch (eH) { 核_痕迹落盘("清历史存量失败(忽略): " + eH); } }   // v6.23：每轮进程首次同步动作时把云端账本历史存量剪净（只留一份口径）
+    if (缓存 && 缓存.云账包 && 核_查持权() === 核_谁()) {
+        同步态["云账"] = "云端账 用刚才检测的 v" + (缓存.云账包["版本号"] || 0) + "（不再下载）";
+        if (进度) 进度("用 60 秒内的检测结果直接开传");
+        return 核_上传机同步(缓存.云账包, 根目录, 进度);   // v6.22：只传云端账快照——不再把检测缓存整个递进去（缓存.清单 活引用从来没人读，传进去只会被误当发布账用；发布清单一律由 核_上传机同步 内部现取实时账深拷贝快照，v6.18 口径）
+    }
+    var s = 核_云端账本状态(true);
+    if (!s.账) {
+        var 持首 = 核_查持权();
+        if (持首 !== 核_谁()) throw new Error("云端还没有账本，且本机不是已指定的上传机（当前：" + (持首 || "未指定") + "）。上传机只手动指定，请先点「设为默认上传机」。");
+        return 核_首次初始化上传(根目录, 进度);
+    }
     var 云账 = s.账, 本机 = 核_谁(), 持权 = 核_查持权();
     try { 核_写文本(核_状态根 + "/近同账.json", JSON.stringify(云账, null, 1)); } catch (eN) { }   // ★ 见到云端真账就留底（下载机也留）
-    if (进度) 进度("云端账本 v" + 云账["版本号"] + " · 持上传权=[" + 持权 + "] · 本机=[" + 本机 + "]");
+    同步态["本账"] = "本地账＝实时账 等着";
+    同步态["云账"] = "云端账 好了：v" + (云账["版本号"] || 0) + (s.免下载 ? "（本机那本，免下载 100%）" : "（已下载）");
+    if (进度) 进度("云端账 v" + 云账["版本号"] + " · 持上传权=[" + 持权 + "] · 本机=[" + 本机 + "]");
     if (持权 === 本机) return 核_上传机同步(云账, 根目录, 进度);
     var 总 = 核_下载机镜像(云账, 根目录, 进度, 5);
     总.角色 = "下载机";
     return 总;
 }
 function 核_上传机同步(云账, 根目录, 进度) {
-    var r = 核_生本地账(根目录, 进度);
+    // v5.96：本地账一律取实时账本体（平时直改维护），重建只留给精准路径/首次初始化
+    // v6.22：删掉从来没人用的第4参数 缓存——发布清单一律在函数内现取实时账深拷贝快照（v6.18 口径：发布账＝发起同步那一刻的快照账），检测缓存的活引用不许流进这里
+    var 实包 = 核_实时账包();
+    if (!实包 || String(实包["根目录"] || "") !== String(根目录)) throw new Error("本地实时账没有或根目录不匹配（先跑一次精准同步重建，或首次初始化建账）");
+    var 清单 = JSON.parse(JSON.stringify(实包["清单"]));   // v6.18：发起同步那一刻的快照——实时账是活对象，上传期间下载落盘/另存/删图的增行撤行不许混进发布账本（老板 12-17 令：发布账＝发起同步时的那一本；活账改动留给下一轮）
+    var r = { 清单: 清单, 重算: 0, 沿用: 0, 夹继承: 0, 建账ms: 0, 扫描ms: 0, 算IDms: 0 };
     var 清单 = r.清单;
-    var 云代号集 = 核_列举代号();
+    var 云代号集 = {};
+    if (云账 && 云账["清单"] && 云账["清单"].length) {
+        for (var cq = 0; cq < 云账["清单"].length; cq++) { var dq = 云账["清单"][cq]["终身代号"]; if (dq && 云账["清单"][cq]["类型"] !== "空文件夹") 云代号集[dq] = true; }
+    } else 云代号集 = 核_列举代号();
     var t = 核_传新文件(清单, 根目录, 云代号集, 进度);
     if (t.失败.length) throw new Error("上传失败 " + t.失败.length + " 个：" + t.失败[0]);
     var 相同 = false;
@@ -1582,20 +1935,16 @@ function 核_上传机同步(云账, 根目录, 进度) {
         for (var i2 = 0; i2 < 清单.length; i2++) {
             if (String(清单[i2]["文件名"]) !== String(云账["清单"][i2]["文件名"])
                 || String(清单[i2]["终身代号"] || "") !== String(云账["清单"][i2]["终身代号"] || "")
-                || String(清单[i2]["类型"]) !== String(云账["清单"][i2]["类型"])) { 相同 = false; break; }
+                || String(清单[i2]["类型"]) !== String(云账["清单"][i2]["类型"])
+                || Number(清单[i2]["字节数"]) !== Number(云账["清单"][i2]["字节数"])
+                || Math.abs(Number(清单[i2]["修改时间戳"] || 0) - Number(云账["清单"][i2]["修改时间戳"] || 0)) >= 0.002) { 相同 = false; break; }   // v5.94：行全字段比（时间重排/换行也能显形，不再靠小账计数器）
         }
     }
     if (相同) {
-        var 变0 = 0;
-        try { 变0 = Number(核_差异账载()["账本变"]) || 0; } catch (eV0) { }
-        if (变0 > 0) {
-            if (进度) 进度("SHA零增删但账本有 " + 变0 + " 处变更 → 照常发布新账本");   // v5.36
-        } else {
-            核_差异账清零();
-            核_痕迹落盘("同步(上传机) 内容与云端 v" + 云账["版本号"] + " 完全一致，跳过发布");
-            if (进度) 进度("内容与云端 v" + 云账["版本号"] + " 完全一致，本轮不发布");
-            return { 角色: "上传机", 跳发: true, 传了: 0, 重算: r.重算, 沿用: r.沿用, 账本版本: 云账["版本号"] };
-        }
+        核_差异账清零();
+        核_痕迹落盘("同步(上传机) 内容与云端 v" + 云账["版本号"] + " 完全一致，跳过发布");
+        if (进度) 进度("内容与云端 v" + 云账["版本号"] + " 完全一致，本轮不发布");
+        return { 角色: "上传机", 跳发: true, 传了: 0, 重算: r.重算, 沿用: r.沿用, 夹继承: r.夹继承 || 0, 建账ms: r.建账ms || 0, 扫描ms: r.扫描ms || 0, 算IDms: r.算IDms || 0, 账本版本: 云账["版本号"] };
     }
     var 本代号集 = {};
     for (var i3 = 0; i3 < 清单.length; i3++) if (清单[i3]["终身代号"]) 本代号集[清单[i3]["终身代号"]] = true;
@@ -1614,15 +1963,28 @@ function 核_上传机同步(云账, 根目录, 进度) {
         "清单": 清单,
         "文件数": 清单.length
     }, 进度);
+    try { 核_转正快照账(清单, 根目录); } catch (eZ) { 核_痕迹落盘("快照转正失败(忽略): " + eZ); }   // v6.24 老板令：同步结束转正发起时快照账（本地仓正式账=云端=近同账），实时账继续活
     核_差异账清零();
     核_痕迹落盘("同步(上传机) v" + 新包["版本号"] + " 传" + t.传了 + " 删SHA" + 孤儿.length);
-    return { 角色: "上传机", 传了: t.传了, 重算: r.重算, 沿用: r.沿用, 删SHA: 孤儿.length, 账本版本: 新包["版本号"] };
+    return { 角色: "上传机", 传了: t.传了, 重算: r.重算, 沿用: r.沿用, 夹继承: r.夹继承 || 0, 建账ms: r.建账ms || 0, 扫描ms: r.扫描ms || 0, 算IDms: r.算IDms || 0, 删SHA: 孤儿.length, 账本版本: 新包["版本号"] };
 }
 
 /* ---------- 申请上传权（零差异核验） ---------- */
 function 核_申请上传权(根目录, 进度) {
+    // v5.48：这里是唯一的手动指定入口；资格＝云端账本在本地完整镜像（零差异）
+    if (!实例落盘) throw new Error("本机实例号没落盘（" + 本机实例 + "），只作临时号，不许申请上传权");
     var s = 核_云端账本状态();
-    if (!s.账) throw new Error("云端没有有效账本，无从对齐。先做同步（首次初始化）。");
+    if (s.坏) throw new Error("云端账本损坏（" + s.坏 + "），无法核对镜像，拒绝申请。先用精准上传修复。");
+    if (!s.账) {
+        var 云键0 = Object.keys(核_列举代号());
+        if (云键0.length) throw new Error("云端有 " + 云键0.length + " 个文件却没有账本，无法核对镜像，拒绝申请。");
+        核_登记持权(核_谁());
+        核_刷权显();
+        核_写权标(true);   // v6.41：拿到上传权就落本地标志
+        记日志("宣布：云端全空（镜像平凡成立），本机 " + 核_谁() + " 手动指定为默认上传机");
+        if (进度) 进度("云端全空，已手动指定本机为上传机；首次初始化请点快速上传");
+        return { 账本版本: 0, 差异: 0 };
+    }
     var 云账 = s.账;
     if (进度) 进度("镜像核验：重扫本地 vs 云端 v" + 云账["版本号"] + "…");
     var r = 核_生本地账(根目录, 进度);
@@ -1649,41 +2011,77 @@ function 核_申请上传权(根目录, 进度) {
     if (缺.length) throw new Error("文件库缺 " + 缺.length + " 个代号（例：" + 缺[0] + "），先同步上传。");
     核_登记持权(核_谁());
     核_刷权显();
-    if (进度) 进度("零差异核验通过，上传权已登记给 [" + 核_谁() + "]");
+    核_写权标(true);   // v6.41：拿到上传权就落本地标志，下次启动先显示「已取得（正在验证…）」
+    记日志("宣布：零差异核验通过（云端账本 v" + 云账["版本号"] + " 已在本地完整复现），本机 " + 核_谁() + " 成为默认上传机");
+    if (进度) 进度("零差异核验通过，本机已手动指定为上传机 [" + 核_谁() + "]");
     核_差异账清零();   // 零差异核验通过＝无差异
     核_痕迹落盘("申请上传权成功 v" + 云账["版本号"]);
     return { 账本版本: 云账["版本号"], 差异: 0 };
 }
 
 /* ---------- 校正内容ID（以本地为基准全量对齐云端） ---------- */
-function 核_校正内容ID(根目录, 进度) {
+function 核_校正内容ID(根目录, 进度, 缓存) {
     核_要求上传权();
-    var 云账包 = 核_取云端账本安全();
-    if (进度) 进度("精准上传：只信云端真账本，其余全量重算…");
-    var r = 核_生本地账(根目录, 进度, 云账包 || { "清单": [] });
+    var 云账包 = null;
+    if (缓存 && 缓存.清单 && 缓存.云代号集) {
+        if (进度) 进度("用 60 秒内的精准检测结果直接执行（不再重算、不再翻ID）");
+    } else {
+        云账包 = 核_取云端账本安全();
+        if (进度) 进度("精准上传：只信云端真账本，其余全量重算…");
+    }
+    var r = (缓存 && 缓存.清单) ? { 清单: 缓存.清单, 重算: 0, 沿用: 0 } : 核_生本地账(根目录, 进度, 云账包 || { "清单": [] });
     var 清单 = r.清单, 本代号集 = {};
     for (var i = 0; i < 清单.length; i++) if (清单[i]["终身代号"]) 本代号集[清单[i]["终身代号"]] = true;
-    var 云代号集 = 核_列举代号();
+    var 云代号集 = (缓存 && 缓存.云代号集) ? 缓存.云代号集 : 核_列举代号();
     var 待补 = 0;
     for (var w0 = 0; w0 < 清单.length; w0++) {
         var 行0 = 清单[w0];
         if (行0["类型"] !== "空文件夹" && 行0["终身代号"] && !云代号集[行0["终身代号"]]) 待补++;
     }
-    if (进度) 进度("待补传 " + 待补 + " 个");
-    var 传了 = 0;
+    if (进度) 进度("待补传 " + 待补 + " 个，八路并行");
+    var 待传行 = [];
     for (var j = 0; j < 清单.length; j++) {
         var 行 = 清单[j];
         if (行["类型"] === "空文件夹") continue;
         var 代号 = 行["终身代号"];
         if (!代号 || 云代号集[代号]) continue;
-        try {
-            核_上传文件(根目录 + "/" + 行["文件名"], 代号);
-            云代号集[代号] = true;
-            传了++;
-            if (进度) 进度("已补传 " + 传了 + "/" + 待补);
-        } catch (e) {
-            throw new Error("校正补传失败（中止：账本不发、多余不删）：" + 行["文件名"] + "：" + e);
+        待传行.push(行);
+    }
+    var 传了 = { n: 0 }, 补败 = { e: null };
+    var 下一个P = { n: 0 };
+    var 并锁P = new java.util.concurrent.locks.ReentrantLock();
+    function 补传工() {
+        while (true) {
+            var 序 = -1;
+            并锁P.lock();
+            try { if (下一个P.n < 待传行.length) { 序 = 下一个P.n; 下一个P.n++; } } finally { try { 并锁P.unlock(); } catch (eL) { } }
+            if (序 < 0) return;
+            var 行P = 待传行[序];
+            try {
+                核_上传文件(根目录 + "/" + 行P["文件名"], 行P["终身代号"]);
+                并锁P.lock();
+                try { 云代号集[行P["终身代号"]] = true; 传了.n++; } finally { try { 并锁P.unlock(); } catch (eL2) { } }
+            } catch (e) {
+                并锁P.lock();
+                try { if (!补败.e) 补败.e = 行P["文件名"] + "：" + e; } finally { try { 并锁P.unlock(); } catch (eL3) { } }
+            }
+            并锁P.lock();
+            try { if (进度) 进度("已补传 " + 传了.n + "/" + 待传行.length); } finally { try { 并锁P.unlock(); } catch (eL4) { } }
         }
+    }
+    var 工sP = [];
+    for (var wP = 0; wP < Math.min(8, 待传行.length); wP++) 工sP.push(threads.start(补传工));
+    for (var jP = 0; jP < 工sP.length; jP++) { try { 工sP[jP].join(); } catch (eJ) { } }
+    var 传了个 = 传了.n;
+    if (补败.e) throw new Error("校正补传失败（中止：账本不发、多余不删）：" + 补败.e);
+    var 多余 = [], 云键s = Object.keys(云代号集);
+    for (var k = 0; k < 云键s.length; k++) if (!本代号集[云键s[k]]) 多余.push(核_库前缀 + 云键s[k]);
+    var 删了 = 0;
+    if (多余.length) {
+        if (进度) 进度("校正：删云端多余 " + 多余.length + " 个（v6.18：删净才发账本）");
+        var d = 核_批量删(多余, 进度);
+        删了 = d.总;
+        if (d.残留.length) throw new Error("校正删多余有残留 " + d.残留.length + " 个（中止：账本不发）");
     }
     var 新包 = 核_发布账本({
         "账名": "云账_" + 核_现在账名后缀(),
@@ -1692,18 +2090,11 @@ function 核_校正内容ID(根目录, 进度) {
         "清单": 清单,
         "文件数": 清单.length
     }, 进度);
-    var 多余 = [], 云键s = Object.keys(云代号集);
-    for (var k = 0; k < 云键s.length; k++) if (!本代号集[云键s[k]]) 多余.push(核_库前缀 + 云键s[k]);
-    var 删了 = 0;
-    if (多余.length) {
-        if (进度) 进度("校正：删云端多余 " + 多余.length + " 个");
-        var d = 核_批量删(多余, 进度);
-        删了 = d.总;
-        if (d.残留.length) throw new Error("校正删多余有残留 " + d.残留.length + " 个");
-    }
+    try { 核_转正快照账(清单, 根目录); } catch (eZ2) { 核_痕迹落盘("快照转正失败(忽略): " + eZ2); }   // v6.24 老板令：精准路同步结束同样转正发起时快照账
+    try { 核_实时账吸收(清单); } catch (eX0) { 核_痕迹落盘("实时账吸收异常(忽略): " + eX0); }   // v6.40 老板令：精准账反哺实时账——只抄缺的代号、不取代、不复活已删行
     核_差异账清零();   // 精准上传完＝与云端一致
-    核_痕迹落盘("校正 v" + 新包["版本号"] + " 传" + 传了 + " 删" + 删了);
-    return { 补传: 传了, 删除: 删了, 账本版本: 新包["版本号"], 文件数: 清单.length };
+    核_痕迹落盘("校正 v" + 新包["版本号"] + " 传" + 传了个 + " 删" + 删了);
+    return { 补传: 传了个, 删除: 删了, 账本版本: 新包["版本号"], 文件数: 清单.length };
 }
 
 /* ---------- 云端对账（纯对比） ---------- */
@@ -1815,8 +2206,10 @@ function 核_账本补丁(旧相, 新相, 是复制, 是夹) {
         }
         if (!改了) return;
         c.脏 = true;
-        if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC) { } }
-        核_补丁计时 = setTimeout(function () { 核_补丁计时 = null; 核_补丁排空(); }, 800);
+        if (!核_补丁静默) {   // v6.32：静默期只攒内存（巡检收尾统一排空），不排 800 毫秒去抖
+            if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC) { } }
+            核_补丁计时 = setTimeout(function () { 核_补丁计时 = null; threads.start(function () { try { 核_补丁排空(); } catch (eD0) {} }); }, 800);
+        }
         核_痕迹落盘("直改账本 " + 改了 + " 行（" + 旧 + " → " + 新 + (是复制 ? " 复制" : "") + (是夹 ? " 夹" : "") + "）");
     } finally { try { 核_锁.unlock(); } catch (eU) { } }
 }
@@ -1833,23 +2226,164 @@ function 核_账本撤行(相对) {
         }
         var c = 核_补丁缓存;
         if (String(c["包"]["根目录"] || "") !== String(设置.目录 || "").replace(/\/+$/, "")) return;
-        var 清单 = c["包"]["清单"], 撤了 = 0, 撤代号s = [];
+        var 清单 = c["包"]["清单"], 撤了 = 0;
         for (var i = 清单.length - 1; i >= 0; i--) {
-            if (清单[i]["文件名"] === 相) { if (清单[i]["终身代号"]) 撤代号s.push(清单[i]["终身代号"]); 清单.splice(i, 1); 撤了++; }
+            if (清单[i]["文件名"] === 相) { 清单.splice(i, 1); 撤了++; }
         }
         if (!撤了) return;
-        try {   // ★ 差异账：真删无引用才记（v5.31）——缓存清单已撤，还剩引用＝有复制件在用，云端不删
-            for (var z = 0; z < 撤代号s.length; z++) {
-                var dz = 撤代号s[z], 还有 = 0;
-                for (var y = 0; y < 清单.length; y++) if (清单[y]["终身代号"] === dz) { 还有++; break; }
-                if (!还有) 核_记删(dz, 相);
-            }
-        } catch (eDz) { }
+        // v5.94 活账：删除不另记流水——同步时实时账 vs 基线全量比对自然发现（基线有、实时账无＝待删）
         c["脏"] = true;
         if (核_补丁计时器) { try { clearTimeout(核_补丁计时器); } catch (eC) { } }
-        核_补丁计时器 = setTimeout(function () { 核_补丁计时器 = null; 核_补丁排空(); }, 800);
+        核_补丁计时器 = setTimeout(function () { 核_补丁计时器 = null; threads.start(function () { try { 核_补丁排空(); } catch (eD1) {} }); }, 800);
         核_痕迹落盘("实时账撤行 " + 撤了 + " 行（" + 相 + "）");
     } finally { try { 核_锁.unlock(); } catch (eU) { } }
+}
+/* ---------- 活账（v5.94 老板令：小账全拔，一切直改实时账；基线只留核验） ---------- */
+function 核_账本增行(绝对, 相对, 代号, 来源) {
+    // 活账增行：下载落盘/另存/新图补账 共用——直接往实时账添行（同路径已存在→原位替换），800ms 合并落盘
+    // 代号：调用方字节在手就传入（SHA-字节数）；不传＝新图补账，现场读文件算明文口径
+    var 尺寸 = null;
+    try { 尺寸 = 核_摸宽高(绝对); } catch (eM9) { }   // v6.28：下载落盘/另存/新图补账顺手把分辨率记进实时账（锁外摸头，不占锁）
+    try { 夹id赋(绝对.substring(0, 绝对.lastIndexOf("/"))); } catch (eID0) { }   // v6.30：图落盘顺手给所在夹补 ID（文件有SHA、夹有ID）
+    核_锁.lock();
+    try {
+        var 相 = 核_规范相对(相对);
+        if (!相) return null;
+        if (!核_补丁缓存) {
+            var r = 核_现行账路径();
+            if (!r) return null;
+            核_补丁缓存 = { 路径: r.路径, 包: r.包, 脏: false };
+        }
+        var c = 核_补丁缓存;
+        if (String(c.包["根目录"] || "") !== String(设置.目录 || "").replace(/\/+$/, "")) return null;
+        var f = new java.io.File(绝对);
+        if (!f.exists() || f.isDirectory()) return null;
+        var 大小 = f.length(), 毫 = f.lastModified();
+        var 代 = String(代号 || "");
+        if (!代) {   // 新图补账：现场算（明文口径与普查同款）
+            try {
+                var b = 核_读全字节(绝对);
+                代 = 核_字节SHA256(解密字节(b)) + "-" + b.length;
+            } catch (eH) { return null; }
+        }
+        var 行 = 核_文件行(相, 大小, 毫, "");
+        行["SHA256"] = 代.split("-")[0];
+        行["终身代号"] = 代;
+        行["来源"] = 来源 || "扫描";
+        行["代号来源"] = "预记";
+        if (尺寸) { 行["w"] = 尺寸.w; 行["h"] = 尺寸.h; }   // v6.28：分辨率入账
+        var 清单 = c.包["清单"], 换 = -1;
+        for (var i = 0; i < 清单.length; i++) {
+            if (清单[i]["文件名"] === 相) { 换 = i; break; }
+        }
+        if (换 >= 0) 清单[换] = 行; else 清单.push(行);
+        c.脏 = true;
+        if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC) { } }
+        核_补丁计时 = setTimeout(function () { 核_补丁计时 = null; threads.start(function () { try { 核_补丁排空(); } catch (eD0) {} }); }, 800);
+        核_痕迹落盘("活账增行 " + 相 + "（" + 代 + (换 >= 0 ? " 换行" : " 新行") + "）");
+        return 代;
+    } finally { try { 核_锁.unlock(); } catch (eU) { } }
+}
+function 核_活账差异() {
+    // 实时账 vs 近同账（基线）行级比对：小账退役后的唯一报数/闸门口径。全内存，1.9万行毫秒级
+    var 空 = { 增n: 0, 删n: 0, 变n: 0 };
+    var 本 = (核_补丁缓存 && 核_补丁缓存.脏) ? 核_补丁缓存.包 : 核_现行账();
+    if (!本 || !本["清单"]) return null;
+    var 近 = 核_近同账读();
+    if (!近 || !近["清单"]) return null;
+    var 近按 = {};
+    for (var a = 0; a < 近["清单"].length; a++) {
+        var ra = 近["清单"][a];
+        if (ra["类型"] === "空文件夹") continue;
+        近按[ra["文件名"]] = ra;
+    }
+    var 本集 = {}, 增n = 0, 变n = 0;
+    for (var b = 0; b < 本["清单"].length; b++) {
+        var rb = 本["清单"][b];
+        if (rb["类型"] === "空文件夹") continue;
+        本集[rb["文件名"]] = true;
+        var 云行 = 近按[rb["文件名"]];
+        if (!云行) { 增n++; continue; }
+        if (String(rb["终身代号"] || "") !== String(云行["终身代号"] || "")
+            || Number(rb["字节数"]) !== Number(云行["字节数"])
+            || Math.abs(Number(rb["修改时间戳"] || 0) - Number(云行["修改时间戳"] || 0)) >= 0.002) 变n++;
+    }
+    var 删n = 0;
+    var 键s = Object.keys(近按);
+    for (var k = 0; k < 键s.length; k++) if (!本集[键s[k]]) 删n++;
+    return { 增n: 增n, 删n: 删n, 变n: 变n };
+}
+function 核_宽高补账() {
+    // v6.28 老板令：平时记账登记所有分辨率——启动后台把实时账里没 w/h 的行挨个摸头补上（摸过一次永久记账）；
+    // 每 300 行合并落盘一次（v6.33 50→300：整本重写太贵），全程后台线程不挡 UI；行被增行换掉也无妨（新行自带摸头）
+    try {
+        var r = 核_现行账路径();
+        if (!r) return;
+        核_锁.lock();
+        try {
+            if (!核_补丁缓存) 核_补丁缓存 = { 路径: r.路径, 包: r.包, 脏: false };
+            if (String(核_补丁缓存.包["根目录"] || "") !== String(设置.目录 || "").replace(/\/+$/, "")) return;
+        } finally { try { 核_锁.unlock(); } catch (eU0) { } }
+        var c = 核_补丁缓存, 清单 = c.包["清单"];
+        var 待摸 = [];
+        for (var i = 0; i < 清单.length; i++) {
+            var 行 = 清单[i];
+            if (行["类型"] === "文件" && !行["w"]) 待摸.push(行);
+        }
+        if (!待摸.length) return;
+        核_痕迹落盘("宽高补账开始：待摸 " + 待摸.length + " 行");
+        var 根 = 核_占根();
+        for (var j = 0; j < 待摸.length; j++) {
+            var 行2 = 待摸[j];
+            var 尺寸 = 核_摸宽高(根 + "/" + 行2["文件名"]);
+            if (尺寸) {
+                核_锁.lock();
+                try { 行2["w"] = 尺寸.w; 行2["h"] = 尺寸.h; c.脏 = true; } finally { try { 核_锁.unlock(); } catch (eU1) { } }
+            }
+            if ((j + 1) % 300 === 0) { try { 核_补丁排空(); } catch (eF0) { } }   // v6.33：50→300——每次排空=整本 10820 行重写 7 秒，1379 行按 50 一排=27 次白烧 190 秒；300 一排只 5 次
+        }
+        try { 核_补丁排空(); } catch (eF1) { }
+        核_痕迹落盘("宽高补账完成 " + 待摸.length + " 行");
+    } catch (eB0) { try { 核_痕迹落盘("宽高补账失败(忽略): " + eB0); } catch (eB1) { } }
+}
+var 核_补账跑 = false;
+function 核_发现补账() {
+    // 新图补账（v5.94 老板令）：扫盘发现实时账无行的文件 → 现场算 SHA 增行＝直接维护账本
+    // 在 账本脏补 的合并闸门后后台跑；全树 listFiles 便宜（无哈希），只对无行文件算
+    if (核_补账跑) return;
+    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
+    if (!根) return;
+    var 现 = 核_现行账();
+    if (!现 || !现["清单"]) return;
+    if (String(现["根目录"] || "") !== 根) return;
+    var 有 = {};
+    for (var i = 0; i < 现["清单"].length; i++) 有[现["清单"][i]["文件名"]] = true;
+    var 新件 = [];
+    function 走(d, 深) {
+        if (深 > 12 || 新件.length > 200) return;
+        var arr = new java.io.File(d).listFiles();
+        if (arr == null) return;
+        for (var q = 0; q < arr.length; q++) {
+            var it = arr[q];
+            if (it.isDirectory()) { 走(String(it.getAbsolutePath()), 深 + 1); continue; }
+            var 名 = String(it.getName());
+            if (核_该跳过(名)) continue;
+            if (it.length() > 52428800) continue;
+            var 相 = String(it.getAbsolutePath()).substring(根.length + 1);
+            if (!有[相]) 新件.push({ 相: 相, 绝: String(it.getAbsolutePath()) });
+        }
+    }
+    走(根, 0);
+    if (!新件.length) return;
+    核_补账跑 = true;
+    threads.start(function () {
+        try {
+            for (var z = 0; z < 新件.length; z++) {
+                try { 核_账本增行(新件[z].绝, 新件[z].相, "", "扫描"); } catch (eZ) { }
+            }
+            核_痕迹落盘("新图补账 " + 新件.length + " 行（无行文件现场算 SHA 入账）");
+        } finally { 核_补账跑 = false; }
+    });
 }
 /* ---------- 差异账（v5.31 老板令：平时每笔记账，检测零运算张口报数） ---------- */
 var 核_差异账文件 = 核_状态根 + "/差异账.json";
@@ -1860,22 +2394,11 @@ function 核_差异账根对() {
     return 根;
 }
 function 核_差异账载() {
-    if (核_差异账) return 核_差异账;
-    var d = null;
-    try {
-        var j = JSON.parse(核_读文本(核_差异账文件));
-        if (j && j["增"] && j["删"]) d = j;
-    } catch (e) { }
-    if (!d) d = { "根目录": 核_差异账根对(), "增": {}, "删": {}, "账本变": 0, "累计": 0, "更新时间": 核_现在时间串() };
-    核_差异账 = d;
+    // v5.94 小账退役：只余空壳保兼容（剩余引用＝界面残留），永远报零
+    if (!核_差异账) 核_差异账 = { "根目录": 核_差异账根对(), "增": {}, "删": {}, "账本变": 0, "累计": 0, "更新时间": 核_现在时间串() };
     return 核_差异账;
 }
-function 核_差异账存() {
-    try {
-        核_差异账["更新时间"] = 核_现在时间串();
-        核_写文本(核_差异账文件, JSON.stringify(核_差异账, null, 1));
-    } catch (e) { }
-}
+function 核_差异账存() { }
 var 核_近代号集 = null;
 function 核_近代号集取() {
     // v5.35 近同账代号集（随近同账快缓存走）：记增/记删的源头过滤用，O(1) 查
@@ -1892,70 +2415,18 @@ function 核_近代号集取() {
         return 集;
     } catch (e) { return null; }
 }
-function 核_记增(代号, 相对, 字节数, 修改毫秒) {
-    // 平时记账：新增/替换出的新代号 → 增（快速检测报数＋快速上传执行＋生账认领免重算）
-    try {   // v5.36 源头过滤：云端早有这个代号=不用传文件——但该路径的账本行是新的/变了，记「账本变更」
-        var 近集0 = 核_近代号集取();
-        if (近集0 && 近集0[代号]) { 核_账本变记(1); return; }
-    } catch (eZ0) { }
-    if (!代号) return;
-    try {
-        var d = 核_差异账载(), 根 = 核_差异账根对();
-        if (d["根目录"] && 根 && d["根目录"] !== 根) { d["增"] = {}; d["删"] = {}; d["累计"] = 0; }
-        d["根目录"] = 根;
-        if (d["删"][代号]) delete d["删"][代号];            // 删过又回来了（如回收站撤回）→ 抵消
-        d["增"][代号] = { "文件名": String(相对 || ""), "字节数": Number(字节数) || 0, "修改时间戳": (Number(修改毫秒) || 0) / 1000 };
-        d["累计"] = (d["累计"] || 0) + 1;
-        核_差异账存();
-    } catch (e) { }
-}
-function 核_记删(代号, 相对) {
-    if (!代号) return;
-    try {
-        var d = 核_差异账载(), 根 = 核_差异账根对();
-        if (d["根目录"] && 根 && d["根目录"] !== 根) { d["增"] = {}; d["删"] = {}; d["累计"] = 0; }
-        d["根目录"] = 根;
-        if (d["增"][代号]) delete d["增"][代号];            // 刚记的增还没传就删了 → 抵消（云上本来没有）
-        else {
-            try {   // v5.35 源头过滤：云端本来就没有这个代号（近同账里不在）=无从删，不记
-                var 近集1 = 核_近代号集取();
-                if (近集1 && !近集1[代号]) return;
-            } catch (eZ1) { }
-            d["删"][代号] = { "文件名": String(相对 || "") }; d["累计"] = (d["累计"] || 0) + 1;
-        }
-        核_差异账存();
-    } catch (e) { }
-}
-function 核_删判(代号, 除相对) {
-    // 删判：现行账里该代号除指定路径外还有引用 → 不记删（有复制件在用，云端不能删）
-    if (!代号) return;
-    var 还有 = 0;
-    try {
-        var 现 = (核_补丁缓存 && 核_补丁缓存.脏) ? 核_补丁缓存.包 : 核_现行账();
-        if (现) for (var i = 0; i < 现["清单"].length; i++) {
-            var 行 = 现["清单"][i];
-            if (行["类型"] === "文件" && 行["终身代号"] === 代号 && 行["文件名"] !== 除相对) { 还有++; break; }
-        }
-    } catch (e) { }
-    if (!还有) 核_记删(代号, 除相对);
-}
+function 核_记增(代号, 相对, 字节数, 修改毫秒) { }   // v5.94 小账退役：增＝直改实时账（核_账本增行），流水不再记
+function 核_记删(代号, 相对) { }   // v5.94 小账退役：删＝实时账 vs 基线全量比对自然发现
+function 核_删判(代号, 除相对) { }   // v5.94 小账退役
 function 核_差异账清零() {
+    // v5.94 小账退役：内存复位＋盘上差异账文件一并拔除
     try {
         核_差异账 = { "根目录": 核_差异账根对(), "增": {}, "删": {}, "账本变": 0, "累计": 0, "更新时间": 核_现在时间串() };
-        核_差异账存();
-        核_痕迹落盘("差异账清零");
+        try { new java.io.File(核_差异账文件).delete(); } catch (eDel) { }
+        核_痕迹落盘("差异账清零（v5.94 起仅清残留文件，流水不再记）");
     } catch (e) { }
 }
-function 核_账本变记(n) {
-    // v5.36 账本级变更：SHA没变但账本行变了（时间重排/加密转换/改名/解密换路径）→ 累计 N 处未同步
-    if (!n) return;
-    try {
-        var d = 核_差异账载();
-        d["账本变"] = (Number(d["账本变"]) || 0) + Number(n);
-        d["累计"] = (d["累计"] || 0) + Number(n);
-        核_差异账存();
-    } catch (e) { }
-}
+function 核_账本变记(n) { }   // v5.94 小账退役：账本行变＝实时账直改本身，比对即显形
 function 核_近同账读() {
     // v5.34 近同账内存快缓存：文件没换直接回内存包（填面板/快速检测高频读，不再反复解析5MB）
     try {
@@ -2011,13 +2482,20 @@ function 核_填面板() {
         同步态["云端版本"] = 同步态["版本"];
         同步态["基线"] = 近 ? "一致" : "未读";
         同步态["基线说明"] = 近 ? ("近同账 v" + 同步态["版本"] + "（上次成功上传留底）") : "还没同步过";
-        try {   // v5.31：待上传/待删以差异账为准（平时记账口径）；差异账空时保持流水账vs近同账口径
-            var 差账 = 核_差异账载();
-            var 增n = 0, 删n = 0;
-            for (var k1 in 差账["增"]) 增n++;
-            for (var k2 in 差账["删"]) 删n++;
-            if (增n || 删n) { 同步态["待上传"] = 增n; 同步态["待删云端"] = 删n; }
-            同步态["账本变"] = Number(差账["账本变"]) || 0;
+        try {   // v5.94 活账口径：待传/待删/账本行变化＝实时账 vs 基线（近同账）行级比对
+            var 活差2 = 核_活账差异();
+            if (活差2) {
+                if (活差2.增n || 活差2.删n || 活差2.变n) {
+                    同步态["待上传"] = 活差2.增n;
+                    同步态["待删云端"] = 活差2.删n;
+                }
+                同步态["账本变"] = 活差2.变n;
+                同步态["小账本"] = (活差2.增n + 活差2.删n + 活差2.变n) === 0
+                    ? "实时账与基线一致：没有待同步的变化"
+                    : ("实时账 vs 基线：新增/替换 " + 活差2.增n + " · 删除 " + 活差2.删n + " · 账本行变化（改名/搬夹/时间重排等）" + 活差2.变n);
+            } else {
+                同步态["小账本"] = "实时账与基线还没法比对（缺一边）";
+            }
             try { 同步态["云端账本"] = 核_云端账本摘要(false); } catch (eC0) { }   // v5.37：本地留底零网络
         } catch (e531) { }
     } catch (e) { }
@@ -2089,8 +2567,14 @@ function 弹云端账本详情() {
 /* ---------- UI 接口（按钮调用） ---------- */
 function 核_进度工厂(原因) {
     return function (文) {
-        同步态.说明 = String(文);
+        var 文S = String(文);
+        同步态.说明 = 文S;
         同步态.阶段 = 原因;
+        try {
+            if (/^本地账/.test(文S)) 同步态["本账"] = 文S;
+            else if (/^扫描 |^算ID |^夹签名|^夹继承 |^重算/.test(文S)) 同步态["本账"] = "本地账 " + 文S;
+            else if (/^账本 v|^云端|^已下 |^该删 |^已删 |^已传 |^待传 |^待补|^已补传 |^待传/.test(文S)) 同步态["云账"] = (文S.indexOf("云端账") === 0 ? 文S : ("云端账 " + 文S));
+        } catch (eBk) { }
         var 现在 = Date.now();
         if (现在 - 核_上次刷 > 900) {
             核_上次刷 = 现在;
@@ -2103,17 +2587,25 @@ function 核_跑同步(原因) {
     try { 核_取凭据(); } catch (e) { toast("云同步没凭据：" + e); return; }
     核_忙 = true;
     同步态.忙 = true;
+    var 快 = 核_缓存看(核_快检缓存);
     同步态.阶段 = "同步中（" + 原因 + "）";
-    同步态.说明 = "准备…";
+    同步态.说明 = 快 ? "用 60 秒内的检测结果，直接执行（不再重新检测）" : "准备…";
     try { 刷同步面板(); } catch (e0) { }
     threads.start(function () {
         try {
             try { 同_资料一轮(); } catch (eZ) { 记日志("资料同步：整体失败 " + eZ); }
-            var r = 核_同步本体(核_占根(), 核_进度工厂(原因));
+            var r = 核_同步本体(核_占根(), 核_进度工厂(原因), 快);
+            var 缩条数 = -1;
+            try { 缩条数 = 缩放账同步(r.角色 === "下载机", 核_进度工厂(原因)); } catch (eZB) { 记日志("缩放账同步失败：" + eZB); }   // v5.91：结构账+缩放账两本都齐才算同步完毕
             同步态.上次 = Date.now();
             同步态.阶段 = "空闲";
-            同步态.说明 = "完成：" + JSON.stringify(r).substring(0, 90);
+            同步态["本账"] = "本地账 好了（重算" + (r.重算 || 0) + " 抄现成" + ((r.沿用 || 0) + (r.夹继承 || 0)) + "，用时 " + ((r.建账ms || 0) / 1000).toFixed(1) + "s）";
+            核_快检缓存 = null; 核_重检缓存 = null;
+            同步态["已检"] = true;
+            同步态.说明 = "完成：传了 " + (r.传了 || 0) + " 个 · 删了 " + (r.删SHA || 0) + " 个 · 云端账本 v" + (r.账本版本 || 0)
+                + (缩条数 >= 0 ? (" · 缩放账 " + 缩条数 + " 条 ✓") : " · 缩放账未齐!");
             同步态.我能写 = (r.角色 === "上传机") || (核_查持权() === 核_谁());
+            try { if (r.角色 === "上传机") 核_写权标(true); } catch (eW9) { }   // v6.41：真传完账本＝实锤持权，落标志
             核_刷权显();
             记日志("[云相册] 同步完成（" + 原因 + "）" + JSON.stringify(r));
             try { if (typeof 刷新相册 === "function") 刷新相册(); } catch (eR) { }
@@ -2148,6 +2640,7 @@ function 核_跑对账() {
             同步态.待删云端 = r.统计["本地已删·云端该删"] || 0;
             同步态.待下载 = r.统计["云端独有"] || 0;
             同步态.待搬 = 0;
+            同步态["已检"] = true;
             同步态.阶段 = "空闲";
             同步态.说明 = "对账完：" + JSON.stringify(r.统计).substring(0, 80) + (r.备注.length ? " · " + r.备注.join(" · ") : "");
             var 烂 = [];
@@ -2193,70 +2686,73 @@ function 核_跑申权() {
     });
 }
 function 核_快速检测(完了跑) {
-    // 快速检测＝读差异账报数＋阻止排查（v5.31 老板令）：平时每笔操作已把增删SHA记进差异账，
-    // 这里零扫盘零哈希零网络——只查三本留底（差异账/现行流水账/近同账）张口报数：
-    //   该删的：本地还有别的文件用这个ID → 阻止删；近同账里没有（云端本来就没有）→ 阻止删
-    //   该传的：近同账里已有（云端早有）→ 阻止传；本地流水账已没这个ID → 阻止传
-    // 排查结果写回差异账，下次张口就是净数；实际执行以快速上传为准
+    // 快速检测（v5.96 老板令）：第1步 直接取实时账（平时直改维护，零扫描零重建），
+    // 第2步 看云端最新账本（是本机最后发那本就免下载，直读近同账），第3步 两账比对报数，不动任何文件
     if (核_忙 || 同步态.忙) { toast("云同步正在跑，等这轮完"); return; }
+    try { 核_取凭据(); } catch (eCr) { toast("没凭据：" + eCr); return; }
     核_忙 = true;
     同步态.忙 = true;
     同步态.阶段 = "快速检测";
-    同步态.说明 = "读差异账（零运算报数）…";
+    同步态.说明 = "第1步 取实时账 → 第2步 看云端账 → 第3步 两账比对";
+    同步态["本账"] = "本地账 等着";
+    同步态["云账"] = "云端账 等着";
     try { 刷同步面板(); } catch (e0) { }
     threads.start(function () {
         var 成了 = false;
         try {
-            var d = 核_差异账载();
-            var 记增 = 0, 记删 = 0;
-            for (var k0 in d["增"]) 记增++;
-            for (var k0b in d["删"]) 记删++;
-            var 近 = 核_近同账读();   // v5.34 快缓存
-            var 近代号集 = {};
-            if (近) for (var i = 0; i < 近["清单"].length; i++) { var 行 = 近["清单"][i]; if (行["类型"] === "文件" && 行["终身代号"]) 近代号集[行["终身代号"]] = true; }
-            var 现 = 核_现行账();
-            var 现代号集 = {}, 现引用 = {}, 本张 = 0;
-            if (现) for (var j = 0; j < 现["清单"].length; j++) {
-                var 行2 = 现["清单"][j];
-                if (行2["类型"] !== "文件") continue;
+            var 根 = 核_占根();
+            var 实包 = 核_实时账包();
+            if (!实包 || String(实包["根目录"] || "") !== String(根)) throw new Error("本地实时账没有或根目录不匹配（先跑一次精准同步重建，或首次初始化建账）");
+            同步态["本账"] = "本地账＝实时账 好了（零扫描）";
+            同步态["云账"] = "云端账 并行去取（本机那本 / 取过的那本都免下载）…";
+            try { 刷同步面板(); } catch (eR0) { }
+            var 云结 = { 完: false, 状: null, 错: null };
+            threads.start(function () {
+                try { 云结.状 = 核_云端账本状态(true); } catch (e) { 云结.错 = e; }
+                云结.完 = true;
+            });
+            var 本代号集 = {}, 本张 = 0;
+            for (var i = 0; i < 实包["清单"].length; i++) {
+                var 行 = 实包["清单"][i];
+                if (行["类型"] !== "文件") continue;
                 本张++;
-                if (!行2["终身代号"]) continue;
-                现代号集[行2["终身代号"]] = true;
-                现引用[行2["终身代号"]] = (现引用[行2["终身代号"]] || 0) + 1;
+                if (行["终身代号"]) 本代号集[行["终身代号"]] = true;
             }
-            var 该传 = {}, 该删 = {}, 阻传 = 0, 阻删 = 0;
-            var 增键s = Object.keys(d["增"]);
-            for (var a = 0; a < 增键s.length; a++) {
-                var c1 = 增键s[a];
-                if (近代号集[c1]) { 阻传++; continue; }            // 云端早有这个ID → 不用传
-                if (现 && !现代号集[c1]) { 阻传++; continue; }     // 本地已没这个ID → 没东西可传
-                该传[c1] = d["增"][c1];
+            同步态["本账"] = "本地账 好了：" + 本张 + " 个文件（实时账，零扫描零重建）";
+            同步态["云账"] = "云端账 还在取（免下载的会秒到，别急）…";
+            try { while (!云结.完) { sleep(150); } } catch (eW) { }
+            if (云结.错) throw 云结.错;
+            var s2 = 云结.状 || { 账: null, 坏: null };
+            if (!s2.账 && s2.坏) throw new Error("云端账本损坏：" + s2.坏);
+            var 近 = s2.账, 近代号集 = {};
+            if (近 && 近["清单"]) for (var j = 0; j < 近["清单"].length; j++) {
+                var 行2 = 近["清单"][j];
+                if (行2["类型"] === "文件" && 行2["终身代号"]) 近代号集[行2["终身代号"]] = true;
             }
-            var 删键s = Object.keys(d["删"]);
-            for (var b = 0; b < 删键s.length; b++) {
-                var c2 = 删键s[b];
-                if (现 && 现引用[c2]) { 阻删++; continue; }        // 本地还有文件在用这个ID → 不能删
-                if (近 && !近代号集[c2]) { 阻删++; continue; }     // 云端本来就没有 → 无从删
-                该删[c2] = d["删"][c2];
-            }
-            核_差异账 = { "根目录": d["根目录"] || 核_差异账根对(), "增": 该传, "删": 该删, "账本变": Number(d["账本变"]) || 0, "累计": d["累计"] || 0, "更新时间": 核_现在时间串() };
-            核_差异账存();
+            同步态["云账"] = 近
+                ? ("云端账 好了：v" + (近["版本号"] || 0) + " · " + Object.keys(近代号集).length + " 个SHA" + (s2.免下载 ? ("（" + (s2.来源 || "免下载") + "，100% 有了）") : "（已下载）"))
+                : "云端账 空的（云端还没账本）";
+            var 该传 = 0, 该删 = 0, 同个 = 0;
+            for (var c1 in 本代号集) { if (近代号集[c1]) 同个++; else 该传++; }
+            for (var c2 in 近代号集) if (!本代号集[c2]) 该删++;
             同步态["本地数"] = 本张;
-            同步态["本地SHA"] = Object.keys(现代号集).length;
-            同步态["云端SHA"] = 近 ? Object.keys(近代号集).length : 0;
-            同步态["待上传"] = Object.keys(该传).length;
-            同步态["待删云端"] = Object.keys(该删).length;
+            同步态["本地SHA"] = Object.keys(本代号集).length;
+            同步态["云端SHA"] = Object.keys(近代号集).length;
+            同步态["待上传"] = 该传;
+            同步态["待删云端"] = 该删;
+            同步态["忽略"] = 同个;
             同步态["版本"] = 近 ? (近["版本号"] || 0) : 0;
             同步态["云端版本"] = 同步态["版本"];
             同步态["基线"] = 近 ? "一致" : "未读";
-            同步态["基线说明"] = 近 ? ("近同账 v" + 同步态["版本"] + "（上次成功上传留底）") : "还没同步过";
-            var 变Q = Number(d["账本变"]) || 0;
-            var 说 = "快速检测：该上传 " + 同步态["待上传"] + " 个SHA · 该删 " + 同步态["待删云端"] + " 个SHA" + (变Q > 0 ? (" · 账本变更 " + 变Q + " 处未同步") : " · 账本无变更") + "（平时记增" + 记增 + "删" + 记删 + "笔，排查免传" + 阻传 + "免删" + 阻删 + "，零运算报数）";
+            同步态["基线说明"] = 近 ? ("云端账 v" + 同步态["版本"]) : "还没同步过";
+            核_快检缓存 = { 时: Date.now(), 根: 根, 云账包: 近 };   // v6.22：只留 云账包（云端账快照）——.清单 活引用从来没人读，挂着只会被误当发布账用（v6.18 修的就是这类误用）
+            同步态["已检"] = true;
+            var 说 = "检测完：该传 " + 该传 + " 个 · 该删 " + 该删 + " 个 · 已一致 " + 同个 + " 个";
             同步态["阶段"] = "空闲";
             同步态["说明"] = 说;
             同步态["对账时"] = Date.now();
             try { 记日志("[云相册] " + 说); } catch (e1) { }
-            try { toast("快速检测：该传 " + 同步态["待上传"] + " · 该删 " + 同步态["待删云端"] + "（免传" + 阻传 + " 免删" + 阻删 + "）"); } catch (e2) { }
+            try { toast(说); } catch (e2) { }
             成了 = true;
         } catch (e) {
             同步态["阶段"] = "空闲";
@@ -2282,16 +2778,38 @@ function 核_跑精准检测() {
     threads.start(function () {
         try {
             var 根 = 核_占根();
-            var 云账包 = 核_取云端账本安全();
+            同步态["本账"] = "本地账 重建中（全部重算，只抄优质行）…";
+            同步态["云账"] = "云端账 并行开工：下载账本＋一页页翻ID（不等本地）…";
+            try { 刷同步面板(); } catch (eR1) { }
+            var 云结 = { 账完: false, 包: null, 账错: null, 集完: false, 集: null, 集错: null };
+            threads.start(function () {
+                try { 云结.包 = 核_取云端账本安全(); } catch (e) { 云结.账错 = e; }
+                云结.账完 = true;
+            });
+            threads.start(function () {
+                try { 云结.集 = 核_列举代号(); } catch (e) { 云结.集错 = e; }
+                云结.集完 = true;
+            });
+            try { while (!云结.账完) sleep(150); } catch (eW3) { }
+            if (云结.账错) throw 云结.账错;
+            var 云账包 = 云结.包;
             var r = 核_生本地账(根, 核_进度工厂("精准检测"), 云账包 || { "清单": [] });
-            var 云代号集 = 核_列举代号();
+            同步态["本账"] = "本地账 好了：" + r.清单.length + " 行（重算" + r.重算 + " 抄现成" + ((r.沿用 || 0) + (r.夹继承 || 0)) + "，用时 " + ((r.建账ms || 0) / 1000).toFixed(1) + "s）";
+            同步态["云账"] = 云结.集完 ? ("云端账 翻完了：" + Object.keys(云结.集 || {}).length + " 个SHA") : "云端账 还在翻ID…";
+            try { 刷同步面板(); } catch (eP1) { }
+            try { while (!云结.集完) sleep(150); } catch (eW4) { }
+            if (云结.集错) throw 云结.集错;
+            var 云代号集 = 云结.集 || {};
+            同步态["云账"] = "云端账 翻完了：" + Object.keys(云代号集).length + " 个SHA";
             var 本代号集 = {};
             for (var i = 0; i < r.清单.length; i++) if (r.清单[i]["终身代号"]) 本代号集[r.清单[i]["终身代号"]] = true;
             var 该传 = 0, 该删 = 0, 同个 = 0;
             for (var c1 in 本代号集) { if (!云代号集[c1]) 该传++; else 同个++; }
             for (var c2 in 云代号集) if (!本代号集[c2]) 该删++;
+            核_重检缓存 = { 时: Date.now(), 根: 根, 清单: r.清单, 云代号集: 云代号集 };
+            同步态["已检"] = true;
             同步态.阶段 = "空闲";
-            同步态.说明 = "精准检测：该上传 " + 该传 + " 个SHA · 该删 " + 该删 + " 个SHA · 已一致 " + 同个 + " 个";
+            同步态.说明 = "精准检测：该传 " + 该传 + " 个 · 该删 " + 该删 + " 个 · 已一致 " + 同个 + " 个";
             记日志("[云相册] 精准检测完成：该上传" + 该传 + " 该删" + 该删 + " 已一致" + 同个 + "（重算" + r.重算 + " 沿用" + r.沿用 + "）");
             toast("精准检测完成：该传 " + 该传 + " · 该删 " + 该删 + "（点精准上传执行）");
         } catch (e) {
@@ -2319,14 +2837,20 @@ function 核_跑校正() {
     if (!行) return;
     核_忙 = true;
     同步态.忙 = true;
+    var 重 = 核_缓存看(核_重检缓存);
     同步态.阶段 = "校正中";
-    同步态.说明 = "以本地为准全量对齐云端…";
+    同步态.说明 = 重 ? "用 60 秒内的精准检测结果，直接执行（不再重算、不再翻ID）"
+                     : "第1步 本地全量重算 → 第2步 云端逐页翻ID → 第3步 补齐/删除后发账本";
+    同步态["本账"] = 重 ? ("本地账 用刚才检测的（" + 重.清单.length + " 行）") : "本地账 重建中（全部重算，只抄优质行）…";
+    同步态["云账"] = 重 ? ("云端账 用刚才翻的（" + Object.keys(重.云代号集).length + " 个SHA）") : "云端账 排队中（本地账先建完再翻）…";
     try { 刷同步面板(); } catch (e0) { }
     threads.start(function () {
         try {
-            var r = 核_校正内容ID(核_占根(), 核_进度工厂("校正中"));
+            var r = 核_校正内容ID(核_占根(), 核_进度工厂("校正中"), 重);
             同步态.上次 = Date.now();
             同步态.阶段 = "空闲";
+            核_快检缓存 = null; 核_重检缓存 = null;
+            同步态["已检"] = true;
             同步态.说明 = "校正完成 v" + r.账本版本 + "：补传" + r.补传 + " 删" + r.删除;
             toast("校正完成 v" + r.账本版本 + "：补传" + r.补传 + " 删" + r.删除);
         } catch (e) {
@@ -2633,133 +3157,12 @@ function 同_请求(方法, 对象键, 查询对, 体字节, 额外头) {
 }
 
 // ---- 云端：列镜像 / 实例登记 ----
-function 同_列镜像() {
-    var 出 = {}, 令牌 = "", 轮;
-    for (轮 = 0; 轮 < 40; 轮++) {
-        var 查 = [["list-type", "2"], ["prefix", 同_镜像前缀], ["max-keys", "1000"]];
-        if (令牌) 查.push(["continuation-token", 令牌]);
-        var r = 同_请求("GET", "", 查, null);
-        if (r.码 !== 200) throw new Error("列举失败 HTTP " + r.码 + " " + String(r.文).substring(0, 120));
-        var 文 = r.文;
-        var 块 = 文.match(/<Contents>[\s\S]*?<\/Contents>/g) || [], i;
-        for (i = 0; i < 块.length; i++) {
-            var k = 同_还原XML(同_标签值(块[i], "Key"));
-            var s = parseInt(同_标签值(块[i], "Size") || "0", 10) || 0;
-            if (!k || k.charAt(k.length - 1) === "/") continue;
-            if (k.indexOf(同_镜像前缀) !== 0) continue;
-            if (k === 同_登记键) continue;
-            if (k === 同_版本键) continue;
-            if (k.indexOf(同_资料前缀) === 0) continue;
-            出[k.substring(同_镜像前缀.length)] = s;
-        }
-        if (!/<IsTruncated>\s*true\s*<\/IsTruncated>/.test(文)) break;
-        令牌 = 同_还原XML(同_标签值(文, "NextContinuationToken"));
-        if (!令牌) break;
-    }
-    return 出;
-}
-function 同_读登记() {
-    try {
-        var r = 同_请求("GET", 同_登记键, null, null);
-        if (r.码 === 404) { 同步态.登记读到 = true; 同步态.默认实例 = ""; 同步态.我能写 = false; return {}; }
-        if (r.码 !== 200) return null;
-        var j = JSON.parse(String(r.文).replace(/^\uFEFF/, ""));
-        同步态.登记读到 = true;
-        同步态.默认实例 = (j && j.默认实例) ? String(j.默认实例) : "";
-        同步态.我能写 = !!同步态.默认实例 && 同步态.默认实例 === 本机实例;
-        return j || {};
-    } catch (e) { 记日志("读实例登记失败：" + e); return null; }
-}
-function 同_写登记(默认实例) {
-    var 体 = { 默认实例: String(默认实例 || ""), 更新时间: Date.now(),
-               更新人: 本机实例, 说明: "只有这个实例允许自动上传" };
-    var b = 同_取字节(JSON.stringify(体));
-    var r = 同_请求("PUT", 同_登记键, null, b);
-    if (r.码 < 200 || r.码 >= 300) throw new Error("写实例登记失败 HTTP " + r.码);
-    同步态.默认实例 = 体.默认实例;
-    同步态.登记读到 = true;
-    return true;
-}
 
 var 同_版本文件 = 痕迹目录 + "云端版本.json";
 var 同_版本信息 = { 版本: 0, 对象数: 0, 总字节: 0 };     // 本机账本停在哪一版
 var 同_云端版本 = { 版本: 0, 对象数: 0, 总字节: 0, 写人: "" };
 var 同_上次全量 = 0;                                     // 上次真列云端清单的时刻（ms）
 var 同_全量复查间隔 = 12 * 3600 * 1000;
-(function 读本地版本() {
-    try {
-        var j = JSON.parse(files.read(同_版本文件));
-        if (j && typeof j === "object") {
-            同_版本信息 = { 版本: parseInt(j.版本 || 0, 10) || 0,
-                          对象数: parseInt(j.对象数 || 0, 10) || 0,
-                          总字节: parseInt(j.总字节 || 0, 10) || 0 };
-            同步态.版本 = 同_版本信息.版本;
-        }
-    } catch (e) {}
-})();
-function 同_存本地版本() {
-    try {
-        files.write(同_版本文件, JSON.stringify({
-            版本: 同_版本信息.版本 || 0, 对象数: 同_版本信息.对象数 || 0,
-            总字节: 同_版本信息.总字节 || 0, 时间: Date.now(), 实例: 本机实例
-        }));
-    } catch (e) {}
-}
-function 同_读版本() {
-    try {
-        var r = 同_请求("GET", 同_版本键, null, null);
-        if (r.码 === 404) { 同_云端版本 = { 版本: 0, 对象数: 0, 总字节: 0, 写人: "" }; 同步态.云端版本 = 0; return {}; }
-        if (r.码 !== 200) return null;
-        var j = JSON.parse(String(r.文).replace(/^\uFEFF/, ""));
-        同_云端版本 = { 版本: parseInt((j && j.版本) || 0, 10) || 0,
-                     对象数: parseInt((j && j.对象数) || 0, 10) || 0,
-                     总字节: parseInt((j && j.总字节) || 0, 10) || 0,
-                     写人: String((j && j.写人) || "") };
-        同步态.云端版本 = 同_云端版本.版本;
-        return 同_云端版本;
-    } catch (e) { 记日志("云同步：读版本号失败 —— " + e); return null; }
-}
-function 同_写版本(版本, 对象数, 总字节) {
-    var 体 = { 版本: parseInt(版本, 10) || 0, 时间: Date.now(), 写人: 本机实例,
-               对象数: parseInt(对象数, 10) || 0, 总字节: parseInt(总字节, 10) || 0,
-               说明: "每成功写一轮 +1；对象数/总字节用来跟本机账本交叉校验" };
-    var r = 同_请求("PUT", 同_版本键, null, 同_取字节(JSON.stringify(体)));
-    if (r.码 < 200 || r.码 >= 300) throw new Error("写版本号失败 HTTP " + r.码);
-    同_云端版本 = { 版本: 体.版本, 对象数: 体.对象数, 总字节: 体.总字节, 写人: 本机实例 };
-    同_版本信息 = { 版本: 体.版本, 对象数: 体.对象数, 总字节: 体.总字节 };
-    同步态.云端版本 = 体.版本; 同步态.版本 = 体.版本;
-    同_存本地版本();
-    return true;
-}
-function 同_判基线() {
-    var 本 = parseInt(同_版本信息.版本 || 0, 10) || 0;
-    var 云 = parseInt(同_云端版本.版本 || 0, 10) || 0;
-    if (云 <= 0) return { 齐: false, 说: "云端还没有版本号（第一次建基线）" };
-    if (本 !== 云) return { 齐: false, 说: "本机账本停在 v" + 本 + "，云端已到 v" + 云 };
-    if ((parseInt(同_版本信息.对象数, 10) || -1) !== (parseInt(同_云端版本.对象数, 10) || -2))
-        return { 齐: false, 说: "对象数对不上（本机 " + 同_版本信息.对象数 + " / 云端 " + 同_云端版本.对象数 + "）" };
-    if ((parseInt(同_版本信息.总字节, 10) || -1) !== (parseInt(同_云端版本.总字节, 10) || -2))
-        return { 齐: false, 说: "总字节数对不上" };
-    return { 齐: true, 说: "v" + 云 };
-}
-function 同_采信云端版本() {
-    if (!同_云端版本 || !同_云端版本.版本) return false;
-    同_版本信息 = { 版本: 同_云端版本.版本, 对象数: 同_云端版本.对象数, 总字节: 同_云端版本.总字节 };
-    同步态.版本 = 同_版本信息.版本;
-    同_存本地版本();
-    return true;
-}
-function 同_升版本(新增数, 新增字节) {
-    var n = parseInt(同_云端版本.对象数 || 0, 10) || 0;
-    var b = parseInt(同_云端版本.总字节 || 0, 10) || 0;
-    var 加数 = parseInt(新增数 || 0, 10) || 0, 加字节 = parseInt(新增字节 || 0, 10) || 0;
-    if (!n) {
-        var ks = Object.keys(同_账本), i, t = 0;
-        for (i = 0; i < ks.length; i++) t += parseInt(同_账本[ks[i]] || 0, 10) || 0;
-        n = ks.length; b = t; 加数 = 0; 加字节 = 0;
-    }
-    return 同_写版本((parseInt(同_云端版本.版本 || 0, 10) || 0) + 1, n + 加数, b + 加字节);
-}
 
 function 同_该跳过(名) {
     var n = String(名);
@@ -2768,26 +3171,6 @@ function 同_该跳过(名) {
     if (n === 回收站名 || n === 缩略图夹名) return true;
     if (n === "_缩略图镜像" || n === "_临时" || n === "_同步镜像") return true;
     return false;
-}
-function 同_本地表() {
-    var 出 = {}, 根 = String(设置.目录 || "").replace(/\/+$/, "");
-    if (!根) return 出;
-    (function 走(路, 相对) {
-        var 名们 = [];
-        try { 名们 = files.listDir(路); } catch (e) { return; }
-        for (var i = 0; i < 名们.length; i++) {
-            var n = String(名们[i]);
-            if (同_该跳过(n)) continue;
-            var 全 = 路 + "/" + n, 相 = 相对 ? (相对 + "/" + n) : n;
-            var 是夹 = false;
-            try { 是夹 = files.isDir(全); } catch (e) {}
-            if (是夹) { 走(全, 相); continue; }
-            var 大小 = 0;
-            try { 大小 = new java.io.File(全).length(); } catch (e) {}
-            出[相] = 大小;
-        }
-    })(根, "");
-    return 出;
 }
 
 var 同_账本旧路 = _目录 + "/痕迹/软件痕迹/网页图片批量下载器同步账本.json";
@@ -2861,22 +3244,9 @@ function 同_账本记(k, 大) {
     } finally { try { 同_账本锁.unlock(); } catch (eU1) { } }
 }
 // 搬家成功：新键上账、旧键销账，同样当场落盘
-function 同_账本搬(旧, 新, 大) {
-    同_账本锁.lock();
-    try {
-        同_账本[新] = 大; delete 同_账本[旧]; 同_账本脏 = true; 同_账本攒++;
-        if (同_账本攒 >= 20 || Date.now() - 同_账本上次存 > 3000) 同_存账本实();
-    } finally { try { 同_账本锁.unlock(); } catch (eU2) { } }
-}
 
 var 同_意图文件 = 痕迹目录 + "/同步意图.json";
 var 同_意图 = [];
-(function 读意图() {
-    try {
-        var j = JSON.parse(files.read(同_意图文件));
-        if (j && j.length) 同_意图 = j;
-    } catch (e) {}
-})();
 function 同_意图存() {
     try { files.write(同_意图文件, JSON.stringify(同_意图)); } catch (e) { 记日志("意图账落盘失败：" + e); }
 }
@@ -2898,126 +3268,9 @@ function 同_末名(p) {
     var i = s.lastIndexOf("/");
     return i >= 0 ? s.substring(i + 1) : s;
 }
-function 同_按名索引(表) {
-    var 汇 = {}, k;
-    for (k in 表) {
-        var key = 同_末名(k) + "|" + 表[k];
-        if (!汇.hasOwnProperty(key)) 汇[key] = [];
-        汇[key].push(k);
-    }
-    return 汇;
-}
-function 同_挑旧路(候选, 本地, 已占) {
-    var 命 = null, i, c;
-    for (i = 0; i < 候选.length; i++) {
-        c = 候选[i];
-        if (已占[c]) continue;
-        if (本地.hasOwnProperty(c)) continue;   // 旧路径本地还在＝这是复制一份，不是搬走
-        if (命 !== null) return null;           // 多个候选 → 不敢猜
-        命 = c;
-    }
-    return 命;
-}
 // 把成批搬移归纳成一句话，写日志用
-function 同_搬移概览(搬) {
-    if (!搬 || !搬.length) return "";
-    var 对 = {}, i, a, b;
-    for (i = 0; i < 搬.length; i++) {
-        a = 搬[i].旧; b = 搬[i].新;
-        a = a.indexOf("/") >= 0 ? a.substring(0, a.lastIndexOf("/")) : "(根)";
-        b = b.indexOf("/") >= 0 ? b.substring(0, b.lastIndexOf("/")) : "(根)";
-        var t = a + " → " + b;
-        对[t] = (对[t] || 0) + 1;
-    }
-    var 最 = "", 数 = 0, k;
-    for (k in 对) if (对[k] > 数) { 数 = 对[k]; 最 = k; }
-    return 搬.length + " 个文件，主要在 " + 最 + "（" + 数 + " 个）";
-}
 
-function 同_算差异(消意图) {
-    var 本地 = 同_本地表();
-    var 名汇 = 同_按名索引(同_账本);
-    var 本名汇 = 同_按名索引(本地);
-    var 待上 = [], 搬 = [], 忽略 = 0, 已占 = {}, k;
-    var 已配新 = {}, 映 = {}, 反映 = {}, 复映 = {}, 消单 = 0;
-    try {
-      if (消意图 !== false && 同步态.我能写) {
-        for (var gi = 0; gi < 同_意图.length; gi++) {
-            var g = 同_意图[gi];
-            if (g.夹) {
-                var 旧前 = g.旧 + "/", 新前 = g.新 + "/", L2;
-                for (L2 in 同_账本) {
-                    if (映.hasOwnProperty(L2)) continue;
-                    if (L2.indexOf(旧前) !== 0) continue;
-                    映[L2] = 新前 + L2.substring(旧前.length);
-                    反映[映[L2]] = L2;
-                    if (g.复制) 复映[L2] = 1;
-                }
-                for (var s2 in 映) {
-                    var t2 = 映[s2];
-                    if (t2.indexOf(旧前) === 0) { 映[s2] = 新前 + t2.substring(旧前.length); 反映[映[s2]] = s2; }
-                }
-                消单++;
-            } else {
-                var 源键 = null;
-                if (同_账本.hasOwnProperty(g.旧)) 源键 = g.旧;
-                else if (反映.hasOwnProperty(g.旧)) 源键 = 反映[g.旧];   // 这条旧路是前面某张单的落点 → 接力
-                if (源键 === null) continue;
-                映[源键] = g.新; 反映[g.新] = 源键;
-                if (g.复制) 复映[源键] = 1;
-                消单++;
-            }
-        }
-        for (var s3 in 映) {
-            var t3 = 映[s3], 大3 = 同_账本[s3];
-            if (!本地.hasOwnProperty(t3) || 本地[t3] !== 大3) continue;   // 大小对不上 → 宁可作废重传，绝不搬错
-            var 是复制 = 复映[s3] ? 1 : (本地.hasOwnProperty(s3) ? 1 : 0);   // 旧路径本地还在＝其实是一份复制
-            搬.push({ 旧: s3, 新: t3, 大: 大3, 复制: 是复制 });
-            已占[s3] = true; 已配新[t3] = true;
-        }
-        if (消单) {
-            if (搬.length) 记日志("云同步：意图账照单 " + 搬.length + " 个走云端指令（不重传）" +
-                (消单 > 搬.length ? "，作废过时单 " + (消单 - 搬.length) + " 张" : ""));
-            同_意图 = []; 同_意图存();
-        }
-      }
-    } catch (eG) { 记日志("意图账消费异常：" + eG); }
-    for (k in 本地) {
-        if (已配新.hasOwnProperty(k)) continue;
-        if (同_占位.hasOwnProperty(k)) continue;
-        if (同_账本.hasOwnProperty(k) && 同_账本[k] === 本地[k]) { 忽略++; continue; }
-        var key = 同_末名(k) + "|" + 本地[k];
-        var 旧 = null;
-        if (名汇.hasOwnProperty(key) && 名汇[key].length === 1 && 本名汇[key].length === 1) {
-            旧 = 同_挑旧路(名汇[key], 本地, 已占);
-        }
-        if (旧) { 已占[旧] = true; 搬.push({ 旧: 旧, 新: k, 大: 本地[k] }); }
-        else 待上.push(k);
-    }
-    待上.sort();
-    var 待删 = [], 搬源 = {}, mi;
-    for (mi = 0; mi < 搬.length; mi++) 搬源[搬[mi].旧] = true;
-    for (k in 同_账本) {
-        if (!本地.hasOwnProperty(k) && !搬源.hasOwnProperty(k)) 待删.push(k);
-    }
-    待删.sort();
-    同步态.待上传 = 待上.length;
-    同步态.待搬 = 搬.length;
-    同步态.忽略 = 忽略;
-    同步态.待删云端 = 待删.length;
-    return { 待上: 待上, 搬: 搬, 本地: 本地, 忽略: 忽略, 待删: 待删 };
-}
 
-function 同_是FOX字节(b) {
-    try { return !!b && b.length >= 14 && b[0] === 70 && b[1] === 79 && b[2] === 88 && b[3] === 70 && b[4] === 49; }
-    catch (e) { return false; }
-}
-function 同_尺寸合(云大, 本大) {
-    try {
-        var 本 = parseInt(本大, 10) || 0;
-        return 云大 === 本 || 云大 === 本 + 9;
-    } catch (e) { return false; }
-}
 
 // ===== v3.54：搬家作业簿 —— 断电/被杀/关机，下次接着干 =====
 // 追加式日志（不是整份重写，避免 3000 条每次序列化）：
@@ -3027,255 +3280,6 @@ function 同_尺寸合(云大, 本大) {
 //   新键在 = 上次复制已完成，只补删旧键；新键不在 = 重做。绝不会重复搬或搬丢。
 var 同_作业文件 = 痕迹目录 + "/同步作业_搬家.jsonl";
 var 同_作业锁 = new java.util.concurrent.locks.ReentrantLock();
-function 同_作业头写(总) {
-    try { files.write(同_作业文件, JSON.stringify({ 批: Date.now(), 总: 总 }) + "\n"); } catch (e) { }
-}
-function 同_作业追加(行) {
-    if (!行 || !行.length) return;
-    try {
-        var s = "";
-        for (var i = 0; i < 行.length; i++) s += JSON.stringify(行[i]) + "\n";
-        files.append(同_作业文件, s);
-    } catch (e) { }
-}
-function 同_作业恢复() {
-    var 成集 = {};
-    try {
-        if (!files.exists(同_作业文件)) return 成集;
-        var 文 = String(files.read(同_作业文件) || "");
-        var 行 = 文.split("\n");
-        for (var i = 1; i < 行.length; i++) {
-            if (!行[i]) continue;
-            try {
-                var o = JSON.parse(行[i]);
-                if (o && o.旧 && o.新) 成集[o.旧 + "\u0001" + o.新] = true;
-            } catch (e1) { }
-        }
-    } catch (e) { }
-    return 成集;
-}
-function 同_作业清() { try { if (files.exists(同_作业文件)) files.remove(同_作业文件); } catch (e) { } }
-
-function 同_跑搬移(搬表) {
-    if (!搬表 || !搬表.length) return { 成: 0, 败: 0, 净增: 0, 复字节: 0 };
-    var 凭据 = 同_取凭据();
-    if (!凭据) return { 成: 0, 败: 0, 净增: 0, 复字节: 0 };
-    var 成 = 0, 败 = 0, 净增 = 0, 复字节 = 0, i;
-    // ① 断点恢复：上次没搬完的，先把已完成的剔掉
-    var 成集 = 同_作业恢复();
-    var 待办 = [], 补数 = 0;
-    for (i = 0; i < 搬表.length; i++) {
-        if (成集[搬表[i].旧 + "\u0001" + 搬表[i].新]) { 补数++; continue; }
-        待办.push(搬表[i]);
-    }
-    if (补数) 记日志("云同步：搬家作业簿续跑，跳过上次已完成 " + 补数 + " 个，剩 " + 待办.length + " 个");
-    if (!待办.length) { 同_作业清(); return { 成: 0, 败: 0, 净增: 0, 复字节: 0 }; }
-    记日志("云同步：识别到改名/移动/复制 " + 同_搬移概览(待办) + "，走云端指令不重传（" + 同_并发数 + " 路并发）");
-    // 续跑时不能截断重写，否则上次已完成的记录就丢了（再断一次会白跑一遍）
-    if (补数) 同_作业追加([{ 批续: Date.now(), 剩: 待办.length }]);
-    else 同_作业头写(待办.length);
-    同步态.已搬 = 0;
-    var 计锁 = new java.util.concurrent.locks.ReentrantLock();
-    var 游标 = 0, 完袋 = [], 停 = false;
-    var 记大表 = [];
-    for (i = 0; i < 待办.length; i++) 记大表.push(待办[i].大 || 0);
-    function 做一件(j) {
-        var it = 待办[j];
-        if (同_封到 > Date.now()) { 计锁.lock(); try { 停 = true; } finally { try { 计锁.unlock(); } catch (e0) { } } return; }
-        var 旧键 = 同_镜像前缀 + it.旧, 新键 = 同_镜像前缀 + it.新;
-        var 记大2 = 记大表[j] || 0;
-        try { var f2 = new java.io.File(String(设置.目录 || "").replace(/\/+$/, "") + "/" + it.新); if (f2.exists()) 记大2 = f2.length(); } catch (eL) { }
-        var 好 = false;
-        try {
-            // 断点安全带：先确认新键在不在（上次可能复制完了没来得及删旧）
-            var 已在 = false;
-            try { var h = 同_请求("HEAD", 新键, null, null); 已在 = (h.码 >= 200 && h.码 < 300); } catch (eH) { }
-            if (!已在) {
-                var 源 = "/" + 凭据.桶 + "/" + 同_严格(旧键, true);
-                var r = 同_请求("PUT", 新键, null, null, { "x-amz-copy-source": 源 });
-                if (r.码 >= 200 && r.码 < 300) { 好 = true; }
-                else {
-                    try {
-                        var 全路 = String(设置.目录 || "").replace(/\/+$/, "") + "/" + it.新;
-                        var 退字节 = files.readBytes(全路);
-                        if (!同_是FOX字节(退字节)) {
-                            var 退密 = 加密字节(退字节);
-                            if (同_是FOX字节(退密)) 退字节 = 退密; else throw new Error("加密失败，拒绝明文上云");
-                        }
-                        var r2 = 同_请求("PUT", 新键, null, 退字节);
-                        好 = (r2.码 >= 200 && r2.码 < 300);
-                        if (好) 记日志("云端不支持复制，已改走上传：" + it.旧 + " → " + it.新 +
-                            "（复制码=" + r.码 + " 文=" + String(r.文 || "").substring(0, 200) + "）");
-                    } catch (e3) { 记日志("搬家退回上传异常：" + it.新 + "：" + e3); }
-                }
-            } else 好 = true;
-            if (好) {
-                if (it.复制) {
-                    同_账本记(it.新, 记大2);
-                    计锁.lock(); try { 净增++; 复字节 += (it.大 || 0); } finally { try { 计锁.unlock(); } catch (eN) { } }
-                } else {
-                    同_账本搬(it.旧, it.新, it.大);
-                    try {
-                        var d = 同_请求("DELETE", 旧键, null, null);
-                        if (d.码 >= 300 && d.码 !== 404) 记日志("搬家后删旧失败 " + d.码 + " " + it.旧);
-                    } catch (e2) { 记日志("搬家后删旧异常：" + e2); }
-                }
-                计锁.lock();
-                var 要写 = null;
-                try {
-                    成++; 同步态.已搬 = 成;
-                    完袋.push({ 旧: it.旧, 新: it.新, 大: it.大, 复制: it.复制 ? 1 : 0 });
-                    if (完袋.length >= 20) { 要写 = 完袋; 完袋 = []; }        // 每 20 条落一次作业簿
-                } finally { try { 计锁.unlock(); } catch (eC) { } }
-                if (要写) 同_作业追加(要写);
-            } else { 计锁.lock(); try { 败++; } finally { try { 计锁.unlock(); } catch (eD) { } } 记日志("搬家失败（" + it.旧 + " → " + it.新 + "）"); }
-        } catch (e) {
-            计锁.lock(); try { 败++; } finally { try { 计锁.unlock(); } catch (eE) { } }
-            记日志("搬家异常 " + it.新 + "：" + e);
-            if (String(e).indexOf("冷却") >= 0 || String(e).indexOf("限流") >= 0) { 计锁.lock(); try { 停 = true; } finally { try { 计锁.unlock(); } catch (eF) { } } }
-        }
-    }
-    function 取号() {
-        计锁.lock();
-        try {
-            if (停) return -1;
-            if (游标 >= 待办.length) return -1;
-            var j = 游标++;
-            return j;
-        } finally { try { 计锁.unlock(); } catch (eG) { } }
-    }
-    var 工 = [];
-    for (var w = 0; w < 同_并发数; w++) {
-        工.push(threads.start(function () {
-            while (true) {
-                var j = 取号();
-                if (j < 0) return;
-                做一件(j);
-            }
-        }));
-    }
-    // 主线程边等边刷面板
-    var 总 = 待办.length;
-    while (true) {
-        var 全完 = true;
-        for (var k2 = 0; k2 < 工.length; k2++) { try { if (工[k2].isAlive()) { 全完 = false; break; } } catch (eK) { } }
-        try { 同步态.阶段 = "云端指令 " + Math.min(游标, 总) + "/" + 总 + "（成" + 成 + " 败" + 败 + "）"; 刷同步面板(); } catch (eP) { }
-        if (全完) break;
-        try { sleep(500); } catch (eS) { break; }
-    }
-    try { 同_作业追加(完袋); 完袋 = []; } catch (eT) { }
-    同_存账本();
-    if (败 || 停) { 记日志("云同步：搬家未全部完成（成" + 成 + " 败" + 败 + "）→ 作业簿留着，下轮接着搬"); }
-    else { 同_作业清(); 记日志("云同步：搬家全部完成 " + 成 + " 个，作业簿已清"); }
-    同步态.阶段 = "空闲";
-    return { 成: 成, 败: 败, 净增: 净增, 复字节: 复字节 };
-}
-
-function 同_对账云端() {
-    var 本地 = 同_本地表();
-    var 云端 = 同_列镜像();
-    var 名汇 = 同_按名索引(本地);
-    var 待下 = [], 搬 = [], 待删 = [], 已占 = {}, k, i;
-    for (k in 云端) {
-        if (本地.hasOwnProperty(k)) continue;
-        var key = 同_末名(k) + "|" + 云端[k];
-        var 新 = null;
-        if (名汇.hasOwnProperty(key)) {
-            var 候 = 名汇[key];
-            for (i = 0; i < 候.length; i++) {
-                if (已占[候[i]]) continue;
-                if (新 !== null) { 新 = null; break; }   // 多个候选 → 不敢猜，退回"待下载"
-                新 = 候[i];
-            }
-        }
-        if (新) { 已占[新] = true; 搬.push({ 旧: k, 新: 新, 大: 云端[k] }); }
-        else if (同_账本.hasOwnProperty(k)) 待删.push(k);
-        else 待下.push(k);
-    }
-    同步态.待搬 = 搬.length;
-    同步态.待删云端 = 待删.length;
-    if (搬.length) 同_跑搬移(搬);
-    var 新账 = {};
-    for (k in 云端) if (本地.hasOwnProperty(k) && !同_占位.hasOwnProperty(k)) 新账[k] = 同_尺寸合(云端[k], 本地[k]) ? 本地[k] : 云端[k];
-    for (k in 同_账本) if (本地.hasOwnProperty(k) && !新账.hasOwnProperty(k) && 同_尺寸合(同_账本[k], 本地[k]) && !同_占位.hasOwnProperty(k)) 新账[k] = 本地[k];
-    同_账本 = 新账; 同_存账本();
-    同_最近云表 = 云端;
-    待下.sort();
-    try {
-        if (同步态.登记读到 && !同步态.我能写) 同_建占位(云端);
-    } catch (eP) { 记日志("占位：对账后建壳失败 " + eP); }
-    同步态.待下载 = 同_占位数();
-    同步态.云端数 = (function () { var n = 0; for (var q in 云端) n++; return n; })();
-    同步态.对账时 = Date.now();
-    同步态.上次结果 = "待上" + 同步态.待上传 + " 待下" + 同步态.待下载 + " 待删" + 待删.length + " 搬" + 搬.length + " 相同" + 同步态.忽略;
-    return 待下;
-}
-
-var 同_最近云表 = null;
-function 同_占位数() { var n = 0; for (var q in 同_占位) n++; return n; }
-function 同_占位路径(k) {
-    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
-    return 根 ? (根 + "/" + k) : "";
-}
-function 同_建占位(云端) {
-    if (!同_取凭据()) return 0;
-    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
-    if (!根) return 0;
-    if (云端 === null || typeof 云端 === "undefined") {
-        if (同_占位基线 && 同_占位基线 === (parseInt(同_云端版本.版本, 10) || 0)) {
-            var 补 = 0;
-            for (var kb in 同_占位) {
-                var pb = 同_占位路径(kb);
-                try {
-                    if (pb && !files.exists(pb)) {
-                        files.createWithDirs(pb);
-                        补++;
-                    }
-                } catch (eB) {}
-            }
-            if (补) 记日志("占位：云端 v" + 同_占位基线 + " 没变，只补壳 " + 补 + " 个（0 次网络）");
-            同步态.待下载 = 同_占位数();
-            return 补;
-        }
-        云端 = 同_列镜像();
-    }
-    var 本地 = 同_本地表();
-    var 建 = 0, 拆 = 0, k;
-    for (k in 云端) {
-        if (本地.hasOwnProperty(k) && 同_尺寸合(云端[k], 本地[k])) {
-            delete 同_占位[k];
-            continue;
-        }
-        if (同_占位.hasOwnProperty(k)) {                        // 壳已在：被手滑删了就补一个
-            var p0 = 同_占位路径(k);
-            try { if (p0 && !files.exists(p0)) files.createWithDirs(p0); } catch (eC) {}
-            continue;
-        }
-        var p = 同_占位路径(k);
-        if (!p) continue;
-        try {
-            files.createWithDirs(p);                            // 0 字节空壳（连父夹一起建）
-            同_占位[k] = 云端[k];
-            建++;
-        } catch (e) { 记日志("占位：建壳失败 " + k + "：" + e); }
-    }
-    for (k in 同_占位) {
-        if (!云端.hasOwnProperty(k)) {
-            var p1 = 同_占位路径(k);
-            try {
-                if (p1 && files.exists(p1) && new java.io.File(p1).length() === 0) files.remove(p1);
-            } catch (eR) {}
-            delete 同_占位[k];
-            拆++;
-        }
-    }
-    同_占位基线 = parseInt(同_云端版本.版本, 10) || 0;
-    同_存账本();
-    同步态.待下载 = 同_占位数();
-    记日志("占位：本次新建 " + 建 + " 个、拆除 " + 拆 + " 个，现存 " + 同_占位数() + " 个待下载（基线 v" + 同_占位基线 + "）");
-    刷同步面板();
-    return 建;
-}
 function 同_下占位(k) {
     if (!同_取凭据()) return false;
     if (!同_占位.hasOwnProperty(k)) return true;   // 已经是真文件了
@@ -3362,331 +3366,12 @@ function 占位刷格(全, 成了) {
     try { 刷同步面板(); } catch (e2) {}
 }
 
-function 同_接管(确认删本地) {
-    if (同步态.忙) { toast("已经有一轮在跑"); return { ok: false, 说: "已经有一轮在跑" }; }
-    同_重读凭据();
-    if (!同_取凭据()) { toast("没找到 R2 凭据（/脚本/r2_config.ini）"); return { ok: false, 说: "没凭据" }; }
-    try { 同_读登记(); } catch (eR) {}
-    if (!同步态.登记读到) { toast("读不到云端实例登记"); return { ok: false, 说: "读不到登记" }; }
-    if (!同步态.默认实例) {
-        try {
-            同_写登记(本机实例);
-            同步态.我能写 = true;
-            toast("云端原本没有上传机，本机直接登记为默认");
-            return { ok: true, 说: "本机直接登记为默认上传机" };
-        } catch (e0) { toast("登记失败：" + e0); return { ok: false, 说: String(e0) }; }
-    }
-    if (同步态.默认实例 === 本机实例) { toast("本机本来就是上传机"); return { ok: true, 说: "本机已是上传机" }; }
-    同步态.忙 = true; 同步态.接管中 = true;
-    var 结果 = { ok: false, 说: "" };
-    try {
-        var 本地 = 同_本地表();
-        同步态.阶段 = "接管：拉云端清单";
-        同步态.说明 = "正在以云端为准对齐本地…";
-        刷同步面板();
-        var 云表 = 同_列镜像();
-        var 待下 = [], k;
-        for (k in 云表) if (!本地.hasOwnProperty(k) || 同_占位.hasOwnProperty(k)) 待下.push(k);
-        待下.sort();
-        var 下成 = 0, 下败 = 0;
-        if (待下.length) {
-            同步态.阶段 = "接管：下载 " + 待下.length + " 个";
-            同步态.说明 = "云端独有 " + 待下.length + " 个 → 下载覆盖本地";
-            刷同步面板();
-            记日志("接管：云端独有 " + 待下.length + " 个 → 下载覆盖本地");
-            var 下结 = 同_跑下载(待下);
-            下成 = 下结.成; 下败 = 下结.败;
-        }
-        var 云顶层 = {}, 本地独有 = [], 删单 = [], 删成 = 0, 保留独 = 0, k2;
-        for (k2 in 云表) 云顶层[k2.split("/")[0]] = true;
-        for (k2 in 本地) {
-            if (云表.hasOwnProperty(k2) || 同_占位.hasOwnProperty(k2)) continue;
-            本地独有.push(k2);
-            if (云顶层[k2.split("/")[0]]) 删单.push(k2); else 保留独++;
-        }
-        删单.sort();
-        if (删单.length) {
-            if (!确认删本地) {
-                同步态.忙 = false; 同步态.接管中 = false; 同步态.阶段 = "空闲";
-                同步态.说明 = "接管预检：云端独有 " + 待下.length + " 个将下载，本地独有 " +
-                    删单.length + " 个将被删除（另有 " + 保留独 + " 个云端没有的本地夹/文件保留不动）—— 需二次确认";
-                刷同步面板();
-                toast("接管预检：将下载 " + 待下.length + " 个、删除本地 " + 删单.length + " 个、保留本地独有 " + 保留独 + " 个。再点一次确认。");
-                return { ok: false, 说: 同步态.说明 };
-            }
-            同步态.阶段 = "接管：删本地多余 " + 删单.length + " 个";
-            同步态.说明 = "以云端为准，删除本地（云端管辖内）多余文件…";
-            刷同步面板();
-            记日志("接管：本地独有（云端管辖内）" + 删单.length + " 个 → 以云端为准删除本地；另有 " + 保留独 + " 个本地独有夹/文件保留，稍后随上传轮补传云端");
-            var 根 = String(设置.目录 || "").replace(/\/+$/, "");
-            for (var j2 = 0; j2 < 删单.length; j2++) {
-                try {
-                    var 全 = 根 + "/" + 删单[j2];
-                    if (files.exists(全)) { files.remove(全); 删成++; }
-                } catch (eD) { 记日志("接管：删本地失败 " + 删单[j2] + "：" + eD); }
-            }
-            if (删成) 账本脏补();   // v4.41：接管删了本地文件 → 立即补账
-        }
-        var 云独壳 = [];
-        for (k in 同_占位) if (!云表.hasOwnProperty(k)) 云独壳.push(k);   // 云端都没了的壳 → 登记一并拆掉
-        同_账本 = (function () { var c = {}; for (var q in 云表) { if (同_占位.hasOwnProperty(q)) continue;
-            c[q] = (本地.hasOwnProperty(q) && 同_尺寸合(云表[q], 本地[q])) ? 本地[q] : 云表[q]; } return c; })();
-        同_存账本();
-        for (var kx = 0; kx < 云独壳.length; kx++) {
-            var px = 同_占位路径(云独壳[kx]);
-            try { if (px && files.exists(px) && new java.io.File(px).length() === 0) files.remove(px); } catch (eX) {}
-            delete 同_占位[云独壳[kx]];
-        }
-        同_占位基线 = 0;
-        同步态.待下载 = 同_占位数();
-        同_上次全量 = Date.now();
-        同_采信云端版本();
-        同步态.基线 = "一致";
-        同步态.基线说明 = "v" + 同步态.版本 + "（接管对齐后）";
-        同步态.本地数 = (function () { var n = 0; for (var q2 in 云表) n++; return n; })();
-        // ④ 一致了 → 写登记，上传权正式到手
-        同步态.阶段 = "接管：写登记";
-        刷同步面板();
-        同_写登记(本机实例);
-        同步态.我能写 = true;
-        同步态.接管中 = false;
-        同步态.说明 = "接管完成：下载" + 下成 + " 删本地" + 删成 + "，已与云端 v" + 同步态.版本 + " 彻底一致，上传权到手";
-        记日志("接管：完成（下载 " + 下成 + "/败" + 下败 + "，删本地 " + 删成 + "）→ 本机 " + 本机实例 + " 正式获得上传权");
-        toast("接管完成，上传权已到手");
-        结果 = { ok: true, 说: 同步态.说明 };
-    } catch (e) {
-        同步态.接管中 = false;
-        同步态.说明 = "接管失败：" + String(e).substring(0, 60);
-        记日志("接管失败：" + e);
-        toast("接管失败：" + String(e).substring(0, 60));
-        结果 = { ok: false, 说: 同步态.说明 };
-    } finally {
-        try { if (同_账本脏) 同_存账本(); } catch (eS) {}
-        同步态.忙 = false;
-        刷同步面板();
-    }
-    return 结果;
-}
 
 //   改名/搬夹仍走服务端复制+删旧不重传。
-function 同_强制镜像() {
-    if (同步态.忙) { toast("已经有一轮在跑"); return { ok: false, 说: "忙" }; }
-    同_重读凭据();
-    if (!同_取凭据()) { toast("没找到 R2 凭据"); return { ok: false, 说: "没凭据" }; }
-    try { 同_读登记(); } catch (eR) {}
-    if (!同步态.我能写) {
-        var 因 = "上传权不在本机（" + (同步态.默认实例 || "云端未登记") + "），强制镜像被拒绝";
-        toast(因); 记日志("强制镜像：" + 因);
-        return { ok: false, 说: 因 };
-    }
-    var n占 = 同_占位数();
-    if (n占) {
-        var 因占 = "本地还有 " + n占 + " 个「待下载」占位壳（没跟云端取得首次一致），强制镜像被拒绝；先把壳填满（接管）或下完再说";
-        toast(因占); 记日志("强制镜像：" + 因占);
-        return { ok: false, 说: 因占 };
-    }
-    同步态.忙 = true;
-    var 结果 = { ok: false, 说: "" };
-    try {
-        var 本地 = 同_本地表();
-        同步态.阶段 = "镜像：拉云端清单";
-        同步态.说明 = "两项核查中：该删的、该补的…";
-        刷同步面板();
-        var 云表 = 同_列镜像();
-        var 本独 = {}, k;
-        for (k in 本地) if (!同_尺寸合(云表[k], 本地[k]) && !同_占位.hasOwnProperty(k)) 本独[k] = 本地[k];
-        // 核查②：云端有、本地没有 → 该删除
-        var 云独 = {};
-        for (k in 云表) if (!本地.hasOwnProperty(k)) 云独[k] = 云表[k];
-        var 已占 = {}, 搬 = [], 直拷 = [];
-        try {
-            var 映 = {}, 反映 = {}, 复映 = {}, gi, 意 = 同_意图 || [];
-            for (gi = 0; gi < 意.length; gi++) {
-                var g = 意[gi];
-                if (!g || !g.旧 || !g.新) continue;
-                if (g.夹) {
-                    var 旧前 = g.旧 + "/", 新前 = g.新 + "/", L2;
-                    for (L2 in 云表) {
-                        if (映.hasOwnProperty(L2)) continue;
-                        if (L2.indexOf(旧前) !== 0) continue;
-                        映[L2] = 新前 + L2.substring(旧前.length);
-                        反映[映[L2]] = L2;
-                        if (g.复制) 复映[L2] = 1;
-                    }
-                    for (var s2 in 映) {
-                        var t2 = 映[s2];
-                        if (t2.indexOf(旧前) === 0) { 映[s2] = 新前 + t2.substring(旧前.length); 反映[映[s2]] = s2; }
-                    }
-                } else {
-                    var 源键 = null;
-                    if (云表.hasOwnProperty(g.旧)) 源键 = g.旧;
-                    else if (反映.hasOwnProperty(g.旧)) 源键 = 反映[g.旧];   // 接力：旧路是前面某张单的落点
-                    if (源键 === null) continue;
-                    映[源键] = g.新; 反映[g.新] = 源键;
-                    if (g.复制) 复映[源键] = 1;
-                }
-            }
-            var 消搬 = 0, 消拷 = 0;
-            for (var s3 in 映) {
-                var t3 = 映[s3], 大3 = 云表[s3];
-                if (!本独.hasOwnProperty(t3) || !同_尺寸合(大3, 本独[t3])) continue;
-                if (复映[s3] || 本地.hasOwnProperty(s3)) {
-                    直拷.push({ 源: s3, 目: t3, 大: 大3 }); 消拷++;   // 源还在＝复制一份：只复制不删旧
-                } else {
-                    搬.push({ 旧: s3, 新: t3, 大: 大3 }); 消搬++;      // 本地没旧路＝搬走：复制+删旧
-                }
-            }
-            if (消搬 || 消拷) { 同_意图 = []; 同_意图存(); }
-            if (消搬 || 消拷) 记日志("强制镜像：意图账照单 搬 " + 消搬 + " · 复制 " + 消拷 + "（不重传）");
-        } catch (eI) { 记日志("强制镜像：意图账消费异常：" + eI); }
-        var 拷结 = { 成: 0, 败: 0 };
-        if (直拷.length) {
-            同步态.阶段 = "镜像：云端复制队列"; 刷同步面板();
-            var 凭 = 同_取凭据();
-            for (var i4 = 0; i4 < 直拷.length; i4++) {
-                try {
-                    if (!凭) throw new Error("没凭据");
-                    var 源r = "/" + 凭.桶 + "/" + 同_严格(同_镜像前缀 + 直拷[i4].源, true);
-                    var rr = 同_请求("PUT", 同_镜像前缀 + 直拷[i4].目, null, null, { "x-amz-copy-source": 源r });
-                    if (rr.码 >= 200 && rr.码 < 300) { 拷结.成++; delete 本独[直拷[i4].目]; }
-                    else { 拷结.败++; 记日志("镜像复制失败 " + rr.码 + " " + 直拷[i4].目); }
-                } catch (eC) { 拷结.败++; 记日志("镜像复制异常：" + eC); }
-                try { sleep(120); } catch (e) {}
-            }
-        }
-        var 云独名汇 = 同_按名索引(云独);
-        for (k in 本独) {
-            var 候 = 云独名汇[同_末名(k) + "|" + 本独[k]] || [];
-            var 可 = [];
-            for (var i2 = 0; i2 < 候.length; i2++) if (!已占[候[i2]]) 可.push(候[i2]);
-            if (可.length === 1) { 已占[可[0]] = true; 搬.push({ 旧: 可[0], 新: k, 大: 本独[k] }); }
-        }
-        var 搬新 = {}, 搬源 = {}, i3;
-        for (i3 = 0; i3 < 搬.length; i3++) { 搬新[搬[i3].新] = true; 搬源[搬[i3].旧] = true; }
-        var 待上 = [];
-        for (k in 本独) if (!搬新.hasOwnProperty(k)) 待上.push(k);
-        待上.sort();
-        var 待删 = [];
-        for (k in 云独) if (!搬源.hasOwnProperty(k)) 待删.push(k);
-        待删.sort();
-        同步态.待上传 = 待上.length; 同步态.待删云端 = 待删.length; 同步态.待搬 = 搬.length;
-        记日志("强制镜像：核查结果 增补 " + 待上.length + " · 删云端 " + 待删.length + " · 搬家 " + 搬.length);
-        var 搬结 = { 成: 0, 败: 0 }, 上结 = { 成: 0, 败: 0 }, 删结 = { 成: 0, 败: 0, 字节: 0 };
-        if (搬.length) { 同步态.阶段 = "镜像：搬家队列"; 刷同步面板(); 搬结 = 同_跑搬移(搬); }
-        if (待上.length) { 同步态.阶段 = "镜像：增补队列"; 刷同步面板(); 上结 = 同_跑上传(待上, 本地, true); }
-        if (待删.length) { 同步态.阶段 = "镜像：删除队列"; 刷同步面板(); 删结 = 同_跑删除(待删); }
-        if ((上结.成 || 删结.成 || 搬结.成 || 拷结.成) && !(上结.败 || 搬结.败 || 删结.败 || 拷结.败)) {
-            try {
-                var 旧v = parseInt(同步态.云端版本 || 0, 10) || 0;
-                var n = 0, b = 0, q3;
-                for (q3 in 本地) { n++; b += (parseInt(本地[q3], 10) || 0); }
-                同_写版本(旧v + 1, n, b);
-                同步态.基线 = "一致";
-                同步态.基线说明 = "v" + 同步态.版本 + "（镜像后）";
-            } catch (eV) { 记日志("强制镜像：写版本失败（下轮全量对齐）—— " + eV); }
-        } else if (上结.败 || 搬结.败 || 删结.败 || 拷结.败) {
-            同步态.基线 = "待重试";
-            同步态.基线说明 = "镜像有失败，版本不升，下轮全量对齐";
-        }
-        // 镜像后云端＝本地，账本直接对齐本地
-        同_账本 = (function () { var c = {}; for (var q4 in 本地) c[q4] = 本地[q4]; return c; })();
-        同_存账本();
-        var 说 = "镜像完成：增补" + 上结.成 + " 删" + 删结.成 + " 搬" + 搬结.成 + " 拷" + 拷结.成 + " 败" + (上结.败 + 搬结.败 + 删结.败 + 拷结.败);
-        同步态.说明 = 说;
-        记日志("强制镜像：" + 说);
-        toast(说);
-        结果 = { ok: !(上结.败 || 搬结.败 || 删结.败), 说: 说 };
-    } catch (e) {
-        同步态.说明 = "镜像失败：" + String(e).substring(0, 60);
-        记日志("强制镜像失败：" + e);
-        toast("镜像失败：" + String(e).substring(0, 60));
-        结果 = { ok: false, 说: 同步态.说明 };
-    } finally {
-        try { if (同_账本脏) 同_存账本(); } catch (eS) {}
-        同步态.忙 = false;
-        刷同步面板();
-    }
-    return 结果;
-}
 
-function 同_镜像预检云端() {
-    var 本地 = 同_本地表(), 云表 = 同_列镜像(), k;
-    var 传 = 0, 删 = 0;
-    for (k in 本地) if (!同_尺寸合(云表[k], 本地[k]) && !同_占位.hasOwnProperty(k)) 传++;
-    for (k in 云表) if (!本地.hasOwnProperty(k)) 删++;
-    return { ok: true, 传: 传, 删: 删 };
-}
-function 同_镜像预检本地() {
-    var 本地 = 同_本地表(), 云表 = 同_列镜像(), k;
-    var 下 = 0, 删 = 0;
-    for (k in 云表) if (!本地.hasOwnProperty(k) || 同_占位.hasOwnProperty(k)) 下++;
-    for (k in 本地) if (!云表.hasOwnProperty(k) && !同_占位.hasOwnProperty(k)) 删++;
-    return { ok: true, 下: 下, 删: 删 };
-}
 
-function 同_镜像本地() {
-    if (同步态.忙) { toast("正在跑，等这轮完"); return { ok: false, 说: "忙" }; }
-    同步态.忙 = true;
-    var 结果2;
-    try {
-        var 本地 = 同_本地表();
-        同步态.阶段 = "镜像到本地：拉云端清单"; 刷同步面板();
-        var 云表 = 同_列镜像(), k;
-        var 待下 = [];
-        for (k in 云表) if (!本地.hasOwnProperty(k) || 同_占位.hasOwnProperty(k)) 待下.push(k);
-        待下.sort();
-        var 下成 = 0, 下败 = 0, 结;
-        if (待下.length) {
-            同步态.阶段 = "镜像到本地：下载 " + 待下.length + " 个"; 刷同步面板();
-            结 = 同_跑下载(待下);
-            下成 = 结.成; 下败 = 结.败;
-        }
-        var 本地多 = [], 删成 = 0, i2;
-        for (k in 本地) if (!云表.hasOwnProperty(k) && !同_占位.hasOwnProperty(k)) 本地多.push(k);
-        if (本地多.length) {
-            同步态.阶段 = "镜像到本地：删本地多余 " + 本地多.length + " 个"; 刷同步面板();
-            var 根 = String(设置.目录 || "").replace(/\/+$/, "");
-            for (i2 = 0; i2 < 本地多.length; i2++) {
-                try {
-                    var 全 = 根 + "/" + 本地多[i2];
-                    if (files.exists(全)) { files.remove(全); 删成++; }
-                } catch (eD) { 记日志("镜像到本地：删本地失败 " + 本地多[i2] + "：" + eD); }
-                delete 同_占位[本地多[i2]];   // 云端都没了的壳，登记一并拆掉
-            }
-        }
-        同_账本 = (function () { var c = {}, q; for (q in 云表) { if (同_占位.hasOwnProperty(q)) continue;
-            c[q] = (本地.hasOwnProperty(q) && 同_尺寸合(云表[q], 本地[q])) ? 本地[q] : 云表[q]; } return c; })();
-        同_存账本();
-        try { 同_采信云端版本(); } catch (eV) {}
-        同步态.基线 = "一致";
-        同步态.基线说明 = "v" + 同步态.版本 + "（镜像到本地后）";
-        var 说 = "镜像到本地完成：下载" + 下成 + "/败" + 下败 + "，删本地" + 删成;
-        同步态.说明 = 说;
-        记日志("云同步：" + 说);
-        toast(说);
-        结果2 = { ok: 下败 === 0, 说: 说 };
-    } catch (e) {
-        同步态.说明 = "镜像到本地失败：" + String(e).substring(0, 60);
-        记日志("镜像到本地失败：" + e);
-        toast(同步态.说明);
-        结果2 = { ok: false, 说: 同步态.说明 };
-    } finally {
-        同步态.忙 = false;
-        同步态.阶段 = "空闲";
-        刷同步面板();
-    }
-    return 结果2;
-}
 
 var 同_心跳文件 = 痕迹目录 + "/上传心跳.json";
-function 同_写心跳(阶段, 序, 总, 成, 败, 当前) {
-    try {
-        files.write(同_心跳文件, JSON.stringify({
-            阶段: 阶段, 序: 序, 总: 总, 成: 成, 败: 败,
-            当前: String(当前 || "").substring(0, 120), 时间: Date.now(), 实例: 本机实例
-        }));
-    } catch (e) {}
-}
 function 同_读心跳() {
     try {
         var t = String(files.read(同_心跳文件) || "").replace(/^\uFEFF/, "");
@@ -3696,239 +3381,8 @@ function 同_读心跳() {
 }
 
 var 同_上次刷 = 0;
-function 同_跑上传(清单, 本地表, 手动) {
-    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
-    var 成 = 0, 败 = 0, i;
-    同_本轮新增字节 = 0;
-    同步态.已传 = 0;
-    同步态.总 = 清单.length;
-    同步态.阶段 = "上传 0/" + 清单.length;
-    同步态.说明 = "开始上传…";
-    同_写心跳("上传中", 0, 清单.length, 0, 0, "");
-    刷同步面板();
-    // v3.57：上传改 8 路并发（实测：单线程 1.5 秒/张 → 8 路 0.28 秒/张，5.5 倍）
-    var 计锁 = new java.util.concurrent.locks.ReentrantLock();
-    var 游 = 0, 停 = false, 完成 = 0;
-    var 取 = function () {
-        计锁.lock();
-        try {
-            if (停) return -1;
-            if (同_封到 > Date.now()) { 停 = true; return -1; }
-            return (游 < 清单.length) ? (游++) : -1;
-        } finally { try { 计锁.unlock(); } catch (eG) { } }
-    };
-    var 工 = [];
-    for (var w = 0; w < 同_并发数; w++) {
-        工.push(threads.start(function () {
-            while (true) {
-                var i = 取();
-                if (i < 0) return;
-                var 键 = 清单[i];
-                if (同_占位.hasOwnProperty(键)) {
-                    计锁.lock(); try { 败++; 完成++; } finally { try { 计锁.unlock(); } catch (eA) { } }
-                    记日志("跳过占位壳（还没下载，绝不传 0 字节上云）：" + 键);
-                    continue;
-                }
-                try {
-                    var 全 = 根 + "/" + 键;
-                    var 大 = 本地表[键] || 0;
-                    if (大 > 50 * 1024 * 1024) {
-                        计锁.lock(); try { 败++; 完成++; } finally { try { 计锁.unlock(); } catch (eB) { } }
-                        记日志("跳过超大文件（>50MB）：" + 键);
-                        continue;
-                    }
-                    var 字节 = files.readBytes(全);
-                    if (!同_是FOX字节(字节)) {
-                        var 密字节 = 加密字节(字节);
-                        if (同_是FOX字节(密字节)) 字节 = 密字节;
-                        else {
-                            计锁.lock(); try { 败++; 完成++; } finally { try { 计锁.unlock(); } catch (eC) { } }
-                            记日志("拒绝上云（加密失败，宁可不传也不传明文）：" + 键);
-                            continue;
-                        }
-                    }
-                    var r = 同_请求("PUT", 同_镜像前缀 + 键, null, 字节);
-                    if (r.码 >= 200 && r.码 < 300) {
-                        同_账本记(键, 大);
-                        计锁.lock();
-                        try { 成++; 完成++; 同步态.已传 = 成; 同_本轮新增字节 += 字节.length; }
-                        finally { try { 计锁.unlock(); } catch (eD) { } }
-                    } else {
-                        计锁.lock(); try { 败++; 完成++; } finally { try { 计锁.unlock(); } catch (eE) { } }
-                        记日志("上传失败 " + r.码 + " " + 键 + " " + String(r.文).substring(0, 80));
-                    }
-                } catch (e) {
-                    计锁.lock(); try { 败++; 完成++; } finally { try { 计锁.unlock(); } catch (eF) { } }
-                    记日志("上传异常 " + 键 + "：" + e);
-                    var es = String(e);
-                    if (es.indexOf("冷却") >= 0 || es.indexOf("限流") >= 0) {
-                        计锁.lock(); try { 停 = true; } finally { try { 计锁.unlock(); } catch (eH) { } }
-                    }
-                }
-            }
-        }));
-    }
-    // 主线程边等边刷面板/心跳
-    while (true) {
-        var 全完 = true;
-        for (var k1 = 0; k1 < 工.length; k1++) { try { if (工[k1].isAlive()) { 全完 = false; break; } } catch (eK) { } }
-        try {
-            同步态.阶段 = "上传 " + Math.min(完成, 清单.length) + "/" + 清单.length + "（成" + 成 + " 败" + 败 + "）";
-            同_写心跳("上传中", Math.min(完成, 清单.length), 清单.length, 成, 败, "");
-            刷同步面板();
-        } catch (eP) { }
-        if (全完) break;
-        try { sleep(500); } catch (eS) { break; }
-    }
-    同_存账本();
-    同步态.阶段 = "空闲";
-    同_写心跳("结束", 清单.length, 清单.length, 成, 败, "本轮结束");
-    return { 成: 成, 败: 败 };
-}
 
-function 同_跑删除(清单) {
-    if (!清单 || !清单.length) return { 成: 0, 败: 0, 字节: 0 };
-    var 成 = 0, 败 = 0, 删字节 = 0, i;
-    同步态.总 = 清单.length;
-    同步态.已删 = 0;
-    刷同步面板();
-    // v3.55：按 1000 个一批走 DeleteObjects；某批失败才退回逐个删（并发 8 路）
-    var 批大 = 1000;
-    for (var s = 0; s < 清单.length; s += 批大) {
-        var 段 = 清单.slice(s, s + 批大);
-        var 全键 = [];
-        for (i = 0; i < 段.length; i++) 全键.push(同_镜像前缀 + 段[i]);
-        同步态.阶段 = "删云端 " + Math.min(s + 段.length, 清单.length) + "/" + 清单.length;
-        刷同步面板();
-        var 成集 = {}, 用批 = false;
-        try {
-            var 结 = 同_批量删(全键);
-            for (i = 0; i < 结.好.length; i++) 成集[结.好[i]] = true;
-            用批 = true;
-        } catch (eB) {
-            记日志("云同步：批量删这一批失败（改逐个删）：" + eB);
-        }
-        if (用批) {
-            for (i = 0; i < 段.length; i++) {
-                if (成集[全键[i]]) {
-                    成++; 同步态.已删 = 成;
-                    删字节 += Math.max(0, 同_账本.hasOwnProperty(段[i]) ? (parseInt(同_账本[段[i]], 10) || 0) : 0);
-                    同_账本锁.lock();
-                    try { delete 同_账本[段[i]]; 同_账本脏 = true; } finally { try { 同_账本锁.unlock(); } catch (eU) { } }
-                } else {
-                    败++; 记日志("删除同步失败（批内报错）" + 段[i]);
-                }
-            }
-        } else {
-            // 退回逐个删（8 路并发）
-            var 计锁 = new java.util.concurrent.locks.ReentrantLock();
-            var 游 = 0;
-            var 取 = function () {
-                计锁.lock();
-                try { if (同_封到 > Date.now()) return -1; return (游 < 段.length) ? (游++) : -1; }
-                finally { try { 计锁.unlock(); } catch (eG) { } }
-            };
-            var 工 = [];
-            for (var w = 0; w < 同_并发数; w++) {
-                工.push(threads.start(function () {
-                    while (true) {
-                        var j = 取();
-                        if (j < 0) return;
-                        var 相对 = 段[j], 键 = 全键[j], 好 = false;
-                        try {
-                            var r = 同_请求("DELETE", 键, null, null);
-                            好 = (r.码 >= 200 && r.码 < 300) || r.码 === 404;
-                        } catch (e1) { 好 = false; }
-                        计锁.lock();
-                        try {
-                            if (好) {
-                                成++; 同步态.已删 = 成;
-                                删字节 += Math.max(0, 同_账本.hasOwnProperty(相对) ? (parseInt(同_账本[相对], 10) || 0) : 0);
-                            } else 败++;
-                        } finally { try { 计锁.unlock(); } catch (e2) { } }
-                        if (好) {
-                            同_账本锁.lock();
-                            try { delete 同_账本[相对]; 同_账本脏 = true; } finally { try { 同_账本锁.unlock(); } catch (e3) { } }
-                        }
-                    }
-                }));
-            }
-            var 全完 = false;
-            while (!全完) {
-                全完 = true;
-                for (var k3 = 0; k3 < 工.length; k3++) { try { if (工[k3].isAlive()) { 全完 = false; break; } } catch (e4) { } }
-                try { sleep(400); } catch (e5) { break; }
-            }
-        }
-    }
-    同_存账本();
-    同步态.阶段 = "空闲";
-    return { 成: 成, 败: 败, 字节: 删字节 };
-}
 
-function 同_跑下载(清单) {
-    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
-    var 成 = 0, 败 = 0;
-    同步态.已下 = 0; 同步态.总 = 清单.length;
-    同步态.阶段 = "下载 0/" + 清单.length;
-    刷同步面板();
-    // v3.67：下载也改 8 路并发（与上传同款）——原来是一张一张串行 + sleep(50)，追不上上传
-    var 计锁 = new java.util.concurrent.locks.ReentrantLock();
-    var 游 = 0, 停 = false, 完成 = 0;
-    var 取 = function () {
-        计锁.lock();
-        try {
-            if (停) return -1;
-            if (同_封到 > Date.now()) { 停 = true; return -1; }
-            return (游 < 清单.length) ? (游++) : -1;
-        } finally { try { 计锁.unlock(); } catch (eG) { } }
-    };
-    var 加败 = function () { 计锁.lock(); try { 败++; 完成++; } finally { try { 计锁.unlock(); } catch (eX) { } } };
-    var 工 = [];
-    for (var w = 0; w < 同_并发数; w++) {
-        工.push(threads.start(function () {
-            while (true) {
-                var i = 取();
-                if (i < 0) return;
-                var 键 = 清单[i];
-                try {
-                    var r = 同_请求("GET", 同_镜像前缀 + 键, null, null);
-                    if (r.码 === 200) {
-                        var 全 = 根 + "/" + 键;
-                        var 父 = 全.substring(0, 全.lastIndexOf("/"));
-                        try { files.ensureDir(父 + "/x"); } catch (eD) {}
-                        files.writeBytes(全, r.体);
-                        同_账本记(键, r.体 ? r.体.length : 0);
-                        计锁.lock();
-                        try {
-                            成++; 完成++; 同步态.已下 = 成;
-                            if (同_占位.hasOwnProperty(键)) { delete 同_占位[键]; 同步态.待下载 = 同_占位数(); }
-                        } finally { try { 计锁.unlock(); } catch (eE) { } }
-                    } else { 加败(); 记日志("下载失败 " + r.码 + " " + 键); }
-                } catch (e) {
-                    加败();
-                    记日志("下载异常 " + 键 + "：" + e);
-                    var es = String(e);
-                    if (es.indexOf("冷却") >= 0 || es.indexOf("限流") >= 0) {
-                        计锁.lock(); try { 停 = true; } finally { try { 计锁.unlock(); } catch (eH) { } }
-                    }
-                }
-            }
-        }));
-    }
-    // 主线程边等边刷面板
-    while (true) {
-        var 全完 = true;
-        for (var k1 = 0; k1 < 工.length; k1++) { try { if (工[k1].isAlive()) { 全完 = false; break; } } catch (eK) { } }
-        try { 同步态.阶段 = "下载 " + Math.min(完成, 清单.length) + "/" + 清单.length + "（成" + 成 + " 败" + 败 + "）"; 刷同步面板(); } catch (eP) { }
-        if (全完) break;
-        try { sleep(500); } catch (eS) { break; }
-    }
-    同_存账本();
-    try { if (成) 账本脏补(); } catch (eLB2) {}   // v4.41：批量下载落了新图 → 立即补账
-    同步态.阶段 = "空闲";
-    return { 成: 成, 败: 败 };
-}
 
 // ---- 一轮同步（自动/手动共用）----
 function 同_资料上传(名, 数据) {
@@ -4007,227 +3461,14 @@ function 同_资料一轮() {
            "（传 " + 传 + " 份，" + (Date.now() - t0) + "ms）");
 }
 
-function 同_跑一轮(选项) {
-    if (同步态.忙) { 同步态.说明 = "已经有一轮在跑"; 刷同步面板(); return; }
-    if (!同_取凭据()) {
-        同步态.说明 = "没找到 R2 凭据：请把 r2_config.ini 放到 /脚本/";
-        记日志("云同步：缺凭据，跳过"); 刷同步面板(); return;
-    }
-    if (同_封到 > Date.now()) {
-        同步态.说明 = "限流冷却中，还要 " + Math.ceil((同_封到 - Date.now()) / 1000) + " 秒";
-        刷同步面板(); return;
-    }
-    同步态.忙 = true;
-    try {
-        try { 同_资料一轮(); } catch (eZ) { 记日志("资料同步：整体失败 " + eZ); }
-        // ---- ① 先出数（纯本地）----
-        同步态.阶段 = "数本地";
-        同步态.说明 = "正在数本地文件…";
-        刷同步面板();
-        var t0 = Date.now();
-        var 差异 = 同_算差异(选项 !== "只算差异");
-        var n本地 = 0, k;
-        for (k in 差异.本地) n本地++;
-        var n账 = 0;
-        for (k in 同_账本) n账++;
-        同步态.本地数 = n本地;
-        同步态.账本数 = n账;
-        同步态.扫描毫秒 = Date.now() - t0;
-        同步态.阶段 = "已出数";
-        同步态.说明 = "本地 " + n本地 + " 个 · 已传(账本) " + n账 + " 个 · 待传 " + 差异.待上.length + " 个（正在读云端真数…）";
-        刷同步面板();
-        记日志("云同步：本地 " + n本地 + " 个 · 账本 " + n账 + " 个 · 待传 " + 差异.待上.length +
-               " · 待搬 " + 差异.搬.length + " · 相同 " + 差异.忽略 + "（数数 " + 同步态.扫描毫秒 + "ms）");
-        if (选项 !== "只算差异") {
-            同步态.阶段 = "问云端版本";
-            同步态.说明 = "正在问云端版本号…";
-            刷同步面板();
-            var v云 = null;
-            try { v云 = 同_读版本(); } catch (eV) { v云 = null; }
-            var 判基 = (v云 === null) ? { 齐: false, 说: "云端版本号没读到" } : 同_判基线();
-            var 超期 = (!同_上次全量) || (Date.now() - 同_上次全量 > 同_全量复查间隔);
-            if (判基.齐 && !超期) {
-                同步态.基线 = "一致";
-                同步态.基线说明 = "v" + 同步态.云端版本 + "（免列清单）";
-                同步态.云端数 = n账;
-                记日志("云同步：基线一致 v" + 同步态.云端版本 + "，跳过全量列清单（账本 " +
-                       n账 + " 条即云端真值）");
-            } else {
-            var 为何 = 判基.齐 ? "距上次全量已超 12 小时" : 判基.说;
-            同步态.阶段 = "读云端清单";
-            同步态.说明 = "基线不齐（" + 为何 + "），正在读云端真实文件数（R2）…";
-            刷同步面板();
-            try {
-                var 云表 = 同_列镜像();
-                var n云 = 0, qk;
-                for (qk in 云表) n云++;
-                同步态.云端数 = n云;
-                var 销 = 0, 补 = 0;
-                for (qk in 同_账本) {
-                    if (!云表.hasOwnProperty(qk) || !同_尺寸合(云表[qk], 同_账本[qk])) { delete 同_账本[qk]; 销++; }
-                }
-                for (qk in 云表) {
-                    if (差异.本地.hasOwnProperty(qk) && !同_账本.hasOwnProperty(qk)) {
-                        var 本v3 = 差异.本地[qk];
-                        同_账本[qk] = 同_尺寸合(云表[qk], 本v3) ? 本v3 : 云表[qk];
-                        补++;
-                    }
-                }
-                if (销 || 补) {
-                    同_存账本();
-                    差异 = 同_算差异(选项 !== "只算差异");
-                    记日志("云同步：按云端真值校准账本 销" + 销 + " 补" + 补 + " → 待传 " + 差异.待上.length);
-                }
-                同步态.阶段 = "已出数";
-                同步态.说明 = "本地 " + 同步态.本地数 + " 个 · 云端 " + n云 + " 个 · 待传 " + 差异.待上.length + " 个";
-                刷同步面板();
-                记日志("云同步：R2 云端实有 " + n云 + " 个（对账原因：" + 为何 + "）");
-                同_最近云表 = 云表;
-                同_上次全量 = Date.now();
-                同步态.基线 = "已对账";
-                同步态.基线说明 = 为何 + " → 已全量校准";
-                try {
-                    var 真b = 0, 旧v = 同_云端版本 || {};
-                    for (qk in 云表) 真b += parseInt(云表[qk] || 0, 10) || 0;
-                    if (旧v.版本 && (parseInt(旧v.对象数, 10) !== n云 || parseInt(旧v.总字节, 10) !== 真b)) {
-                        记日志("云同步：云端版本 v" + 旧v.版本 + " 记的规模（" + 旧v.对象数 + "个/" +
-                               旧v.总字节 + "字节）与真值（" + n云 + "个/" + 真b + "字节）不符 → 有人没升版本");
-                        try { 同_读登记(); } catch (eR) {}
-                        if (同步态.默认实例 === 本机实例) {
-                            同_写版本((parseInt(旧v.版本, 10) || 0) + 1, n云, 真b);
-                            同步态.基线说明 += "（版本已按真值修正+1）";
-                        } else {
-                            同步态.基线说明 += "（本机非上传机，留待上传机修正）";
-                        }
-                    } else {
-                        同_采信云端版本();
-                    }
-                } catch (eF) {
-                    记日志("云同步：校正版本号失败 " + eF);
-                    同_采信云端版本();
-                }
-            } catch (eC) {
-                记日志("云同步：读云端清单失败（照账本继续传）：" + eC);
-                同步态.说明 = "云端清单没读到（" + String(eC).substring(0, 30) + "），照账本继续";
-                同步态.基线 = "未读"; 同步态.基线说明 = "云端清单读挂，未校验";
-            }
-            }
-        }
-        if (选项 === "只算差异") {
-            同步态.阶段 = "云端对账";
-            同步态.说明 = "正在列举云端（R2）…";
-            刷同步面板();
-            try { 同_对账云端(); } catch (e) { 记日志("云端对账失败：" + e); 同步态.说明 = "对账失败：" + String(e).substring(0, 60); }
-            同步态.阶段 = "空闲"; 同步态.上次 = Date.now();
-            刷同步面板();
-            记日志("云同步：算出 " + 同步态.上次结果);
-            return;
-        }
-        同步态.阶段 = "读上传权";
-        同步态.说明 = "问云端谁有上传权…";
-        刷同步面板();
-        var 我能传 = false, 拒因 = "";
-        var 登记 = null;
-        try { 登记 = 同_读登记(); } catch (e0) { 登记 = null; }
-        if (登记 === null) {
-            拒因 = "读不到云端实例登记，无法确认上传权";
-        } else if (!同步态.默认实例) {
-            try {
-                同_写登记(本机实例);
-                我能传 = true;
-                记日志("云同步：云端没有默认上传机 → 本机 " + 本机实例 + " 登记为默认");
-                try { toast("云端没有默认上传机，已把本机登记为默认"); } catch (e1) {}
-            } catch (e2) { 拒因 = "登记默认上传机失败：" + String(e2).substring(0, 40); }
-        } else if (同步态.默认实例 === 本机实例) {
-            我能传 = true;
-        } else {
-            拒因 = "上传权在 " + 同步态.默认实例 + " 手上，本机（" + 本机实例 + "）没资格传";
-        }
-        同步态.上次 = Date.now();
-        if (!我能传) {
-            同步态.说明 = 拒因 + " · 要本机传就点「设为默认上传机」";
-            记日志("云同步：拒绝上传 —— " + 拒因);
-            try { toast("没上传： " + 拒因); } catch (e3) {}
-            try { 同_建占位(同_最近云表); } catch (eP) { 记日志("云同步：自动建占位失败 " + eP); }
-            同步态.阶段 = "空闲";
-            刷同步面板(); return;
-        }
-        var 搬结 = { 成: 0, 败: 0 };
-        if (差异.搬 && 差异.搬.length) {
-            同步态.阶段 = "搬家队列";
-            刷同步面板();
-            搬结 = 同_跑搬移(差异.搬);
-            记日志("云同步：本轮搬家 成" + 搬结.成 + " 败" + 搬结.败);
-            同步态.待搬 = Math.max(0, 差异.搬.length - 搬结.成);
-        }
-        if (差异.待上.length) {
-            同步态.阶段 = "上传队列";
-            记日志("云同步：开始上传 " + 差异.待上.length + " 个");
-            var 上结 = 同_跑上传(差异.待上, 差异.本地, true);
-            记日志("云同步：本轮上传完成 成" + 上结.成 + " 败" + 上结.败);
-            同步态.待上传 = Math.max(0, 差异.待上.length - 上结.成);
-        } else {
-            var 上结 = { 成: 0, 败: 0 };
-            同步态.待上传 = 0;
-        }
-
-        var 删结 = { 成: 0, 败: 0, 字节: 0 };
-        if (差异.待删 && 差异.待删.length) {
-            同步态.阶段 = "删除队列";
-            记日志("云同步：本地已删 " + 差异.待删.length + " 个 → 云端跟着删");
-            刷同步面板();
-            删结 = 同_跑删除(差异.待删);
-            记日志("云同步：本轮删除同步 成" + 删结.成 + " 败" + 删结.败);
-            同步态.待删云端 = Math.max(0, 差异.待删.length - 删结.成);
-        }
-
-        if (上结.成 || 删结.成) {
-            同步态.说明 = "本轮 搬" + 搬结.成 + " 传" + 上结.成 + " 删" + 删结.成 +
-                " 败" + (上结.败 + 搬结.败 + 删结.败);
-        } else if (搬结.成) {
-            同步态.说明 = "本轮 搬" + 搬结.成 + " 个（改名/移动，未重传）";
-        } else if (差异.待删 && 差异.待删.length) {
-            同步态.说明 = "本地已删 " + 差异.待删.length + " 个待同步删除（需上传权）";
-        } else {
-            同步态.说明 = "无差异，全部已同步";
-        }
-
-        if ((搬结.成 || 上结.成 || 删结.成) && !(上结.败 || 搬结.败 || 删结.败)) {
-            try {
-                var 旧v = parseInt(同步态.云端版本 || 0, 10) || 0;
-                同_升版本(上结.成 - 删结.成 + (搬结.净增 || 0), (同_本轮新增字节 || 0) + (搬结.复字节 || 0) - (删结.字节 || 0));
-                同步态.基线 = "一致";
-                同步态.基线说明 = "v" + 同步态.版本 + "（本轮写入后）";
-                记日志("云同步：版本 v" + 旧v + " → v" + 同步态.版本 + "，云端 " +
-                    同_云端版本.对象数 + " 个 / " + 同_云端版本.总字节 + " 字节");
-            } catch (eV) { 记日志("云同步：写版本号失败（下轮会走全量对账）—— " + eV); }
-        } else if (上结.败 || 搬结.败 || 删结.败) {
-            同步态.基线 = "待重试";
-            同步态.基线说明 = "本轮有失败，版本不升，下轮先全量对齐";
-        }
-    } catch (e) {
-        同步态.说明 = String(e).substring(0, 80);
-        记日志("云同步出错：" + e);
-    } finally {
-        try { if (同_账本脏) 同_存账本(); } catch (eS) {}
-        同步态.忙 = false;
-        同步态.阶段 = "空闲";
-        刷同步面板();
-        落状态("云同步：" + (同步态.说明 || 同步态.阶段));
-    }
-}
 
 var 同_上次触发 = 0, 同_待补跑 = false, 同_补跑计时 = null;
 function 触发同步(原因) {
     if (!同步设置.自动开) return;
-    try {   // v5.31 老板令：差异账空（平时没记到增删SHA）→ 自动不跑，不白扫盘不白连网
+    try {   // v5.94 活账口径：实时账 vs 基线（近同账）零差异 → 自动不跑，不白扫盘不白连网
         if (核_现行账()) {
-            var 差d = 核_差异账载();
-            var 增n = 0, 删n = 0;
-            for (var k1 in 差d["增"]) 增n++;
-            for (var k2 in 差d["删"]) 删n++;
-            var 变n = Number(差d["账本变"]) || 0;
-            if (!增n && !删n && !变n) return;   // v5.36：账本变更>0 也要同步（发新账本）
+            var 活差 = 核_活账差异();
+            if (活差 && !活差.增n && !活差.删n && !活差.变n) return;
         }
     } catch (eCk) { }
     var 现在 = Date.now();
@@ -4277,17 +3518,28 @@ function 刷同步面板() {
             try {
                 ui.synId.setText("实例号 " + 本机实例);
                 var 是我 = (同步态.默认实例 && 同步态.默认实例 === 本机实例);
-                var 权 = 同步态.默认实例 ? (是我 ? "本机（可自动上传）" : 同步态.默认实例 + "（本机只能下载）") : "云端未登记";
+                var 权, 权色 = 是我 ? "#7CFC00" : "#FF8A80";
+                if (同步态.验权中 === null) { try { 同步态.验权中 = 核_读权标(); } catch (eW0) { 同步态.验权中 = false; } }   // v6.41 首次显示前读本地标志
+                if (同步态.验权中 && !同步态.权已核) {
+                    权 = "已取得（正在验证…）"; 权色 = "#FFD54F";   // v6.41 有标志＝先信自己，云端核验出结论才改口
+                } else {
+                    权 = 同步态.默认实例 ? (是我 ? "本机（可自动上传）" : 同步态.默认实例 + "（本机只能下载）") : "云端未登记";
+                }
                 ui.synOwner.setText("上传权 " + 权);
-                ui.synOwner.setTextColor(android.graphics.Color.parseColor(是我 ? "#7CFC00" : "#FF8A80"));
+                ui.synOwner.setTextColor(android.graphics.Color.parseColor(权色));
                 var 对账尾巴 = 同步态.对账时 ? ("（对账于 " + 同步时间串(同步态.对账时) + "）") : "（还没对过账）";
                 try {
                     if (ui.synLine) ui.synLine.setText("线路 " + (同步态.线路 === "R2" ? "R2（Cloudflare，不限流）· 云端目录 FOX云相册/" : (同步态.线路 === "无" ? "未配置（缺 r2_config.ini）" : "—")));
                 } catch (eL) {}
                 var 未同 = Number(同步态["账本变"]) || 0;
-                ui.synDiff.setText("本地照片 " + 同步态.本地数 + " 张 · 本地SHA " + 同步态["本地SHA"] + " 个 · 云端SHA " + 同步态["云端SHA"] + " 个" + "\n" +
-                    "该上传 " + 同步态.待上传 + " 个SHA · 该删 " + 同步态.待删云端 + " 个SHA · 已一致 " + 同步态.忽略 + " 个" + "\n" +
-                    (未同 > 0 ? ("★ " + 未同 + " 处变更未同步（点快速上传发新账本）") : "无账本变更待同步") + "\n" + 对账尾巴);
+                if (!同步态["已检"]) {
+                    ui.synDiff.setText((同步态["小账本"] || "小账本变化：没有待同步的变化") + "\n" +
+                        "点「快速检测」或「精准检测」出结果，这里再显示总数与SHA" + "\n" + 对账尾巴);
+                } else {
+                    ui.synDiff.setText("本地 " + 同步态.本地数 + " 个文件 · 本地SHA " + 同步态["本地SHA"] + " · 云端SHA " + 同步态["云端SHA"] + "\n" +
+                        "该传 " + 同步态.待上传 + " 个 · 该删 " + 同步态.待删云端 + " 个（下载机则改为下）· 已一致 " + 同步态.忽略 + " 个" + "\n" +
+                        (未同 > 0 ? ("账本另有 " + 未同 + " 处变更，点快速上传发新账本") : "账本无变更") + "\n" + 对账尾巴);
+                }
                 var 灰色 = "#888888";
                 try {
                     var 能写 = !!同步态.我能写;
@@ -4309,6 +3561,8 @@ function 刷同步面板() {
                 ui.synGapV.setText(同步设置.间隔秒 + "s");
                 ui.synThrV.setText(同步设置.节流秒 + "s");
                 ui.synAutoHint.setText(同步设置.自动开 ? "（触发后最快 " + 同步设置.节流秒 + " 秒一次）" : "（没勾＝只算不传，手动按钮仍可用）");
+                try { if (ui.synBook1) ui.synBook1.setText(同步态["本账"] || "本地账 —"); } catch (eB1) {}
+                try { if (ui.synBook2) ui.synBook2.setText(同步态["云账"] || "云端账 —"); } catch (eB2) {}
                 ui.synLast.setText("上次同步 " + 同步时间串(同步态.上次));
                 var 状 = 同步态.阶段 || "空闲";
                 if (同步态.外部 && 同步态.总) 状 = "上传中（后台线程）" + 同步态.已传 + "/" + 同步态.总;
@@ -4337,7 +3591,7 @@ function 绑同步面板() {
                 核_跑校正();
             }); }); } catch (e) {}
             try { ui.synCheck.setOnClickListener(function () { threads.start(function () {
-                // v5.28：快速检测（流水账 vs 近同账，纯本地零网络）
+                // v5.41：快速检测＝建本地账 + 看云端账 + 两账比对（只报数不动文件）
                 核_快速检测();
             }); }); } catch (e) {}
             try { ui.synPrec.setOnClickListener(function () { threads.start(function () {
@@ -4346,8 +3600,8 @@ function 绑同步面板() {
             }); }); } catch (e) {}
             try { ui.synNow.setOnClickListener(function () { threads.start(function () {
                 同_上次触发 = Date.now();
-                // v5.30：快速上传（先快速检测，检测完自动接上传）
-                核_快速检测(true);
+                // v5.41：快速上传＝建本地账 + 看云端账 + 两账比对 + 传新删旧发账本（不再先单跑一遍检测，省一遍扫盘）
+                核_跑同步("手动");
             }); }); } catch (e) {}
             try { ui.synPull.setOnClickListener(function () { threads.start(function () {
                 同_上次触发 = Date.now();
@@ -4381,11 +3635,24 @@ function 绑同步面板() {
 }
 function 开同步面板() {
     try { 同_重读凭据(); } catch (e) {}
+    同步态["已检"] = false;
     try { ui.synPanel.setVisibility(0); } catch (e) {}
     刷同步面板();
     绑同步面板();
     threads.start(function () {
         try { 核_填面板(); 核_刷权显(); } catch (e) {}
+        // v5.48：进同步页就到云端读一次登记，与本机核对并宣布
+        try {
+            var 持 = 核_查持权();
+            if (持 === 本机实例) {
+                同步态.说明 = "本机就是云端默认上传机（已核对宣布，可自动上传）";
+                记日志("宣布：云端默认上传机＝本机 " + 本机实例 + "（进同步页核对）");
+            } else if (持) {
+                同步态.说明 = "云端默认上传机是 " + 持 + "，本机只能下载；要抢必须先把云端账本镜像到零差异";
+            } else {
+                同步态.说明 = "云端还没指定上传机（没有自动上岗）；镜像到零差异后点「设为默认上传机」";
+            }
+        } catch (eW) { 同步态.说明 = "读云端登记失败：" + String(eW).substring(0, 40); }
         刷同步面板();
     });
 }
@@ -4398,7 +3665,7 @@ function 关同步面板() {
 try {
 ui.layout(
     '<frame>' +
-    '<vertical layout_width="match_parent" layout_height="match_parent" bg="#000000">' +
+    '<vertical id="mainCol" layout_width="match_parent" layout_height="match_parent" bg="#000000">' +
       // ---- 顶部地址栏（v3.45：留白统一减半——行 padding 四向=1、钮 margin=1、输入框 38→34、三钮 36→34，省出的高度全给网页显示区）----
       '<horizontal layout_width="match_parent" layout_height="wrap_content"' +
       ' bg="#FF1E1E1E" gravity="center_vertical" padding="1">' +
@@ -4477,6 +3744,13 @@ ui.layout(
           '<TextView id="xhP" text="＋" textSize="15" textColor="#FFFFFF" padding="4"/>' +
         '</horizontal>' +
       '</horizontal>' +
+      '<horizontal gravity="center_vertical" paddingTop="4">' +
+        '<TextView text="横竖判据" layout_width="64" textSize="12" textColor="#FFFFFF"/>' +
+        '<TextView id="jzM" text="－" textSize="15" textColor="#FFFFFF" padding="4"/>' +
+        '<TextView id="jzV" layout_width="40" textSize="11" textColor="#BDBDBD" gravity="center"/>' +
+        '<TextView id="jzP" text="＋" textSize="15" textColor="#FFFFFF" padding="4"/>' +
+        '<TextView id="qJz" text="?" textSize="12" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginLeft="2"/>' +
+      '</horizontal>' +
       '<horizontal gravity="center_vertical" paddingTop="2">' +
         '<TextView text="顺序" layout_width="64" textSize="12" textColor="#FFFFFF"/>' +
         '<TextView id="oPage" text="网页" textSize="12" textColor="#FFFFFF" padding="8"/>' +
@@ -4532,12 +3806,14 @@ ui.layout(
         '<TextView id="qCap" text="?" textSize="12" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginLeft="2"/>' +
       '</horizontal>' +
       '<TextView id="dirText" text="" textSize="11" textColor="#BDBDBD" paddingTop="6"/>' +
-      '<TextView id="synOpen" text="☁ 云同步（R2）" layout_width="match_parent" layout_height="40"' +
-      ' marginTop="8" textSize="13" textColor="#7CFC00" gravity="center" bg="#CC333333"/>' +
-      '<TextView id="btnExit" text="退出软件" layout_width="match_parent" layout_height="40"' +
-      ' marginTop="8" textSize="14" textColor="#FF5252" gravity="center" bg="#CC333333"/>' +
-      '<TextView id="setClose" text="关闭" layout_width="match_parent" layout_height="40"' +
-      ' marginTop="8" textSize="14" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
+      '<horizontal gravity="center_vertical" marginTop="8">' +
+        '<TextView id="synOpen" text="☁ 云同步" layout_width="0" layout_weight="1" layout_height="40"' +
+        ' marginRight="3" textSize="12" textColor="#7CFC00" gravity="center" bg="#CC333333"/>' +
+        '<TextView id="btnExit" text="彻底退出" layout_width="0" layout_weight="1" layout_height="40"' +
+        ' marginLeft="3" marginRight="3" textSize="12" textColor="#FF5252" gravity="center" bg="#CC333333"/>' +
+        '<TextView id="setClose" text="关闭" layout_width="0" layout_weight="1" layout_height="40"' +
+        ' marginLeft="3" textSize="12" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
+      '</horizontal>' +
     '</vertical>' +
     '<vertical id="pvPanel" layout_width="match_parent" layout_height="match_parent"' +
     ' bg="#F0000000" padding="8" visibility="gone">' +
@@ -4565,7 +3841,7 @@ ui.layout(
         '<img id="imgA" layout_width="match_parent" layout_height="match_parent" scaleType="fitCenter"/>' +
         '<img id="imgB" layout_width="match_parent" layout_height="match_parent" scaleType="fitCenter"/>' +
         '<webview id="单图web" layout_width="match_parent" layout_height="match_parent" visibility="gone"/>' +
-        '<TextView id="singleInfo" layout_width="match_parent" layout_height="wrap_content" layout_gravity="top" text="" textSize="12" textColor="#BDBDBD" gravity="center" padding="6" bg="#00000000" singleLine="true" ellipsize="end"/>' +
+        '<TextView id="singleInfo" layout_width="match_parent" layout_height="wrap_content" layout_gravity="top" layout_marginTop="-4" text="" textSize="10" textColor="#80FFFFFF" gravity="center" paddingLeft="6" paddingRight="6" paddingTop="0" paddingBottom="6" bg="#00000000" singleLine="true" ellipsize="end"/>' +
       '</frame>' +
     '</vertical>' +
     '<vertical id="albumPanel" layout_width="match_parent" layout_height="match_parent"' +
@@ -4594,6 +3870,7 @@ ui.layout(
         ' textColor="#BDBDBD" paddingLeft="6" singleLine="true"/>' +
         '<TextView id="alEncInfo" text="" textSize="12" textColor="#FFD54F" paddingLeft="6" paddingRight="4" singleLine="true"/>' +
         '<TextView id="alNewDir" text="＋夹" textSize="13" textColor="#7CFC00" paddingLeft="4" paddingRight="8"/>' +
+        '<TextView id="fxTog" text="全部" textSize="13" textColor="#FFD54F" paddingLeft="12" paddingRight="8"/>' +
         '<TextView id="dupTog" text="查重" textSize="13" textColor="#FFD54F" paddingLeft="12" paddingRight="8"/>' +
       '</horizontal>' +
       '<frame layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF000000">' +
@@ -4630,10 +3907,10 @@ ui.layout(
       '</frame>' +
       '<horizontal id="clipBar" layout_width="match_parent" layout_height="wrap_content"' +
       ' bg="#A0332A10" gravity="center_vertical" padding="2" visibility="gone">' +
-        '<TextView id="clipPaste" text="粘贴" textSize="11" textColor="#7CFC00" padding="4"/>' +
+        '<TextView id="clipPaste" text="粘贴 " textSize="11" textColor="#7CFC00" padding="4"/>' +
         '<TextView id="clipText" layout_width="0" layout_weight="1" text="" textSize="10" textColor="#FFFFFF" singleLine="true" maxLines="1" ellipsize="end" paddingLeft="6" paddingRight="6" gravity="center"/>' +
         '<TextView id="clipRoot" text="根" textSize="11" textColor="#FFD54F" padding="3"/>' +
-        '<TextView id="clipDrop" text="放弃" textSize="11" textColor="#FF8A65" padding="4"/>' +
+        '<TextView id="clipDrop" text=" 放弃 " textSize="11" textColor="#FF8A65" padding="8"/>' +
       '</horizontal>' +
     '</vertical>' +
     '<vertical id="sgBar" layout_width="wrap_content" layout_height="wrap_content"' +
@@ -4645,10 +3922,13 @@ ui.layout(
       '<TextView id="sbLoop" text="下一夹" layout_width="54" layout_height="54" textSize="12" textColor="#FFFFFF" gravity="center" margin="3"/>' +
       '<TextView id="sbNext" text="▶" layout_width="54" layout_height="54" textSize="22" textColor="#FFFFFF" gravity="center" margin="3"/>' +
     '</vertical>' +
+    '<TextView id="sbRot" text="横屏" layout_width="54" layout_height="54" textSize="13" textColor="#FFFFFF" gravity="center" layout_gravity="bottom|center_horizontal" visibility="gone"/>' +
     '<TextView id="sbExit" text="✕" layout_width="54" layout_height="54" textSize="20" textColor="#FFFFFF"' +
     ' gravity="center" layout_gravity="top|left" margin="8" visibility="gone"/>' +
     '<TextView id="sbCrop" text="剪切" layout_width="54" layout_height="54" textSize="13" textColor="#FFFFFF"' +
     ' gravity="center" layout_gravity="top|right" margin="8" visibility="gone"/>' +
+    '<TextView id="sbUndo" text="后悔" layout_width="54" layout_height="54" textSize="13" textColor="#FFFFFF"' +
+    ' gravity="center" layout_gravity="top|center_horizontal" margin="8" visibility="gone"/>' +
     '<vertical id="alSetPanel" layout_width="300" layout_height="wrap_content"' +
     ' layout_gravity="center" bg="#EE000000" padding="14" visibility="gone">' +
       '<TextView text="相册 / 看图 设置" textSize="13" textColor="#FFFFFF" gravity="center"/>' +
@@ -4674,6 +3954,10 @@ ui.layout(
         '<TextView id="sbSizeP" text="＋" textSize="16" textColor="#FFFFFF" padding="9"/>' +
       '</horizontal>' +
       '<horizontal gravity="center_vertical" paddingTop="6">' +
+        '<TextView id="qVision" text="?" textSize="11" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginRight="4"/>' +
+        '<TextView id="visionTog" text="视野限制 ✓" textSize="13" textColor="#7CFC00" padding="9" bg="#33FFFFFF"/>' +
+      '</horizontal>' +
+      '<horizontal gravity="center_vertical" paddingTop="6">' +
         '<TextView id="qThumb" text="?" textSize="11" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginRight="4"/>' +
         '<TextView text="缩略缓存" textSize="13" textColor="#FFFFFF" paddingRight="4"/>' +
         '<TextView id="thumbInfo" layout_width="0" layout_weight="1" text="正在统计…" textSize="11" textColor="#BDBDBD" singleLine="true" ellipsize="end"/>' +
@@ -4691,16 +3975,28 @@ ui.layout(
         '<TextView text="关＝并列展开多少都不自动收" textSize="10" textColor="#9E9E9E" paddingLeft="4"/>' +
       '</horizontal>' +
       '<horizontal gravity="center_vertical" paddingTop="6">' +
+        '<TextView id="zoomFix" text="自动保存缩放状态 ✓" textSize="13" textColor="#7CFC00" padding="9" bg="#33FFFFFF"/>' +
+        '<TextView text="关＝看图不记上次缩放位置（v5.90 定格）" textSize="10" textColor="#9E9E9E" paddingLeft="4"/>' +
+      '</horizontal>' +
+      '<horizontal gravity="center_vertical" paddingTop="6">' +
         '<TextView id="qEnc" text="?" textSize="11" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginRight="4"/>' +
         '<TextView id="encAuto" text="下载后自动加密 ✓" textSize="13" textColor="#7CFC00" padding="9" bg="#33FFFFFF"/>' +
+      '</horizontal>' +
+      '<horizontal gravity="center_vertical" paddingTop="6">' +
+        '<TextView id="qFmt" text="?" textSize="11" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginRight="4"/>' +
+        '<TextView id="fmtBtn" text="夹格式化（修复前缀/ID）" textSize="13" textColor="#FFD54F" padding="9" bg="#33FFFFFF"/>' +
       '</horizontal>' +
       '<horizontal gravity="center_vertical" paddingTop="6">' +
         '<TextView id="qEncAll" text="?" textSize="11" textColor="#FFD54F" padding="6" bg="#33FFFFFF" marginRight="4"/>' +
         '<TextView id="encAll" text="全局加密" textSize="13" textColor="#FFFFFF" padding="9" bg="#33FFFFFF" marginRight="10"/>' +
         '<TextView id="decAll" text="全局解密" textSize="13" textColor="#FF8A80" padding="9" bg="#33FFFFFF"/>' +
       '</horizontal>' +
-      '<TextView id="alSetClose" text="关闭" layout_width="match_parent" layout_height="40"' +
-      ' marginTop="10" textSize="14" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
+      '<horizontal gravity="center_vertical" marginTop="10">' +
+        '<TextView id="alSetExit" text="彻底退出" layout_width="0" layout_weight="1" layout_height="40"' +
+        ' marginRight="4" textSize="12" textColor="#FF5252" gravity="center" bg="#CC333333"/>' +
+        '<TextView id="alSetClose" text="关闭" layout_width="0" layout_weight="1" layout_height="40"' +
+        ' marginLeft="4" textSize="12" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
+      '</horizontal>' +
     '</vertical>' +
     '<vertical id="synPanel" layout_width="320" layout_height="wrap_content"' +
     ' layout_gravity="center" bg="#EE000000" padding="14" visibility="gone">' +
@@ -4745,7 +4041,9 @@ ui.layout(
         '<TextView id="synThrP" text="＋" textSize="15" textColor="#FFFFFF" padding="6"/>' +
         '<TextView id="synAutoHint" text="（触发后最快 10 秒一次）" textSize="10" textColor="#9E9E9E" paddingLeft="6"/>' +
       '</horizontal>' +
-      '<TextView id="synLast" text="上次同步 从未" textSize="11" textColor="#9E9E9E" paddingTop="8"/>' +
+      '<TextView id="synBook1" text="本地账 —" textSize="11" textColor="#7FD4FF" paddingTop="8"/>' +
+      '<TextView id="synBook2" text="云端账 —" textSize="11" textColor="#7FD4FF" paddingTop="2"/>' +
+      '<TextView id="synLast" text="上次同步 从未" textSize="11" textColor="#9E9E9E" paddingTop="6"/>' +
       '<TextView id="synState" text="状态 空闲" textSize="12" textColor="#FFFFFF" paddingTop="4"/>' +
       '<TextView id="synClose" text="关闭" layout_width="match_parent" layout_height="40"' +
       ' marginTop="10" textSize="14" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
@@ -4771,6 +4069,17 @@ ui.layout(
     threads.start(function () { 让位退出(); });
 }
 
+try {
+    ui.run(function () {
+        try {
+            var _w = activity.getWindow();
+            _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            _w.setStatusBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));   // v6.27 状态栏=软件顶条色
+            _w.setNavigationBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));   // v6.27 下巴=软件顶条色（老板令：底部导航栏配色跟软件风格统一）
+        } catch (eM) { try { 记日志("v6.27 浏览模式栏配色失败：" + eM); } catch (e2) {} }
+    });
+} catch (eLiu) {}
+
 var wv = ui.web;
 var 页面就绪 = false;
 
@@ -4790,6 +4099,44 @@ try {
     _act.getWindow().getDecorView().setSaveEnabled(false);
     记日志("v1.76 系统视图存档已禁用（防退后台被杀）");
 } catch (e) { 记日志("v1.76 禁视图存档失败：" + e); }
+
+function 挂透明栏() {   // v6.07：单图全屏定稿＝回到 v6.01/v6.02「透明栏」配方（老板 12-17 令：v6.06 整树关 fitsSystemWindows 更糟——顶区没拿来看图还多出一条横条，双倍损失；最初方案就行＝状态栏/下巴全透明、图铺到栏底下，电池信号图标显出来就显出来、重叠就重叠，显示面积优先）：DRAWS+状态/导航条 TRANSPARENT+LAYOUT_STABLE|LAYOUT_FULLSCREEN|LAYOUT_HIDE_NAVIGATION——不藏任何栏、不碰 fitsSystemWindows、不用窗口旗标。名字沿用 v6.01，挂点不变（进入单图/进入看图/回竖屏/进横屏）
+    try {
+        var _w = activity.getWindow();
+        _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        _w.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        _w.setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        try {   // v6.17：刘海模式 SHORT_EDGES——DEFAULT 在横屏永不渲染刘海区（老板报横屏刘海区全黑），SHORT_EDGES 横竖屏都铺进刘海
+            var _at = _w.getAttributes();
+            _at.layoutInDisplayCutoutMode = 1;   // WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            _w.setAttributes(_at);
+        } catch (eCut) {}
+        _w.getDecorView().setSystemUiVisibility(
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        记日志("v6.07 单图透明栏已挂：栏全透明、图铺到栏底下（图标可重叠）");
+    } catch (e) { try { 记日志("v6.07 单图透明栏挂载失败：" + e); } catch (e2) {} }
+}
+function 还原系统栏() {   // v6.02：退出单图＝恢复系统默认栏（老板令 12-16：全屏只留单图查看，主界面顶部圆角区按钮不友好）；v6.07 撤 fitsSystemWindows 还原逻辑（v6.06 那套已废弃）
+    try {
+        var _w = activity.getWindow();
+        _w.getDecorView().setSystemUiVisibility(0);
+        try { _w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN); } catch (eC1) {}
+        try { _w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); } catch (eC2) {}
+        try {   // v6.17：还原刘海模式为默认（单图挂 SHORT_EDGES，退出单图归位）
+            var _at2 = _w.getAttributes();
+            _at2.layoutInDisplayCutoutMode = 0;   // LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            _w.setAttributes(_at2);
+        } catch (eCut2) {}
+        try {   // v6.27：退出单图回浏览模式＝栏配色统一——不再铺刘海（刘海留给官方状态栏图标，v6.25 已撤销），状态/导航条设软件顶条色 #FF1E1E1E（老板令：下巴配色跟软件风格统一）
+            _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            _w.setStatusBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));
+            _w.setNavigationBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));
+        } catch (eB) { }
+        记日志("v6.02 系统栏已还原（退出单图）");
+    } catch (e) { try { 记日志("v6.02 系统栏还原失败：" + e); } catch (e2) {} }
+}
 
 function 设网页设置(v) {
     var st = v.getSettings();
@@ -5007,14 +4354,6 @@ var 滚动位置表 = {};
 var 刚点了后退 = false;
 var 滚动位置上限 = 60;
 
-function 记滚动位置(u, y, di) {
-    try {
-        if (/^https?:/i.test(u || "")) {
-            var d = (typeof di === "number" && !isNaN(di) && di >= 0) ? di : -1;
-            滚动位置表[u] = { y: (typeof y === "number" ? y : 0), di: d };
-        }
-    } catch (e) {}
-}
 function 滚动位置落盘() {
     try {
         var 列 = [];
@@ -5041,41 +4380,38 @@ function 滚动位置读盘() {
     } catch (e) {}
 }
 var 上次记账日志 = 0;
-threads.start(function () {
-    while (true) {
-        try { sleep(800); } catch (e) { return; }
-        if (线程该死()) return;   // v3.44：引擎不在册/已收摊就退，别当僵尸
-        try {
-            if (!页面就绪) continue;
-            ui.run(function () {
-                try {
-                    var u = String(wv.getUrl() || "");
-                    if (!/^https?:/i.test(u)) return;
-                    if (u !== String(当前页 || "")) return;   // 导航中，跳过这次采样
-                    var y = 0;
-                    try { y = wv.getScrollY(); } catch (e) {}
-                    var u0 = u, y0 = y;
-                    网页首图(function (s) {
-                        try {
-                            if (String(wv.getUrl() || "") !== u0) return;   // 回调落地时已跳页 → 丢弃
-                            var di = (s === "" || s == null) ? -1 : parseInt(s, 10);
-                            if (isNaN(di)) di = -1;
-                            if (di < 0 && y0 <= 0) return;    // 既没锚点也没滚过，不用记
-                            var 旧 = 滚动位置表[u0];
-                            var 旧di = (旧 && typeof 旧 === "object") ? 旧.di : -9;
-                            滚动位置表[u0] = { y: y0, di: di };
-                            var now = Date.now();
-                            if (di !== 旧di && now - 上次记账日志 > 3000) {
-                                上次记账日志 = now;
-                                记日志("记账[" + u0.substring(0, 46) + "] y=" + y0 + " 图#" + di);
-                            }
-                        } catch (e) {}
-                    });
-                } catch (e) {}
-            });
-        } catch (e) { return; }
-    }
-});
+function 职责_wv采样() {   // v6.36 并入总心跳（原独立线程 800ms；ui.run 是异步投递，不阻塞心跳）
+    if (线程该死()) return;   // v3.44：引擎不在册/已收摊就退
+    try {
+        if (!页面就绪) return;
+        ui.run(function () {
+            try {
+                var u = String(wv.getUrl() || "");
+                if (!/^https?:/i.test(u)) return;
+                if (u !== String(当前页 || "")) return;   // 导航中，跳过这次采样
+                var y = 0;
+                try { y = wv.getScrollY(); } catch (e) {}
+                var u0 = u, y0 = y;
+                网页首图(function (s) {
+                    try {
+                        if (String(wv.getUrl() || "") !== u0) return;   // 回调落地时已跳页 → 丢弃
+                        var di = (s === "" || s == null) ? -1 : parseInt(s, 10);
+                        if (isNaN(di)) di = -1;
+                        if (di < 0 && y0 <= 0) return;    // 既没锚点也没滚过，不用记
+                        var 旧 = 滚动位置表[u0];
+                        var 旧di = (旧 && typeof 旧 === "object") ? 旧.di : -9;
+                        滚动位置表[u0] = { y: y0, di: di };
+                        var now = Date.now();
+                        if (di !== 旧di && now - 上次记账日志 > 3000) {
+                            上次记账日志 = now;
+                            记日志("记账[" + u0.substring(0, 46) + "] y=" + y0 + " 图#" + di);
+                        }
+                    } catch (e) {}
+                });
+            } catch (e) {}
+        });
+    } catch (e) {}
+}
 function 恢复滚动位置(u) {
     var e0 = 滚动位置表[u];
     var 短u = String(u || "").substring(0, 46);
@@ -5154,7 +4490,7 @@ function 单张下载(url) {
         var 路径 = 防覆盖(批目录, 名);
         显示遮罩("正在下载这张图…");
         try {
-            var r = http.get(url, { headers: 选头(url) });
+            var r = http取图(url);   // v6.08 自适应 Referer
             var b = r.body.bytes();
             if (r.statusCode !== 200) throw new Error("HTTP " + r.statusCode);
             if (!落盘加密图(路径, b)) throw new Error("加密落盘失败（见日志）");
@@ -5308,14 +4644,22 @@ function 打开(url) {
 var 当前页 = "";
 
 var 刷新后重抓 = false;
-function 刷新页() {
+var _扫推广上次 = 0;
+function 刷新页() {   // v6.11：深度刷新——旧刷新只 reload，不吃指纹脏缓存也不清 WebView 自带缓存，脏图刷新了还在
     var u = ""; try { u = String(wv.getUrl() || ""); } catch (e) {}
     if (!/^https?:/i.test(u)) u = 当前页;
     if (!/^https?:/i.test(u)) { toast("还没有打开网页"); return; }
-    记日志("刷新页面：" + u);
+    记日志("刷新页面（深度）：" + u);
     刷新后重抓 = (设置.主视图 === "缩");    // 缩略模式：重载完以同址重抓、刷新网格
     页面就绪 = false;
     显示遮罩("正在刷新…");
+    try { wv.clearCache(true); } catch (eW0) {}                                  // 清 WebView 自带 HTTP 缓存
+    try {                                                                        // 指纹扫脏（后台，60 秒节流）
+        if (Object.keys(推广指纹册).length > 0 && Date.now() - _扫推广上次 > 60000) {
+            _扫推广上次 = Date.now();
+            启动扫推广();
+        }
+    } catch (eS1) {}
     try { wv.reload(); } catch (e) { 隐藏遮罩(); toast("刷新失败：" + e); }
 }
 
@@ -5905,12 +5249,7 @@ function 清待回收() {
         for (var j = 0; j < 过期.length; j++) { try { delete 在屏记号[过期[j]]; } catch (eP) { } }
     } catch (e) { }
 }
-threads.start(function () {
-    while (true) {
-        try { sleep(2000); } catch (e) { return; }
-        try { 清待回收(); } catch (e2) { }
-    }
-});
+// v6.36 清待回收并入总心跳（原独立线程每 2 秒 sleep 轮询；职责见文末 总心跳）
 function 记入缩图(u, bmp) {          // v3.27：缩图缓存也同锁写入（多线程并发改同一个 JS 对象会弄坏 Rhino 内部表）
     if (!u || !bmp) return;
     池锁.lock();
@@ -6391,7 +5730,7 @@ function 起动载图工() {
                             } catch (e) {}
                         });
                     }
-                    sleep(220); continue;
+                    sleep(500); continue;   // v6.36 空转唤醒 220→500ms（空闲 CPU 治理；来图最迟慢半秒，无感）
                 }
                 var 代 = 网格代;
                 var g = 待载.shift();
@@ -6458,14 +5797,7 @@ function 补格巡线() {
         }
     } catch (e) {}
 }
-threads.start(function () {          // 常驻：只在缩略网格有货要看时才真干活
-    while (true) {
-        if (线程该死()) return;                                // v3.29：不然被中断后 sleep 秒抛秒吞＝死循环空转
-        try { sleep(1000); } catch (e) { return; }
-        if (线程该死()) return;
-        try { 补格巡线(); } catch (e) {}
-    }
-});
+// v6.36 补格巡线并入总心跳（原独立线程每 1 秒 sleep 轮询；内部自带"有货才真干活"守卫）
 
 var 等网页版命中 = 0, 等网页版空手 = 0;
 var 网格无货上次 = 0;
@@ -6567,7 +5899,7 @@ function 从URL取显示名(u) {
 // 六、下载
 var 下载中 = false;
 
-function 选头(url) {
+function 选头(url, R模式) {   // v6.08：加可选 R模式（"必R"=带Referer/"免R"=不带，缺省按全局开关 设置.带Referer）
     var UA = "", cookie = "";
     try { UA = String(wv.getSettings().getUserAgentString() || 缓存UA); } catch (e) { UA = 缓存UA; }
     try {
@@ -6578,7 +5910,8 @@ function 选头(url) {
     } catch (e) {}
     var h = {};
     if (UA) h["User-Agent"] = UA;
-    if (设置.带Referer && 当前页) h["Referer"] = 当前页;
+    var 带否 = R模式 === "必R" ? true : (R模式 === "免R" ? false : !!设置.带Referer);
+    if (带否 && 当前页) h["Referer"] = 当前页;
     if (cookie) h["Cookie"] = cookie;
     h["Accept"] = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8";
     h["Accept-Language"] = "zh-CN,zh;q=0.9,en;q=0.8";
@@ -6586,6 +5919,128 @@ function 选头(url) {
     h["Sec-Fetch-Mode"] = "no-cors";
     h["Sec-Fetch-Site"] = "cross-site";
     return h;
+}
+// ── v6.08 防盗链自适应 Referer ──────────────────────────────
+// 背景（12-17 实测铁证）：img*.960173.xyz 系 Cloudflare 防盗链，带 Referer 反回固定
+// JPEG 推广图（.webp 地址回 image/jpeg），不带才回真图；站方 reader.js 注释原话
+// "send no Referer at all"。占位图判据＝URL 扩展名与返回类型顶包。
+var Referer域册 = {};   // 图床域 → "必R"/"免R"（本次会话内自动学习结果）
+function URL扩展(u) { var m = String(u).split("#")[0].split("?")[0].match(/\.([a-zA-Z0-9]{2,5})$/); return m ? m[1].toLowerCase() : ""; }
+function 占位类型(扩展, 类型) {   // 推广图顶包：webp/png/gif/avif 地址却回 image/jpeg
+    var t = String(类型 || "").toLowerCase();
+    if (t.indexOf("jpeg") < 0 && t.indexOf("jpg") < 0) return false;
+    var e = String(扩展 || "").toLowerCase();
+    return e === "webp" || e === "png" || e === "gif" || e === "avif";
+}
+function 域R初值(url) {
+    var 域 = String(url).split("/")[2] || "";
+    if (Referer域册[域]) return Referer域册[域];
+    return 设置.带Referer ? "必R" : "免R";
+}
+function 清图缓存(url) {   // 该 URL 缓存里若躺着推广图，清掉让重取生效
+    try {
+        var f = new java.io.File(本地缓存目录, 本地缓存文件名(url));
+        if (f.exists()) { f.delete(); 记日志("v6.08 已清脏缓存（推广图）：" + 从URL取显示名(url)); }
+    } catch (e) {}
+}
+function 记域册(url, 模式, 反) {   // 翻转成功＝学习结论入册
+    var 域 = String(url).split("/")[2] || "";
+    Referer域册[域] = 反;
+    记日志("v6.08 防盗链自适应[" + 域 + "]：推广图检出 → 改" + (反 === "免R" ? "不带" : "带") + "Referer 重取成功，本域已记住");
+}
+// ── v6.10 推广图指纹册（治"秒喂脏缓存"根）──────────────────
+// 背景（12-17 深夜实测）：推广图是固定字节（r18cg=248622B jpeg，sha256 d30fc78a…），
+// v6.08 之前它以"真图"身份落进本地缓存（595 个！），之后拦截取图永远秒喂缓存、
+// 不再发网络请求 → v6.08 的顶包自适应永远没机会出手 → 老板看到"还是那几张广告图"。
+// 治法：①指纹册落盘（痕迹目录/推广指纹.json）；②写缓存前查指纹拒收；
+// ③启动后台全库扫指纹清脏；④顶包检出时顺手学习指纹（防别的站换推广图变体）。
+var 推广指纹册 = (function () {
+    try { return JSON.parse(files.read(痕迹目录 + "/推广指纹.json")) || {}; } catch (e) { return {}; }
+})();
+function 存推广指纹册() { try { files.write(痕迹目录 + "/推广指纹.json", JSON.stringify(推广指纹册)); } catch (e) {} }
+function 算sha256(bytes) {
+    try {
+        var md = java.security.MessageDigest.getInstance("SHA-256");
+        md.update(bytes);
+        var bs = md.digest(), hex = "";
+        for (var i = 0; i < bs.length; i++) hex += ("0" + ((bs[i] & 255)).toString(16)).slice(-2);
+        return hex;
+    } catch (e) { return ""; }
+}
+function 是推广图(bytes) { if (!bytes || !bytes.length) return false; var h = 算sha256(bytes); return h !== "" && !!推广指纹册[h]; }
+function 记推广指纹(bytes) {
+    var h = 算sha256(bytes);
+    if (h && !推广指纹册[h]) {
+        推广指纹册[h] = "自动学习 " + new java.text.SimpleDateFormat("MM-dd HH:mm").format(new java.util.Date());
+        存推广指纹册();
+        记日志("v6.10 推广图指纹已入册：" + h.substring(0, 16) + "…（共 " + Object.keys(推广指纹册).length + " 条）");
+    }
+}
+function 启动扫推广() {   // 后台全库扫指纹清脏（大小 >50KB 才查，省电）
+    threads.start(function () {
+        try {
+            var fs2 = new java.io.File(本地缓存目录).listFiles();
+            if (!fs2) return;
+            var md = java.security.MessageDigest.getInstance("SHA-256");
+            var buf = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 32768);
+            var n = 0;
+            for (var i = 0; i < fs2.length; i++) {
+                var f = fs2[i];
+                try {
+                    if (f.length() < 50000) continue;
+                    md.reset();
+                    var ins = new java.io.FileInputStream(f);
+                    while (true) { var nn = ins.read(buf); if (nn < 0) break; if (nn > 0) md.update(buf, 0, nn); }
+                    ins.close();
+                    var hex = "";
+                    var bs = md.digest();
+                    for (var k2 = 0; k2 < bs.length; k2++) hex += ("0" + ((bs[k2] & 255)).toString(16)).slice(-2);
+                    if (推广指纹册[hex]) { f.delete(); n++; }
+                } catch (eF) {}
+            }
+            if (n > 0) 记日志("v6.10 启动扫推广：清掉脏缓存 " + n + " 个");
+        } catch (eS) {}
+    });
+}
+function 影子响应(r, bytes) {   // v6.13：body 只能读一次——指纹终检读完后再还 r 给调用方必炸 closed；改为返回可重复读字节的影子
+    return {
+        statusCode: r.statusCode,
+        headers: r.headers,
+        body: { bytes: function () { return bytes; } }
+    };
+}
+function http取图(url) {   // v6.08：图片请求统一入口（自适应 Referer；v6.10 加推广指纹终检；v6.13 修 body 提前消费→调用方 closed）
+    var 扩 = URL扩展(url), 模式 = 域R初值(url);
+    function 拉(m) { return http.get(url, { headers: 选头(url, m) }); }
+    function 读字节(rr) { try { return rr.body.bytes(); } catch (eB) { return null; } }
+    var r = 拉(模式);
+    var t1 = ""; try { t1 = String(r.headers["Content-Type"] || r.headers["content-type"] || ""); } catch (e) {}
+    var bb = null;
+    if (r && r.statusCode === 200) bb = 读字节(r);
+    if (r && r.statusCode === 200 && bb && 占位类型(扩, t1)) {   // 顶包（扩名与实际类型不符）→ 翻转 Referer 重取
+        try { 记推广指纹(bb); } catch (eF1) {}   // v6.10：顺手学习指纹
+        清图缓存(url);
+        var 反2 = 模式 === "必R" ? "免R" : "必R";
+        try {
+            var r2 = 拉(反2);
+            var t2 = ""; try { t2 = String(r2.headers["Content-Type"] || r2.headers["content-type"] || ""); } catch (e2) {}
+            var bb2 = null; if (r2 && r2.statusCode === 200) bb2 = 读字节(r2);
+            if (r2 && r2.statusCode === 200 && bb2 && !占位类型(扩, t2)) { 记域册(url, 模式, 反2); return 影子响应(r2, bb2); }
+        } catch (eX1) {}
+        return 影子响应(r, bb);   // 翻转失败 → 至少把已读到的字节完好交出
+    }
+    if (r && r.statusCode === 200 && bb && 是推广图(bb)) {   // v6.10：顶包判不出的推广图（如 webp 顶 webp）→ 指纹兜底翻转
+        清图缓存(url);
+        var 反3 = 模式 === "必R" ? "免R" : "必R";
+        try {
+            var r3 = 拉(反3);
+            var bb3 = null; if (r3 && r3.statusCode === 200) bb3 = 读字节(r3);
+            if (r3 && r3.statusCode === 200 && bb3 && !是推广图(bb3)) { 记域册(url, 模式, 反3); return 影子响应(r3, bb3); }
+        } catch (eX2) {}
+        return 影子响应(r, bb);
+    }
+    if (r && r.statusCode === 200 && bb) return 影子响应(r, bb);   // v6.13：正常 200 也走影子（字节已在手，杜绝二次读炸 closed）
+    return r;
 }
 function 猜扩展(it) {
     var u = String(it.u).split('#')[0].split('?')[0];
@@ -6930,7 +6385,7 @@ function 开始下载() {
                     记日志("  · 本地缓存命中 " + String(it.u).substring(0, 180) + "  " + b.length + "B");
                 } else {
                     缓存未命中++;
-                    var r = http.get(it.u, { headers: 选头(it.u) });   // 按每张图自己的域取 Cookie
+                    var r = http取图(it.u);   // v6.08 自适应 Referer（按每张图自己的域取 Cookie）
                     b = r.body.bytes();
                     var ctype = "";
                     try { ctype = String(r.headers["Content-Type"] || r.headers["content-type"] || ""); } catch (e) {}
@@ -6946,7 +6401,7 @@ function 开始下载() {
                     var fos0 = new java.io.FileOutputStream(路径);
                     try { fos0.write(b); } finally { try { fos0.close(); } catch (e9) {} }
                 }
-                try { 核_记增(核_字节SHA256(b) + "-" + b.length, 相对路径(路径), b.length, new java.io.File(路径).lastModified()); } catch (eDzD) { }   // ★ 差异账：下载落盘＝增（平时算好，快速上传直接查）
+                try { 核_账本增行(路径, 相对路径(路径), 核_字节SHA256(b) + "-" + b.length, "扫描"); } catch (eDzD) { }   // ★ 活账：下载落盘＝直改实时账（v5.94 小账退役，SHA 当场入账）
                 var sz = 0; try { sz = new java.io.File(路径).length(); } catch (e) {}
                 总字节 += sz;
                 成功++;
@@ -7033,18 +6488,11 @@ function 单图自愈() {
     });
     记日志("单图自愈：背景已就绪，自动补显示第 " + (i + 1) + " 张（无需手动后退再前进）");
 }
-threads.start(function () {
-    while (true) {
-        if (线程该死()) return;                                // v3.29
-        try { sleep(1200); } catch (e) { return; }
-        if (线程该死()) return;
-        try { 单图自愈(); } catch (e) {}
-    }
-});
+// v6.36 单图自愈并入总心跳（原独立线程每 1.2 秒 sleep 轮询；非单图模式内部自带守卫）
 
 var 图缓存 = {};
 var 缓存顺序 = [];
-var 缓存上限 = 4;
+var 缓存上限 = 2;   // v6.34：4→2——看图大位图每张 30~50MB（解码上限=屏宽×2），4 张最高 200MB 是内存第一大户；留 2 张（当前+上一张）翻图体验几乎无损
 function 清缓存() {
     try {
         while (缓存顺序.length > 缓存上限) {
@@ -7062,6 +6510,7 @@ var 本地缓存目录 = (function () {
     return 设置.目录 + "/.图片缓存";
 })();
 var 缓存命中 = 0, 缓存未命中 = 0;
+try { if (Object.keys(推广指纹册).length > 0) 启动扫推广(); } catch (eS0) {}   // v6.10：册里有指纹才扫（没册不白扫）
 function md5十六(s) {
     try {
         var md = java.security.MessageDigest.getInstance("MD5");
@@ -7080,6 +6529,7 @@ function 读本地缓存(url) {
     } catch (e) { return null; }
 }
 function 写本地缓存(url, bytes) {
+    try { if (是推广图(bytes)) { 清图缓存(url); return false; } } catch (eG) {}   // v6.10：推广图永不清 cache，拒收
     var ok = false;
     try {
         files.ensureDir(本地缓存目录 + "/");
@@ -7204,17 +6654,33 @@ function 是图片类型(ct) {
 function 流式取图(url, 每块) {
     var conn = null, ins = null;
     try {
-        conn = new java.net.URL(url).openConnection();
-        try { conn.setInstanceFollowRedirects(true); } catch (e0) {}
-        try { conn.setConnectTimeout(15000); } catch (e1) {}
-        try { conn.setReadTimeout(25000); } catch (e2) {}
-        try { conn.setRequestMethod("GET"); } catch (e3) {}
-        var h = 选头(url);
-        for (var k in h) { try { conn.setRequestProperty(k, String(h[k])); } catch (e4) {} }
+        var 扩9 = URL扩展(url), 模式9 = 域R初值(url);   // v6.08 防盗链自适应
+        function 开连(m) {
+            var c = new java.net.URL(url).openConnection();
+            try { c.setInstanceFollowRedirects(true); } catch (e0) {}
+            try { c.setConnectTimeout(15000); } catch (e1) {}
+            try { c.setReadTimeout(25000); } catch (e2) {}
+            try { c.setRequestMethod("GET"); } catch (e3) {}
+            var hh = 选头(url, m);
+            for (var kk in hh) { try { c.setRequestProperty(kk, String(hh[kk])); } catch (e4) {} }
+            return c;
+        }
+        conn = 开连(模式9);
         var 码 = 0;
         try { 码 = conn.getResponseCode(); } catch (e5) { return { 码: 0, 类型: "", 总: 0, 错: String(e5) }; }
         var 类型 = "";
         try { 类型 = String(conn.getContentType() || ""); } catch (e6) {}
+        if (码 === 200 && 占位类型(扩9, 类型)) {   // v6.08：推广图顶包 → 断开重连，翻转 Referer 再试一次
+            清图缓存(url);
+            var 反9 = 模式9 === "必R" ? "免R" : "必R";
+            try {
+                try { conn.disconnect(); } catch (eX1) {}
+                conn = 开连(反9);
+                码 = conn.getResponseCode();
+                类型 = String(conn.getContentType() || "");
+                if (码 === 200 && !占位类型(扩9, 类型)) 记域册(url, 模式9, 反9);
+            } catch (eX2) { return { 码: 0, 类型: "", 总: 0, 错: String(eX2) }; }
+        }
         if (码 !== 200) return { 码: 码, 类型: 类型, 总: 0 };
         ins = conn.getInputStream();
         try {
@@ -7269,11 +6735,12 @@ function 搬图一个(url, pout) {
         var res = 流式取图(url, 记块);
         if (res && res.码 === 200 && res.总 > 0 && 是图片类型(res.类型)) {
             var 全部 = 流.toByteArray();
-            if (写本地缓存(url, 全部)) { 搬图数++; 落缓存 = true; }
+            if (是推广图(全部)) { 记推广指纹(全部); 清图缓存(url); }   // v6.10：顶包漏网的推广图 → 不落缓存，走下面的自适应兜底换真图
+            else if (写本地缓存(url, 全部)) { 搬图数++; 落缓存 = true; }
         }
         if (!落缓存) {
             try {
-                var r = http.get(url, { headers: 选头(url) });
+                var r = http取图(url);   // v6.08 自适应 Referer
                 if (r && r.statusCode === 200 && 是图片类型(响应头取(r, "Content-Type"))) {
                     var 全部2 = r.body.bytes();
                     if (全部2 && 全部2.length > 0) {
@@ -7428,7 +6895,7 @@ var 兜底自下数 = 0;
 function 自下兜底(url) {
     if (!url) return false;
     try {
-        var r = http.get(url, { headers: 选头(url) });
+        var r = http取图(url);   // v6.08 自适应 Referer
         if (!r || r.statusCode !== 200) { 记日志("兜底自下：HTTP " + (r ? r.statusCode : "?") + " " + String(url).substring(0, 80)); return false; }
         var ct = 响应头取(r, "Content-Type");
         if (ct && ct.indexOf("image/") !== 0 && ct.indexOf("octet-stream") < 0 && ct.indexOf("binary") < 0) {
@@ -7516,7 +6983,7 @@ function 启动预热() {
                 try { 让路 = !!搬图在途[u]; } finally { 拦截锁.unlock(); }
                 if (让路) { 跳过++; continue; }
                 try {
-                    var r = http.get(u, { headers: 选头(u) });
+                    var r = http取图(u);   // v6.08 自适应 Referer
                     var 码 = (r && r.statusCode) ? r.statusCode : 0;
                     var 字节 = (r && r.body) ? r.body.bytes() : null;
                     if (码 === 200 && 字节 && 写本地缓存(u, 字节)) { 新存++; }
@@ -7544,6 +7011,7 @@ function 显示位图(bmp) {
     var 前 = 前层 ? ui.imgA : ui.imgB;
     var 后 = 前层 ? ui.imgB : ui.imgA;
     try { 设图(后, bmp); } catch (e) {}   // v3.64：统一走 设图（旧图退计数、新图记在屏）
+    try { 缩放档复原(后); } catch (eFD) {}   // v5.90：有档首帧直接定格（无跳动），定格态单指翻页、双指解锁
     if (淡入动画开) {
         try { 后.setAlpha(0.0); } catch (e) {}
         var 好 = false;
@@ -7565,6 +7033,262 @@ function 单图活动图() {   // 当前真正显示画面那一层（前层有�
     try { if (ui.imgA.getDrawable()) return ui.imgA; } catch (e) {}
     try { if (ui.imgB.getDrawable()) return ui.imgB; } catch (e) {}
     return null;
+}
+// ===== v5.90 缩放定格（老板令 12-16：自动保存最后一次缩放状态，浏览直接呈现定格态） =====
+// 档案挂账本行「缩放档」字段：{ 竖:{倍,fx,fy}, 横:{倍,fx,fy} }，焦点为归一化坐标（0~1，免疫解码采样率）。
+// 键＝SHA256（账本行没有 SHA 时退 字节数@修改时间戳，移动文件不改 mtime，同样免疫搬家）。
+var 定格锁 = false;   // true＝定格态：单指滑动=翻页不许平移，双指捏合才解锁回自由模式
+function 缩放档屏向() {
+    try { return (typeof 单图横图 !== "undefined" && 单图横图) ? "横" : "竖"; } catch (e) { return "竖"; }
+}
+function 缩放档键(行) {
+    if (!行) return null;
+    if (行["SHA256"]) return String(行["SHA256"]);
+    var 字 = Number(行["字节数"]) || 0, 刻 = Number(行["修改时间戳"]) || 0;
+    return (字 > 0 && 刻 > 0) ? (字 + "@" + 刻) : null;
+}
+function 缩放档行找(p) {   // 绝对路径 → { 行, 包 } 或 null（走直改缓存/现行账，零额外读盘）
+    try {
+        var 相 = 核_规范相对(p);
+        if (!相) return null;
+        var 包 = null;
+        if (核_补丁缓存 && 核_补丁缓存.包) {
+            if (String(核_补丁缓存.包["根目录"] || "") === String(设置.目录 || "").replace(/\/+$/, "")) 包 = 核_补丁缓存.包;
+        }
+        if (!包) { var r = 核_现行账路径(); if (r) 包 = r.包; }
+        if (!包 || !包["清单"]) return null;
+        var 清单 = 包["清单"];
+        for (var i = 0; i < 清单.length; i++) {
+            if (清单[i]["文件名"] === 相 && 清单[i]["类型"] === "文件") return { 行: 清单[i], 包: 包 };
+        }
+    } catch (e) {}
+    return null;
+}
+function 缩放档键源() {   // 当前显示图的账键（v5.92 两模式通吃）：本地看图=账本行键（SHA/字@刻）；网页单图模式="u:"+图片URL
+    try {
+        if (本地看图) {
+            var p = 看图列表[看图索引]; if (!p) return null;
+            var t = 缩放档行找(p);
+            if (t) return 缩放档键(t.行);
+            // v5.93：账本还没收编的新文件（如截图另存）退「字@刻」直接从文件算，定格不失效（口径=账本行：修改时间戳为秒）
+            var st = new java.io.File(p);
+            if (!st.exists()) return null;
+            var 字 = st.length(), 刻 = Math.floor(st.lastModified() / 1000);
+            return (字 > 0 && 刻 > 0) ? (字 + "@" + 刻) : null;
+        }
+        if (单图模式) {
+            var it = 列表[单图索引];
+            return (it && it.u) ? ("u:" + it.u) : null;
+        }
+    } catch (e) {}
+    return null;
+}
+function 缩放档取(屏向) {
+    try {
+        var 键 = 缩放档键源();
+        if (!键) return null;
+        return 缩放账槽取(键, 屏向 || 缩放档屏向());
+    } catch (e) { return null; }
+}
+// ===== v5.91 独立缩放账（老板令：定格信息自己一本账；归位自动清；同步=结构账+缩放账两本都齐才算完） =====
+var 缩放账缓存 = null, 缩放账计时 = null;
+function 缩放账文件() { return 核_状态根 + "/缩放账.json"; }
+function 缩放账载() {   // 懒加载本地缩放账（锚 SHA/字@刻；结构：{ "账": { "<键>": { 竖:{倍,fx,fy,改}, 横:{...} } } }）
+    if (缩放账缓存) return 缩放账缓存;
+    缩放账缓存 = { "账": {} };
+    try {
+        var t = 核_读文本(缩放账文件());
+        if (t) { var j = JSON.parse(t); if (j && j["账"] && typeof j["账"] === "object") 缩放账缓存 = j; }
+    } catch (e) {}
+    return 缩放账缓存;
+}
+function 缩放账冲() {   // 800ms 合并落盘（只写本地；上云走同步）
+    if (缩放账计时) { try { clearTimeout(缩放账计时); } catch (eC) {} }
+    缩放账计时 = setTimeout(function () {
+        缩放账计时 = null;
+        threads.start(function () {
+            try {
+                核_锁.lock();
+                try { if (缩放账缓存) 核_写文本(缩放账文件(), JSON.stringify(缩放账缓存)); } finally { try { 核_锁.unlock(); } catch (eU) {} }
+            } catch (e) { try { 记日志("缩放账落盘异常：" + e); } catch (e2) {} }
+        });
+    }, 800);
+}
+function 缩放账槽写(键, 槽名, 值) {   // 值=null 删槽；两个槽都空 → 整键删（不留垃圾账）
+    if (!键) return;
+    var 账 = 缩放账载()["账"];
+    var 档 = 账[键];
+    if (!档 || typeof 档 !== "object") { if (值 === null) return; 档 = {}; 账[键] = 档; }
+    if (值 === null) delete 档[槽名];
+    else { 值.改 = Date.now(); 档[槽名] = 值; }
+    if (Object.keys(档).length === 0) delete 账[键];
+}
+function 缩放账槽取(键, 槽名) {
+    if (!键) return null;
+    var 档 = 缩放账载()["账"][键];
+    if (!档 || typeof 档 !== "object") return null;
+    var 槽 = 档[槽名];
+    if (!槽 || typeof 槽.倍 !== "number" || 槽.倍 <= 1.02) return null;
+    if (typeof 槽.fx !== "number" || typeof 槽.fy !== "number") return null;
+    return 槽;
+}
+function 缩放账修剪() {   // 垃圾账清扫：键对不上现行账任何一行（SHA/字@刻）→ 删
+    var 清单 = null;
+    try { var r = 核_现行账(); if (r && r["清单"]) 清单 = r["清单"]; } catch (e) {}
+    if (!清单) return 0;
+    var 集 = {};
+    for (var i = 0; i < 清单.length; i++) {
+        if (清单[i]["类型"] !== "文件") continue;
+        var k = 缩放档键(清单[i]); if (k) 集[k] = true;
+        // v5.93：行键是 SHA 时，同一行的「字@刻」别名键也算合法（新文件进账前用别名记的档，日后修剪不误删）
+        var 字2 = Number(清单[i]["字节数"]) || 0, 刻2 = Number(清单[i]["修改时间戳"]) || 0;
+        if (字2 > 0 && 刻2 > 0) 集[字2 + "@" + 刻2] = true;
+    }
+    var 账 = 缩放账载()["账"], 删 = 0, ks = Object.keys(账);
+    var u键 = [];
+    for (var j = 0; j < ks.length; j++) {
+        if (ks[j].indexOf("u:") === 0) { u键.push(ks[j]); continue; }   // v5.92：网页单图键没有账本行可对，按数量封顶防垃圾
+        if (!集[ks[j]]) { delete 账[ks[j]]; 删++; }
+    }
+    if (u键.length > 100) {
+        function u新刻(k) { var r = 0, d = 账[k] || {}; try { if (d["竖"]) r = Math.max(r, Number(d["竖"].改 || 0)); if (d["横"]) r = Math.max(r, Number(d["横"].改 || 0)); } catch (eU9) {} return r; }
+        u键.sort(function (a, b) { return u新刻(b) - u新刻(a); });
+        for (var q = 100; q < u键.length; q++) { delete 账[u键[q]]; 删++; }
+    }
+    return 删;
+}
+function 缩放账同步(是下载机, 进度) {   // 同步收尾：修剪→并云→落盘；上传机回推云端，下载机只并云落本地 → 两本都齐才算同步完毕
+    var n = 0;
+    核_锁.lock();
+    try {
+        var 删 = 缩放账修剪();
+        var 本账 = 缩放账载();
+        try {
+            var 云 = 核_取对象(核_缩放账键);
+            if (云 && 云.length) {
+                var 云账 = JSON.parse(核_字节转文字(云));
+                if (云账 && 云账["账"] && typeof 云账["账"] === "object") {
+                    var ks = Object.keys(云账["账"]);
+                    for (var i = 0; i < ks.length; i++) {
+                        var 云档 = 云账["账"][ks[i]], 本档 = 本账["账"][ks[i]];
+                        if (!云档 || typeof 云档 !== "object") continue;
+                        if (!本档 || typeof 本档 !== "object") { 本账["账"][ks[i]] = 云档; continue; }
+                        var 槽s = ["竖", "横"];
+                        for (var q = 0; q < 槽s.length; q++) {
+                            var 云槽 = 云档[槽s[q]], 本槽 = 本档[槽s[q]];
+                            if (云槽 && (!本槽 || Number(云槽.改 || 0) > Number(本槽.改 || 0))) 本档[槽s[q]] = 云槽;
+                        }
+                    }
+                }
+            }
+        } catch (eC) { try { 记日志("缩放账并云异常(忽略)：" + eC); } catch (e2) {} }
+        if (!是下载机) 核_放对象(核_缩放账键, 核_取字节(JSON.stringify(本账)));   // 上传机：合并结果推上云
+        核_写文本(缩放账文件(), JSON.stringify(本账));
+        n = Object.keys(本账["账"]).length;
+        if (进度) 进度("缩放账 " + n + " 条" + (删 ? "（清垃圾 " + 删 + "）" : "") + (是下载机 ? "（已并云落本地）" : "（已推云+落本地）"));
+    } finally { try { 核_锁.unlock(); } catch (eU2) {} }
+    return n;
+}
+function 缩放档抓现(v) {   // 当前看图状态 → {倍,fx,fy}（归一化全图焦点）
+    try {
+        if (!v) return null;
+        var d = v.getDrawable(); if (!d) return null;
+        var vw = v.getWidth(), vh = v.getHeight(), dw = d.getIntrinsicWidth(), dh = d.getIntrinsicHeight();
+        if (vw <= 0 || vh <= 0 || dw <= 0 || dh <= 0) return null;
+        if (!(单图缩倍 > 1.02)) return null;
+        var s0 = Math.min(vw / dw, vh / dh);
+        var cx = (vw - dw * s0) / 2, cy = (vh - dh * s0) / 2;
+        var px1 = ((vw / 2 - 单图移X) - vw / 2) / 单图缩倍 + vw / 2;   // 逆 postTranslate(移X) → 逆 postScale(倍)
+        var py1 = ((vh / 2 - 单图移Y) - vh / 2) / 单图缩倍 + vh / 2;
+        var fx = (px1 - cx) / s0, fy = (py1 - cy) / s0;                 // 逆底座 → 解码图坐标
+        var 全宽 = dw, 全高 = dh;
+        try {
+            if (单图区底信息 && 单图区底信息.全图) {   // 区域解码态：换回全图坐标
+                fx += 单图区底信息.左; fy += 单图区底信息.上;
+                全宽 = 单图区底信息.全宽; 全高 = 单图区底信息.全高;
+            }
+        } catch (eZ) {}
+        if (全宽 <= 0 || 全高 <= 0) return null;
+        return { 倍: Math.round(单图缩倍 * 1000) / 1000, fx: fx / 全宽, fy: fy / 全高 };
+    } catch (e) { return null; }
+}
+function 缩放档存() {   // 记下当前图当前屏向的定格（v5.92：身份走 缩放档键源，本地/网页单图都接）
+    try {
+        if (设置.自动定格 === false) return;
+        var 抓 = 缩放档抓现(单图活动图());
+        if (!抓) return;
+        核_锁.lock();
+        try {
+            var 键 = 缩放档键源();
+            if (!键) return;
+            var 旧槽 = 缩放账槽取(键, 缩放档屏向());
+            if (旧槽 && Math.abs(旧槽.倍 - 抓.倍) < 0.005 && Math.abs(旧槽.fx - 抓.fx) < 0.002 && Math.abs(旧槽.fy - 抓.fy) < 0.002) return;   // 没变不写
+            缩放账槽写(键, 缩放档屏向(), 抓);
+            缩放账冲();
+        } finally { try { 核_锁.unlock(); } catch (eU) {} }
+    } catch (e) { try { 记日志("缩放档存异常：" + e); } catch (e2) {} }
+}
+function 缩放档存Web(报键, z, fx, fy) {   // v5.92：WebView 引擎（本地看图默认引擎）手势收工上报的定格 → 记缩放账；z<=1.02 = 归位清档；v5.99 报键=引擎图身份键，与当前键源不符=翻页窗口期旧态误报 → 丢弃（写污染铁壁）
+    try {
+        if (!单图Web模式) return;
+        if (设置.自动定格 === false) return;
+        z = Number(z); fx = Number(fx); fy = Number(fy);
+        if (!(z > 0) || !isFinite(z)) return;
+        核_锁.lock();
+        try {
+            var 键 = 缩放档键源();
+            if (!键) return;
+            if (报键 && String(报键) !== String(键)) { try { 记日志("[存档] 键不符丢弃 报=" + String(报键).slice(0, 16) + " 现=" + String(键).slice(0, 16) + " z=" + z); } catch (eZ2) {} return; }   // v5.99：翻页窗口期旧图态 → 不写、不清，一律丢
+            try { 记日志("[存档] 键=" + String(键).slice(0, 22) + " z=" + z + " 屏=" + 缩放档屏向() + (z <= 1.02 ? " 清档" : "")); } catch (eZ1) {}
+            if (z <= 1.02) {
+                if (缩放账槽取(键, 缩放档屏向())) { 缩放账槽写(键, 缩放档屏向(), null); 缩放账冲(); }
+                return;
+            }
+            if (!isFinite(fx) || !isFinite(fy)) return;
+            var 抓 = { 倍: Math.round(z * 1000) / 1000, fx: fx, fy: fy };
+            var 旧槽 = 缩放账槽取(键, 缩放档屏向());
+            if (旧槽 && Math.abs(旧槽.倍 - 抓.倍) < 0.005 && Math.abs(旧槽.fx - 抓.fx) < 0.002 && Math.abs(旧槽.fy - 抓.fy) < 0.002) return;   // 没变不写
+            缩放账槽写(键, 缩放档屏向(), 抓);
+            缩放账冲();
+        } finally { try { 核_锁.unlock(); } catch (eU) {} }
+    } catch (e) { try { 记日志("缩放档存Web异常：" + e); } catch (e2) {} }
+}
+function 缩放档清() {   // 缩回 1 倍（=回到默认态）→ 删当前屏向的档（两个槽都空连键一起删，不留垃圾账）
+    try {
+        核_锁.lock();
+        try {
+            var 键 = 缩放档键源();
+            if (!键) return;
+            if (!缩放账槽取(键, 缩放档屏向())) return;
+            缩放账槽写(键, 缩放档屏向(), null);
+            缩放账冲();
+        } finally { try { 核_锁.unlock(); } catch (eU) {} }
+    } catch (e) {}
+}
+function 缩放档复原(v) {   // 显示位图后调用：有档 → 首帧直接摆到定格态（无跳动），并上锁
+    定格锁 = false;
+    try {
+        if (设置.自动定格 === false) return;
+        var 槽 = 缩放档取();   // v5.92：身份走 键源——本地看图（账本键）与网页单图模式（URL键）都接；WebView 引擎另有 定格() 通道
+        if (!槽) return;
+        var 就绪 = function () {
+            try {
+                var vv = 单图活动图(); if (!vv) return;
+                var d = vv.getDrawable(); if (!d) return;
+                var vw = vv.getWidth(), vh = vv.getHeight(), dw = d.getIntrinsicWidth(), dh = d.getIntrinsicHeight();
+                if (vw <= 0 || vh <= 0 || dw <= 0 || dh <= 0) return;
+                var s0 = Math.min(vw / dw, vh / dh);
+                var fx = 槽.fx * dw, fy = 槽.fy * dh;
+                var 移X = (vw / 2 - (vw - dw * s0) / 2 - fx * s0) * 槽.倍;
+                var 移Y = (vh / 2 - (vh - dh * s0) / 2 - fy * s0) * 槽.倍;
+                单图缩倍 = 槽.倍; 单图移X = 移X; 单图移Y = 移Y; 单图缩视图 = vv;
+                定格锁 = true;
+                单图应用缩放(vv);   // 首帧即定格态；映长超限会自动换底，视野中心不变
+                try { 记日志("缩放定格复原：倍=" + 槽.倍.toFixed(2) + " 焦=" + 槽.fx.toFixed(3) + "," + 槽.fy.toFixed(3) + " 屏向=" + 缩放档屏向()); } catch (eL) {}
+            } catch (e) {}
+        };
+        try { if (v.getWidth() > 0) 就绪(); else v.post(就绪); } catch (eP) { v.post(就绪); }
+    } catch (e) { 定格锁 = false; }
 }
 function 单图缩放复位(v) {   // 单层还原
     try { v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); v.setImageMatrix(new android.graphics.Matrix()); } catch (e) {}
@@ -7640,19 +7364,26 @@ function 单图应用缩放(v) {
         var m = _缩放矩阵, r = _缩放矩形;
         m.reset();
         m.setScale(s0, s0);
-        m.postTranslate((vw - dw * s0) / 2, (vh - dh * s0) / 2);   // 底座＝适配 + 居中
+        m.postTranslate((vw - dw * s0) / 2, (vh - dh * s0) / 2);   // 底座＝适配 + 居中（v5.66：横图靠整个看图区转屏，图片自己不再转）
         m.postScale(单图缩倍, 单图缩倍, vw / 2, vh / 2);            // 以视图中心为轴放大
         m.postTranslate(单图移X, 单图移Y);                          // 用户平移（视图像素，不受倍数影响）
         r.set(0, 0, dw, dh); m.mapRect(r);
         var dx = 0, dy = 0;
-        if (!裁剪模式) {                                            // v4.39：剪切态不自动回中，整张图可自由上下左右拖动对位
-            if (r.width() <= vw) dx = (vw - r.width()) / 2 - r.left;
-            else { if (r.left > 0) dx = -r.left; else if (r.right < vw) dx = vw - r.right; }
-            if (r.height() <= vh) dy = (vh - r.height()) / 2 - r.top;
-            else { if (r.top > 0) dy = -r.top; else if (r.bottom < vh) dy = vh - r.bottom; }
+        if (设置.视野限制 !== false && (单图缩倍 > 1.02 || 裁剪模式)) {   // v5.53：视野限制（v5.54：只在双指调整过缩放后才夹；v5.69：截图模式也夹；v5.71：截图态 1 倍适配也不许拖出黑边）——按整图几何夹紧（区域解码态也用整图算），开＝拖不到图外；关＝自由拖
+            var 全宽0 = dw, 全高0 = dh, 偏x0 = 0, 偏y0 = 0, 率0 = s0 * 单图缩倍;
+            try {
+                if (单图区底信息) { 全宽0 = 单图区底信息.全宽; 全高0 = 单图区底信息.全高; 偏x0 = 单图区底信息.左; 偏y0 = 单图区底信息.上; }
+            } catch (eZ0) {}
+            var 全左 = r.left - 偏x0 * 率0, 全上 = r.top - 偏y0 * 率0;
+            var 全宽px = 全宽0 * 率0, 全高px = 全高0 * 率0;
+            if (全宽px <= vw) dx = (vw - 全宽px) / 2 - 全左;
+            else { if (全左 > 0) dx = -全左; else if (全左 + 全宽px < vw) dx = vw - (全左 + 全宽px); }
+            if (全高px <= vh) dy = (vh - 全高px) / 2 - 全上;
+            else { if (全上 > 0) dy = -全上; else if (全上 + 全高px < vh) dy = vh - (全上 + 全高px); }
         }
         if (dx || dy) {                                             // 补的 delta 直接记账并落到矩阵上
             单图移X += dx; 单图移Y += dy;
+            try { if (裁剪模式 && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) 记日志("视野夹紧（截图态）：补 " + Math.round(dx) + "," + Math.round(dy)); } catch (eVJ) {}
             m.postTranslate(dx, dy);
             try { if (单图区底信息 && (Math.abs(dx) > vw * 0.1 || Math.abs(dy) > vh * 0.1)) 单图区需扩 = true; } catch (eZ) {}
         }
@@ -7756,7 +7487,7 @@ function 涂半透明(控件, 圆角) {
 }
 function 美化单图按钮() {
     var 圆角 = Math.floor(生效单图按钮边() * 0.3);
-    [ui.sbPrev, ui.sbFav, ui.sbDel, ui.sbDl, ui.sbLoop, ui.sbNext, ui.sbExit, ui.sbCrop].forEach(function (b) { 涂半透明(b, 圆角); });
+    [ui.sbPrev, ui.sbFav, ui.sbDel, ui.sbDl, ui.sbLoop, ui.sbNext, ui.sbExit, ui.sbCrop, ui.sbRot, ui.sbUndo].forEach(function (b) { 涂半透明(b, 圆角); });
 }
 function 刷新单图收藏钮() {
     try {
@@ -7793,27 +7524,58 @@ function 显示单图按钮() {
         try { ui.sbLoop.setVisibility(本地 ? 0 : 8); } catch (e2) {}
         try { ui.sbExit.setVisibility(0); } catch (e2) {}
         try { ui.sbCrop.setVisibility(本地 ? 0 : 8); } catch (eC0) {}
+        try { ui.sbRot.setVisibility(0); } catch (eR0) {}
         刷新单图收藏钮();
         刷新看图循环钮();
         应用单图按钮尺寸();
     } catch (e) {}
 }
+function 下巴厚() {   // v6.19：透明下巴后，按钮离边距离必须扣除导航栏厚度（老板 12-17：下巴区与按钮重叠，横屏尤甚）
+    try {
+        var id = context.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        if (id > 0) { var v = context.getResources().getDimensionPixelSize(id); if (v > 0) return v; }
+    } catch (e) {}
+    return Math.round(24 * 密度());   // 读不到按常规手势条估算
+}
 function 单图按钮夹界(x, y) {
     var dm = context.getResources().getDisplayMetrics();
+    var 横屏dm = dm.widthPixels > dm.heightPixels;
+    if (横屏dm !== !!单图横图) return [Math.round(x), Math.round(y)];   // v6.39：转屏动画期 dm 还是旧屏向，此刻夹界会用错屏尺寸把位置挤歪（老板报障：竖屏调好→进横屏→切回位置变了）——屏向没落定就不夹，等重摆时再夹
     var w = dm.widthPixels, h = dm.heightPixels;
     var 自宽 = 0, 自高 = 0;
     try { 自宽 = ui.sgBar.getWidth() || ui.sgBar.getMeasuredWidth() || 0; 自高 = ui.sgBar.getHeight() || ui.sgBar.getMeasuredHeight() || 0; } catch (e) {}
     if (!(自宽 > 0)) { 自宽 = Math.round(64 * 密度()); 自高 = Math.round(300 * 密度()); }   // 兜底估算
-    x = Math.min(Math.max(0, x), Math.max(0, w - 自宽));   // 整组必须全在屏内
-    y = Math.min(Math.max(0, y), Math.max(0, h - 自高));
+    var 下巴 = 下巴厚();   // v6.19：横屏物理底部＝画面右缘（v5.83 实测），竖屏底部＝画面底——扣下巴防压进下巴区
+    x = Math.min(Math.max(0, x), Math.max(0, w - 自宽 - (单图横图 ? 下巴 : 0)));   // 整组必须全在屏内
+    y = Math.min(Math.max(0, y), Math.max(0, h - 自高 - (单图横图 ? 0 : 下巴)));
     return [Math.round(x), Math.round(y)];
+}
+function 单图按钮槽读() {   // v6.03：横竖屏位置分槽读（老板令 12-16：自由按钮位置横竖分开记忆、互不干扰）——横屏读 单图按钮X横/Y横，竖屏读 单图按钮X/Y（老键即竖屏槽，老用户位置不丢）；无存档返回 null＝走默认位
+    if (单图横图) {
+        var x = parseInt(设置.单图按钮X横, 10), y = parseInt(设置.单图按钮Y横, 10);
+        return (x >= 0 && y >= 0) ? [x, y] : null;
+    }
+    var x2 = parseInt(设置.单图按钮X, 10), y2 = parseInt(设置.单图按钮Y, 10);
+    return (x2 >= 0 && y2 >= 0) ? [x2, y2] : null;
+}
+function 单图按钮槽写(x, y) {   // v6.03：按当前屏向写槽，写前先夹进屏（确保永不跑到屏幕外）
+    var 界 = 单图按钮夹界(x, y);
+    if (单图横图) { 设置.单图按钮X横 = 界[0]; 设置.单图按钮Y横 = 界[1]; }
+    else { 设置.单图按钮X = 界[0]; 设置.单图按钮Y = 界[1]; }
+    存设置();
+    return 界;
 }
 function 放单图浮层(x, y, 贴底) {
     try {
         var lp = new android.widget.FrameLayout.LayoutParams(-2, -2);   // WRAP_CONTENT
         if (贴底) {
-            lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
-            lp.bottomMargin = Math.round(24 * 密度());
+            if (单图横图) {   // v5.83：横屏模式贴画面右缘＝物理底部（本机 LANDSCAPE 实测），回竖屏自动恢复贴底
+                lp.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
+                lp.rightMargin = Math.round(24 * 密度()) + 下巴厚();   // v6.19：扣下巴
+            } else {
+                lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
+                lp.bottomMargin = Math.round(24 * 密度()) + 下巴厚();   // v6.19：扣下巴
+            }
         } else {
             var 界 = 单图按钮夹界(x, y);
             lp.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
@@ -7840,7 +7602,7 @@ function 生效单图按钮边() {
 }
 function 应用单图按钮尺寸() {
     var 边 = 生效单图按钮边(), 边px = Math.round(边 * 密度());
-    var 表 = [ui.sbPrev, ui.sbFav, ui.sbDel, ui.sbDl, ui.sbLoop, ui.sbNext, ui.sbExit, ui.sbCrop];
+    var 表 = [ui.sbPrev, ui.sbFav, ui.sbDel, ui.sbDl, ui.sbLoop, ui.sbNext, ui.sbExit, ui.sbCrop, ui.sbRot, ui.sbUndo];
     for (var i = 0; i < 表.length; i++) {
         var b = 表[i]; if (!b) continue;
         try {
@@ -7848,14 +7610,43 @@ function 应用单图按钮尺寸() {
             if (lp) { lp.width = 边px; lp.height = 边px; b.setLayoutParams(lp); }
         } catch (e) {}
         try {
-            var 比 = (b === ui.sbDel) ? 0.33 : (b === ui.sbExit ? 0.37 : (b === ui.sbLoop ? 0.24 : (b === ui.sbCrop ? 0.26 : 0.40)));
+            var 比 = (b === ui.sbDel) ? 0.33 : (b === ui.sbExit ? 0.37 : (b === ui.sbLoop ? 0.24 : ((b === ui.sbCrop || b === ui.sbRot || b === ui.sbUndo) ? 0.26 : 0.40)));
             b.setTextSize(边 * 比);
         } catch (e) {}
     }
     美化单图按钮();
+    单图按钮整组实体(单图按钮移动中 === true);   // 常态半透明，移动模式里重排版也不打断
+    try { ui.sbExit.setAlpha(0.35); ui.sbCrop.setAlpha(0.35); ui.sbRot.setAlpha(0.35); } catch (eTop) {}   // v5.55：顶部两颗同一标准（v5.56 横图同款）
+    try {   // v5.78：横图＝整个画面转身（系统横屏），按钮字天然正着，不再转 90°
+        [ui.sbPrev, ui.sbFav, ui.sbDel, ui.sbDl, ui.sbLoop, ui.sbNext, ui.sbExit, ui.sbCrop, ui.sbRot, ui.sbUndo].forEach(function (b) {
+            try { if (b) b.setRotation(0); } catch (e) {}
+        });
+    } catch (eRot) {}
+}
+function 取刘海顶px() {   // v6.35：单图铺进刘海（SHORT_EDGES）后，顶部浮球被挖孔压住——取系统安全区顶高（px）
+    try {
+        var ins = activity.getWindow().getDecorView().getRootWindowInsets();
+        if (!ins) return 0;
+        var co = ins.getDisplayCutout();
+        if (!co) return 0;
+        return co.getSafeInsetTop() || 0;
+    } catch (e) { return 0; }
+}
+function 顶部浮球避刘海() {   // v6.35：退出✕/剪切/后悔三球同水平线，统一往下避开刘海（老板 12-17 令：往下移一点，水平一致一起移）
+    try {
+        var 补 = 取刘海顶px();
+        if (补 <= 0) return;
+        var 底 = Math.round(8 * (密度() || 2.6));
+        [ui.sbExit, ui.sbCrop, ui.sbUndo].forEach(function (b) {
+            if (!b) return;
+            var lp = b.getLayoutParams();
+            if (lp && lp.topMargin < 补 + 底) { lp.topMargin = 补 + 底; b.setLayoutParams(lp); }
+        });
+    } catch (e) {}
 }
 function 应用单图按钮布局() {
     try {
+        顶部浮球避刘海();   // v6.35：每次进单图/重摆都校一遍（横屏切回竖屏 safeInsetTop 变化也跟着正）
         ui.sgBar.setVisibility(0);
         try { ui.sbExit.setVisibility(0); } catch (e2) {}
         try { if (本地看图) ui.sbCrop.setVisibility(0); } catch (eC1) {}
@@ -7863,17 +7654,26 @@ function 应用单图按钮布局() {
         应用单图按钮尺寸();
         if (设置.单图按钮 === "竖版") {
             ui.sgBar.setOrientation(1);                       // 纵向
-            var x = parseInt(设置.单图按钮X, 10), y = parseInt(设置.单图按钮Y, 10);
+            var 槽 = 单图按钮槽读();   // v6.03：按屏向分槽读位置
+            var x = 槽 ? 槽[0] : -1, y = 槽 ? 槽[1] : -1;
             if (!(x >= 0) || !(y >= 0)) {
                 var dm = context.getResources().getDisplayMetrics();
-                x = Math.max(0, Math.round(dm.widthPixels - 62 * (dm.density || 2.6)));
+                x = Math.max(0, Math.round(dm.widthPixels - 62 * (dm.density || 2.6) - (单图横图 ? 下巴厚() : 0)));   // v6.19：横屏右缘＝物理底部，扣下巴
                 y = Math.round(dm.heightPixels * 0.42);
             }
             放单图浮层(x, y, false);
+            ui.post(function () {   // v6.03：布局落定后按真实尺寸补夹一次（布局前量的自宽/自高可能是旧屏向的，防按钮溢出屏幕）
+                try {
+                    var lp2 = ui.sgBar.getLayoutParams();
+                    if (lp2) { var 界2 = 单图按钮夹界(lp2.leftMargin, lp2.topMargin); if (界2[0] !== lp2.leftMargin || 界2[1] !== lp2.topMargin) { lp2.leftMargin = 界2[0]; lp2.topMargin = 界2[1]; ui.sgBar.setLayoutParams(lp2); } }
+                } catch (eP1) {}
+            }, 120);
         } else {
             ui.sgBar.setOrientation(0);                        // 横向
             放单图浮层(0, 0, true);
         }
+        应用单图按钮尺寸();
+        摆横图钮();   // v5.81：横图按钮独立浮置
     } catch (e) { 记日志("应用单图按钮布局失败：" + e); }
 }
 function 收起单图浮层() {
@@ -7881,25 +7681,31 @@ function 收起单图浮层() {
     try { ui.sgBar.setVisibility(8); } catch (e) {}
     try { ui.sbExit.setVisibility(8); } catch (e) {}
     try { ui.sbCrop.setVisibility(8); } catch (eC2) {}
+    try { ui.sbRot.setVisibility(8); } catch (eR1) {}
+    try { ui.sbUndo.setVisibility(8); } catch (eR5) {}
 }
 var 单图按钮移动中 = false, _拖开始X = 0, _拖开始Y = 0, _拖起左 = 0, _拖起上 = 0, _拖动了 = false, _本手势可拖 = false;
+function 单图按钮整组实体(实体) {
+    var 表 = [ui.sbPrev, ui.sbFav, ui.sbDel, ui.sbDl, ui.sbLoop, ui.sbNext];
+    for (var i = 0; i < 表.length; i++) { try { if (表[i]) 表[i].setAlpha(实体 ? 1.0 : 0.35); } catch (e) {} }
+}
 function 进入单图按钮移动() {
     if (设置.单图按钮 !== "竖版") { toast("先到 相册(册) → ⚙ 里把「单图按钮」设为「竖版自由」，再长按拖动"); return; }
     单图按钮移动中 = true;
-    try { ui.sbPrev.setAlpha(0.5); ui.sbNext.setAlpha(0.5); } catch (e) {}
+    单图按钮整组实体(true);   // 移动模式＝实心，方便对准拖动
     toast("移动模式：按住拖动摆好位置（不拖动＝点一下取消）");
     记日志("单图按钮：进入移动模式");
 }
 function 结束单图按钮移动(保存) {
     单图按钮移动中 = false;
-    try { ui.sbPrev.setAlpha(1.0); ui.sbNext.setAlpha(1.0); } catch (e) {}
+    单图按钮整组实体(false);   // 退出移动模式＝回到常态半透明
     if (保存) {
         try {
             var lp = ui.sgBar.getLayoutParams();
-            设置.单图按钮X = lp.leftMargin; 设置.单图按钮Y = lp.topMargin; 存设置();
+            var 界S = 单图按钮槽写(lp.leftMargin, lp.topMargin);   // v6.03：按屏向分槽保存，写前夹进屏
+            toast("按钮位置已记住（" + (单图横图 ? "横屏" : "竖屏") + "）");
+            记日志("单图按钮：位置已保存·" + (单图横图 ? "横屏" : "竖屏") + " (" + 界S[0] + "," + 界S[1] + ")");
         } catch (e) {}
-        toast("按钮位置已记住");
-        记日志("单图按钮：位置已保存 (" + 设置.单图按钮X + "," + 设置.单图按钮Y + ")");
     }
 }
 function 挂单图按钮(b) {
@@ -7955,6 +7761,7 @@ function 进入单图(起, 跳过检查) {
     懒挂单图();
     单图模式 = true;
     单图批目录 = "";
+    try { 挂透明栏(); } catch (eFS1) {}   // v6.02：进单图查看才挂透明全屏（老板令：主界面恢复原状）
     try { 设图(ui.imgA, null); 设图(ui.imgB, null); } catch (e) {}
     try { ui.imgA.setAlpha(1.0); ui.imgB.setAlpha(1.0); } catch (e) {}
     前层 = true;
@@ -7963,13 +7770,22 @@ function 进入单图(起, 跳过检查) {
     try { ui.gridPanel.setVisibility(8); } catch (e) {}
     try { ui.singlePanel.setVisibility(0); } catch (e) {}
     本地看图 = false;
-    单图Web开关(false);
+    懒挂单图Web();                                   // v6.12：网页单图改用 WebView 引擎（原图分辨率解码治放大拉丝；原生降级备用+剪切专用）
+    单图Web开关(true);
     应用单图按钮布局(); 显示单图按钮();
     记日志("进入单图模式（共 " + 列表.length + " 张，起=" + (i + 1) + "）");
     落状态("进入单图");
     单图显示(i);
 }
 function 退出单图() {
+    if (单图横图) {   // v5.78：退出单图＝横屏模式收工，回竖屏（老板令 15:32）
+        单图横图 = false;
+        try { ui.sbRot.setTextColor(android.graphics.Color.parseColor("#FFFFFF")); } catch (eSR) {}
+        try { ui.sbRot.setText("横屏"); } catch (eSR2) {}   // v6.00：文案复位
+        裁剪横屏(false);
+        记日志("退出单图 → 回竖屏");
+    }
+    try { if (裁剪可后悔) 清剪切后悔(); } catch (eUC3) {}   // v5.61：离开这张图＝剪切后悔作废
     if (本地看图) {
         本地看图 = false;
         单图Web开关(false);
@@ -7988,11 +7804,13 @@ function 退出单图() {
             else { try { 相册滚动触发(); } catch (e) {} }
         }
         else { ui.run(function () { 应用主视图(); }); }
+        try { 还原系统栏(); } catch (eFS3) {}   // v6.02：退出相册看图＝恢复系统默认栏
         记日志("退出相册看图（回到相册）");
         return;
     }
     单图模式 = false;
     单图开锁();
+    try { 单图Web开关(false); } catch (eW9) {}   // v6.12：退出网页单图藏掉 WebView 引擎
     单图令牌++;
     try { 设图(ui.imgA, null); 设图(ui.imgB, null); } catch (e) {}
     try { ui.imgA.setAlpha(1.0); ui.imgB.setAlpha(1.0); } catch (e) {}
@@ -8002,8 +7820,24 @@ function 退出单图() {
     try { ui.singlePanel.setVisibility(8); } catch (e) {}
     try { ui.rightBar.setVisibility(0); } catch (e) {}
     ui.run(function () { 应用主视图(); });
+    try { 还原系统栏(); } catch (eFS4) {}   // v6.02：退出单图＝恢复系统默认栏
     记日志("退出单图模式");
     落状态("退出单图");
+}
+function 网页单图喂引擎(字节) {   // v6.12：网页单图喂 WebView 引擎（kantu.local 字节桥与本地看图同款；页面没就绪就轮询等）
+    if (!字节) return;
+    单图字节缓存 = 字节;
+    function 试() {
+        try {
+            if (!单图Web模式) return;
+            if (!单图Web页就绪) { ui.post(试, 120); return; }
+            var 档键 = null, 档Z = null;
+            try { if (设置.自动定格 !== false) { 档键 = 缩放档键源(); 档Z = 缩放档取(); } } catch (eZ5) {}
+            try { ui.单图web.evaluateJavascript('载图("https://kantu.local/img?i=' + Date.now() + '",' + JSON.stringify(String(档键 || "")) + ')', null); } catch (eW5) {}
+            try { if (档Z) ui.单图web.evaluateJavascript('定格(' + 档Z.倍 + ',' + 档Z.fx + ',' + 档Z.fy + ')', null); } catch (eW6) {}
+        } catch (eW7) {}
+    }
+    试();
 }
 function 单图显示(i) {
     if (本地看图) return;
@@ -8012,6 +7846,7 @@ function 单图显示(i) {
     if (i >= 列表.length) { toast("已是最后一张"); return; }
     单图索引 = i;
     翻页提醒已给 = false;
+    try { if (裁剪可后悔) 清剪切后悔(); } catch (eUC2) {}   // v5.61：网页单图切张＝剪切后悔作废
     单图上锁();
     var it = 列表[i];
     var 令牌 = ++单图令牌;
@@ -8070,9 +7905,14 @@ function 单图显示(i) {
             }
         }
         if (令牌 !== 单图令牌) return;
+        var 引擎字节 = 读本地缓存(it.u);
+        if (!引擎字节 && bmp) {
+            try { var eos = new java.io.ByteArrayOutputStream(); bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 98, eos); 引擎字节 = eos.toByteArray(); } catch (eE1) {}
+        }
         ui.run(function () {
             if (令牌 !== 单图令牌) return;
             显示位图(bmp);
+            try { 网页单图喂引擎(引擎字节); } catch (eE2) {}   // v6.12：WebView 引擎盖在原生上（原图分辨率显示）
             单图开锁();
             try { ui.singleInfo.setText("第 " + (i + 1) + " / " + 列表.length + " 张   " + 尺 + "   " + 名); } catch (e) {}
         });
@@ -8095,12 +7935,16 @@ function 单图提示(i, 尾注) {
     } catch (e) {}
 }
 function 单图上一张() {
-    if (本地看图) { 看图上一张(); return; }
+    if (本地看图) {
+        看图上一张(); return;
+    }
     if (单图载入中) 记日志("后退：第 " + (单图索引 + 1) + " 张还在载入，照退（用户口径：后退不许拦）");
     单图显示(单图索引 - 1);
 }
 function 单图下一张() {
-    if (本地看图) { 看图下一张(); return; }
+    if (本地看图) {
+        看图下一张(); return;
+    }
     if (单图载入中) {
         记日志("翻页被拦：第 " + (单图索引 + 1) + " 张还在载入，暂不跳到第 " + (单图索引 + 2) + " 张");
         if (!翻页提醒已给) { 翻页提醒已给 = true; toast("这张还在载入，请稍候…"); }
@@ -8137,7 +7981,7 @@ function 单图下载下一张() {
             if (b) { 缓存命中++; }
             else {
                 缓存未命中++;
-                r = http.get(it.u, { headers: 选头(it.u) });
+                r = http取图(it.u);   // v6.08 自适应 Referer
                 b = r.body.bytes();
                 if (r.statusCode !== 200) throw new Error("HTTP " + r.statusCode);
                 写本地缓存(it.u, b);
@@ -8316,6 +8160,7 @@ function 刷新设置显示() {
     try { ui.mhV.setText(设置.最小高 === 0 ? "不限" : (设置.最小高 + "")); } catch (e) {}
     try { ui.xwV.setText(设置.最大宽 === 0 ? "不限" : (设置.最大宽 + "")); } catch (e) {}
     try { ui.xhV.setText(设置.最大高 === 0 ? "不限" : (设置.最大高 + "")); } catch (e) {}
+    try { ui.jzV.setText(账筛选判据() + "%"); } catch (e) {}
     try { ui.dirText.setText("保存到：" + 设置.目录); } catch (e) {}
     try { ui.heapLine.setText(堆行文本()); } catch (eH) {}
     try {
@@ -8416,6 +8261,20 @@ function 改尺寸(键, 步) {
     存设置(); 刷新设置显示();
     if (全部图.length) { 重新计算列表(); ui.run(function () { 重刷视图(); }); }
 }
+function 改判据(步) {
+    // v6.29：横竖判据 ±5（0~100）——改了立刻重算筛选集（筛选开着的话）
+    var v = 账筛选判据() + 步;
+    if (v < 0) v = 0;
+    if (v > 100) v = 100;
+    设置.横竖判据 = v;
+    存设置(); 刷新设置显示();
+    if (账筛选) {
+        账筛选集 = null; 账筛选前缀 = null; 账筛选摸过 = {};
+        刷新相册();
+        账筛选算集后台();
+        toast("判据 " + v + "%：正在按新标准重挑");
+    }
+}
 function 设顺序(o) {
     设置.顺序 = o; 存设置(); 刷新设置显示();
     if (全部图.length) { 重新计算列表(); ui.run(function () { 重刷视图(); }); }
@@ -8502,7 +8361,7 @@ try { ui.btnBack.on("click", function () {
 try { ui.btnGrab.on("click", function () { 抓图(); }); } catch (e) {}
 try { ui.btnSingle.on("click", function () { 进入单图(); }); } catch (e) {}
 try { ui.btnSet.on("click", function () { 刷新设置显示(); ui.setPanel.setVisibility(0); }); } catch (e) {}
-try { setInterval(function () { ui.run(function () { try { if (ui.setPanel.getVisibility() === 0) ui.heapLine.setText(堆行文本()); } catch (eHv) {} }); }, 5000); } catch (eHi) {}
+// v6.36 设置面板堆行刷新并入总心跳（原独立 setInterval 5s；面板开着才真刷）
 try { ui.setClose.on("click", function () { ui.setPanel.setVisibility(8); }); } catch (e) {}
 try {
     ui.parTog.on("click", function () {
@@ -8516,14 +8375,23 @@ try {
     });
 } catch (e) {}
 try {
-    ui.btnExit.on("click", function () {
-        try {
-            dialogs.confirm("退出软件", "会销毁网页内核、释放内存，并结束整个 AutoX 进程（狐狸助手也会一起关闭，下次需重新打开）。", function (ok) {
-                if (ok) { try { 真退出(); } catch (eX0) {} }
-            });
-        } catch (eX1) { try { 真退出(); } catch (eX2) {} }
+    ui.zoomFix.on("click", function () {   // v5.90：缩放定格开关（默认开）
+        设置.自动定格 = (设置.自动定格 === false);
+        存设置();
+        try { 刷新相册设置显示(); } catch (eR4) {}
+        try { toast(设置.自动定格 !== false ? "缩放定格：开（记住每张图最后的缩放位置，重进直接呈现）" : "缩放定格：关"); } catch (eR5) {}
+        try { 记日志("缩放定格开关 → " + (设置.自动定格 !== false ? "开" : "关")); } catch (eR6) {}
     });
 } catch (e) {}
+function 问彻底退出() {
+    try {
+        dialogs.confirm("彻底退出", "会销毁网页内核、释放内存，并结束整个 AutoX 进程（狐狸助手也会一起关闭，下次需重新打开）。", function (ok) {
+            if (ok) { try { 真退出(); } catch (eX0) {} }
+        });
+    } catch (eX1) { try { 真退出(); } catch (eX2) {} }
+}
+try { ui.btnExit.on("click", function () { 问彻底退出(); }); } catch (e) {}
+try { ui.alSetExit.on("click", function () { 关闭相册设置(); 问彻底退出(); }); } catch (e) {}
 try { ui.synOpen.on("click", function () { ui.setPanel.setVisibility(8); 开同步面板(); }); } catch (e) {}
 try { ui.alSync.on("click", function () { 开同步面板(); }); } catch (e) {}
 try { ui.btnView.on("click", function () { 切换主视图(); }); } catch (e) {}
@@ -8533,6 +8401,19 @@ try { ui.sbNext.on("click", function () { 单图下一张(); }); } catch (e) {}
 try { ui.sbDl.on("click", function () { 单图下载下一张(); }); } catch (e) {}
 try { ui.sbLoop.on("click", function () { 切换看图循环(); }); } catch (e) {}
 try { ui.sbExit.on("click", function () { 退出单图(); }); } catch (e) {}
+var 单图横图 = false;
+try {
+    ui.sbRot.on("click", function () {
+        单图横图 = !单图横图;
+        try { ui.sbRot.setTextColor(android.graphics.Color.parseColor(单图横图 ? "#FFD24D" : "#FFFFFF")); } catch (eC) {}
+        try { ui.sbRot.setText(单图横图 ? "竖屏" : "横屏"); } catch (eT0) {}   // v6.00：文案随屏向（竖屏时点＝进横屏，横屏时点＝回竖屏）
+        裁剪横屏(单图横图);   // v5.78：横图按钮＝整个单图模式转身系统横屏（老板令 15:32），再点回竖屏
+        toast(单图横图 ? "横屏模式：整个画面已转身（再点转回）" : "已回竖屏");
+        记日志("横图 → " + (单图横图 ? "横（画面转身）" : "正（回竖屏）"));
+        try { threads.start(function () { try { sleep(600); } catch (eD3) {} ui.run(function () { try { 应用单图按钮布局(); } catch (eD4) {} }); }); } catch (eD5) {}   // v6.39：转屏动画没结束 dm 还是旧屏向，同步摆位会被 120ms 补夹用错屏尺寸挤歪——延迟到落定再摆（避刘海 inset 同理）
+    });
+} catch (eR2) {}
+try { ui.sbUndo.on("click", function () { 撤销剪切(); }); } catch (eUndo) {}
 try { ui.sbFav.on("click", function () { 单图收藏(); }); } catch (e) {}
 try { ui.sbDel.on("click", function () { 单图删除(); }); } catch (e) {}
 try { ui.sbCrop.on("click", function () { 进入裁剪(); }); } catch (e) {}
@@ -8560,6 +8441,7 @@ function 懒挂单图() {
                 _起移X = 单图移X; _起移Y = 单图移Y;
                 单图缩视图 = v0;
                 本轮捏合 = true;
+                定格锁 = false;   // v5.90：双指捏合＝解除定格，回到自由缩放/拖动
                 if (v0 && v0.getDrawable()) {
                     var d0 = v0.getDrawable();
                     记日志("捏合开始 层=" + (v0 === ui.imgA ? "A" : "B") + " 视=" + v0.getWidth() + "x" + v0.getHeight()
@@ -8597,6 +8479,9 @@ function 懒挂单图() {
                 if (v0) 记日志("捏合结束 倍=" + 单图缩倍.toFixed(2) + " 视=" + v0.getWidth() + "x" + v0.getHeight()
                     + " 屏=" + dm.widthPixels + "x" + dm.heightPixels);
                 else 记日志("捏合结束（无活动图）");
+                if (本轮捏合) {   // v5.90：捏合收工即记账——倍>1 存定格档，缩回 1 倍清档
+                    if (单图缩倍 > 1.02) 缩放档存(); else 缩放档清();
+                }
             } catch (eD) {}
         }
     }));
@@ -8610,14 +8495,14 @@ try {
             if (a === 0) {                  // ACTION_DOWN
                 _swX = ev.getRawX(); _swY = ev.getRawY(); _swT = Date.now();
                 _平X = ev.getX(); _平Y = ev.getY();
-                本轮捏合 = false; 本轮平移 = (单图缩倍 > 1);
+                本轮捏合 = false; 本轮平移 = (单图缩倍 > 1 && !定格锁);   // v5.97：定格态不算平移（否则松手被吞、定格态永远翻不了页）
                 return true;
             }
             if (a === 2) {                  // ACTION_MOVE
                 if (上轮缩中 && !缩中) { _平X = ev.getX(); _平Y = ev.getY(); }
                 上轮缩中 = 缩中;
                 if (缩中) return true;
-                if ((单图缩倍 > 1 || 裁剪模式) && 单图缩视图) {   // 放大态或剪切态：单指拖动＝平移
+                if ((单图缩倍 > 1 || 裁剪模式) && 单图缩视图 && (!定格锁 || 裁剪模式)) {   // 放大态或剪切态：单指拖动＝平移（v5.90：定格态不放、剪切态豁免，单指留给翻页）
                     var pdx = ev.getX() - _平X, pdy = ev.getY() - _平Y;
                     if (Math.abs(pdx) + Math.abs(pdy) > 2) 本轮平移 = true;
                     单图移X += pdx; 单图移Y += pdy;
@@ -8633,7 +8518,10 @@ try {
                     return true;
                 }
                 if (裁剪模式) return true;   // v4.39：剪切态禁止翻页，滑屏只平移图片，退出剪切才能翻页
-                if (单图缩倍 > 1 || 本轮平移) return true;   // 放大态松手＝只是平移结束
+                if (本轮平移 && !定格锁) {   // v5.90：平移收工也记账（拖动改变了查看位置）
+                    if (单图缩倍 > 1.02) 缩放档存(); else 缩放档清();
+                }
+                if ((单图缩倍 > 1 && !定格锁) || 本轮平移) return true;   // 放大态松手＝只是平移结束（v5.90：定格态放行，单指滑动照常翻页）
                 var dx = ev.getRawX() - _swX;
                 var dy = ev.getRawY() - _swY;
                 var dt = Date.now() - _swT;
@@ -8728,7 +8616,8 @@ function 弹帮助(键) {
         启动打开: "开机先开哪页：网页 / 相册 / 自动＝停在哪儿下次开哪儿。默认自动。",
         全图排布: "填充＝拉伸铺满 / 剪裁＝居中裁满（默认） / 原比例＝全图可见、可留白。",
         凑竖版: "一行凑不满两张竖图时，从下方 N 张内借最近的竖图上来凑。默认 7。",
-        缓存上限: "本地图片缓存超上限自动删最旧的（磁盘 LRU），0＝不限。默认 1024MB，±128 调节。"
+        缓存上限: "本地图片缓存超上限自动删最旧的（磁盘 LRU），0＝不限。默认 1024MB，±128 调节。",
+        横竖判据: "横/竖图筛选的宽高差门槛（百分比）：宽比高大 ≥判据% 算横图，高比宽大 ≥判据% 算竖图，中间算方图（只在\"全部\"出现）。默认 10%，±5 调节，改了立刻按新标准重挑。"
     };
     try { dialogs.alert(键, 帮[键] || "暂无说明"); } catch (e) { toast(帮[键] || "暂无说明"); }
 }
@@ -8740,6 +8629,9 @@ try { ui.qSt.on("click", function () { 弹帮助("启动打开"); }); } catch (e
 try { ui.qLay.on("click", function () { 弹帮助("全图排布"); }); } catch (e) {}
 try { ui.qSmart.on("click", function () { 弹帮助("凑竖版"); }); } catch (e) {}
 try { ui.qCap.on("click", function () { 弹帮助("缓存上限"); }); } catch (e) {}
+try { ui.qJz.on("click", function () { 弹帮助("横竖判据"); }); } catch (e) {}
+try { ui.jzM.on("click", function () { 改判据(-5); }); } catch (e) {}
+try { ui.jzP.on("click", function () { 改判据(+5); }); } catch (e) {}
 
 try { ui.preTog.on("click", function () {
     设置.预存全页 = !设置.预存全页;
@@ -9282,6 +9174,7 @@ function 真刷新相册() {
         try { ui.alList.removeAllViews(); } catch (e) {}
         var 根 = 设置.目录;
         if (查重开) 查重算组后台();   // ★ v5.18 查重开：后台翻账本刷新过滤集，集变了自动再刷一遍（界面照常渲染不冻结）
+        if (账筛选) 账筛选算集后台();   // ★ v6.29 横竖筛选开：同上——账有增删/摸头出新一轮结果自动跟上
         if (相册回收视图) { 渲染回收站(); 相册回锚(锚); }
         else if (相册模式 === "文件夹" && !相册收藏视图) { 渲染相册文件夹(根, "", function () { 相册回锚(锚); }); }
         else if (相册模式 === "平铺" && 设置.平铺样式 === "夹" && !相册收藏视图) {   // v4.35：文件夹平铺直接渲染，不再先扫全部图片
@@ -9324,6 +9217,156 @@ function 末段名(p) {
 function 夹显名(名) { return String(名).replace(/^\d{12}[_-](?:\d{6}[_-])?/, ""); }
 // v4.68：文件夹编码与图片完全一致——12位时间 + "-" + 6位序号；新建一律给 -000000，排序位可自由分配
 function 夹新前缀() { return 时间戳12(new java.util.Date()) + "-000000"; }
+// v6.30：文件夹格式化——前缀规范化 + 8位字母数字永久位置 ID（文件有SHA、夹有ID，一一对应）
+//   ID 存夹内隐藏标记 .夹id，移动/改名/换路径跟着走；复制不继承（复制换新）；全库登记表查重防撞
+var 夹id标记 = ".夹id";                      // 夹内标记文件，内容＝8位ID
+var 夹id账 = null;                            // 登记表缓存 { id: 相对路径 }，落盘在 库根/_夹id登记.json
+var 夹id账脏 = false;
+var 夹id落盘计时 = null;
+function 夹id定时落盘() {   // 2 秒合并落盘：平时建夹/下载也会派 ID，不等巡检
+    if (夹id落盘计时) return;
+    夹id落盘计时 = setTimeout(function () { 夹id落盘计时 = null; 夹id落盘(); }, 2000);
+}
+var 夹id字符集 = "abcdefghijklmnopqrstuvwxyz0123456789";
+function 夹id登记路() { return String(设置.目录 || "").replace(/\/+$/, "") + "/_夹id登记.json"; }
+function 夹id账载() {
+    if (夹id账) return 夹id账;
+    夹id账 = {};
+    try { var t = files.read(夹id登记路()); if (t) { var o = JSON.parse(t); if (o && typeof o === "object") 夹id账 = o; } } catch (e) {}
+    return 夹id账;
+}
+function 夹id落盘() {
+    if (!夹id账脏 || !夹id账) return;
+    try { files.write(夹id登记路(), JSON.stringify(夹id账, null, 1)); 夹id账脏 = false; } catch (e) {}
+}
+function 夹id随机() {
+    var s = "";
+    for (var i = 0; i < 8; i++) s += 夹id字符集.charAt(Math.floor(Math.random() * 夹id字符集.length));
+    return s;
+}
+function 夹id合法(id) { return /^[a-z0-9]{8}$/.test(String(id || "")); }
+function 夹id取(p) {   // 读夹内标记；合法返回 ID，否则 null
+    try { var t = files.read(p + "/" + 夹id标记); return 夹id合法(t) ? t : null; } catch (e) { return null; }
+}
+function 夹id唯一() {   // 生成登记表里没有的新 ID（新赋予时先查重）
+    var 账 = 夹id账载(), id;
+    do { id = 夹id随机(); } while (账[id]);
+    return id;
+}
+function 夹id赋(p) {   // 确保这个夹有 ID；发现 ID 已登记给别人（复制残留/重复）→ 自动换新
+    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
+    if (!根 || p === 根) return null;
+    var 相 = String(相对路径(p) || "").replace(/\/+$/, "");
+    if (!相) return null;
+    if (相 === 回收站名 || 相.indexOf(回收站名 + "/") === 0 || 相 === 缩略图夹名 || 相.indexOf(缩略图夹名 + "/") === 0) return null;
+    var 账 = 夹id账载();
+    var id = 夹id取(p);
+    if (id) {
+        var 占 = 账[id];
+        if (!占 || 占 === 相) { if (占 !== 相) { 账[id] = 相; 夹id账脏 = true; } return id; }
+        id = null;   // 重复 ID → 落到下面换新
+    }
+    id = 夹id唯一();
+    try { files.write(p + "/" + 夹id标记, id); } catch (e2) { return null; }
+    账[id] = 相;
+    夹id账脏 = true;
+    夹id定时落盘();
+    return id;
+}
+function 夹id复制不继承(dst) {   // 复制出来的整树：全部摘旧标记、逐夹派全新 ID
+    (function 走(d) {
+        var 名 = []; try { 名 = files.listDir(d) || []; } catch (e) { return; }
+        try { if (files.exists(d + "/" + 夹id标记)) files.remove(d + "/" + 夹id标记); } catch (e1) {}
+        夹id赋(d);
+        for (var i = 0; i < 名.length; i++) {
+            var q = d + "/" + 名[i], isD = false;
+            try { isD = files.isDir(q); } catch (e2) {}
+            if (isD) 走(q);
+        }
+    })(dst);
+}
+function 夹规一名(名) {   // 算规范名（12位时间-6位序号_名）；已规范返回 null 不动
+    var s = String(名);
+    if (/^[._]/.test(s)) return null;
+    var m = s.match(/^(\d{12})[-_]+(-?\d{6})[_-](.+)$/);   // 标准 12-6_名 / 分隔变体 12_6_名 / 双横杠负序号 --500000 → 统一规范化（负序号取绝对值）
+    if (m) {
+        var 序 = parseInt(m[2], 10);
+        if (序 < 0) 序 = -序;
+        return m[1] + "-" + ("000000" + 序).slice(-6) + "_" + m[3];
+    }
+    m = s.match(/^(\d{12})[_-](.*)$/);                     // 老夹只有12位时间、没6位序号 → 补 -000000
+    if (m) return m[1] + "-000000_" + (m[2] || "未命名");
+    m = s.match(/^(\d{12})$/);                             // 光秃12位
+    if (m) return m[1] + "-000000_未命名";
+    return 夹新前缀() + "_" + s;                            // 完全没前缀 → 按新夹现给
+}
+var 夹全规范标志文件 = "/storage/emulated/0/脚本/痕迹/软件痕迹/网页图片批量下载器/夹格式化_全规范.flag";   // v6.34：全库巡检零改动后写入，之后启动不再自动巡检；有改动/手动清则删
+function 夹格式化巡检() {   // 全库巡检：规范前缀 + 补/清 ID（后台线程调）
+    var t0 = Date.now();
+    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
+    var 计 = { 夹: 0, 改名: 0, 补id: 0, 复id: 0, 败: 0 };
+    if (!根 || !files.isDir(根)) return 计;
+    核_补丁静默 = true;   // v6.32：巡检期间直改账本只攒内存，收尾一次排空
+    try {
+    (function 走(d, 深) {
+        if ((深 || 0) > 8) return;
+        var 名 = []; try { 名 = files.listDir(d) || []; } catch (e) { return; }
+        for (var i = 0; i < 名.length; i++) {
+            var nm = 名[i];
+            if (/^[._]/.test(nm) || nm === 回收站名 || nm === 缩略图夹名) continue;
+            var p = 拼路径(d, nm);
+            var isD = false; try { isD = files.isDir(p); } catch (e2) {}
+            if (!isD) continue;
+            计.夹++;
+            var 规 = 夹规一名(nm);
+            if (规 && 规 !== nm) {
+                var 新 = 防覆盖(d, 规);
+                if (夹改名(p, 末段名(新))) {
+                    try { 同_意图记夹(相对路径(p), 相对路径(新), false); } catch (eI) {}
+                    p = 新; nm = 末段名(新); 计.改名++;
+                } else 计.败++;
+            }
+            var 前 = 夹id取(p);
+            var id = 夹id赋(p);
+            if (id) { if (!前) 计.补id++; else if (id !== 前) 计.复id++; }
+            走(p, (深 || 0) + 1);
+        }
+    })(根, 0);
+    } finally {
+        核_补丁静默 = false;   // v6.32：无论成败都退出静默并排空一次
+        try { 核_补丁排空(); } catch (eP0) { }
+    }
+    夹id落盘();
+    // v6.34：零改动=全库已规范 → 写标志（下次启动不再自动巡检）；有改动 → 删标志（下轮还得查）
+    try {
+        if (!计.改名 && !计.补id && !计.复id && !计.败) { files.write(夹全规范标志文件, String(Date.now())); }
+        else { try { new java.io.File(夹全规范标志文件).delete(); } catch (eF2) {} }
+    } catch (eF1) {}
+    记日志("夹格式化：" + 计.夹 + " 夹，改名 " + 计.改名 + "，补ID " + 计.补id + "，清重ID " + 计.复id + "，失败 " + 计.败 + "，耗时 " + ((Date.now() - t0) / 1000).toFixed(1) + " 秒");
+    if (计.改名) {
+        try { 同_意图落盘(); } catch (eS) {}
+        try { 夹计数清账(); 作废快照(); } catch (eC) {}
+        try { threads.start(function () { try { 触发同步("夹格式化"); } catch (eT) {} }); } catch (eT2) {}
+        try { ui.run(function () { try { if (相册可见) 刷新相册(); } catch (e) {} }); } catch (eU) {}
+    }
+    return 计;
+}
+function 夹格式化按钮() {   // 设置页「夹格式化」：一键智能修复前缀/ID/重复ID
+    dialogs.confirm("文件夹格式化", "全库巡检一遍：\n· 老夹补规范前缀（12位时间-6位序号_名）\n· 每个夹补 8 位字母数字永久 ID（文件有SHA、夹有ID）\n· 发现重复 ID 自动换新\n\n只改夹名和隐藏标记文件，不动图片。现在开始？", function (ok) {
+        if (!ok) return;
+        toast("夹格式化：开始巡检…");
+        threads.start(function () {
+            try {
+                var 计 = 夹格式化巡检();
+                ui.run(function () {
+                    try {
+                        dialogs.alert("夹格式化完成", "巡检夹：" + 计.夹 + " 个\n规范改名：" + 计.改名 + " 个\n补发 ID：" + 计.补id + " 个\n清重复 ID：" + 计.复id + " 个\n失败：" + 计.败 + " 个");
+                    } catch (e) { toast("夹格式化完成：改名 " + 计.改名 + "，补ID " + 计.补id + "，清重 " + 计.复id); }
+                });
+            } catch (e) { ui.run(function () { try { toast("夹格式化异常：" + e); } catch (x) {} }); }
+        });
+    });
+}
 function 夹取键(p) {   // 可排序的夹键：新格式取 12+6，旧格式取 12+000000，无前缀返回 null
     var nm = String(末段名(p));
     var m = nm.match(/^(\d{12})-(\d{6})_/);
@@ -9376,26 +9419,6 @@ function 夹代表图(p, 深, 计) {
         if (r) return r;
     }
     return "";
-}
-function 夹宫格图(p, 最多) {
-    var list = []; try { list = files.listDir(p); } catch (e) { return []; }
-    var 表 = [];
-    for (var i = 0; i < list.length; i++) {
-        var q = 拼路径(p, list[i]), isD = false;
-        try { isD = files.isDir(q); } catch (e) {}
-        if (!isD) continue;
-        var 名 = 末段名(q);
-        if (名 === 回收站名 || 名 === 缩略图夹名) continue;
-        if (夹图计数(q).总 <= 0) continue;
-        表.push({ p: q, k: 夹前缀键(q) });
-    }
-    if (!表.length) return [];
-    表.sort(function (a, b) { return a.k < b.k ? -1 : (a.k > b.k ? 1 : 0); });
-    var 顶 = 最多 || 4;
-    if (表.length > 顶) 表 = 表.slice(0, 顶);
-    var 出 = [], 计 = { n: 0 };
-    for (var j = 0; j < 表.length; j++) 出.push(夹代表图(表[j].p, 0, 计));
-    return 出;
 }
 function 夹封面格(p, 最多) {
     var 顶 = 最多 || 4;
@@ -10073,10 +10096,6 @@ function 夹移动(p, dst) {
     if (ok) { try { 缩略图跟搬(s, dst, true); } catch (eS) {} }   // v3.72：整夹缩略图镜像一起搬
     return ok;
 }
-function 是自己子孙(源, 目标) {
-    var s = String(源).replace(/\/+$/, ""), d = String(目标).replace(/\/+$/, "");
-    return d === s || d.indexOf(s + "/") === 0;
-}
 function 执行夹移动(p, 目标) {
     try {
         var sP = String(p).replace(/\/+$/, ""), dP = String(目标 || "").replace(/\/+$/, "");
@@ -10364,7 +10383,7 @@ function 粘贴剪贴板() {
                 } else {
                     var d2 = 防覆盖(目标, 末段名(p));
                     var n = 夹复制整树(p, d2);
-                    if (n >= 0) { 成++; 搬入路.push(d2); try { 同_意图记夹(相对路径(p), 相对路径(d2), true); } catch (eI7) {} }
+                    if (n >= 0) { 成++; 搬入路.push(d2); try { 夹id复制不继承(d2); } catch (eID4) { } try { 同_意图记夹(相对路径(p), 相对路径(d2), true); } catch (eI7) {} }
                     else 败++;
                 }
             } else {
@@ -10539,6 +10558,7 @@ function 新建空夹框(目录) {
                             var 新 = 目 + "/" + 前 + "_" + 名, n = 2;
                             try { while (files.exists(新) && n < 999) { 新 = 目 + "/" + 前 + "_" + 名 + "_" + n; n++; } } catch (e1) {}
                             try { files.ensureDir(新 + "/."); } catch (e2) { toast("建夹失败：" + e2); return; }
+                            try { 夹id赋(新); } catch (eID1) { }   // v6.30：新建即派永久 ID
                             作废快照();
                             记日志("新建空夹：" + 夹显名(末段名(新)) + " → " + 目);
                             if (剪贴板) 剪贴目标 = 新;   // v5.01：正在粘贴模式，建好就顺手设成目标
@@ -10563,6 +10583,7 @@ function 建夹落位(目, 名, 表) {
     var 新 = 目 + "/" + 前 + "_" + 名, n = 2;
     try { while (files.exists(新) && n < 999) { 新 = 目 + "/" + 前 + "_" + 名 + "_" + n; n++; } } catch (e0) {}
     try { files.ensureDir(新 + "/."); } catch (e1) { toast("建夹失败：" + e1); return; }
+    try { 夹id赋(新); } catch (eID2) { }   // v6.30：新建即派永久 ID
     作废快照();   // v4.81：新夹马上可见，不等后台重建
     threads.start(function () {
         var 成 = 0, 败 = 0, 搬入路 = [];
@@ -10710,10 +10731,10 @@ function 渲染相册文件夹(根, 标题, 数完回锚) {
         }
         }
     } catch (eS) { 记日志("文件夹清点异常：" + eS); }
-    if (查重开 && 查重路径集) {
+    if (查重开 || 账筛选) {
         var 夹留 = [];
         for (var iF = 0; iF < 夹表.length; iF++) if (查重夹留(夹表[iF].p)) 夹留.push(夹表[iF]);
-        夹表 = 夹留;
+        夹表 = 夹留;   // ★ 减法：查重只留有重复内容的；账筛选只留有判据内图片的（v6.29），空夹隐身
     }
     if (String(根).replace(/\/+$/, "") === String(设置.目录 || "").replace(/\/+$/, "")) 排夹项根(夹表);   // v4.38：相册根目录例外——未归类夹整块在前
     else 排夹项(夹表);
@@ -10847,10 +10868,10 @@ function 起展开填工() {
                 }
             } catch (eE5) {}
             排夹项(子夹表);
-            if (查重开 && 查重前缀集) {
+            if (查重开 || 账筛选) {
                 var 子留 = [];
                 for (var iS = 0; iS < 子夹表.length; iS++) if (查重夹留(子夹表[iS].p)) 子留.push(子夹表[iS]);
-                子夹表 = 子留;               // ★ 查重减法：展开体里的子夹同样只留有重复内容的
+                子夹表 = 子留;               // ★ 减法：展开体里的子夹同样只留有内容匹配的（查重/账筛选，v6.29）
             }
             var 图 = [];
             try { 图 = 排序图片(收集相册图(项.p, 回)); } catch (eE6) {}
@@ -11309,24 +11330,6 @@ function 夹行查(B, y) {   // 内容 Y → 行号（行顶单调递增，二�
     }
     return ans;
 }
-function 夹虚拟铺(容器, 表) {
-    夹板清理();
-    var dm = context.getResources().getDisplayMetrics();
-    var B = {
-        板: null, 容器: 容器, 表: 表 || [], 代: 相册代,
-        密: dm.density || 1, 边: 1, 左pad: 0, 间: 0, 列: 4,
-        格px: 0, 行高: 0, 行数: 0, 挂: {}, 激活: false, 顶: null, 体序: [], 试: 0
-    };
-    B.边 = Math.max(1, Math.round(B.密));
-    B.间 = Math.max(1, Math.round(B.密));   // v4.82：与图片板同间距
-    B.左pad = Math.round(8 * B.密);
-    B.板 = new android.widget.FrameLayout(context);
-    B.板.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, 1));
-    try { B.板.setBackgroundColor(android.graphics.Color.BLACK); } catch (e) {}
-    try { 容器.addView(B.板); } catch (e2) {}
-    夹板 = B;
-    try { 容器.post(function () { 夹虚拟定尺寸(B); }); } catch (e3) { 夹虚拟定尺寸(B); }
-}
 function 夹虚拟定尺寸(B) {
     if (夹板 !== B || B.代 !== 相册代 || !B.板) return;
     var dm = context.getResources().getDisplayMetrics();
@@ -11665,15 +11668,6 @@ function 造夹格(p, 计夹, 行容器, 格, 间, 单封) {
     })(p);
     return 框;
 }
-function 夹父路径(p) {
-    var s = String(p).replace(/\/+$/, "");
-    var k = s.lastIndexOf("/");
-    if (k <= 0) return "";
-    var 父 = s.substring(0, k);
-    var 根 = String(设置.目录 || "").replace(/\/+$/, "");
-    if (相册回收视图) { try { 根 = 回收站根(); } catch (e) {} }
-    return (父 === 根) ? "" : 父;
-}
 // v4.19：顶栏占位按钮 ▦（alAll）及其空函数 夹全展开切换 已整体删除（老板令）。
 function 展开相册夹(p) {
     if (夹排序模式) { 夹执行插入(p); return; }   // v4.68：排序位里点夹＝插到它后面
@@ -11813,22 +11807,32 @@ function 查重遮蔽一个(相对) {
     } catch (e) { try { 记日志("查重遮蔽失败：" + e); } catch (e2) {} }
 }
 function 查重滤图(图) {
-    // 收集相册图出口统一过闸：查重开=只留重复的且没被运行时遮蔽的；账本没算好=先原样放行
-    if (!查重开 || !查重路径集) return 图;
+    // 收集相册图出口统一过闸（v6.29 起双闸）：查重开=只留重复的且没被运行时遮蔽的；账筛选开=只留横/竖判据内的；
+    // 账本/筛选集没算好=先原样放行（跟查重同一套语义）
+    var 重闸 = 查重开 && 查重路径集, 筛闸 = 账筛选 && 账筛选集;
+    if (!重闸 && !筛闸) return 图;
     var 出 = [];
     for (var i = 0; i < 图.length; i++) {
         var 相 = 占位相对路径(图[i]);
-        if (相 && 查重路径集[相] && !查重遮蔽集[相]) 出.push(图[i]);
+        if (重闸 && !(相 && 查重路径集[相] && !查重遮蔽集[相])) continue;
+        if (筛闸 && !(相 && 账筛选集[相])) continue;
+        出.push(图[i]);
     }
     return 出;
 }
 function 查重夹留(夹绝) {
-    // 文件夹去留：查速查表 O(1)——子树里有重复文件才留
-    if (!查重开) return true;
-    if (!查重前缀集) return true;      // 没算好先原样放行
-    var 相 = 占位相对路径(夹绝);
-    if (!相) return true;
-    return !!查重前缀集[相.replace(/\/+$/, "")];
+    // 文件夹去留：查速查表 O(1)——查重=子树里有重复文件才留；账筛选（v6.29）=子树里有判据内图片才留（空夹自动隐身）
+    if (查重开) {
+        if (!查重前缀集) return true;      // 没算好先原样放行
+        var 相1 = 占位相对路径(夹绝);
+        if (相1 && !查重前缀集[相1.replace(/\/+$/, "")]) return false;
+    }
+    if (账筛选) {
+        if (!账筛选前缀) return true;      // 筛选集没算好先原样放行
+        var 相2 = 占位相对路径(夹绝);
+        if (相2 && !账筛选前缀[相2.replace(/\/+$/, "")]) return false;
+    }
+    return true;
 }
 function 查重切换() {
     if (!查重开) {
@@ -11844,6 +11848,126 @@ function 查重切换() {
         查重前缀集 = null;
         刷新相册();
         toast("查重关：恢复正常");
+    }
+}
+
+// ==================== 横竖筛选（v6.29）：完全套查重的架构——不做新界面，数据源头减法，空夹自动隐身 ====================
+// 老板令：全部/横图/竖图三态切换钮（地址栏行「查重」旁）；单图模式的库跟着筛选走（下一张只在集合里找）；
+// 判据=宽高差百分比（横图＝宽比高大 ≥判据%，竖图＝高比宽大 ≥判据%，中间算方图只在"全部"出现），默认 10%、设置面板自由可调
+var 账筛选 = 0;            // 0=全部 1=横图 2=竖图
+var 账筛选集 = null;       // 根相对路径 → true（判据内匹配；null=还没算好，算好前视图原样放行——跟查重 null 放行同一语义）
+var 账筛选前缀 = null;     // 匹配图的各级父夹前缀 → true（空夹隐身 O(1) 查表）
+var 账筛选代 = 0;          // ★v6.31 代际令牌：每次叫新一轮算集就 +1，老线程见代不符当场退——连点多次切换只跑最新一轮（老板令）
+var 账筛选摸过 = {};       // 本轮摸头尝试过的（账里没宽高的行）——摸不到的死行不再重试，防算集空转
+function 账筛选判据() {
+    var v = parseInt(设置.横竖判据, 10);
+    if (isNaN(v) || v < 0) v = 10;
+    if (v > 100) v = 100;
+    return v;
+}
+function 账筛选匹配(w, h) {
+    if (!w || !h || w <= 0 || h <= 0) return false;
+    var j = 账筛选判据() / 100;
+    if (账筛选 === 1) return w >= h * (1 + j);
+    if (账筛选 === 2) return h >= w * (1 + j);
+    return false;
+}
+function 账筛选刷前缀() {
+    账筛选前缀 = {};
+    for (var k in 账筛选集) {
+        var 段 = k.split("/");
+        for (var d = 0; d < 段.length - 1; d++) 账筛选前缀[段.slice(0, d + 1).join("/")] = true;
+    }
+}
+function 账筛选算集后台() {
+    // 后台翻实时账（v6.28 起行上带 w/h）挑判据内的图；账里没宽高的行摸头补（每轮限量 240 张）。
+    // ★v6.31 两处根治 CPU 狂飙：①摸出就写回账（核_宽高补账同款，摸一次永久入账——FOX 密文摸头要整件解密，
+    //   不写回＝每轮刷新把同一批文件反复解密）；②代际令牌只跑最新一轮，老线程当场退。
+    // 刷新相册钩子（9066 附近）会再叫它——账有增删自动跟上。
+    if (!账筛选) return;
+    var 我代 = ++账筛选代;
+    try {   // ★v6.31 确保补丁缓存活着——摸头写回必须落在缓存包上（核_宽高补账同款初始化；根目录不符就不初始化=不写回）
+        var r8 = 核_现行账路径();
+        if (r8) {
+            核_锁.lock();
+            try {
+                if (!核_补丁缓存 && String(r8.包["根目录"] || "") === String(设置.目录 || "").replace(/\/+$/, ""))
+                    核_补丁缓存 = { 路径: r8.路径, 包: r8.包, 脏: false };
+            } finally { try { 核_锁.unlock(); } catch (eU8) { } }
+        }
+    } catch (eI8) { }
+    threads.start(function () {
+        try {
+            while (账筛选 && 我代 === 账筛选代) {
+                var 集 = {}, 未知名 = [], 行按 = {}, 根 = String(设置.目录 || "").replace(/\/+$/, "");
+                var 包 = null;
+                try { 包 = 核_实时账包(); } catch (eB0) {}
+                if (包 && 包["清单"]) {
+                    var 清 = 包["清单"];
+                    for (var i = 0; i < 清.length; i++) {
+                        var 行 = 清[i];
+                        if (!行 || 行["类型"] !== "文件") continue;
+                        var 相 = String(行["文件名"] || "");
+                        if (!相) continue;
+                        var w = 行["w"] || 0, h = 行["h"] || 0;
+                        if (!(w > 0 && h > 0)) { if (!账筛选摸过[相]) { 未知名.push(相); 行按[相] = 行; } continue; }
+                        if (账筛选匹配(w, h)) 集[相] = true;
+                    }
+                }
+                var 补 = 0;
+                for (var m = 0; m < 未知名.length && 补 < 240; m++) {
+                    if (!账筛选 || 我代 !== 账筛选代) break;
+                    var 尺 = null;
+                    try { 尺 = 核_摸宽高(根 + "/" + 未知名[m]); } catch (eM) {}
+                    账筛选摸过[未知名[m]] = true;
+                    if (尺) {
+                        try {   // ★v6.31 摸出就写回账（核_宽高补账同款：锁内改行+脏，50 行排空一次）
+                            核_锁.lock();
+                            try {
+                                var 行3 = 行按[未知名[m]];
+                                if (行3 && 核_补丁缓存 && 核_补丁缓存.包 === 包) {
+                                    行3["w"] = 尺.w; 行3["h"] = 尺.h; 核_补丁缓存.脏 = true;
+                                }
+                            } finally { try { 核_锁.unlock(); } catch (eU5) { } }
+                        } catch (eW2) { }
+                        if (账筛选匹配(尺.w, 尺.h)) 集[未知名[m]] = true;
+                    }
+                    补++;
+                    if (补 % 50 === 0) { try { 核_补丁排空(); } catch (eF5) { } }
+                }
+                var 有缺 = (未知名.length - 补) > 0;   // 还有没摸到头的
+                if (Object.keys(集).length > 0 || !有缺 || 账筛选集) {
+                    // 集非空（挑出真货了）/全摸完（ authoritative）/已有旧集在迭代 → 落集生效
+                    var 变了 = (!账筛选集 && Object.keys(集).length > 0) ||
+                               (!!账筛选集 && Object.keys(集).length !== Object.keys(账筛选集).length);
+                    账筛选集 = 集;
+                    账筛选刷前缀();
+                    if (变了) {
+                        ui.run(function () { try { if (账筛选 && 相册可见) 刷新相册(); } catch (eR) {} });
+                    }
+                }
+                // 否则＝首轮还在摸头、一件都没挑出来 → 保持 null＝未备好先放行，不误导全空白
+                if (补 >= 未知名.length) break;   // 没有新的要摸 → 收工（下次切换/刷相册再进来）
+                try { sleep(400); } catch (eS) { break; }
+            }
+        } catch (e) { try { 记日志("横竖筛选算集失败：" + e); } catch (e2) {} }
+    });
+}
+function 账筛选切换() {
+    账筛选 = (账筛选 + 1) % 3;
+    账筛选集 = null;
+    账筛选前缀 = null;
+    // ★v6.31 摸过表不再重置：摸头结果已永久写回账，重置＝切一次全量重摸一遍（FOX 密文整件解密=CPU 狂飙主因之一）
+    try {
+        ui.fxTog.setText(账筛选 === 0 ? "全部" : (账筛选 === 1 ? "横图" : "竖图"));
+        ui.fxTog.setTextColor(android.graphics.Color.parseColor(账筛选 ? "#7CFC00" : "#FFD54F"));
+    } catch (eT) {}
+    刷新相册();
+    if (账筛选) {
+        toast((账筛选 === 1 ? "横图" : "竖图") + "筛选：翻账本挑（判据 " + 账筛选判据() + "%，没备好货前先全显）");
+        账筛选算集后台();
+    } else {
+        toast("筛选关：全部显示");
     }
 }
 
@@ -12414,15 +12538,8 @@ function 相册滚动触发() {
     };
     try { ui.alScroll.post(跑); } catch (e) { 跑(); }
 }
-// v4.10：可见区轮询兜底——相册开着、没在滚动时，每 800ms 补刷一次，
-//   防止停锤漏触发或布局晚到导致"明明可见却一直空着"。板顶有缓存，这一下很便宜。
-setInterval(function () {
-    try {
-        if (!相册可见) return;
-        if (相册滚待办) return;
-        try { 虚板顶失效(); 相册刷新可见(); } catch (eP1) {}
-    } catch (eP0) {}
-}, 800);
+// v4.10：可见区轮询兜底——相册开着、没在滚动时补刷一次，防止停锤漏触发或布局晚到导致"明明可见却一直空着"。板顶有缓存，这一下很便宜。
+// v6.36 并入总心跳（原独立 setInterval 800ms；由总心跳按 1 秒节拍调 职责_相册兜底，相册开着才真刷）
 // v4.14：退回「文件夹封面不随滚动释放」。
 //   之前 v4.07 学平铺那样「滚出屏幕就摘图、滚回来再补」，结果封面经常空着补不及时
 //   （老板强烈反馈：以前从不担心封面不填充，一加释放就总慢半拍）。封面每个文件夹只一张、
@@ -12657,40 +12774,60 @@ function 释放枝位图(p) {            // v3.16：收起折叠 → 这枝下�
     return n;
 }
 // v3.25 内存哨兵：堆用满 → 紧急收缩两个位图池；v3.27 阈值 0.86→0.78（实测崩时已 369MB，0.86 太晚）
-threads.start(function () {
-    while (true) {
-        if (线程该死()) return;                                // v3.29
-        try {
-            var rt = java.lang.Runtime.getRuntime();
-            var mx = rt.maxMemory(), tot = rt.totalMemory(), fre = rt.freeMemory();
-            var 用 = tot - fre;
-            if (mx > 0 && 用 / mx > 0.62) {                     // v3.91：78%→62%，别等快满了才动
-                var 硬 = (用 / mx > 0.80), 保 = (用 / mx > 0.80) ? 4 : 16, 收 = 0;   // v5.13：80% 硬档，池子收到 4
-                池锁.lock();
-                try {
-                    while (相册位图序.length > 保) {
-                        var k1 = 相册位图序.shift();
-                        var b1 = 相册位图[k1];
-                        delete 相册位图[k1];
-                        收 += 回收位图(b1);
+// v6.34 内存管理策略：扩权管到全部常驻大户——
+//   62% 黄档：缩位图池到 16 + 清单图预读字节（翻图时按需重读，代价≈0）
+//   72% 橙档：+ GC 一遍
+//   80% 红档：位图池收到 4 + 图缓存只留当前 1 张（看图当前路径）+ 清近同账快缓存（高频数据，丢了重解析一次）+ GC 两遍
+function 职责_内存哨兵() {   // v6.36 并入总心跳（原独立线程 12 秒轮询；由总心跳按 12 秒节流调用）
+    if (线程该死()) return;                                // v3.29
+    try {
+        var rt = java.lang.Runtime.getRuntime();
+        var mx = rt.maxMemory(), tot = rt.totalMemory(), fre = rt.freeMemory();
+        var 用 = tot - fre;
+        if (mx > 0 && 用 / mx > 0.62) {                     // v3.91：78%→62%，别等快满了才动
+            var 比 = 用 / mx;
+            var 硬 = 比 > 0.80, 保 = 硬 ? 4 : 16, 收 = 0;   // v5.13：80% 硬档，池子收到 4
+            池锁.lock();
+            try {
+                while (相册位图序.length > 保) {
+                    var k1 = 相册位图序.shift();
+                    var b1 = 相册位图[k1];
+                    delete 相册位图[k1];
+                    收 += 回收位图(b1);
+                }
+            } catch (eS1) {} finally { 池锁.unlock(); }
+            try {
+                while (缩图顺序.length > 保) {
+                    var u1 = 缩图顺序.shift();
+                    var b2 = 缩图缓存[u1];
+                    delete 缩图缓存[u1];
+                    收 += 回收位图(b2);
+                }
+            } catch (eS2) {}
+            // v6.34：单图预读字节黄档就清（是压缩文件字节不是位图，重读便宜）
+            try {
+                if (单图预读序.length > 0) { 收 += 单图预读序.length; 单图预读 = {}; 单图预读序 = []; }
+            } catch (eP0) {}
+            // v6.34：看图大位图缓存——橙档收到 2（当前+上一张），红档只留当前 1 张
+            try {
+                var 留 = 比 > 0.80 ? 1 : 2;
+                while (缓存顺序.length > 留) {
+                    var 老 = 缓存顺序.shift();
+                    if (老 && 缓存顺序.indexOf(老) < 0) {
+                        var bb = 图缓存[老];
+                        delete 图缓存[老];
+                        收 += 回收位图(bb);
                     }
-                } catch (eS1) {} finally { 池锁.unlock(); }
-                try {
-                    while (缩图顺序.length > 保) {
-                        var u1 = 缩图顺序.shift();
-                        var b2 = 缩图缓存[u1];
-                        delete 缩图缓存[u1];
-                        收 += 回收位图(b2);
-                    }
-                } catch (eS2) {}
-                try { if (用 / mx > 0.72) java.lang.System.gc(); } catch (eG2) {}   // v3.91：真让 JVM 收一遍，别只登记
-                try { if (硬) java.lang.System.gc(); } catch (eG3) {}   // v5.13：80% 硬档再收一遍
-                try { 记日志("内存哨兵" + (硬 ? "(80%硬档)" : "") + "：堆用 " + Math.round(用 / 1048576) + "MB/" + Math.round(mx / 1048576) + "MB，释放 " + 收 + " 个位图"); } catch (e3) {}
-            }
-        } catch (e0) {}
-        try { sleep(12000); } catch (e4) { break; }   // v5.13：20秒→12秒，硬档反应更快
-    }
-});
+                }
+            } catch (eT0) {}
+            // v6.34：红档清近同账快缓存（整本对象树最大约 20~30MB，丢了下次读重新解析，功能无损）
+            try { if (硬) 核_近快 = null; } catch (eT1) {}
+            try { if (比 > 0.72) java.lang.System.gc(); } catch (eG2) {}   // v3.91：真让 JVM 收一遍，别只登记
+            try { if (硬) java.lang.System.gc(); } catch (eG3) {}   // v5.13：80% 硬档再收一遍
+            try { 记日志("内存哨兵" + (硬 ? "(80%硬档)" : "") + "：堆用 " + Math.round(用 / 1048576) + "MB/" + Math.round(mx / 1048576) + "MB，释放 " + 收 + " 个位图"); } catch (e3) {}
+        }
+    } catch (e0) {}
+}
 
 var 缩略图夹名 = "_缩略图";
 var 缩略图缓存开 = true;
@@ -13057,19 +13194,6 @@ function 批量加密() {
     if (!待加.length) { 提示加密信息("没有需要加密的图片"); toast("没有需要加密的图片"); 记日志("批量加密：无可加密项"); return; }
     加密这批(待加);
 }
-function 相册收集待加(根) {
-    var 待 = [];
-    (function 收(d) {
-        var list = []; try { list = files.listDir(d); } catch (e) { return; }
-        for (var i = 0; i < list.length; i++) {
-            var p = 拼路径(d, list[i]), isD = false;
-            try { isD = files.isDir(p); } catch (e) {}
-            if (isD) { if (末段名(p) !== 回收站名 && 末段名(p) !== 缩略图夹名) 收(p); }
-            else if (需加密(p)) 待.push(p);
-        }
-    })(根);
-    return 待;
-}
 function 相册收集待解(根) {
     var 待 = [];
     (function 收(d) {
@@ -13235,17 +13359,22 @@ function 单图大图HTML() {
         + '#big,#big2{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:center center;opacity:0}</style></head>'
         + '<body><div id="stage"><img id="big" draggable="false"><img id="big2" draggable="false"></div><script>'
         + 'var 甲=document.getElementById("big"),乙=document.getElementById("big2"),舞台=document.getElementById("stage");'
-        + 'var 活=甲,备=乙;'   // v3.69：双缓冲——新图在「备」里悄悄解码，好了才和「活」换，中间旧图一直在，不会黑也不会闪
-        + 'var 缩放=1,平移X=0,平移Y=0,手势=null,起距=0,起缩放=1,起X=0,起Y=0,起平X=0,起平Y=0,上次点=0,起刻=0;'
+        + 'var 活=甲,备=乙,本键="";'   // v3.69：双缓冲；v5.99 本键＝当前图身份键（上报 foxzoom 时带上，宿主核对防写错图）
+        + 'var 缩放=1,平移X=0,平移Y=0,待定格=null,手势=null,起距=0,起缩放=1,起X=0,起Y=0,起平X=0,起平Y=0,上次点=0,起刻=0,定格锁=false;'   // v5.92：待定格＝喂图后待应用的定格参数；v5.97 定格锁＝定格态单指翻页、双指解锁（与原生引擎同规）
+        + 'var 视限=true;'   // v5.54：视野限制（主程序 设置.视野限制 会推过来）
+        + 'function 夹紧(){if(!视限||缩放<=1.001)return;try{var W=舞台.clientWidth,H=舞台.clientHeight;var iw=活.naturalWidth,ih=活.naturalHeight;if(!iw||!ih||!W||!H)return;var s=Math.min(W/iw,H/ih),cw=iw*s*缩放,ch=ih*s*缩放;if(cw<=W){var bx=(W+cw)/2;if(平移X>bx)平移X=bx;else if(平移X<-bx)平移X=-bx;}else{var bx2=(cw-W)/2;if(平移X>bx2)平移X=bx2;else if(平移X<-bx2)平移X=-bx2;}if(ch<=H){var by=(H+ch)/2;if(平移Y>by)平移Y=by;else if(平移Y<-by)平移Y=-by;}else{var by2=(ch-H)/2;if(平移Y>by2)平移Y=by2;else if(平移Y<-by2)平移Y=-by2;}}catch(e){}}'
         + 'function 应用变换(动){var tr=动?"transform .18s ease":"none";var t="translate("+平移X+"px,"+平移Y+"px) scale("+缩放+")";甲.style.transition=tr;乙.style.transition=tr;甲.style.transform=t;乙.style.transform=t;}'
         + 'function 复位(){缩放=1;平移X=0;平移Y=0;应用变换(true);}'
         + 'function 清(){[甲,乙].forEach(function(e){e.removeAttribute("src");e.style.opacity="0";});}'
-        + 'function 载图(a){缩放=1;平移X=0;平移Y=0;应用变换(false);备.style.opacity="0";备.onload=function(){备.onload=null;备.style.opacity="1";活.style.opacity="0";var t=活;活=备;备=t;};备.src=a;}'
+        + 'function 定格收(){try{var 有待=!!待定格;var z=0;if(待定格){z=待定格.z;}location.href="foxlog:定格收 有待="+有待+" z="+z;if(!待定格)return;var zz=待定格.z,fx=待定格.fx,fy=待定格.fy;待定格=null;if(!(zz>1.02))return;var W=舞台.clientWidth,H=舞台.clientHeight,iw=活.naturalWidth,ih=活.naturalHeight;if(!iw||!ih||!W||!H){location.href="foxlog:定格收失败 尺寸没好";return;}var s=Math.min(W/iw,H/ih);缩放=zz;平移X=(iw/2-fx*iw)*s*zz;平移Y=(ih/2-fy*ih)*s*zz;夹紧();应用变换(false);定格锁=true;location.href="foxlog:定格收应用 倍="+zz;}catch(e){location.href="foxlog:定格收异常 "+e;}}'   // v5.92：图载好后首帧直接摆到定格态（无跳动）；v5.97 应用成功即上锁；v5.98 foxlog 诊断
+        + 'function 定格(z,fx,fy){try{待定格=(z>1.02)?{z:z,fx:fx,fy:fy}:null;}catch(e){}}'   // v5.92：宿主喂图后推入定格参数，onload 时生效
+        + 'function 上报(){try{var W=舞台.clientWidth,H=舞台.clientHeight,iw=活.naturalWidth,ih=活.naturalHeight;if(!iw||!ih||!W||!H)return;if(缩放>1.02){var s=Math.min(W/iw,H/ih);var fx=(iw/2-平移X/(s*缩放))/iw,fy=(ih/2-平移Y/(s*缩放))/ih;location.href="foxzoom:"+encodeURIComponent(本键)+","+缩放+","+fx+","+fy;}else{location.href="foxzoom:"+encodeURIComponent(本键)+",1";}}catch(e){}}'   // v5.92：手势收工把缩放态上报宿主记账；v5.99 首段=本图身份键（宿主核对防写错图）
+        + 'function 载图(a,k){缩放=1;平移X=0;平移Y=0;待定格=null;定格锁=false;本键=(typeof k==="string")?k:"";应用变换(false);备.style.opacity="0";location.href="foxlog:载图 键="+encodeURIComponent(本键).slice(0,18);备.onload=function(){备.onload=null;备.style.opacity="1";活.style.opacity="0";var t=活;活=备;备=t;夹紧();定格收();应用变换(false);};备.src=a;}'   // v5.99：喂图带身份键
         + 'function 两点距(t){var dx=t[0].clientX-t[1].clientX,dy=t[0].clientY-t[1].clientY;return Math.sqrt(dx*dx+dy*dy)||1;}'
-        + '舞台.addEventListener("touchstart",function(e){起刻=Date.now();if(e.touches.length>=2){手势="缩放";起距=两点距(e.touches);起缩放=缩放;}else{手势="拖";起X=e.touches[0].clientX;起Y=e.touches[0].clientY;起平X=平移X;起平Y=平移Y;}},{passive:true});'
-        + '舞台.addEventListener("touchmove",function(e){if(手势==="缩放"&&e.touches.length>=2){e.preventDefault();缩放=Math.max(1,Math.min(8,起缩放*(两点距(e.touches)/起距)));应用变换(false);}else if(手势==="拖"&&缩放>1&&e.touches.length===1){e.preventDefault();平移X=起平X+(e.touches[0].clientX-起X);平移Y=起平Y+(e.touches[0].clientY-起Y);应用变换(false);}},{passive:false});'
-        + '舞台.addEventListener("touchend",function(e){if(手势==="拖"&&e.changedTouches.length===1){var dx=e.changedTouches[0].clientX-起X,dy=e.changedTouches[0].clientY-起Y,扫=Date.now()-起刻;if(缩放<=1){if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)){location.href="foxswipe:"+(dx<0?"next":"prev");}else if(Math.abs(dy)>55&&Math.abs(dy)>Math.abs(dx)){location.href="foxswipe:"+(dy<0?"next":"prev");}}else if(扫<260&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)){location.href="foxswipe:"+(dx<0?"next":"prev");}else if(扫<260&&Math.abs(dy)>60&&Math.abs(dy)>Math.abs(dx)){location.href="foxswipe:"+(dy<0?"next":"prev");}}if(缩放<=1.02)复位();手势=null;},{passive:true});'
-        + '舞台.addEventListener("click",function(){var n=Date.now();if(n-上次点<300){if(缩放>1)复位();else{缩放=2.5;平移X=0;平移Y=0;应用变换(true);}上次点=0;}else{上次点=n;}});'
+        + '舞台.addEventListener("touchstart",function(e){起刻=Date.now();if(e.touches.length>=2){手势="缩放";起距=两点距(e.touches);起缩放=缩放;定格锁=false;}else{手势="拖";起X=e.touches[0].clientX;起Y=e.touches[0].clientY;起平X=平移X;起平Y=平移Y;起缩放=缩放;}},{passive:true});'   // v5.99：拖动也记 起缩放（真凶：拖动分支不更新起缩放，残留旧值 → 定格图滑动翻页时 上报条件 恒真 → 误报 foxzoom 把定格态写给下一张）
+        + '舞台.addEventListener("touchmove",function(e){if(手势==="缩放"&&e.touches.length>=2){e.preventDefault();缩放=Math.max(1,Math.min(8,起缩放*(两点距(e.touches)/起距)));夹紧();应用变换(false);}else if(手势==="拖"&&缩放>1&&!定格锁&&e.touches.length===1){e.preventDefault();平移X=起平X+(e.touches[0].clientX-起X);平移Y=起平Y+(e.touches[0].clientY-起Y);夹紧();应用变换(false);}},{passive:false});'
+        + '舞台.addEventListener("touchend",function(e){if(手势==="拖"&&e.changedTouches.length===1){var dx=e.changedTouches[0].clientX-起X,dy=e.changedTouches[0].clientY-起Y,扫=Date.now()-起刻;if(缩放<=1||定格锁){if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)){location.href="foxswipe:"+(dx<0?"next":"prev");}else if(Math.abs(dy)>55&&Math.abs(dy)>Math.abs(dx)){location.href="foxswipe:"+(dy<0?"next":"prev");}}else if(扫<260&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)){location.href="foxswipe:"+(dx<0?"next":"prev");}else if(扫<260&&Math.abs(dy)>60&&Math.abs(dy)>Math.abs(dx)){location.href="foxswipe:"+(dy<0?"next":"prev");}}if(手势&&((缩放>1.02)!==(起缩放>1.02)||Math.abs(平移X-起平X)>1||Math.abs(平移Y-起平Y)>1))上报();if(缩放<=1.02)复位();手势=null;},{passive:true});'
+        + '舞台.addEventListener("click",function(){var n=Date.now();if(n-上次点<300){if(缩放>1)复位();else{缩放=2.5;平移X=0;平移Y=0;夹紧();应用变换(true);}上报();上次点=0;}else{上次点=n;}});'
         + '<\/script></body></html>';
 }
 function 懒挂单图Web() {
@@ -13264,6 +13393,7 @@ function 懒挂单图Web() {
         wv.setWebViewClient(new JavaAdapter(WebViewClient, {
             onPageFinished: function (view, url) {
                 单图Web页就绪 = true;
+                try { view.evaluateJavascript("视限=" + (设置.视野限制 !== false) + ";夹紧();应用变换(false);", null); } catch (eVW) {}
                 var 待 = 单图Web待喂; 单图Web待喂 = null;
                 if (待) 喂Web看图(待.路径, 待.令);
             },
@@ -13271,8 +13401,17 @@ function 懒挂单图Web() {
                 try {
                     var u = "";
                     try { u = String(req && req.getUrl ? req.getUrl() : req); } catch (e1) {}
-                    if (u.indexOf("foxswipe:next") >= 0) { ui.run(function () { try { 看图下一张(); } catch (e2) {} }); return true; }
-                    if (u.indexOf("foxswipe:prev") >= 0) { ui.run(function () { try { 看图上一张(); } catch (e2) {} }); return true; }
+                        if (u.indexOf("foxlog:") >= 0) {   // v5.98：引擎诊断上报 → 落日志（定位定格污染）
+                    try { 记日志("[引擎] " + String(u.split("foxlog:")[1] || "")); } catch (eL0) {}
+                    return true;
+                }
+                if (u.indexOf("foxzoom:") >= 0) {   // v5.92：WebView 引擎缩放态上报 → 记缩放账；v5.99 首段=图身份键，与当前键源不符=翻页窗口期旧态误报 → 丢弃
+                    var zs = String(u.split("foxzoom:")[1] || "");
+                    ui.run(function () { try { var a = zs.split(","); 缩放档存Web(decodeURIComponent(a[0] || ""), a[1], a[2], a[3]); } catch (eZ0) {} });
+                    return true;
+                }
+                if (u.indexOf("foxswipe:next") >= 0) { ui.run(function () { try { 单图下一张(); } catch (e2) {} }); return true; }   // v6.12：走分流路由（本地看图→看图下一张；网页单图→网页翻页）
+                    if (u.indexOf("foxswipe:prev") >= 0) { ui.run(function () { try { 单图上一张(); } catch (e2) {} }); return true; }
                 } catch (e) {}
                 return false;
             },
@@ -13301,6 +13440,20 @@ function 单图Web开关(开) {
     try { ui.imgA.setVisibility(单图Web模式 ? 8 : 0); } catch (e) {}
     try { ui.imgB.setVisibility(单图Web模式 ? 8 : 0); } catch (e) {}
     if (!单图Web模式) { 单图字节缓存 = null; 单图预读 = {}; 单图预读序 = []; }   // v3.69：退出看图顺手放掉预读的字节
+}
+function 单图Web转屏复位() {   // v6.21：转屏必须重建引擎页视口——WebView 页面只加载一次，转屏后内部布局宽/页面缩放残留旧屏向（图缩左上角+黑底；定格态内容超视口更易触发）；喂图待喂/轮询通道保证页面重建后不丢图
+    if (!单图Web就绪 || !单图Web模式) return;
+    try {
+        单图Web页就绪 = false;   // 喂图改走待喂（本地）/轮询（网页单图）通道，页面就绪后照常喂
+        try { ui.单图web.evaluateJavascript("清()", null); } catch (e0) {}
+        try { ui.单图web.reload(); } catch (e1) { 单图Web页就绪 = true; }
+        try { ui.post(function () {   // 兜底：onPageFinished 万一没回调，别把喂图憋死
+            if (单图Web页就绪) return;
+            单图Web页就绪 = true;
+            var 待 = 单图Web待喂; 单图Web待喂 = null;
+            if (待) 喂Web看图(待.路径, 待.令);
+        }, 1500); } catch (e2) {}
+    } catch (e) {}
 }
 // v3.27：读图改成"常驻 1 个工 + 队列 + 预读下一张"
 //   以前每切一张就 threads.start 一个新线程 → logcat 实测 JS 上下文一路涨到 68 个，内存被吃掉一大块。
@@ -13351,8 +13504,12 @@ function 起单图读工() {
                 (function (我令) {
                     ui.run(function () {
                         if (我令 !== 单图令牌) return;
-                        try { ui.单图web.evaluateJavascript('载图("https://kantu.local/img?i=' + Date.now() + '")', null); }
+                        var 档Z = null; var 档键 = null;
+                        try { if (设置.自动定格 !== false) { 档键 = 缩放档键源(); 档Z = 缩放档取(); } } catch (eZ8) {}
+                        try { 记日志("[喂图] 键=" + (档键 ? String(档键).slice(0, 22) : "无") + " 档=" + (档Z ? ("倍" + 档Z.倍) : "无档")); } catch (eZ9) {}
+                        try { ui.单图web.evaluateJavascript('载图("https://kantu.local/img?i=' + Date.now() + '",' + JSON.stringify(String(档键 || "")) + ')', null); }
                         catch (e1) { try { 记日志("喂Web失败：" + e1); } catch (e2) {} }
+                        try { if (档Z) ui.单图web.evaluateJavascript('定格(' + 档Z.倍 + ',' + 档Z.fx + ',' + 档Z.fy + ')', null); } catch (e1b) {}   // v5.92：有档首帧即定格（页面 onload 时生效，无跳动）；v5.99 载图带身份键供上报核对
                     });
                 })(项.令);
                 // v3.69：围绕当前这张补预读（后 3 张 + 前 1 张），连翻不用等读盘
@@ -13395,6 +13552,7 @@ function 进入看图(路径表, 起点) {
     本地看图 = true;
     单图模式 = true;
     看图有改动 = false;
+    try { 挂透明栏(); } catch (eFS2) {}   // v6.02：相册单图同样透明全屏
     单图批目录 = "";
     前层 = true;
     try { 设图(ui.imgA, null); 设图(ui.imgB, null); } catch (e) {}
@@ -13405,7 +13563,7 @@ function 进入看图(路径表, 起点) {
     try { ui.singleInfo.setSingleLine(true); ui.singleInfo.setMaxLines(1); ui.singleInfo.setEllipsize(android.text.TextUtils.TruncateAt.END); } catch (eSL) {}
     try {   // v4.52：看图信息改成无底纹镂空浮字——压在图上不占版面、不挡图
         ui.singleInfo.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        ui.singleInfo.setTextColor(android.graphics.Color.parseColor("#E6FFFFFF"));
+        ui.singleInfo.setTextColor(android.graphics.Color.parseColor("#80FFFFFF"));
         ui.singleInfo.setShadowLayer(4, 0, 1, android.graphics.Color.parseColor("#CC000000"));
         try {   // v4.53：钉回图片顶部（frame 默认可能居中）
             var lp0 = ui.singleInfo.getLayoutParams();
@@ -13447,6 +13605,7 @@ function 账本脏补() {   // v4.41：标脏 + 立即后台补账（3 秒内的
         if (Date.now() - (账本补刻 || 0) < 3000) return;
         账本补刻 = Date.now();
         if (设置.目录) 建快照(设置.目录, !!相册回收视图);
+        try { 核_发现补账(); } catch (eF) { }   // v5.94 新图补账：无行文件现场算 SHA 直入实时账（补账＝维护账本）
     } catch (e) {}
 }
 function 账本目录() {
@@ -13676,6 +13835,32 @@ function 看图本夹末(f) {
     for (var i = 0; i < 看图列表.length; i++) if (文件父夹(看图列表[i]) === f) r = i;
     return r;
 }
+function 看图过闸(图) {
+    // v6.29 老板令：单图模式的库=当前筛选集合——跳夹拿到的整夹图也过同一道闸（查重+横竖筛选减法），集合外的不进单图
+    return 查重滤图(图);
+}
+function 看图邻夹(我夹, 向后) {
+    // 找下一个「过闸后仍有图」的夹：快照 O(1) 路径优先，退化为平铺夹序列；全树都没有 → null
+    var 根 = 设置.目录;
+    if (快照 && 快照.根 === 根 && !快照.回 && (Date.now() - 快照.刻) < 600000 && typeof 快照.索引[我夹] === "number") {
+        var ix = 快照.索引[我夹];
+        for (ix += 向后 ? 1 : -1; ix >= 0 && ix < 快照.序.length; ix += 向后 ? 1 : -1) {
+            var g = 快照.序[ix];
+            var 图 = 看图过闸(g.图);
+            if (图.length) return { 夹: g.夹, 图: 图 };
+        }
+        return null;
+    }
+    var 表 = 平铺夹序列();
+    var 起 = -1;
+    for (var i = 0; i < 表.length; i++) if (表[i].夹 === 我夹) { 起 = i; break; }
+    if (起 < 0) return null;
+    for (var j = 起 + (向后 ? 1 : -1); j >= 0 && j < 表.length; j += 向后 ? 1 : -1) {
+        var 图2 = 看图过闸(表[j].图);
+        if (图2.length) return { 夹: 表[j].夹, 图: 图2 };
+    }
+    return null;
+}
 function 看图下一张() {
     if (!看图列表.length) return;
     var i = 看图索引; if (i < 0) i = 0; if (i >= 看图列表.length) i = 看图列表.length - 1;
@@ -13688,10 +13873,10 @@ function 看图下一张() {
         看图显示(k >= 0 ? k : 0);
         return;
     }
-    var 下一 = (相册收藏视图 || 相册回收视图) ? null : 平铺下一夹(我夹);
+    var 下一 = (相册收藏视图 || 相册回收视图) ? null : 看图邻夹(我夹, true);
     if (下一) {
-        try { 记日志("播完跳夹：" + 末段名(我夹) + " → " + 末段名(下一.夹) + "（" + 下一.图.length + " 张）"); } catch (e1) {}
-        看图列表 = 下一.图.slice();
+        try { 记日志("播完跳夹：" + 末段名(我夹) + " → " + 末段名(下一.夹) + "（" + 下一.图.length + " 张，已过闸）"); } catch (e1) {}
+        看图列表 = 下一.图;
         看图显示(0);
         return;
     }
@@ -13704,9 +13889,14 @@ function 看图下一张() {
                 if (令W !== 单图令牌) return;
                 var ixW = (快照 && 快照.索引) ? 快照.索引[我夹W] : undefined;
                 if (typeof ixW !== "number" || ixW + 1 >= 快照.序.length) { toast("已经是最后一张"); return; }
-                var nxW = 快照.序[ixW + 1];
-                记日志("播完跳夹（等表后跳）：" + 末段名(我夹W) + " → " + 末段名(nxW.夹));
-                看图列表 = nxW.图.slice();
+                var 找W = null;   // v6.29：跳夹也过闸（查重+横竖筛选），空夹自动跳过
+                for (var k2 = ixW + 1; k2 < 快照.序.length; k2++) {
+                    var gw = 看图过闸(快照.序[k2].图);
+                    if (gw.length) { 找W = { g: 快照.序[k2], 图: gw }; break; }
+                }
+                if (!找W) { toast("已经是最后一张"); return; }
+                记日志("播完跳夹（等表后跳）：" + 末段名(我夹W) + " → " + 末段名(找W.g.夹) + "（" + 找W.图.length + " 张，已过闸）");
+                看图列表 = 找W.图;
                 看图显示(0);
             } catch (eW0) {}
         });
@@ -13729,10 +13919,10 @@ function 看图上一张() {
         看图显示(k >= 0 ? k : 0);
         return;
     }
-    var 上 = (相册收藏视图 || 相册回收视图) ? null : 平铺上一夹(我夹);
+    var 上 = (相册收藏视图 || 相册回收视图) ? null : 看图邻夹(我夹, false);
     if (上) {
-        try { 记日志("往前跳夹：" + 末段名(我夹) + " → " + 末段名(上.夹) + "（" + 上.图.length + " 张）"); } catch (e2) {}
-        看图列表 = 上.图.slice();
+        try { 记日志("往前跳夹：" + 末段名(我夹) + " → " + 末段名(上.夹) + "（" + 上.图.length + " 张，已过闸）"); } catch (e2) {}
+        看图列表 = 上.图;
         看图显示(看图列表.length - 1);
         return;
     }
@@ -13744,8 +13934,14 @@ function 看图上一张() {
                 if (令V !== 单图令牌) return;
                 var ixV = (快照 && 快照.索引) ? 快照.索引[我夹V] : undefined;
                 if (typeof ixV !== "number" || ixV < 1) { toast("已经是第一张"); return; }
-                var pvV = 快照.序[ixV - 1];
-                看图列表 = pvV.图.slice();
+                var 找V = null;   // v6.29：跳夹也过闸（查重+横竖筛选），空夹自动跳过
+                for (var k3 = ixV - 1; k3 >= 0; k3--) {
+                    var gv = 看图过闸(快照.序[k3].图);
+                    if (gv.length) { 找V = { g: 快照.序[k3], 图: gv }; break; }
+                }
+                if (!找V) { toast("已经是第一张"); return; }
+                记日志("往前跳夹（等表后跳）：" + 末段名(我夹V) + " → " + 末段名(找V.g.夹) + "（" + 找V.图.length + " 张，已过闸）");
+                看图列表 = 找V.图;
                 看图显示(看图列表.length - 1);
             } catch (eV0) {}
         });
@@ -13762,6 +13958,7 @@ function 看图显示(i) {
     if (i < 0) { toast("已是第一张"); return; }
     if (i >= 看图列表.length) { toast("已是最后一张"); return; }
     看图索引 = i;
+    try { if (裁剪可后悔 && String(看图列表[i]) !== String(裁剪可后悔.原)) 清剪切后悔(); } catch (eUC) {}
     var p = 看图列表[i];
     单图区释放(); 单图区路径 = p;
     try { 记日志("看图位置 " + (i + 1) + "/" + 看图列表.length + " 夹=" + 末段名(文件父夹(p)) + " 文件=" + 末段名(p).slice(0, 36)); } catch (e0) {}
@@ -13770,6 +13967,7 @@ function 看图显示(i) {
         if (令 !== 单图令牌) return;
         try { ui.singleInfo.setText("第 " + (i + 1) + " / " + 看图列表.length + " 张    " + 末段名(p)); } catch (e) {}
         刷新单图收藏钮();
+        刷定格角标();
     });
     if (单图Web模式) { 喂Web看图(p, 令); return; }
     threads.start(function () {
@@ -13785,19 +13983,123 @@ function 看图显示(i) {
 var 裁剪模式 = false, 裁剪Y1 = 0, 裁剪Y2 = 0, 裁剪已挂 = false, 裁剪继承 = null;
 var 裁剪本地继承 = null;   // v4.84：本地 ImageView 引擎进裁剪时也继承浏览缩放
 var 裁剪按下Y = 0, 裁剪起Y = 0, 裁剪按下刻 = 0;
+var 裁剪起1 = 0, 裁剪起2 = 0, 裁剪动过 = false;   // v5.67：松手取证用
+var 裁剪绿L = -1, 裁剪绿R = -1;   // v5.80：自动模式绿线贴图像显示左右沿（-1＝全幅）
+var 裁剪按下X = 0, 裁剪起G = 0, 裁剪起G1 = 0, 裁剪起G2 = 0;   // v5.87：绿线拖动落手底
 function 当前图视图() {
     try { if (前层 && ui.imgA.getDrawable()) return ui.imgA; } catch (e) {}
     try { if (ui.imgB.getDrawable()) return ui.imgB; } catch (e) {}
     try { if (ui.imgA.getDrawable()) return ui.imgA; } catch (e) {}
     return null;
 }
+var 裁剪可后悔 = null;   // v5.61：本次替换的后悔资格 {原, 备}——切到下一张图就作废并删备份
+var 剪切备路径 = "/storage/emulated/0/脚本/痕迹/软件痕迹/网页图片批量下载器/剪切备份_undo.bin";
+function 刷定格角标() {   // v5.98：截图(剪切)钮当定格角标——当前图有定格档时显示「定格」，否则「剪切」
+    try {
+        if (!ui.sbCrop) return;
+        var 有档 = false;
+        try { if (本地看图) 有档 = (缩放档取() != null); } catch (eD0) {}
+        ui.sbCrop.setText(有档 ? "定格" : "剪切");
+    } catch (eD1) {}
+}
+function 刷后悔按钮() { try { if (ui.sbUndo) ui.sbUndo.setVisibility(裁剪可后悔 ? 0 : 8); } catch (e) {} }
+function 清剪切后悔() {
+    try { if (裁剪可后悔 && 裁剪可后悔.备) { try { files.remove(裁剪可后悔.备); } catch (e0) {} } } catch (e) {}
+    裁剪可后悔 = null;
+    刷后悔按钮();
+}
+function 撤销剪切() {   // v5.61：把备份的原图字节写回去＝撤销这次替换
+    if (!裁剪可后悔) { toast("没有可后悔的剪切"); return; }
+    var 原 = String(裁剪可后悔.原), 备 = String(裁剪可后悔.备 || "");
+    ui.run(function () {
+        try {
+            if (!备 || !files.exists(备)) { toast("备份已不在，恢复不了"); 裁剪可后悔 = null; 刷后悔按钮(); return; }
+            var b = files.readBytes(备);
+            if (!b || b.length <= 0) { toast("备份是空的，恢复不了"); return; }
+            files.writeBytes(原, b);
+            try { files.remove(备); } catch (eR) {}
+            try { 释放相册位图(原); } catch (eRb) {}
+            try { media.scanFile(原); } catch (eMs) {}
+            裁剪可后悔 = null; 刷后悔按钮();
+            try { 看图显示(看图索引); } catch (eS) {}
+            try { 刷新相册(); } catch (eF) {}
+            toast("已恢复原图（后悔成功）");
+            try { 记日志("剪切撤销：" + 末段名(原) + " 已恢复原图"); } catch (eL) {}
+        } catch (e) { toast("恢复失败：" + e); try { 记日志("剪切撤销失败：" + e); } catch (e2) {} }
+    });
+}
+function 虚板重算() {   // v5.84：转屏回竖屏后所有相册虚板按新屏宽重算（修"两图一行"格宽残留，老板令 16:20）
+    try {
+        for (var i = 0; i < 虚板表.length; i++) { try { 虚拟定尺寸(虚板表[i]); } catch (eV) {} }
+        try { 记日志("虚板重算：" + 虚板表.length + " 板按竖屏宽重排"); } catch (eV2) {}
+    } catch (e) {}
+}
+function 摆横图钮() {   // v5.81：横图按钮独立浮置（老板令 16:07）——竖屏贴屏幕底部居中，横屏贴画面左缘居中＝物理底部居中
+    try {
+        var lp = ui.sbRot.getLayoutParams();
+        if (!(lp instanceof android.widget.FrameLayout.LayoutParams)) return;
+        if (单图横图) {   // v5.88：画面右缘＝物理底部，贴边 8dp 与剪切钮一致（老板令 16:26：垂直对齐、参数一致）
+            lp.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
+            lp.rightMargin = Math.round(8 * 密度()) + 下巴厚();   // v6.19：扣下巴（老板报横屏重叠严重）
+            lp.leftMargin = 0;
+            lp.bottomMargin = 0;
+        } else {
+            lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
+            lp.bottomMargin = 下巴厚() + Math.round(4 * 密度());   // v6.20：贴导航栏上沿（老板报 v6.19 竖屏抬太远：原 24dp 只是略碰下巴，现＝下巴+4dp 小缝最贴）
+            lp.leftMargin = 0;
+            lp.rightMargin = 0;   // v5.85：清掉横屏残留的右边距，否则居中被推偏
+        }
+        ui.sbRot.setLayoutParams(lp);
+        ui.sbRot.setVisibility(0);
+        try { ui.sbRot.setText(单图横图 ? "竖屏" : "横屏"); } catch (eT1) {}   // v6.00：文案随屏向（转屏必经之路，兜住点击外的所有入口）
+    } catch (e) {}
+}
+function 单图转屏重摆() {   // v6.00：转屏后重喂当前图（老板报障：横屏定格→回竖屏→再回横屏定格没了）——引擎缩放态跨屏残留/丢失且角标不刷，转屏必须按新屏向重摆：重读定格档→重新定格/复位→角标刷新，横竖从此互不串；v6.21：重摆前先重建引擎页视口（防 WebView 旧屏向布局残留＝图缩左上角黑底）
+    try {
+        单图Web转屏复位();   // v6.21：引擎页按新屏向重建，喂图走待喂/轮询通道不丢
+        if (!本地看图) {   // v6.12：网页单图（引擎同款后）转屏也重摆
+            if (!单图模式 || !列表.length) return;
+            if (单图索引 < 0 || 单图索引 >= 列表.length) return;
+            try { 记日志("转屏重摆（网页单图）：第 " + (单图索引 + 1) + " 张 屏=" + 缩放档屏向()); } catch (eL9) {}
+            单图显示(单图索引);
+            return;
+        }
+        if (!看图列表.length) return;
+        var i = 看图索引;
+        if (i < 0 || i >= 看图列表.length) return;
+        try { 记日志("转屏重摆：第 " + (i + 1) + " 张 屏=" + 缩放档屏向()); } catch (eL9) {}
+        看图显示(i);
+    } catch (e) {}
+}
+function 裁剪横屏(开) {   // v5.78：单图横屏模式总开关（老板令 15:32）——横图按钮进、退出单图退，统管方向与沉浸全屏；剪切不干预
+    try {
+        var w = activity.getWindow();
+        if (开) {
+            activity.setRequestedOrientation(0);
+            try {   // v6.05：横屏同样走 挂透明栏()（弃 FLAG_FULLSCREEN，防 AutoX 根容器吃 insets 露黑底）
+                挂透明栏();
+            } catch (eF1) {}
+            记日志("转屏：横屏全屏（LANDSCAPE+IMMERSIVE）");
+            try { 摆横图钮(); } catch (eB1) {}
+            try { threads.start(function () { try { sleep(450); } catch (eD0) {} ui.run(function () { try { 单图转屏重摆(); } catch (eD1) {} }); }); } catch (eD2) {}   // v6.00：等横屏布局落定再按新屏向重摆当前图
+        } else {
+            activity.setRequestedOrientation(1);
+            try {   // v6.01：回竖屏不再清光系统栏，改挂透明栏（全程透明沉浸；FLAG_FULLSCREEN 一并清掉）
+                挂透明栏();
+            } catch (eF2) {}
+            记日志("转屏：回竖屏（PORTRAIT）");
+            try { 摆横图钮(); } catch (eB2) {}
+            try { threads.start(function () { try { sleep(500); } catch (e0) {} ui.run(function () { try { 单图转屏重摆(); } catch (eV4) {} }); }); } catch (eV5) {}   // v6.00：回竖屏同样重摆当前图（定格档按竖屏取）
+            try { threads.start(function () { try { sleep(500); } catch (e0) {} ui.run(function () { 虚板重算(); }); }); } catch (eV3) {}   // v5.84：等竖屏布局完成再重算虚板
+        }
+    } catch (e) { try { 记日志("转屏失败：" + e); } catch (e2) {} }
+}
 function 裁剪布局() {
     try {
-        var H = ui.cropLayer.getHeight();
-        if (!H) return;
-        var 顶 = 0, 底 = H;
-        // v4.52：按钮改镂空悬浮，不再扣掉上下条高度——可选区域＝整张图
-        if (底 - 顶 < 80) { 顶 = 0; 底 = H; }
+        var 幅W = ui.cropLayer.getWidth() || 0, 幅H = ui.cropLayer.getHeight() || 0;
+        if (!幅W || !幅H) return;
+        var 轴 = 幅H;   // 取景轴＝画面竖向（v5.76：横图靠整个画面转身，取景逻辑零分支）
+        var 顶 = 0, 底 = 轴;
         var 最小 = Math.round(48 * 密度());
         if (裁剪Y2 - 裁剪Y1 < 最小) 裁剪Y2 = 裁剪Y1 + 最小;
         if (裁剪Y1 < 顶) 裁剪Y1 = 顶;
@@ -13805,18 +14107,29 @@ function 裁剪布局() {
         if (裁剪Y2 - 裁剪Y1 < 最小) 裁剪Y1 = Math.max(顶, 裁剪Y2 - 最小);
         var 线 = Math.max(2, Math.round(3 * 密度()));
         var 把 = Math.round(34 * 密度());
-        function 放(v, top, h) {
-            try { var lp = v.getLayoutParams(); lp.topMargin = Math.round(top); lp.height = Math.max(0, Math.round(h)); v.setLayoutParams(lp); } catch (e) {}
+        // v5.72：颜色不随横竖对调——黄线（T/B）永远和原图物理底边平行，绿线（L/R）固定不伸缩
+        function 方(v, l, t, w, h) {
+            try {
+                var lp = v.getLayoutParams();
+                lp.leftMargin = Math.round(l); lp.topMargin = Math.round(t);
+                lp.width = Math.round(w); lp.height = Math.round(h);
+                v.setLayoutParams(lp);
+            } catch (e) {}
         }
-        放(ui.cropMaskT, 0, 裁剪Y1);
-        放(ui.cropMaskB, 裁剪Y2, H - 裁剪Y2);
-        放(ui.cropEdgeT, 裁剪Y1 - 线 / 2, 线);
-        放(ui.cropEdgeB, 裁剪Y2 - 线 / 2, 线);
-        放(ui.cropGrabT, Math.max(0, 裁剪Y1 - 把 / 2), 把);
-        放(ui.cropGrabB, Math.min(H - 把, 裁剪Y2 - 把 / 2), 把);
+        var 框高 = Math.max(0, 裁剪Y2 - 裁剪Y1);   // v5.78：横屏画面直接跑原竖版取景逻辑，绿线在画面左右、黄线上下
+        var 绿就 = (裁剪绿L >= 0 && 裁剪绿R > 裁剪绿L && 裁剪绿R <= 幅W);   // v5.80：自动贴边后绿线贴图像左右沿，未贴边时全幅
+        var gl = 绿就 ? 裁剪绿L : 0, gr = 绿就 ? 裁剪绿R : 幅W;
+        方(ui.cropMaskT, 0, 0, 幅W, 裁剪Y1);
+        方(ui.cropMaskB, 0, 裁剪Y2, 幅W, Math.max(0, 幅H - 裁剪Y2));
+        方(ui.cropEdgeT, gl, 裁剪Y1 - 线 / 2, Math.max(0, gr - gl), 线);   // v5.86：黄线长度＝绿线间距，四线闭合矩形
+        方(ui.cropEdgeB, gl, 裁剪Y2 - 线 / 2, Math.max(0, gr - gl), 线);
+        方(ui.cropGrabT, gl, Math.max(0, 裁剪Y1 - 把 / 2), Math.max(0, gr - gl), 把);
+        方(ui.cropGrabB, gl, Math.min(幅H - 把, 裁剪Y2 - 把 / 2), Math.max(0, gr - gl), 把);
+        方(ui.cropEdgeL, gl, 裁剪Y1, 线, 框高);
+        方(ui.cropEdgeR, Math.max(0, gr - 线), 裁剪Y1, 线, 框高);
     } catch (e) {}
 }
-function 裁剪套自动() {   // v4.58：自动模式——上下边自动贴住图片内容的上下沿，不留黑边
+function 裁剪套自动() {   // v4.58：自动模式——选区四边自动贴住图像显示范围，不留黑边；v5.80：竖屏等效黄线贴上下沿，横屏＝绿线自动贴左右沿（老板令 15:52）
     try {
         var v = 当前图视图(); if (!v) return;
         var d = v.getDrawable(); if (!d) return;
@@ -13831,18 +14144,24 @@ function 裁剪套自动() {   // v4.58：自动模式——上下边自动贴�
         var 最小 = Math.round(48 * 密度());
         if (下 - 上 < 最小) { 上 = Math.max(0, Math.min(上, H - 最小)); 下 = Math.min(H, 上 + 最小); }
         裁剪Y1 = 上; 裁剪Y2 = 下;
+        var W = 0; try { W = ui.cropLayer.getWidth(); } catch (e1W) {}
+        裁剪绿L = Math.max(0, Math.round(r.left));
+        裁剪绿R = Math.min(W || vw, Math.round(r.right));
+        if (!(裁剪绿R - 裁剪绿L >= 12)) { 裁剪绿L = -1; 裁剪绿R = -1; }
+        try { 记日志("剪切自动：贴图 " + Math.round(r.left) + "~" + Math.round(r.right) + "x" + Math.round(r.top) + "~" + Math.round(r.bottom)); } catch (eA2) {}
         裁剪布局();
     } catch (e) {}
 }
 function 裁剪定比例(比) {
+    裁剪绿L = -1; 裁剪绿R = -1;   // v5.80：非自动模式绿线回全幅（自动模式由套自动重设）
     try { 设置.裁剪比例 = 比; 存设置(); } catch (e) {}
     try { ui.cropRatio.setText("比例：" + 比); } catch (eR) {}
     try {
-        var H = ui.cropLayer.getHeight(), W = ui.cropLayer.getWidth();
-        if (!H || !W) return;
-        var 顶 = 0, 底 = H;
-        // v4.52：按钮改镂空悬浮，不再扣掉上下条高度——可选区域＝整张图
-        if (底 - 顶 < 80) { 顶 = 0; 底 = H; }
+        var 幅W = ui.cropLayer.getWidth() || 0, 幅H = ui.cropLayer.getHeight() || 0;
+        if (!幅W || !幅H) return;
+        var 轴 = 幅H;
+        var 满 = 幅W;
+        var 顶 = 0, 底 = 轴;
         var 可用 = 底 - 顶;
         var 最小 = Math.round(48 * 密度());
         if (比 === "自动") { 裁剪套自动(); return; }   // v4.58：上下自动贴图片内容，不留黑边
@@ -13854,12 +14173,21 @@ function 裁剪定比例(比) {
             裁剪Y1 = 顶 + Math.round(可用 * 上r);
             裁剪Y2 = 顶 + Math.round(可用 * 下r);
             if (裁剪Y2 - 裁剪Y1 < 最小) { 裁剪Y1 = 顶; 裁剪Y2 = 底; }
+            if (单图横图) {   // v5.87：横屏自由＝绿线位置也有记忆（照黄线那套）
+                var 绿Lr = 设置.裁剪绿L存, 绿Rr = 设置.裁剪绿R存;
+                if (!(typeof 绿Lr === "number" && 绿Lr >= 0 && 绿Lr < 0.95)) 绿Lr = 0;
+                if (!(typeof 绿Rr === "number" && 绿Rr <= 1 && 绿Rr > 0.05)) 绿Rr = 1;
+                裁剪绿L = Math.round(幅W * 绿Lr);
+                裁剪绿R = Math.round(幅W * 绿Rr);
+                if (!(裁剪绿R - 裁剪绿L >= 最小)) { 裁剪绿L = -1; 裁剪绿R = -1; }
+            }
             裁剪布局(); return;
         }
         var mm = String(比).match(/^(\d+):(\d+)$/);
         if (!mm) return;
-        var h = Math.round(W * parseInt(mm[2], 10) / parseInt(mm[1], 10));
-        if (h > 可用) h = 可用;
+        var a0 = parseInt(mm[1], 10), b0 = parseInt(mm[2], 10);
+        var h = Math.round(满 * b0 / a0);
+        if (h > 可用) h = 可用;   // v5.72：绿线固定，框宽不缩；这个比例整幅放不下就取最大，不提示
         if (h < 最小) h = 最小;
         裁剪Y1 = 顶 + Math.round((可用 - h) / 2);
         裁剪Y2 = 裁剪Y1 + h;
@@ -13875,21 +14203,21 @@ function 挂裁剪拖() {
                     if (a === 0) {
                         裁剪按下Y = ev.getRawY();
                         裁剪起Y = (边 === "T" ? 裁剪Y1 : 裁剪Y2);
+                        裁剪起1 = 裁剪Y1; 裁剪起2 = 裁剪Y2; 裁剪动过 = false;   // v5.67：落手记底，松手好取证
                         裁剪按下刻 = Date.now();
                         return true;
                     }
                     if (a === 2) {
-                        if (Date.now() - 裁剪按下刻 < 180) return true;   // 长按约 0.18 秒后才允许拖
+                        if (Date.now() - 裁剪按下刻 < 180) return true;   // v5.76：横屏转身后与竖图统一长按 0.18 秒防误触
                         var dy = ev.getRawY() - 裁剪按下Y;
-                        var H = ui.cropLayer.getHeight() || 1;
-                        var 顶 = 0, 底 = H;
-                        // v4.52：黄边把手也可拖到整屏上下边缘（按钮已悬浮，不再让位）
-                        if (底 - 顶 < 80) { 顶 = 0; 底 = H; }
+                        var 轴长 = ui.cropLayer.getHeight() || 1;
+                        var 顶 = 0, 底 = 轴长;
                         var 最小 = Math.round(48 * 密度());
                         if (边 === "T") 裁剪Y1 = Math.max(顶, Math.min(裁剪起Y + dy, 裁剪Y2 - 最小));
                         else 裁剪Y2 = Math.min(底, Math.max(裁剪起Y + dy, 裁剪Y1 + 最小));
                         // v4.34：手动拖边改比例 → 立刻变“自由”，并记住这次选择
                         try { if (设置.裁剪比例 !== "自由") { 设置.裁剪比例 = "自由"; 存设置(); ui.cropRatio.setText("比例：自由"); } } catch (eR) {}
+                        裁剪动过 = true;
                         裁剪布局();
                         return true;
                     }
@@ -13897,11 +14225,11 @@ function 挂裁剪拖() {
                         try {
                             if (设置.裁剪比例 === "自由") {
                                 var HH = ui.cropLayer.getHeight() || 1;
-                                设置.裁剪自由上 = 裁剪Y1 / HH;
-                                设置.裁剪自由下 = 裁剪Y2 / HH;
+                                设置.裁剪自由上 = 裁剪Y1 / HH; 设置.裁剪自由下 = 裁剪Y2 / HH;
                                 存设置();
                             }
                         } catch (eS2) {}
+                        try { if (裁剪动过) 记日志("剪切拖动：黄线 " + Math.round(裁剪起1) + "~" + Math.round(裁剪起2) + " → " + Math.round(裁剪Y1) + "~" + Math.round(裁剪Y2) + "（轴长 " + (ui.cropLayer.getHeight() || 0) + "）"); } catch (eLg) {}
                         return true;
                     }
                     return true;
@@ -13911,6 +14239,101 @@ function 挂裁剪拖() {
     }
     挂把(ui.cropGrabT, "T");
     挂把(ui.cropGrabB, "B");
+    挂裁剪全层();   // v5.68：整层再兜一层（转屏后边缘手势抢触摸 / 旋转命中不可靠）
+}
+function 挂裁剪全层() {   // v5.68：按下点离哪条边 48dp 内就拖哪条；离得远返回 false，照旧让给图片捏合/平移
+    var 在拖 = "";
+    try {
+        ui.cropLayer.setOnTouchListener(new JavaAdapter(android.view.View.OnTouchListener, {
+            onTouch: function (vv, ev) {
+                var a = ev.getAction() & 255;
+                if (a === 0) {
+                    在拖 = "";
+                    var y0 = ev.getRawY();
+                    var 抓 = Math.round(48 * 密度());   // v5.76：横屏转身后照竖版 48dp 判定，不再放宽
+                    var d1 = Math.abs(y0 - 裁剪Y1), d2 = Math.abs(y0 - 裁剪Y2);
+                    var 边 = "";
+                    if (裁剪Y2 - 裁剪Y1 > 抓 * 2) {
+                        if (d1 <= 抓 && d1 <= d2) 边 = "T";
+                        else if (d2 <= 抓) 边 = "B";
+                    } else if (Math.min(d1, d2) <= 抓) 边 = (d1 <= d2 ? "T" : "B");
+                    var x0 = 0, dL = 1e9, dR = 1e9;
+                    if (单图横图 && 裁剪绿L >= 0) {   // v5.87：横屏绿线与黄线就近竞争（全走黄线那套）
+                        x0 = ev.getRawX();
+                        dL = Math.abs(x0 - 裁剪绿L); dR = Math.abs(x0 - 裁剪绿R);
+                        var 边G = "";
+                        if (裁剪绿R - 裁剪绿L > 抓 * 2) {
+                            if (dL <= 抓 && dL <= dR) 边G = "GL";
+                            else if (dR <= 抓) 边G = "GR";
+                        } else if (Math.min(dL, dR) <= 抓) 边G = (dL <= dR ? "GL" : "GR");
+                        if (边G && (!边 || Math.min(dL, dR) < Math.min(d1, d2))) 边 = 边G;
+                    }
+                    if (!边) return false;   // 离边远＝不抢，交给图片捏合/平移
+                    在拖 = 边;
+                    if (边 === "GL" || 边 === "GR") {
+                        裁剪按下X = x0;
+                        裁剪起G = (边 === "GL" ? 裁剪绿L : 裁剪绿R);
+                        裁剪起G1 = 裁剪绿L; 裁剪起G2 = 裁剪绿R;
+                    } else {
+                        裁剪按下Y = y0;
+                        裁剪起Y = (边 === "T" ? 裁剪Y1 : 裁剪Y2);
+                        裁剪起1 = 裁剪Y1; 裁剪起2 = 裁剪Y2;
+                    }
+                    裁剪动过 = false;
+                    裁剪按下刻 = Date.now();
+                    return true;
+                }
+                if (!在拖) return false;
+                if (a === 2) {
+                    if (Date.now() - 裁剪按下刻 < 180) return true;   // v5.76：横屏转身后与竖图统一长按 0.18 秒防误触
+                    if (在拖 === "GL" || 在拖 === "GR") {   // v5.87：绿线拖动（轴＝x），拖动变"自由"
+                        var dx = ev.getRawX() - 裁剪按下X;
+                        var 幅W2 = ui.cropLayer.getWidth() || 1;
+                        var 最小G = Math.round(48 * 密度());
+                        if (在拖 === "GL") 裁剪绿L = Math.max(0, Math.min(裁剪起G + dx, 裁剪绿R - 最小G));
+                        else 裁剪绿R = Math.min(幅W2, Math.max(裁剪起G + dx, 裁剪绿L + 最小G));
+                        try { if (设置.裁剪比例 !== "自由") { 设置.裁剪比例 = "自由"; 存设置(); ui.cropRatio.setText("比例：自由"); } } catch (eRg) {}
+                        裁剪动过 = true;
+                        裁剪布局();
+                        return true;
+                    }
+                    var dy = ev.getRawY() - 裁剪按下Y;
+                    var 轴长 = ui.cropLayer.getHeight() || 1;
+                    var 最小 = Math.round(48 * 密度());
+                    if (在拖 === "T") 裁剪Y1 = Math.max(0, Math.min(裁剪起Y + dy, 裁剪Y2 - 最小));
+                    else if (在拖 === "B") 裁剪Y2 = Math.min(轴长, Math.max(裁剪起Y + dy, 裁剪Y1 + 最小));
+                    try { if (设置.裁剪比例 !== "自由") { 设置.裁剪比例 = "自由"; 存设置(); ui.cropRatio.setText("比例：自由"); } } catch (eR) {}
+                    裁剪动过 = true;
+                    裁剪布局();
+                    return true;
+                }
+                if (a === 1 || a === 3) {
+                    try {
+                        if (设置.裁剪比例 === "自由") {
+                            var HH = ui.cropLayer.getHeight() || 1;
+                            var WW = ui.cropLayer.getWidth() || 1;
+                            if (在拖 === "GL" || 在拖 === "GR") {   // v5.87：绿线自由位置单独记
+                                设置.裁剪绿L存 = 裁剪绿L / WW;
+                                设置.裁剪绿R存 = 裁剪绿R / WW;
+                            } else {
+                                设置.裁剪自由上 = 裁剪Y1 / HH; 设置.裁剪自由下 = 裁剪Y2 / HH;
+                            }
+                            存设置();
+                        }
+                    } catch (eS2) {}
+                    try {
+                        if (裁剪动过) {
+                            if (在拖 === "GL" || 在拖 === "GR") 记日志("剪切拖动：绿线 " + Math.round(裁剪起G1) + "~" + Math.round(裁剪起G2) + " → " + Math.round(裁剪绿L) + "~" + Math.round(裁剪绿R) + "（整层判定）");
+                            else 记日志("剪切拖动：黄线 " + Math.round(裁剪起1) + "~" + Math.round(裁剪起2) + " → " + Math.round(裁剪Y1) + "~" + Math.round(裁剪Y2) + "（整层判定）");
+                        }
+                    } catch (eLg) {}
+                    在拖 = "";
+                    return true;
+                }
+                return true;
+            }
+        }));
+    } catch (e) { try { 记日志("挂整层拖动失败：" + e); } catch (e2) {} }
 }
 // v4.30：剪切层懒加载——第一次点“剪切”才现场创建，平时不建任何一个多余控件。
 function 造裁剪层() {
@@ -13930,11 +14353,20 @@ function 造裁剪层() {
             return v;
         }
         var 遮 = android.graphics.Color.argb(0x99, 0, 0, 0);
-        var 黄 = android.graphics.Color.parseColor("#FFFFD54F");
+        var 黄 = android.graphics.Color.parseColor("#C0FFD54F");   // v5.60：上下两条黄线，半透明
+        var 绿 = android.graphics.Color.parseColor("#C066BB6A");   // v5.60：左右两条绿线，半透明
         ui.cropMaskT = 加View(遮, 0, 0);
         ui.cropMaskB = 加View(遮, 0, 0);
         ui.cropEdgeT = 加View(黄, dp(3), 0);
         ui.cropEdgeB = 加View(黄, dp(3), 0);
+        function 加竖线(色) {                                      // v5.60：取景框左右两条竖线
+            var v = new android.view.View(context);
+            try { v.setBackgroundColor(色); } catch (e) {}
+            框.addView(v, new android.widget.FrameLayout.LayoutParams(dp(3), -1));
+            return v;
+        }
+        ui.cropEdgeL = 加竖线(绿);
+        ui.cropEdgeR = 加竖线(绿);
         ui.cropGrabT = 加View(0, dp(34), 0);
         ui.cropGrabB = 加View(0, dp(34), 0);
         var 顶 = new android.widget.LinearLayout(context);
@@ -13968,7 +14400,9 @@ function 造裁剪层() {
         顶.addView(另存钮);
         顶.addView(取消);   // v4.56：取消挪到最右边（提示 | 替换 | 另存 | 取消）
         ui.cropSaveAs = 另存钮;
-        框.addView(顶, new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.TOP));
+        var 顶lp = new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.TOP);
+        顶lp.topMargin = 取刘海顶px();   // v6.35：剪切顶条（替换|另存|取消）与顶部浮球同水平线，一起避开刘海
+        框.addView(顶, 顶lp);
         ui.cropTopBar = 顶; ui.cropCancel = 取消; ui.cropSave = 保存;
         var 底 = new android.widget.LinearLayout(context);
         底.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -13999,8 +14433,13 @@ function 造裁剪层() {
 }
 function 进入裁剪() {
     if (!本地看图) { toast("只在相册看图里可剪切"); return; }
+    try { if (裁剪可后悔) 清剪切后悔(); } catch (eUC4) {}   // v5.61：重新进剪切＝上次的后悔作废
     var p = 单图区路径 || (看图列表[看图索引] || "");
-    if (!p) { toast("没有可剪切的图"); return; }
+    if (!p) {
+        try { 记日志("剪切拦截：单图区路径=" + (单图区路径 || "空") + " 看图索引=" + 看图索引 + " 列表长=" + (看图列表 || []).length + " 本地看图=" + 本地看图 + " 单图模式=" + 单图模式 + " 单图Web模式=" + (typeof 单图Web模式 !== "undefined" ? 单图Web模式 : "?")); } catch (eJ) {}
+        toast("没有可剪切的图");
+        return;
+    }
     var m = String(末段名(p)).toLowerCase().match(/\.([a-z0-9]+)$/);
     var e = m ? m[1] : "";
     if (!(e === "jpg" || e === "jpeg" || e === "png" || e === "webp" || e === "fox")) {
@@ -14020,17 +14459,20 @@ function 进入裁剪() {
         var 量框 = function (试) {
             try {
                 ui.单图web.evaluateJavascript(
-                    // v4.55：元素框≠图像内容框（img 是整屏铺满 + object-fit:contain）——按 naturalWidth/Height 算真正的显示内容框
-                    "(function(){var i=(typeof 活!=='undefined'&&活)?活:document.getElementById('big');if(!i)return '';var r=i.getBoundingClientRect();var d=window.devicePixelRatio||1;var nw=i.naturalWidth||0,nh=i.naturalHeight||0;if(!nw||!nh)return '';var sc=Math.min(r.width/nw,r.height/nh);var w=nw*sc,h=nh*sc;var cx=r.left+r.width/2,cy=r.top+r.height/2;return [(cx-w/2)*d,(cy-h/2)*d,w*d,h*d].join(',');})()",
+                    // v5.65：按网页自己的缩放/平移/横竖算内容框（旋转后 getBoundingClientRect 是错的，不能拿来猜）
+                    "(function(){var i=(typeof 活!=='undefined'&&活)?活:document.getElementById('big');var st=document.getElementById('stage');if(!i||!st)return '';var d=window.devicePixelRatio||1;var nw=i.naturalWidth||0,nh=i.naturalHeight||0;var W=st.clientWidth,H=st.clientHeight;if(!nw||!nh||!W||!H)return '';var k=(typeof 缩放==='number')?缩放:1,tx=平移X||0,ty=平移Y||0,w,h;if(typeof 横!=='undefined'&&横){var sr=Math.min(W/nh,H/nw);w=nh*sr*k;h=nw*sr*k;}else{var s=Math.min(W/nw,H/nh);w=nw*s*k;h=nh*s*k;}var cx=W/2+tx,cy=H/2+ty;return [(cx-w/2)*d,(cy-h/2)*d,w*d,h*d,k,tx,ty].join(',');})()",
                     new JavaAdapter(android.webkit.ValueCallback, {
                         onReceiveValue: function (v) {
                             var 成 = false;
                             try {
                                 var t = String(v || "").replace(/^"|"$/g, "");
                                 var a = t.split(",");
-                                if (a.length === 4) {
+                                if (a.length >= 4) {
                                     var x = parseFloat(a[0]), y = parseFloat(a[1]), w = parseFloat(a[2]), h = parseFloat(a[3]);
-                                    if (w > 1 && h > 1) { 裁剪继承 = { x: x, y: y, w: w, h: h }; 成 = true; }
+                                    if (w > 1 && h > 1) {
+                                        裁剪继承 = { x: x, y: y, w: w, h: h };
+                                        成 = true;
+                                    }
                                 }
                             } catch (e0) {}
                             if (成 || 试 >= 8) { 进裁(); return; }
@@ -14046,7 +14488,9 @@ function 进入裁剪() {
 }
 function 裁剪真进(p) {
     裁剪模式 = true;
+    裁剪绿L = -1; 裁剪绿R = -1;
     try { 单图Web开关(false); } catch (eW1) {}   // v4.50：相册看图默认走 WebView，截图必须切回本地 ImageView，否则"没有可剪切的图"
+    // v5.78：横屏方向由横图按钮统管，剪切不再自己转屏
     try { ui.cropRatio.setText("比例：" + (设置.裁剪比例 || "自由")); } catch (eRT) {}
     单图缩倍 = 1; 单图移X = 0; 单图移Y = 0;
     try { 单图缩放复位(ui.imgA); 单图缩放复位(ui.imgB); } catch (eS) {}
@@ -14109,6 +14553,8 @@ function 裁剪真进(p) {
 }
 function 退出裁剪() {
     裁剪模式 = false;
+    // v5.78：横屏方向由横图按钮统管，剪切退出不动屏幕方向
+    单图缩倍 = 1; 单图移X = 0; 单图移Y = 0;   // v5.80：剪切结束缩放尺清零（老板令 15:55）
     try { ui.cropLayer.setVisibility(8); } catch (e) {}
     try { ui.singleInfo.setVisibility(0); } catch (eSI2) {}   // v5.08：退出剪切恢复顶部文件名
     try { 应用单图按钮布局(); } catch (e2) {}
@@ -14116,6 +14562,7 @@ function 退出裁剪() {
     // v4.50：恢复 WebView 看图模式，并让它重新载入当前这张
     try { 单图Web开关(true); } catch (eW2) {}
     try { 看图显示(看图索引); } catch (e4) {}
+    // v5.80：浏览时的缩放不再回带——网页载图自带复位（缩放=1），后续看图不被污染
 }
 function 另存目标(p) {   // v4.54：另存命名——继承排序号，后 6 位每次 +2000；爆表或撞名则完全继承排序号、名字后加流水号兜底
     try {
@@ -14161,7 +14608,9 @@ function 裁剪保存(另存) {
     try { if (单图区底信息) { 看图显示(看图索引); toast("正在准备整张原图，请稍后再点保存"); return; } } catch (eZ) {}
     var 逆 = new android.graphics.Matrix();
     try { if (!v.getImageMatrix().invert(逆)) { toast("取图坐标失败"); return; } } catch (e) { toast("取图坐标失败"); return; }
-    var rf = new android.graphics.RectF(0, 裁剪Y1, W, 裁剪Y2);
+    var 保左2 = 0, 保右2 = W;   // v5.87：横屏按绿线取左右（拖过/自动贴边后成品不含黑边）
+    if (裁剪绿L >= 0 && 裁剪绿R > 裁剪绿L && 裁剪绿R <= W) { 保左2 = 裁剪绿L; 保右2 = 裁剪绿R; }
+    var rf = new android.graphics.RectF(保左2, 裁剪Y1, 保右2, 裁剪Y2);
     try { 逆.mapRect(rf); } catch (e) { toast("取图坐标失败"); return; }
     if (rf.left < 0) rf.left = 0;
     if (rf.top < 0) rf.top = 0;
@@ -14211,6 +14660,12 @@ function 裁剪保存(另存) {
         目标 = 另存目标(p);
         if (!目标) { toast("另存失败：找不到可用的新名字"); try { 裁图.recycle(); 原图.recycle(); } catch (eR0) {} return; }
     }
+    var 备份好 = false;   // v5.61：替换前先把原图字节留成后悔备份
+    if (!另存) {
+        清剪切后悔();
+        try { files.ensureDir(剪切备路径); } catch (eDd) {}
+        try { files.writeBytes(剪切备路径, 原始); 备份好 = true; } catch (eUB) { 备份好 = false; }
+    }
     var ok = false;
     try {
         if (扩 === "fox" && 是密) ok = 落盘加密图(目标, 出);
@@ -14220,36 +14675,33 @@ function 裁剪保存(另存) {
     try { 原图.recycle(); } catch (e2) {}
     if (!ok) { toast(另存 ? "另存失败" : "写回原图失败"); return; }
     if (另存) {
-        threads.start(function () { try { 核_记增(核_字节SHA256(出) + "-" + 出.length, 相对路径(目标), 出.length, new java.io.File(目标).lastModified()); } catch (eDzS) { } });   // ★ 差异账：另存＝增（v5.33 后台算不卡UI）
+        threads.start(function () { try { 核_账本增行(目标, 相对路径(目标), 核_字节SHA256(出) + "-" + 出.length, "扫描"); } catch (eDzS) { } });   // ★ 活账：另存＝直改实时账（v5.94，后台算不卡UI）
         账本脏补();   // 新增一张 → 立即补账
         退出裁剪();
+        try {   // v5.84：另存后直接看另存的成品（老板令 16:20）——插进看图列表并跳过去
+            if (看图列表.indexOf(目标) < 0) 看图列表.splice(看图索引 + 1, 0, 目标);
+            看图索引 = 看图索引 + 1;
+        } catch (eS9) {}
         try { 看图显示(看图索引); } catch (e3b) {}
         try { 刷新相册(); } catch (e4b) {}
         toast("已另存：" + 末段名(目标));
         try { 记日志("剪切另存：" + 末段名(p) + " → " + 末段名(目标) + " · " + cw + "x" + ch); } catch (e5b) {}
     } else {
         try { 释放相册位图(p); } catch (eR) {}
-        threads.start(function () {   // ★ 差异账：替换＝删旧代号＋增新代号（v5.33 全后台：SHA＋读流水账查引用都不占UI线程，截图零卡顿）
+        threads.start(function () {   // ★ 活账：替换＝同路径原位换行（v5.94，旧代号由同步时全量比对自然回收）
             try {
-                var 相T = 相对路径(p), 旧代T = "";
-                try {
-                    var 现账T = 核_现行账();
-                    if (现账T) for (var qi = 0; qi < 现账T["清单"].length; qi++) {
-                        if (现账T["清单"][qi]["文件名"] === 相T && 现账T["清单"][qi]["类型"] === "文件") { 旧代T = String(现账T["清单"][qi]["终身代号"] || ""); break; }
-                    }
-                } catch (eQ1) { }
+                var 相T = 相对路径(p);
                 var 新代T = 核_字节SHA256(出) + "-" + 出.length;   // 出＝明文字节，内容ID明文口径
-                if (新代T !== 旧代T) {
-                    if (旧代T) 核_删判(旧代T, 相T);
-                    核_记增(新代T, 相T, 出.length, new java.io.File(目标).lastModified());
-                }
+                核_账本增行(目标, 相T, 新代T, "扫描");
             } catch (eDzT) { }
         });
         退出裁剪();
         try { 看图显示(看图索引); } catch (e3) {}
         try { 刷新相册(); } catch (e4) {}
-        toast("已剪切并替换原图");
-        try { 记日志("剪切替换：" + 末段名(p) + " → " + cw + "x" + ch + "（" + 扩 + "）"); } catch (e5) {}
+        裁剪可后悔 = 备份好 ? { 原: p, 备: 剪切备路径 } : null;   // v5.61：留着能后悔，切到下一张图才作废
+        刷后悔按钮();
+        toast("已剪切并替换原图" + (备份好 ? "（可后悔）" : ""));
+        try { 记日志("剪切替换：" + 末段名(p) + " → " + cw + "x" + ch + "（" + 扩 + "）" + (备份好 ? " 可后悔" : "")); } catch (e5) {}
     }
 }
 function 相对路径(p) {
@@ -15357,6 +15809,7 @@ function 夹合并执行(表0) {
             var 撞员 = "";
             for (var k2 = 0; k2 < 表.length; k2++) if (表[k2] === 目标) 撞员 = 表[k2];
             try { if (!files.exists(目标)) files.ensureDir(目标 + "/"); } catch (e0) {}
+            try { 夹id赋(目标); } catch (eID3) { }   // v6.30：合并新夹派永久 ID
             var 移 = 0, 壳 = 0;
             // v4.24：合并时给「来自不同文件夹」的图分配互不交叉的时间块。
             //   同一夹内的图按原顺序、每张间隔 1 秒（留出插排空位），夹与夹之间再留 3 秒空档；
@@ -15517,7 +15970,13 @@ function 两段键(a) {
     var l = String(Math.floor(a[1])); while (l.length < 6) l = "0" + l;
     return h + l;
 }
-function 键到前缀名(a) { var k = 两段键(a); return k.substring(0, 12) + "-" + k.substring(12); }
+function 键到前缀名(a) {
+    var k = 两段键(a);
+    var 前 = k.substring(0, 12), 序 = k.substring(12);
+    if (序.charAt(0) === "-") 序 = 序.substring(1);   // v6.30：负序号防呆——键减同秒借位漏网曾产出 --500000 乱麻名
+    序 = ("000000" + 序).slice(-6);
+    return 前 + "-" + 序;
+}
 function 键加(a, b) { var l = a[1] + b[1], c = Math.floor(l / 1000000); return [a[0] + b[0] + c, l % 1000000]; }
 function 键减(a, b) { var l = a[1] - b[1], c = 0; if (l < 0) { l += 1000000; c = -1; } return [a[0] - b[0] + c, l]; }
 function 键乘小(a, m) { var l = a[1] * m, c = Math.floor(l / 1000000); return [a[0] * m + c, l % 1000000]; }
@@ -15677,7 +16136,7 @@ function 夹执行插入(目标, 前插) {
     }
     var N = 源.length;
     var 差 = 键减(B, A);
-    if (差[0] === 0 && 差[1] < N + 1) { toast("这两个夹之间只剩 " + 差[1] + " 个位，放不下 " + N + " 个"); 记日志("夹排序：位不够 差=" + 差[1] + " N=" + N); return; }
+    if (差[0] < 0 || (差[0] === 0 && 差[1] < N + 1)) { toast("这两个夹之间只剩 " + (差[0] < 0 ? 0 : 差[1]) + " 个位，放不下 " + N + " 个"); 记日志("夹排序：位不够 差=" + 差[1] + " N=" + N); return; }
     var 新键 = [], s;
     for (s = 0; s < N; s++) 新键.push(键加(A, 键除小(键乘小(差, s + 1), N + 1)));
     var 锚 = null;
@@ -15750,6 +16209,11 @@ function 刷新相册设置显示() {
     try { ui.soSize.setTextColor(设置.相册排序 === "大小" ? 高 : 常); } catch (e) {}
     try { ui.sbModeBottom.setTextColor(设置.单图按钮 === "底部" ? 高 : 常); } catch (e) {}
     try { ui.sbModeV.setTextColor(设置.单图按钮 === "竖版" ? 高 : 常); } catch (e) {}
+    try {
+        var _视限 = (设置.视野限制 !== false);
+        ui.visionTog.setText(_视限 ? "视野限制 ✓" : "视野限制 ✗");
+        ui.visionTog.setTextColor(android.graphics.Color.parseColor(_视限 ? "#7CFC00" : "#9E9E9E"));
+    } catch (eVL) {}
     (function () {
         var 用 = 生效单图按钮边();
         try { ui.sbSizeV.setText(String(用)); } catch (e) {}
@@ -15771,6 +16235,11 @@ function 刷新相册设置显示() {
         ui.parTog.setText(_单展 ? "并列只展开一个 ✓" : "并列同展（不自动收）");
         ui.parTog.setTextColor(android.graphics.Color.parseColor(_单展 ? "#7CFC00" : "#FFFFFF"));
     } catch (ePT) {}
+    try {
+        var _zf = (设置.自动定格 !== false);
+        ui.zoomFix.setText(_zf ? "自动保存缩放状态 ✓" : "自动保存缩放状态 ✗");
+        ui.zoomFix.setTextColor(android.graphics.Color.parseColor(_zf ? "#7CFC00" : "#9E9E9E"));
+    } catch (eZF) {}
     try { ui.thumbInfo.setText("正在统计…"); } catch (e) {}
     threads.start(function () {
         var s = 缩略图统计();
@@ -15841,6 +16310,9 @@ try { ui.thumbClean.on("click", function () {
 try { ui.qThumbMode.on("click", function () { 设问号弹("缩略显示", "截取＝铺满正方格，超出的边裁掉（原来的样子）；全比例＝整张缩进格子里，空白处填暗咖啡底，能看到全图。格子大小与排版都不变。"); }); } catch (e0) {}
 try { ui.tmCrop.on("click", function () { 设缩略显示("截取"); }); } catch (e0) {}
 try { ui.tmFull.on("click", function () { 设缩略显示("全比例"); }); } catch (e0) {}
+function 同步视野限制() { try { if (单图Web就绪) ui.单图web.evaluateJavascript("视限=" + (设置.视野限制 !== false) + ";", null); } catch (e) {} }
+try { ui.qVision.on("click", function () { 设问号弹("视野限制", "开（默认）＝单图双指放大后拖动，视野停在图片边上，拖不到图外看黑底；关＝可以随便拖。图本身比屏幕小时四周的黑边不算，那个由缩放倍数决定，管不了。"); }); } catch (e0) {}
+try { ui.visionTog.on("click", function () { 设置.视野限制 = (设置.视野限制 === false); 存设置(); 刷新相册设置显示(); 同步视野限制(); toast(设置.视野限制 ? "视野限制：开（拖不出图外）" : "视野限制：关（可拖到图外）"); 记日志("视野限制 → " + (设置.视野限制 ? "开" : "关")); }); } catch (e0) {}
 try { ui.qEnc.on("click", function () { 设问号弹("下载后自动加密", "点一下切换；关掉后新下载的图按原图格式明文保存。"); }); } catch (e0) {}
 try { ui.qEncAll.on("click", function () { 设问号弹("全局加密 / 全局解密", "对整个下载目录生效：加密＝把还未加密的都补上；解密＝把全部 .fox 还原成普通图片。不含回收站。"); }); } catch (e0) {}
 try { ui.qSyn.on("click", function () { 设问号弹("上传权", "只有默认上传机能写云端；切换上传机＝先云端覆盖本地，一致后上传权才正式到手；灰色按钮＝需要上传权。"); }); } catch (e0) {}
@@ -15854,8 +16326,11 @@ try {
     });
 } catch (e) {}
 try { ui.encAll.on("click", function () { 关闭相册设置(); 批量加密(); }); } catch (e) {}
+try { ui.fmtBtn.on("click", function () { 夹格式化按钮(); }); } catch (e) {}   // v6.30：夹格式化一键修复
+try { ui.qFmt.on("click", function () { 设问号弹("夹格式化", "全库巡检：老夹补规范前缀（12位时间-6位序号_名）、每个夹补 8 位字母数字永久 ID（文件有SHA、夹有ID，移动改名不丢）、重复 ID 自动换新。只改夹名和隐藏标记 .夹id，不动图片。"); }); } catch (e) {}
 try { ui.decAll.on("click", function () { 关闭相册设置(); 全局解密(); }); } catch (e) {}
 try { ui.dupTog.on("click", function () { 查重切换(); }); } catch (e) {}
+try { ui.fxTog.on("click", function () { 账筛选切换(); }); } catch (e) {}
 try { ui.soSlot.on("click", function () { 设相册排序("排序位"); }); } catch (e) {}
 try { ui.soName.on("click", function () { 设相册排序("名称"); }); } catch (e) {}
 try { ui.soSize.on("click", function () { 设相册排序("大小"); }); } catch (e) {}
@@ -15944,56 +16419,6 @@ function 相册滑块刷() {
         }, 1200);
     } catch (e) {}
 }
-(function 相册滑块样式() {
-    // v4.22：把右侧默认滚动条（主题色偏黄、太扎眼）彻底关掉；只留我们自绘的滑块，并把它调到"若有若无"。
-    try {
-        ui.alScroll.setVerticalScrollBarEnabled(false);
-        ui.alScroll.setHorizontalScrollBarEnabled(false);
-        ui.alScroll.setScrollBarFadeDuration(0);
-        ui.alScroll.setScrollBarDefaultDelayBeforeFade(0);
-    } catch (e) {}
-    var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (e) {}
-    try {
-        var d = new android.graphics.drawable.GradientDrawable();
-        d.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-        d.setCornerRadius(Math.round(11 * 密));                           // 宽 22dp 的一半＝胶囊
-        d.setColor(android.graphics.Color.argb(0x14, 0xFF, 0xFF, 0xFF));  // v4.22：≈8%，若有若无（仍白色）
-        ui.alThumb.setBackground(d);
-    } catch (e) {
-        try { ui.alThumb.setBackgroundColor(android.graphics.Color.argb(0x14, 0xFF, 0xFF, 0xFF)); } catch (e2) {}
-    }
-    var _tbY = 0, _tbSY = 0, _tb拖 = false;
-    try {
-        ui.alThumb.setOnTouchListener(new JavaAdapter(android.view.View.OnTouchListener, {
-            onTouch: function (v, ev) {
-                var a = ev.getAction() & 255;
-                if (a === 0) {   // 抓住：记起点
-                    _tb拖 = true;
-                    _tbY = ev.getRawY();
-                    try { _tbSY = ui.alScroll.getScrollY(); } catch (e) { _tbSY = 0; }
-                    try { v.setAlpha(1.0); } catch (e) {}
-                    return true;
-                }
-                if (a === 2 && _tb拖) {   // 拖动：滑块走多少 → 页面等比走多少
-                    var dy = ev.getRawY() - _tbY;
-                    var 视口 = 0, 内容 = 0;
-                    try { 视口 = ui.alScroll.getHeight(); } catch (e) {}
-                    try { 内容 = ui.alList.getHeight(); } catch (e) {}
-                    if (视口 > 0 && 内容 > 视口) {
-                        var 可走滑 = 视口 - ui.alThumb.getHeight();
-                        if (可走滑 > 0) {
-                            var 目标 = _tbSY + Math.round(dy * (内容 - 视口) / 可走滑);
-                            try { ui.alScroll.scrollTo(0, 目标); } catch (e) {}
-                        }
-                    }
-                    return true;
-                }
-                if (a === 1 || a === 3) { _tb拖 = false; try { v.setAlpha(0.85); } catch (e) {} return true; }
-                return true;
-            }
-        }));
-    } catch (e) { try { 记日志("滑块拖动监听挂载失败：" + e); } catch (e2) {} }
-})();
 
 var 上次返回 = 0, 上次提示 = 0;
 function onBackKey(e) {
@@ -16143,23 +16568,6 @@ function 取证存图(bmp, 名) {
         return true;
     } catch (e) { 记日志("取证存图失败 " + 名 + "：" + e); return false; }
 }
-function 取证像素抽检(显示bmp, p) {
-    try {
-        var b2 = 读图字节(p); if (!b2) return "重读字节失败";
-        var opt = new android.graphics.BitmapFactory.Options();
-        try { opt.inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888; } catch (e0) {}
-        var ref = android.graphics.BitmapFactory.decodeByteArray(b2, 0, b2.length, opt);
-        if (!ref) return "重解码失败";
-        var w = 显示bmp.getWidth(), h = 显示bmp.getHeight();
-        if (w !== ref.getWidth() || h !== ref.getHeight()) return "尺寸不同 显示" + w + "x" + h + " 重解" + ref.getWidth() + "x" + ref.getHeight();
-        var rnd = new java.util.Random(42), 坏 = 0, N = 300;
-        for (var i = 0; i < N; i++) {
-            var x = rnd.nextInt(w), y = rnd.nextInt(h);
-            if (显示bmp.getPixel(x, y) !== ref.getPixel(x, y)) 坏++;
-        }
-        return "像素抽检300点 差异" + 坏 + (坏 === 0 ? "（位图本身干净）" : "（位图被污染！）");
-    } catch (e) { return "抽检异常 " + e; }
-}
 function 取证抓屏(名) {
     try {
         var dv = activity.getWindow().getDecorView();
@@ -16178,30 +16586,6 @@ function 取证抓屏(名) {
         if (码[0] !== 0) { 记日志("取证抓屏：" + 名 + " PixelCopy失败 码=" + 码[0]); return null; }
         return out;
     } catch (e) { 记日志("取证抓屏异常 " + 名 + "：" + e); return null; }
-}
-function 取证找横图() {
-    try {
-        var 根 = 设置.目录;
-        var 夹s = files.listDir(根);
-        for (var i = 0; i < 夹s.length; i++) {
-            var dp = 拼路径(根, 夹s[i]);
-            var isD = false; try { isD = files.isDir(dp); } catch (e2) {}
-            if (!isD) continue;
-            if (末段名(dp) === 回收站名) continue;
-            var fs = [];
-            try { fs = files.listDir(dp, function (n) { return /\.(fox|jpe?g|png)$/i.test(n); }); } catch (e3) {}
-            for (var j = 0; j < fs.length; j++) {
-                var p = 拼路径(dp, fs[j]);
-                try {
-                    var b = 读图字节(p); if (!b) continue;
-                    var opt = new android.graphics.BitmapFactory.Options(); opt.inJustDecodeBounds = true;
-                    android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, opt);
-                    if (opt.outWidth > opt.outHeight && opt.outWidth >= 800) return p;
-                } catch (e4) {}
-            }
-        }
-    } catch (e) { 记日志("取证找横图异常：" + e); }
-    return null;
 }
 function 取证造图() {
     try {
@@ -16504,6 +16888,10 @@ function 执行命令(行) {
     var 参 = sp < 0 ? "" : 行.substring(sp + 1).replace(/^\s+|\s+$/g, "");
     switch (头) {
         case "诊断图": 诊断图(参); break;
+        case "横屏": case "竖屏": case "回竖": {
+            ui.run(function () { try { 裁剪横屏(头 !== "竖屏" && 头 !== "回竖"); } catch (eT) { 记日志("命令转屏失败：" + eT); } });
+            break;
+        }
         // v3.55 自检：拿一个绝不存在的假 key 走一遍 DeleteObjects，验证签名/Content-MD5 通路（不删任何真数据）
         case "测批量删": {
             threads.start(function () {
@@ -16532,6 +16920,48 @@ function 执行命令(行) {
             });
             break;
         }
+        case "精准检测":   // v6.38：远程触发精准检测（云端真账本+本地全量重算，只报真差异不动手）
+            落状态("远程触发精准检测");
+            threads.start(function () { try { 核_跑精准检测(); } catch (ePJ) { 记日志("精准检测(远程)异常：" + ePJ); } });
+            break;
+        case "精准上传":   // v6.38：远程触发精准上传（=校正内容ID，跳过确认框；老板 12-17 授权远程代跑）——守卫：忙/凭据/上传权必须在本机
+            落状态("远程触发精准上传");
+            threads.start(function () {
+                try {
+                    if (核_忙 || 同步态.忙) { 记日志("精准上传(远程)：云同步正在跑，放弃"); return; }
+                    try { 核_取凭据(); } catch (eC) { 记日志("精准上传(远程)：没凭据 " + eC); return; }
+                    if (核_查持权() !== 核_谁()) { 记日志("精准上传(远程)：上传权不在本机（" + (核_查持权() || "云端未登记") + "），放弃"); return; }
+                    核_忙 = true; 同步态.忙 = true;
+                    var 重R = 核_缓存看(核_重检缓存);
+                    同步态.阶段 = "校正中";
+                    同步态.说明 = 重R ? "用 60 秒内的精准检测结果，直接执行（不再重算、不再翻ID）"
+                                     : "第1步 本地全量重算 → 第2步 云端逐页翻ID → 第3步 补齐/删除后发账本";
+                    同步态["本账"] = 重R ? ("本地账 用刚才检测的（" + 重R.清单.length + " 行）") : "本地账 重建中（全部重算，只抄优质行）…";
+                    同步态["云账"] = 重R ? ("云端账 用刚才翻的（" + Object.keys(重R.云代号集).length + " 个SHA）") : "云端账 排队中（本地账先建完再翻）…";
+                    try { 刷同步面板(); } catch (eS0) { }
+                    var rR = 核_校正内容ID(核_占根(), 核_进度工厂("校正中"), 重R);
+                    同步态.上次 = Date.now();
+                    同步态.阶段 = "空闲";
+                    核_快检缓存 = null; 核_重检缓存 = null;
+                    同步态["已检"] = true;
+                    同步态.说明 = "校正完成 v" + rR.账本版本 + "：补传" + rR.补传 + " 删" + rR.删除;
+                    记日志("[云相册] 精准上传(远程)完成 v" + rR.账本版本 + "：补传" + rR.补传 + " 删" + rR.删除);
+                } catch (eU) {
+                    同步态.阶段 = "空闲";
+                    同步态.说明 = "精准上传失败：" + String(eU).substring(0, 80);
+                    记日志("[云相册] 精准上传(远程)失败：" + eU);
+                } finally {
+                    核_忙 = false;
+                    同步态.忙 = false;
+                    try { 刷同步面板(); } catch (eS1) { }
+                }
+            });
+            break;
+        case "夹格式化":   // v6.37：远程触发全库巡检（老板 12-17 令：把现有的执行一下）——后台线程跑，统计走日志
+            threads.start(function () {
+                try { var 计F = 夹格式化巡检(); 记日志("夹格式化(远程)完成：夹 " + 计F.夹 + "，改名 " + 计F.改名 + "，补ID " + 计F.补id + "，清重ID " + 计F.复id + "，失败 " + 计F.败); } catch (eF) { 记日志("夹格式化(远程)异常：" + eF); }
+            });
+            break;
         case "捏合取证": 捏合取证(); break;
         case "试抓":
             try {
@@ -17496,28 +17926,7 @@ threads.start(function () {
         核_跑同步("续传");
     } catch (e) { 记日志("续传失败：" + e); }
 });
-setInterval(查命令, 1000);
-setInterval(function () {
-    try {
-        if (同步态.忙 || 已让位) return;
-        var h = 同_读心跳();
-        var 鲜 = h && (Date.now() - (h.时间 || 0) < 6000) && h.阶段 !== "结束" && h.阶段 !== "空闲" && h.总 > 0;
-        if (鲜) {
-            var 变 = (!同步态.外部) || 同步态.已传 !== (h.成 || 0) || 同步态.总 !== h.总;
-            同步态.外部 = true; 同步态.心跳时 = h.时间;
-            同步态.已传 = h.成 || 0; 同步态.总 = h.总; 同步态.当前 = h.当前 || "";
-            同步态.阶段 = "上传 " + (h.序 || 0) + "/" + h.总 + "（成" + (h.成 || 0) + " 败" + (h.败 || 0) + "）";
-            同步态.说明 = String(h.当前 || "").split("/").pop();
-            if (变) 刷同步面板();
-        } else if (同步态.外部) {
-            同步态.外部 = false;
-            同步态.阶段 = "上一轮停在 " + (h ? (h.序 || 0) + "/" + (h.总 || 0) : "?");
-            同步态.说明 = "要接着传就点「立即同步上传」（不会重传已成功的）";
-            刷同步面板();
-        }
-    } catch (e) {}
-}, 1000);
-setInterval(function () { if (!已让位) 落状态("心跳"); }, 5000);
+// v6.36 查命令/同步外部心跳/落状态 三只轮询并入总心跳（原独立 setInterval 1s/1s/5s；落状态放宽到 15s，老板批）
 function 虚板快照() {
     var y = 0; try { y = ui.alScroll.getScrollY(); } catch (e) {}
     var st = { y: y, 挂: 0, 首行: -1, 末行: -1, 池: 0, 队: 相册待载.length, 集: 0,
@@ -17538,7 +17947,7 @@ function 虚板快照() {
     }
     return st;
 }
-setInterval(function () {
+function 职责_看门狗() {   // v6.36 并入总心跳（原独立 setInterval 3s；由总心跳按 3 秒节流调用）
     try {
         if (已让位) return;
         if (相册滚待办 && Date.now() - 相册滚武装刻 > 4000) {
@@ -17560,9 +17969,10 @@ setInterval(function () {
             } else 载图看门狗漏 = 0;
         } else { 载图看门狗漏 = 0; 载图心跳刻 = Date.now(); }
     } catch (e) {}
-}, 3000);
+}
+try { 同_实例号载(); } catch (e) { 记日志("实例号载入异常：" + e); }   // v5.95：开机先认回自己的身份
 try { 同_重挂定时(); } catch (e) { 记日志("云同步定时挂载失败：" + e); }
-setInterval(function () {
+function 职责_锁保活() {   // v6.36 并入总心跳（原独立 setInterval 5s；由总心跳按 5 秒节流调用）
     try {
         if (已让位) return;
         if (锁心跳()) return;
@@ -17575,7 +17985,7 @@ setInterval(function () {
         记日志("运行锁已被别的实例接管 → 本实例退出");
         threads.start(function () { 让位退出(); });
     } catch (e锁) { try { 记日志("锁定时回调异常(已拦)：" + e锁); } catch (x) {} }
-}, 5000);
+}
 function 收摊(原因) {
     if (已让位) return;
     已让位 = true;
@@ -17586,26 +17996,23 @@ function 收摊(原因) {
     try { sleep(300); } catch (e) {}
     try { exit(); } catch (e) {}
 }
-threads.start(function () {
-    while (true) {
-        try {
-            if (已让位 || 线程该死()) return;   // v3.44：补线程该死（此循环原先只查已让位）
-            var 死 = false;
-            try { 死 = !!activity.isFinishing(); } catch (e1) { 死 = false; }
-            if (!死) { try { if (activity.isDestroyed()) 死 = true; } catch (e2) {} }
-            if (死) { 收摊("窗口已销毁"); return; }
-            // v3.46：后台闲置自杀——退到后台且连续 5 分钟没有任何日志活动（下载/翻图都会频繁记日志），整引擎退场。
-            //   以前关窗/退后台后引擎带工人常驻空转，CPU 白烧；现在退出软件＝工人一起死。
-            if (我在前台()) { 后台闲置刻 = 0; }
-            else {
-                if (!后台闲置刻) 后台闲置刻 = Date.now();
-                else if ((Date.now() - 后台闲置刻) > 300000 && (Date.now() - 最后日志刻) > 300000) { 收摊("后台闲置5分钟"); return; }
-            }
-        } catch (e) {}
-        sleep(1000);
-    }
-});
-setInterval(function () {
+function 职责_窗口哨兵() {   // v6.36 并入总心跳（原独立线程 1 秒轮询）
+    try {
+        if (已让位 || 线程该死()) return;   // v3.44：补线程该死（此循环原先只查已让位）
+        var 死 = false;
+        try { 死 = !!activity.isFinishing(); } catch (e1) { 死 = false; }
+        if (!死) { try { if (activity.isDestroyed()) 死 = true; } catch (e2) {} }
+        if (死) { 收摊("窗口已销毁"); return; }
+        // v3.46：后台闲置自杀——退到后台且连续 5 分钟没有任何日志活动（下载/翻图都会频繁记日志），整引擎退场。
+        //   以前关窗/退后台后引擎带工人常驻空转，CPU 白烧；现在退出软件＝工人一起死。
+        if (我在前台()) { 后台闲置刻 = 0; }
+        else {
+            if (!后台闲置刻) 后台闲置刻 = Date.now();
+            else if ((Date.now() - 后台闲置刻) > 300000 && (Date.now() - 最后日志刻) > 300000) { 收摊("后台闲置5分钟"); return; }
+        }
+    } catch (e) {}
+}
+function 职责_删选条() {   // v6.36 并入总心跳（原独立 setInterval 1s）
     if (!上次删除) return;
     if (Date.now() - 上次删除.时 < 60000) return;
     上次删除 = null;
@@ -17613,25 +18020,80 @@ setInterval(function () {
         if (!相册选择模式) return;
         if (相册选中数() === 0) 相册退出选择(); else 刷新相册选择条();
     });
-}, 1000);
+}
 起动缩图巡线();
 threads.start(function () { try { sleep(20 * 1000); 预热缩略图(); } catch (e) {} });
+function 职责_卡顿看门狗() {   // v6.36 并入总心跳（原独立线程 2 秒轮询；由总心跳按 2 秒节流调用）
+    try {
+        if (已让位 || 线程该死()) return;   // v3.44：补线程该死（引擎不在册即退）
+        if (_主线程回声 <= 0) return;
+        var 滞 = Date.now() - _主线程回声;
+        if (滞 > 5000 && !_主线程卡已记) {
+            _主线程卡已记 = true;
+            var 停刻 = new Date(_主线程回声);
+            记日志("【主线程卡顿】" + (滞 / 1000).toFixed(1) + " 秒没喘气（最后回声 " + (停刻.getHours() < 10 ? "0" : "") + 停刻.getHours() + ":" + (停刻.getMinutes() < 10 ? "0" : "") + 停刻.getMinutes() + ":" + (停刻.getSeconds() < 10 ? "0" : "") + 停刻.getSeconds() + "）——若随后引擎退出，这就是死因");
+        } else if (滞 <= 5000 && _主线程卡已记) {
+            _主线程卡已记 = false;
+            记日志("主线程已恢复喘气");
+        }
+    } catch (e) {}
+}
+
+// ===== v6.36 总心跳：全部常驻轮询合并成一个 1 秒节拍（老板 12-17 令：空闲常驻开销治理）=====
+// 原先 15+ 个独立线程/定时器各自 sleep 轮询（0.8~30 秒不等），空闲时叠着白烧 CPU；
+// 现在只留这一个节拍器，各职责按各自周期节流，且都自带守卫（相册没开/没在单图就秒回，不真干活）。
+var 心跳上次 = {};
+function 心跳到(键, 周期) {
+    var n = Date.now();
+    if (n - (心跳上次[键] || 0) >= 周期) { 心跳上次[键] = n; return true; }
+    return false;
+}
+function 职责_相册兜底() {   // v6.36 并入总心跳（原独立 setInterval 800ms → 1s 节拍）
+    try {
+        if (!相册可见) return;
+        if (相册滚待办) return;
+        try { 虚板顶失效(); 相册刷新可见(); } catch (eP1) {}
+    } catch (eP0) {}
+}
+function 职责_同步外部() {   // v6.36 并入总心跳（原独立 setInterval 1s → 2s 节流）
+    try {
+        if (同步态.忙 || 已让位) return;
+        var h = 同_读心跳();
+        var 鲜 = h && (Date.now() - (h.时间 || 0) < 6000) && h.阶段 !== "结束" && h.阶段 !== "空闲" && h.总 > 0;
+        if (鲜) {
+            var 变 = (!同步态.外部) || 同步态.已传 !== (h.成 || 0) || 同步态.总 !== h.总;
+            同步态.外部 = true; 同步态.心跳时 = h.时间;
+            同步态.已传 = h.成 || 0; 同步态.总 = h.总; 同步态.当前 = h.当前 || "";
+            同步态.阶段 = "上传 " + (h.序 || 0) + "/" + h.总 + "（成" + (h.成 || 0) + " 败" + (h.败 || 0) + "）";
+            同步态.说明 = String(h.当前 || "").split("/").pop();
+            if (变) 刷同步面板();
+        } else if (同步态.外部) {
+            同步态.外部 = false;
+            同步态.阶段 = "上一轮停在 " + (h ? (h.序 || 0) + "/" + (h.总 || 0) : "?");
+            同步态.说明 = "要接着传就点「立即同步上传」（不会重传已成功的）";
+            刷同步面板();
+        }
+    } catch (e) {}
+}
 threads.start(function () {
     while (true) {
-        try {
-            sleep(2000);
-            if (已让位 || 线程该死()) return;   // v3.44：补线程该死（引擎不在册即退）
-            if (_主线程回声 <= 0) continue;
-            var 滞 = Date.now() - _主线程回声;
-            if (滞 > 5000 && !_主线程卡已记) {
-                _主线程卡已记 = true;
-                var 停刻 = new Date(_主线程回声);
-                记日志("【主线程卡顿】" + (滞 / 1000).toFixed(1) + " 秒没喘气（最后回声 " + (停刻.getHours() < 10 ? "0" : "") + 停刻.getHours() + ":" + (停刻.getMinutes() < 10 ? "0" : "") + 停刻.getMinutes() + ":" + (停刻.getSeconds() < 10 ? "0" : "") + 停刻.getSeconds() + "）——若随后引擎退出，这就是死因");
-            } else if (滞 <= 5000 && _主线程卡已记) {
-                _主线程卡已记 = false;
-                记日志("主线程已恢复喘气");
-            }
-        } catch (e) { break; }
+        try { sleep(1000); } catch (e) { return; }
+        try { if (心跳到("查命令", 1000)) 查命令(); } catch (eC0) {}                        // 远程指令口（最勤 1s，兼主线程回声源）
+        try { if (心跳到("锁保活", 5000)) 职责_锁保活(); } catch (eC1) {}                   // 单实例锁（5s）
+        try { if (心跳到("窗口哨兵", 1000)) 职责_窗口哨兵(); } catch (eC2) {}               // 窗口销毁/后台闲置（1s）
+        try { if (心跳到("卡顿看门狗", 2000)) 职责_卡顿看门狗(); } catch (eC3) {}           // 主线程卡顿（2s）
+        try { if (心跳到("看门狗", 3000)) 职责_看门狗(); } catch (eC4) {}                   // 相册滚待办/解码工（3s）
+        try { if (心跳到("单图自愈", 1000)) { if (线程该死()) return; 单图自愈(); } } catch (eC5) {}    // 单图自愈（原1.2s）
+        try { if (心跳到("补格巡线", 1000)) { if (线程该死()) return; 补格巡线(); } } catch (eC6) {}    // 缩略网格补格（1s）
+        try { if (心跳到("清待回收", 2000)) { if (线程该死()) return; 清待回收(); } } catch (eC7) {}    // 清待回收（2s）
+        try { if (心跳到("wv采样", 1000)) 职责_wv采样(); } catch (eC8) {}                   // 网页滚动记账（原800ms）
+        try { if (心跳到("相册兜底", 1000)) 职责_相册兜底(); } catch (eC9) {}               // 相册可见区补刷（原800ms）
+        try { if (心跳到("内存哨兵", 12000)) 职责_内存哨兵(); } catch (eCA) {}              // 内存三级哨兵（12s）
+        try { if (心跳到("堆心跳", 30000)) 职责_堆心跳(); } catch (eCB) {}                  // 堆内存心跳落盘（30s）
+        try { if (心跳到("落状态", 15000)) { if (!已让位) 落状态("心跳"); } } catch (eCC) {}             // 状态文件心跳（5s→15s，老板批）
+        try { if (心跳到("同步外部", 2000)) 职责_同步外部(); } catch (eCD) {}               // 外部上传进度显示（1s→2s）
+        try { if (心跳到("删选条", 1000)) 职责_删选条(); } catch (eCE) {}                   // 删除后选择条收尾（1s）
+        try { if (心跳到("设置堆行", 5000)) { ui.run(function () { try { if (ui.setPanel.getVisibility() === 0) ui.heapLine.setText(堆行文本()); } catch (eHv) {} }); } } catch (eCF) {}   // 设置面板堆行（5s）
     }
 });
 
