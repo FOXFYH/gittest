@@ -21,14 +21,16 @@
  *       orig↔og / pick{kind,p,f,on}↔st{ok,ref,tgt}+lib广播 / lib{ref,tgt}。
  * 界面：分页「遥控」「选图」「素材库」+设置弹层；竖屏暗色；全程静默（无声音无震动），
  *       有回执才动 UI。
- * 版本：1.62（2026-12-17 新增「遥控」页并设为默认首页：tab改遥控/选图/素材库/设置；v1.61进度栏挪遥控页顶部；素材区两栏计数+去选图；参数区进页自动发params把10项渲染成列表（有选择弹窗选、数字/文本/逗号分隔list输入），改动暂存storages键"遥控参数"；操作区发起/停止互斥置灰+run前置校验两栏非零；产出区列最近任务产出文件；st回执新增判别：参数数组→渲染参数区/批次→run回执/文本+20秒内发过stop→stop回执）
+ * 版本：1.71（2026-12-17 手机版小眼睛（老板令：手机版也需要小眼睛功能，参考电脑做法）——①遥控页素材区标题行加「👁遮挡/👁明图」开关按钮；②开=遮挡态：两池所有缩略图渲染层换成眼睛占位（👁文本占位，本地内置不联网），原图缩略不显示；关=明图态恢复原图缩略；只换显示不动数据：镜像状态/缩略缓存拉取照常跑；③启动默认=遮挡态（对齐电脑主界面.pyw :1056「进来一律把素材藏进小眼睛，下次重启再藏回来」→ 不持久化，每次启动一律遮挡）；④切眼睛即时本地反馈（顶条闪+按钮换色换字，纯渲染不联网不走等待表）；⑤新增纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言）
+ *       1.62（2026-12-17 新增「遥控」页并设为默认首页：tab改遥控/选图/素材库/设置；v1.61进度栏挪遥控页顶部；素材区两栏计数+去选图；参数区进页自动发params把10项渲染成列表（有选择弹窗选、数字/文本/逗号分隔list输入），改动暂存storages键"遥控参数"；操作区发起/停止互斥置灰+run前置校验两栏非零；产出区列最近任务产出文件；st回执新增判别：参数数组→渲染参数区/批次→run回执/文本+20秒内发过stop→stop回执）
  *       1.61（2026-12-17 进度接收+主动刷新：收prog帧选图页顶部进度栏，收帧只更新UI绝不回帧；「刷新进度」按钮发 stat，60秒节流；收st含"状态"字段同UI更新）
  *       1.60（2026-12-17 设置页扩四区：线路可调/电脑端配置cfg/R2快传只读/关于）
  *       1.59（2026-12-16 首版，自底子 1.58 复制改造）
  * ============================================================
  */
 
-var APP_VERSION = "1.70";   // v1.70：修「转后台回来不可见」+功能对齐补缺（老板报病+对齐令）——①单实例守卫：启动先 engines.all() 扫同源（getSource含FF选图助手）旧引擎逐个 forceStop（跳过自己），根治部署 execScriptFile 旧引擎不死=双实例同频道抢帧、旧UI盖新UI的病；②回前台自愈：ui.emitter.on("resume") 回前台时 画镜像区()重渲染两池+更新电脑指示+更新计数+更新进度栏+顶条闪「已回到面板」，弹层状态不动；③params 全量：服务端 回参数清单 支持 全量:1 回全量参数（按参数清单.json 分组，白名单10项照旧作默认），手机参数弹层加「全量参数」开关分组渲染；④输出目录展示：cfg 回包带 输出目录，手机设置页电脑端配置区只读显示
+var APP_VERSION = "1.71";   // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
+// v1.70：修「转后台回来不可见」+功能对齐补缺（老板报病+对齐令）——①单实例守卫：启动先 engines.all() 扫同源（getSource含FF选图助手）旧引擎逐个 forceStop（跳过自己），根治部署 execScriptFile 旧引擎不死=双实例同频道抢帧、旧UI盖新UI的病；②回前台自愈：ui.emitter.on("resume") 回前台时 画镜像区()重渲染两池+更新电脑指示+更新计数+更新进度栏+顶条闪「已回到面板」，弹层状态不动；③params 全量：服务端 回参数清单 支持 全量:1 回全量参数（按参数清单.json 分组，白名单10项照旧作默认），手机参数弹层加「全量参数」开关分组渲染；④输出目录展示：cfg 回包带 输出目录，手机设置页电脑端配置区只读显示
 // v1.69：双向在线显示（老板令：手机要看见电脑在不在线，电脑也要看见手机在不在线）——①顶栏加常驻「电脑：●在线/○离线/○离线·连接中」指示，判定复用现有握手状态零新增帧：任一线握手成功=在线、两线全断=离线、有连接未握手=离线·连接中；②纯函数 电脑在线态(四参) node 可断言；③握手/断线/重连三态切换全走 更新电脑指示()（挂 更新点 里，所有线路状态变化处自动刷新）；④追加：池网格4列改6列（一行6个最多显3行=18个，其余池内滚动），池格宽 6列纯等分不设40px下限保证正好一行6个，名字标签降一号+≤7字截断防撑高3行；在线指示是本地显示不加任何心跳帧
 // v1.68：按钮即时反馈（老板令：点按钮必须有反应，要联网的必须说清"正在跟电脑通信"）——①统一封装 带反馈发送(指令,钮,等待话术,完成话术,超时秒)：点下200ms内顶条长显等待话术+按钮置灰防重复，回执一到即恢复+成功提示，15秒无回执自动恢复+「电脑没回应（可能不在线），稍后重试」15秒长提示；②等待状态机 等待表/回执算t/回执清等待 挂在 处理消息 开头（对应指令的回执自动清等待，ok0/err 也算有回应）；③断线 onClosed/onFailure 即清全部等待+「线路断开」长提示；④接入统一封装的按钮：刷新进度/刷新镜像/参数弹层拉取/参数重拉/拉成品清单/素材库刷新/cfg读写/目录导航(要目录)/原图查看/镜像项点选check/长按移出pick/选图页参目勾选pick/成品取回get/上传登记pull；⑤追加7：两池网格改4列×可视高固定3行（池内ScrollView上下滑动看余量），图块等分屏宽自适应，滚动中长按不触发移出（OnScrollChange记时刻）；⑥顺手修掉 v1.67 进遥控页双发 slim 的重复帧；⑦发起/停止已有互斥置灰+即时话术保持原机制不重复造；纯本地动作（切页tab高亮/弹层遮罩/参数弹窗）视觉反馈已有。服务端零改动
 // v1.67：缩略图编号缓存（老板设计三条规矩：编号没变=内容没变/缺哪张传哪张/先对证后补内容）——①镜像项加「编号」（电脑端与缩略缓存键同源），收镜像先按编号对账：命中的直接复用本地缩略、缺的记缺号表；②两步拉法：握手/进页先发 mirror{slim:1} 省流对证（只回编号+路径+勾选无缩略b64），缺号分批 thb_need{kind,ids≤30} 补图（回 thb{kind,items:[{编号,图}]}，补到一批渲染一批）；③缩略落盘缓存 /storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/缩略缓存/<编号>.png（收thb写盘、对账命中读盘）；④新增持久化：每次收镜像后原子写 镜像缓存.json（.tmp+rename，每池[{编号,路径,名,视频,勾选}]），启动/进遥控页先读缓存+缩略缓存立刻渲染上次的池子（不等服务器，没图的格子灰底占位），再 slim 对账：服务器为准增删、勾选以服务器为准、对账期间不锁交互（点图勾选照发）；⑤对账后用服务器真值覆盖镜像缓存.json
@@ -1621,7 +1623,9 @@ function 镜像项视图(项, kind, 项宽) {
     面.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, 宽));
     格.addView(面);
     var 已图 = false;
-    if (项.缩略) {
+    // v1.71 小眼睛：遮挡态一律不渲染原图缩略（渲染层切换；项.缩略数据原样保留，
+    // 明图态切回即恢复显示；镜像对账/thb补拉逻辑照常运行不受影响）
+    if (项.缩略 && !眼睛遮挡) {
         try {
             var 字节 = android.util.Base64.decode(项.缩略, android.util.Base64.DEFAULT);
             var bmp = android.graphics.BitmapFactory.decodeByteArray(字节, 0, 字节.length);
@@ -1635,14 +1639,14 @@ function 镜像项视图(项, kind, 项宽) {
             }
         } catch (e) {}
     }
-    if (!已图) {   // 缩略 null（含瘦身帧/视频无图）：占位底色 + 名字首字
+    if (!已图) {   // 缩略 null（含瘦身帧/视频无图）或小眼睛遮挡态：占位底色 + 眼睛图/名字首字（v1.71）
         var 占 = new android.widget.TextView(context);
         占.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
         占.setGravity(android.view.Gravity.CENTER);
-        占.setText(项.名 ? 项.名.charAt(0) : "？");
-        占.setTextSize(20);
+        占.setText(眼睛占位文本(眼睛遮挡, 项.名));
+        占.setTextSize(眼睛遮挡 ? 24 : 20);
         占.setTextColor(0xFFEEEEEE | 0);
-        占.setBackgroundColor(0xFF22262C | 0);
+        占.setBackgroundColor(眼睛遮挡 ? 0xFF1A1C20 : 0xFF22262C);
         面.addView(占);
     }
     if (项.视频) {   // 视频项 ▶ 角标
@@ -2339,6 +2343,19 @@ function 画库条(条, kind) {
 // ============================================================
 // 八、界面布局 / 分页 / 设置
 // ============================================================
+// ---- v1.71 小眼睛（对齐电脑端 eye_on/_on_eye）----
+// 电脑语义（主界面.pyw :1056）：「进来一律把素材藏进小眼睛，要看得手动点掉；
+// 下次重启再藏回来」→ 手机对齐：启动一律遮挡，本次会话内用户可切，
+// 不持久化「明图」状态（storages 不存这个键，重启自然回到遮挡）。
+var 眼睛遮挡 = true;          // true=遮挡态（缩略图渲染层换眼睛占位）；只影响渲染，不动镜像数据/缩略缓存
+// 纯函数：遮挡态缩略格占位文本（node 可断言）——遮挡一律眼睛图；明图态无缩略才首字占位
+function 眼睛占位文本(遮挡, 名) {
+    return 遮挡 ? "👁" : (名 ? String(名).charAt(0) : "？");
+}
+// 纯函数：眼睛按钮文案（node 可断言）
+function 眼睛按钮文本(遮挡) { return 遮挡 ? "👁遮挡" : "👁明图"; }
+// 纯函数：眼睛按钮底色（node 可断言）——遮挡=亮绿提醒当前处于遮挡，明图=常规深灰
+function 眼睛按钮色(遮挡) { return 遮挡 ? 0xFF2E7D32 : 0xFF2A2D33; }
 var 布局 =
     '<frame>' +
     ' <vertical id="mainCol" layout_width="match_parent" layout_height="match_parent" bg="#FF0F1012">' +
@@ -2377,6 +2394,7 @@ var 布局 =
     '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
     '     <horizontal layout_width="match_parent" gravity="center_vertical">' +
     '      <TextView text="—— 电脑任务卡（实时镜像）——" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
+    '      <TextView id="btnRcEye" text="👁遮挡" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2E7D32" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '      <TextView id="btnRcParam" text="参数" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '      <TextView id="btnRcMirrorRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '     </horizontal>' +
@@ -2520,6 +2538,7 @@ function 画tab() {
         圆角(ui.btnLibRf, 0xFF2A2D33, 8);
         圆角(ui.btnRcGoSel, 0xFF2A2D33, 8);
         圆角(ui.btnRcMirrorRf, 0xFF2A2D33, 8);
+        圆角(ui.btnRcEye, 眼睛按钮色(眼睛遮挡), 8);   // v1.71：小眼睛按钮底色随遮挡态走
         圆角(ui.btnRcParam, 0xFF24516B, 8);
         圆角(ui.btnRcTasks, 0xFF24516B, 8);
         圆角(ui.btnLibUp, 0xFF24516B, 8);
@@ -2782,6 +2801,18 @@ function 绑定() {
             带反馈发送(造mirrorSlim(), ui.btnRcMirrorRf, "正在跟电脑对证任务卡…", "对证完成，池子已同步");   // v1.68
         }
     }));
+    // v1.71 小眼睛开关：纯本地渲染层切换（不动镜像数据/缩略缓存，不走等待表），
+    // 点下立刻按钮换字换色+顶条闪+两池重画，对齐电脑 _on_eye 的即时反馈
+    ui.btnRcEye.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () {
+            眼睛遮挡 = !眼睛遮挡;
+            try { ui.btnRcEye.setText(眼睛按钮文本(眼睛遮挡)); } catch (e0) {}
+            try { 圆角(ui.btnRcEye, 眼睛按钮色(眼睛遮挡), 8); } catch (e1) {}
+            画镜像区();
+            顶条闪(眼睛遮挡 ? "遮挡已打开：缩略图藏进小眼睛" : "遮挡已关闭：恢复原图缩略");
+            记日志("小眼睛切换：" + (眼睛遮挡 ? "遮挡" : "明图") + "（仅渲染层，镜像数据不动）");
+        }
+    }));
     // v1.70：两池各自「全选/全撤」（服务端写 check_all，主界面逐项建/撤卡，勾选态随镜像自动回）
     ui.btnRefAll.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 全选池("ref", true); }
@@ -2937,6 +2968,7 @@ if (typeof module !== "undefined" && module.exports) {
         上传对象键: 上传对象键, 成品展平: 成品展平, 镜像池上限: 镜像池上限, 镜像截取: 镜像截取,
         md5hex: md5hex, 镜像指纹算: 镜像指纹算, 镜像项规整: 镜像项规整, 镜像勾选库: 镜像勾选库,
         镜像项名: 镜像项名,
+        眼睛占位文本: 眼睛占位文本, 眼睛按钮文本: 眼睛按钮文本, 眼睛按钮色: 眼睛按钮色,
         st回执判别: st回执判别, 遥控钮态: 遥控钮态, 参数转换: 参数转换,
         参数改动汇总: 参数改动汇总, 库路径s: 库路径s,
         参数组名单: 参数组名单,
