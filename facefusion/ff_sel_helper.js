@@ -55,7 +55,8 @@
  *   A调C 37处、B调C 74处（C区两边各带一份的依据）
  * 【拆分姿势】按上面行号区间「直接连续剪切」：A区整体+其调用的C区函数 → FF文件浏览器；B区整体+其调用的C区函数 → FaceFusion遥控；布局XML与绑定按各软件界面裁剪；处理消息里对方区的帧处理分支删除。
  * ═══════ 两部分切割说明结束 ═══════
- * 版本：1.80（2026-12-17 成果批量取回（老板原话：成果可视化，也就是这里可展开查看各个成果，我可以单个拿，也可以批量拿货）——①成果网格多选：长按任意成品格进多选（该格先勾上），多选态点格=勾/取消（✔角标），再长按或「取消」退出；底条「已选 N 项」+「⬇ 批量取回」+「取消」（沿用手机添加区底条样式）；②批量取回=逐个走现有 get 链路（落地 Download/FF成品 不变）：逐项进度（x/N+文件名）+完成汇总+单项失败标红不拦整体、失败项勾保留可重试；进行中防重入（长按/点格/再点批量全拦）；③单个拿=点格即取（v1.78 行为）不变，del/编号对账/缩略缓存全不动；④切离成果页自动退出多选并取消批量；⑤新增纯函数 多选底条文本/批量进度文本 node 可断言；v1.75~1.79 行为零回退；XML text 属性值无半角<；storages 键不动）
+ * 版本：1.81（2026-12-17 ⑨顶部分页拆分（老板原话：这款叫 FaceFusion 的顶部分页要拆成两大部分，一部分是 FaceFusion 分页，还有部分是文件管理器服务器这部分）——①顶栏三大页签→两大页签「FaceFusion / 文件管理器」（tabFF 新增 / tabAdd 沿用id改「文件管理器」语义，历史绑定零改）；②FaceFusion 大页=B区界面组：子页签「输入/成果」（tabSubRow 仅 FF 大页显示，tabIn/tabOut 降为子页签）；文件管理器大页=A区界面组（addPage：手机本地上传/电脑目录浏览，原添加页整组，给⑩重做浏览器留干净接口，内部零打磨）；③纯函数 大页算() node 可断言，画tab 凭它刷大页高亮+子页签显隐；④切页=大页分发唯一入口，注释写明分发语义，各页专属收尾（离add收A浏览区/离out退成果多选）集中不变；⑤⑧切割标注注释全保留；逻辑零改动仅分页骨架重排；XML text 属性值无半角<；storages 键不动）
+ *       1.80（2026-12-17 成果批量取回（老板原话：成果可视化，也就是这里可展开查看各个成果，我可以单个拿，也可以批量拿货）——①成果网格多选：长按任意成品格进多选（该格先勾上），多选态点格=勾/取消（✔角标），再长按或「取消」退出；底条「已选 N 项」+「⬇ 批量取回」+「取消」（沿用手机添加区底条样式）；②批量取回=逐个走现有 get 链路（落地 Download/FF成品 不变）：逐项进度（x/N+文件名）+完成汇总+单项失败标红不拦整体、失败项勾保留可重试；进行中防重入（长按/点格/再点批量全拦）；③单个拿=点格即取（v1.78 行为）不变，del/编号对账/缩略缓存全不动；④切离成果页自动退出多选并取消批量；⑤新增纯函数 多选底条文本/批量进度文本 node 可断言；v1.75~1.79 行为零回退；XML text 属性值无半角<；storages 键不动）
  *       1.79（2026-12-17 输入页=任务台（老板两条：①主界面有一个行写着上级还写着刷新，主界面又不需要浏览，有添加按钮就行了，这一行没有意义②主界面最重要的按钮我没看到，就是创建任务啊，我勾选完这些图片就是为了形成任务）——①输入页两池上方加「▶ 创建任务」大钮＝打开参数弹层 rcParamMask（参数确认+发起，run 链路零改动；弹参数层() 抽函数与「参数」小钮共用）；②输入页移除常驻浏览工具行（pathRow：↑上级/路径/刷新），返回键在输入页不再触发隐形目录加载；③电脑目录浏览整体迁入添加页 pcAddArea（pathRow+btnUp+btnRf+dirScroll/gridList 代码平移 id 不变零重写）：「从电脑添加」改 toggle 展开+当场要目录，钮文 电脑添加钮文本(展开) 纯函数可断言，与手机浏览区互斥（开一个收另一个），切离添加页自动收起；rcMirrorHint 提示语改「点＋添加从电脑目录勾参目」；④其余刷新钮/素材库/两池/镜像/进度全保留；v1.75~1.78 行为零回退；XML text 属性值无半角<；storages 键不动）
  *       1.78（2026-12-17 成果页缩略图+编号缓存对账（老板令：成果这边也一样用缩略图展示。缩略图也一样，只需要传输一次，以后靠代码核对，没有变化不用反复传缩略图。所有涉及缩略图的都是凭缩略图号进行核对的，进行增删补改）——①服务端 tasks 回包每条成品带「编号」＝md5(路径|mtime|size)[:16] 与素材池口径逐字同源（旧字段全保留兼容旧手机端）；②手机端成果页文字列表→缩略图网格（沿用两池网格做法：6列、视频▶角标、无缩略先占位后补、点格=取回手机，get/del 行为不变）；③收 tasks 先与本地 成品缓存.json 对账（纯函数 成品对账）：命中编号直接用 缩略缓存/<编号>.png 渲染（与素材共用缓存夹，同号=同一文件天然复用）、缺号收拢发 thb_need{kind:'out'} 批量≤30拉取、号消失=删格+清缓存文件、号不变=零传输零重拉；④收到 thb{kind:'out'} 落盘缓存再渲染；缩略拉取失败重试一次不拦整体；⑤服务端 thb_need 扩 kind:'out'（编号→路径映射 tasks 时顺带建）+兼容 ids/需要 字段名；⑥v1.75/1.76/1.77 行为零回退；XML text 属性值无半角<； storages 键不动）
  *       1.77（2026-12-17 添加页两级收敛（老板两条：①主界面怎么那么多个刷新②主界面那边还有个选择上级按钮，那个是干什么用的；定调：那个在主界面不用出现，等我在主界面点击添加以后，看看我是想发送手机文件，还是想待选电脑文件，那个时候再来体验这些文件浏览器的功能）——①添加页入口层只留「从电脑添加」「从手机添加」两大钮，phoneAddArea 整块（工具行+进度行+列表+底条）默认 gone 不摆出来；②「从手机添加」改 toggle：点一次展开+立即扫媒体库，再点收起，钮文随态变（展开「收起手机浏览」/收起「从手机添加」，模板 手机添加钮文本() 纯函数可断言）；③切离添加页（去输入/成果页签）自动收起 phoneAddArea 并复位钮文，下次进添加页重新从入口层开始；④「从电脑添加」行为不变；⑤其余四个刷新钮各司其职不动；v1.75 本地优先选区与 v1.76 添加逻辑零回退）
@@ -71,7 +72,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.80";   // v1.80：成果批量取回——长按成品格进多选+底条（已选N项/⬇批量取回/取消）；批量=逐个走现有 get 链路，逐项进度+失败标红可重试+防重入；单个拿（点格即取）不变
+var APP_VERSION = "1.81";   // v1.81⑨：顶部分页拆分——两大页签「FaceFusion / 文件管理器」（tabFF/tabAdd），FF大页=子页签输入/成果（tabSubRow）；大页算() 纯函数；切页=大页分发唯一入口
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -3333,9 +3334,14 @@ var 布局 =
     '   <TextView id="btnSet" text="⚙" textSize="18" textColor="#FFFFFFFF" layout_width="38" layout_height="38" gravity="center" bg="#FF2A2D33"/>' +
     '  </horizontal>' +
     '  <horizontal id="tabRow" layout_width="match_parent" layout_height="36" bg="#FF141518" gravity="center_vertical" padding="4">' +
-    '   <TextView id="tabIn" text="输入" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2E7D32" margin="2"/>' +
-    '   <TextView id="tabOut" text="成果" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
-    '   <TextView id="tabAdd" text="添加" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    // —— v1.81⑨ 两大页签（老板令：顶部分页拆成 FaceFusion / 文件管理器 两大部分）——
+    '   <TextView id="tabFF" text="FaceFusion" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF24516B" margin="2"/>' +
+    '   <TextView id="tabAdd" text="文件管理器" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '  </horizontal>' +
+    // —— v1.81⑨ FF 页子页签（只在 FaceFusion 大页显示：输入/成果；文件管理器页整页=A区界面组）——
+    '  <horizontal id="tabSubRow" layout_width="match_parent" layout_height="32" bg="#FF141518" gravity="center_vertical" padding="3">' +
+    '   <TextView id="tabIn" text="输入" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="28" gravity="center" bg="#FF2E7D32" margin="2"/>' +
+    '   <TextView id="tabOut" text="成果" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="28" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '  </horizontal>' +
     '  <TextView id="statusText" text="正在准备…" textSize="11" textColor="#FF8A8F98" bg="#FF0F1012" paddingLeft="12" paddingRight="12" paddingTop="2" paddingBottom="4" maxLines="2"/>' +
     // —— v1.73 输入页（inPage）：页面本身不滚，各区块=固定高框，内容在框里滚（老板令「框本身是不动的」）——
@@ -3565,11 +3571,16 @@ function 圆角(v, 色, 半径dp, 描边色, 描边dp) {
         v.setBackground(d);
     } catch (e) {}
 }
+// v1.81⑨ 纯函数：大页归属（node 可断言）——"ff"=FaceFusion界面组(inPage+outPage) / "fm"=文件管理器界面组(addPage)
+function 大页算() { return 当前页 === "add" ? "fm" : "ff"; }
 function 画tab() {
     try {
-        圆角(ui.tabIn, (当前页 === "in" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
-        圆角(ui.tabOut, (当前页 === "out" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
-        圆角(ui.tabAdd, (当前页 === "add" ? 0xFF2E7D32 : 0xFF2A2D33), 9);   // v1.76 三页签
+        var 大 = 大页算();   // v1.81⑨ 两大页签：FaceFusion / 文件管理器
+        圆角(ui.tabFF, (大 === "ff" ? 0xFF24516B : 0xFF2A2D33), 9);
+        圆角(ui.tabAdd, (大 === "fm" ? 0xFF24516B : 0xFF2A2D33), 9);   // id 沿用 tabAdd（历史绑定/断言兼容），语义=文件管理器大页签
+        ui.tabSubRow.setVisibility(大 === "ff" ? 0 : 8);               // 子页签（输入/成果）只在 FaceFusion 大页显示
+        圆角(ui.tabIn, (大 === "ff" && 当前页 === "in" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
+        圆角(ui.tabOut, (大 === "ff" && 当前页 === "out" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs4, (优先线 === "ws4" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs5, (优先线 === "ws5" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.btnUp, 0xFF2A2D33, 8);
@@ -3722,6 +3733,8 @@ function 更新计数() {
 }
 // ═══════ 【FaceFusion部分·续】页签导航+设置+参数弹层 ═══════（切页兼管A区两浏览区收起；拆分时A软件自写导航）
 var 当前页 = "in";              // "in"=输入（v1.72 默认首页）/ "out"=成果 / "add"=添加（v1.76 三页签）
+// v1.81⑨ 切页=大页分发唯一入口：m="in"/"out"→FaceFusion界面组（inPage/outPage，B区）；m="add"→文件管理器界面组（addPage，A区）。
+//       大页高亮/子页签显隐由 画tab() 凭 大页算() 刷；各页专属收尾动作（离add收A浏览区、离out退成果多选）也集中在这，拆两软件时按大页一分为二
 function 切页(m, 保目录) {
     当前页 = (m === "out" || m === "add") ? m : "in";
     // v1.77/v1.79：切离添加页自动收起两个浏览区（手机媒体/电脑目录），下次进页重新从入口层开始
@@ -3826,6 +3839,10 @@ function 绑定() {
     // v1.76：第三页签「添加」＋两池「＋添加」小钮（都跳添加页）
     ui.tabAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 切页("add"); }
+    }));
+    // v1.81⑨ FaceFusion 大页签：回 FF 界面组默认进输入子页（已在本大页则不动，子页由 tabIn/tabOut 自己切）
+    ui.tabFF.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { if (大页算() !== "ff") 切页("in"); }
     }));
     ui.btnRefAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 切页("add"); }
