@@ -28,7 +28,8 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.69";   // v1.69：双向在线显示（老板令：手机要看见电脑在不在线，电脑也要看见手机在不在线）——①顶栏加常驻「电脑：●在线/○离线/○离线·连接中」指示，判定复用现有握手状态零新增帧：任一线握手成功=在线、两线全断=离线、有连接未握手=离线·连接中；②纯函数 电脑在线态(四参) node 可断言；③握手/断线/重连三态切换全走 更新电脑指示()（挂 更新点 里，所有线路状态变化处自动刷新）；④追加：池网格4列改6列（一行6个最多显3行=18个，其余池内滚动），池格宽 6列纯等分不设40px下限保证正好一行6个，名字标签降一号+≤7字截断防撑高3行；在线指示是本地显示不加任何心跳帧
+var APP_VERSION = "1.70";   // v1.70：修「转后台回来不可见」+功能对齐补缺（老板报病+对齐令）——①单实例守卫：启动先 engines.all() 扫同源（getSource含FF选图助手）旧引擎逐个 forceStop（跳过自己），根治部署 execScriptFile 旧引擎不死=双实例同频道抢帧、旧UI盖新UI的病；②回前台自愈：ui.emitter.on("resume") 回前台时 画镜像区()重渲染两池+更新电脑指示+更新计数+更新进度栏+顶条闪「已回到面板」，弹层状态不动；③params 全量：服务端 回参数清单 支持 全量:1 回全量参数（按参数清单.json 分组，白名单10项照旧作默认），手机参数弹层加「全量参数」开关分组渲染；④输出目录展示：cfg 回包带 输出目录，手机设置页电脑端配置区只读显示
+// v1.69：双向在线显示（老板令：手机要看见电脑在不在线，电脑也要看见手机在不在线）——①顶栏加常驻「电脑：●在线/○离线/○离线·连接中」指示，判定复用现有握手状态零新增帧：任一线握手成功=在线、两线全断=离线、有连接未握手=离线·连接中；②纯函数 电脑在线态(四参) node 可断言；③握手/断线/重连三态切换全走 更新电脑指示()（挂 更新点 里，所有线路状态变化处自动刷新）；④追加：池网格4列改6列（一行6个最多显3行=18个，其余池内滚动），池格宽 6列纯等分不设40px下限保证正好一行6个，名字标签降一号+≤7字截断防撑高3行；在线指示是本地显示不加任何心跳帧
 // v1.68：按钮即时反馈（老板令：点按钮必须有反应，要联网的必须说清"正在跟电脑通信"）——①统一封装 带反馈发送(指令,钮,等待话术,完成话术,超时秒)：点下200ms内顶条长显等待话术+按钮置灰防重复，回执一到即恢复+成功提示，15秒无回执自动恢复+「电脑没回应（可能不在线），稍后重试」15秒长提示；②等待状态机 等待表/回执算t/回执清等待 挂在 处理消息 开头（对应指令的回执自动清等待，ok0/err 也算有回应）；③断线 onClosed/onFailure 即清全部等待+「线路断开」长提示；④接入统一封装的按钮：刷新进度/刷新镜像/参数弹层拉取/参数重拉/拉成品清单/素材库刷新/cfg读写/目录导航(要目录)/原图查看/镜像项点选check/长按移出pick/选图页参目勾选pick/成品取回get/上传登记pull；⑤追加7：两池网格改4列×可视高固定3行（池内ScrollView上下滑动看余量），图块等分屏宽自适应，滚动中长按不触发移出（OnScrollChange记时刻）；⑥顺手修掉 v1.67 进遥控页双发 slim 的重复帧；⑦发起/停止已有互斥置灰+即时话术保持原机制不重复造；纯本地动作（切页tab高亮/弹层遮罩/参数弹窗）视觉反馈已有。服务端零改动
 // v1.67：缩略图编号缓存（老板设计三条规矩：编号没变=内容没变/缺哪张传哪张/先对证后补内容）——①镜像项加「编号」（电脑端与缩略缓存键同源），收镜像先按编号对账：命中的直接复用本地缩略、缺的记缺号表；②两步拉法：握手/进页先发 mirror{slim:1} 省流对证（只回编号+路径+勾选无缩略b64），缺号分批 thb_need{kind,ids≤30} 补图（回 thb{kind,items:[{编号,图}]}，补到一批渲染一批）；③缩略落盘缓存 /storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/缩略缓存/<编号>.png（收thb写盘、对账命中读盘）；④新增持久化：每次收镜像后原子写 镜像缓存.json（.tmp+rename，每池[{编号,路径,名,视频,勾选}]），启动/进遥控页先读缓存+缩略缓存立刻渲染上次的池子（不等服务器，没图的格子灰底占位），再 slim 对账：服务器为准增删、勾选以服务器为准、对账期间不锁交互（点图勾选照发）；⑤对账后用服务器真值覆盖镜像缓存.json
 // v1.66：遥控页大改（老板令：主界面腾给图）——①镜像区删「前8+余数」横向缩略条，改两池纵向网格全量展示（参考图池≤72张/目标池≤8个，每项=缩略图+名字+勾选态亮边框）；②交互语义改：点一下=切勾选（发check→电脑建卡/撤卡）、长按=确认后移出池子（发pick on:false）；③参数区整体收进弹层（rcParamMask，遥控页只留「参数」小按钮）；④产出区改任务完成区：拉成品清单发tasks、点文件发get→收{键,大小}→R2 SigV4 GET下载到 Download/FF成品/→发del清理；⑤选图页/素材库页加「上传本地素材到电脑」：扫DCIM/Pictures/Download→SigV4 PUT到 FaceFusion中转/手机上传/<时刻戳>_<名>→发pull{键,类}；⑥新增 R2 直传节（SigV4 自 看图器上传助手.js:381-426 移植，流式SHA256/流式上传下载不整读内存）+新指令构造 造check/造tasks/造get/造del/造pull
@@ -295,7 +296,10 @@ function 造cfgSet(频道, ws4, ws5) {
     return o;
 }
 // ---- 遥控指令（v1.62：拉参数/发起任务/停止；服务端只认 t 字段）----
-function 造paramsGet() { return { t: "params", op: "get" }; }
+// v1.70：带 全量:1 → 服务端回全量参数（含组名）；默认回核心白名单
+function 造paramsGet(全量) {
+    return 全量 ? { t: "params", op: "get", 全量: 1 } : { t: "params", op: "get" };
+}
 // v1.64：run 只发参数——两栏不传（电脑端用自己当前勾选）
 function 造run(参数) {
     return { t: "run", "参数": (参数 || {}) };
@@ -309,6 +313,16 @@ var 手机上传前缀 = "手机上传";        // 手机传素材的对象键�
 var 成品前缀 = "成品";                // get 取回成品的对象键前缀（R2总前缀下）
 // 切勾选（≠pick！pick是进出池子，check只动勾选=建卡/撤卡；勾选态随镜像自动回）
 function 造check(kind, p, f, on) { return { t: "check", kind: kind, p: String(p || ""), f: String(f || ""), on: !!on }; }
+// v1.70：整池全选/全撤（服务端写 check_all 指令，主界面逐项建/撤任务卡）
+function 造checkAll(kind, on) { return { t: "checkall", kind: String(kind || ""), on: !!on }; }
+// v1.70：全选池动作（带反馈发送；勾选结果随镜像广播自动回）
+function 全选池(kind, on) {
+    var 名 = kind === "ref" ? "参考图" : "目标";
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    带反馈发送(造checkAll(kind, on), null,
+        "正在跟电脑整池" + (on ? "全选" : "全撤") + 名 + "…",
+        名 + "整池" + (on ? "全选" : "全撤") + "指令已受理");   // 池子画面随镜像广播自动同步
+}
 // 成品清单（回 st{ok,任务s:[{批次,时间,文件:[{名,路径,大小,时间}]}],截断}）
 function 造tasks() { return { t: "tasks" }; }
 // 取回成品（回 受理 st{ok,阶段:'受理'} + 完成 st{ok,阶段:'完成',键:'FaceFusion中转/成品/<时刻>_<名>',大小}）
@@ -900,6 +914,7 @@ function 展示电脑配置(c) {
         "WS4：" + 首个非空(c.ws4),
         "WS5：" + 首个非空(c.ws5),
         "数据根：" + 首个非空(c["数据根"], c.root),
+        "输出目录：" + 首个非空(c["输出目录"], c.out),   // v1.70：只读展示，电脑GUI才能改
         "版本：" + 首个非空(c["版本"], c.ver),
         "R2桶：" + 首个非空(r2["桶"], r2.bucket),
         "R2前缀：" + 首个非空(r2["前缀"], r2.prefix),
@@ -995,6 +1010,7 @@ function 刷新进度(now) {
 // 三C、遥控页：参数拉取渲染 + 发起/停止任务（v1.62）
 // ============================================================
 var 参数表 = [];                  // [{键,中文名,类型,选择,默认}]（电脑端 params 回执）
+var 参数全量 = false;             // v1.70：false=核心白名单（发起用）；true=全量参数（弹层分组浏览）
 var param控件表 = {};             // 键 -> {类型:"sel"/"input", 控件, 项}
 var 停止等刻 = 0;                 // 最近成功发出 stop 的时刻（stop 回执按 20 秒窗口判别）
 var 遥控参数 = (function () {     // 改动暂存：键=参数键，值=用户改的值；storages 持久化
@@ -1080,7 +1096,7 @@ function 参数改动汇总UI() {
     存参数输入();
     return 参数改动汇总(参数表, 参数当前值);
 }
-// 收 params 回执：先收输入防丢 → 重建参数表 → 重画
+// 收 params 回执：先收输入防丢 → 重建参数表 → 重画（v1.70：全量回包带 组，记 参数全量 态）
 function 收参数(m) {
     var arr = Array.isArray(m["参数"]) ? m["参数"] : [];
     存参数输入();
@@ -1093,14 +1109,25 @@ function 收参数(m) {
             中文名: String(it["中文名"] || it["键"]),
             类型: String(it["类型"] || "str"),
             选择: Array.isArray(it["选择"]) ? it["选择"] : null,
-            默认: it["默认"]
+            默认: it["默认"],
+            组: String(it["组"] || "")   // v1.70：全量回包才有，核心回包为空串
         });
     }
     参数表 = 出;
+    参数全量 = (m["全量"] === 1);
     画参数区();
-    顶条闪("已取到电脑端参数 " + 参数表.length + " 项");
+    顶条闪("已取到电脑端参数 " + 参数表.length + " 项" + (参数全量 ? "（全量）" : ""));
 }
-// 画参数区：紧凑列表（中文名 + 控件）
+// 纯函数：全量参数表 → 组顺序去重名单（node 可断言，v1.70 弹层分组渲染用同款口径）
+function 参数组名单(表) {
+    var 出 = [];
+    for (var i = 0; i < 表.length; i++) {
+        var g = String((表[i] && 表[i].组) || "其他");
+        if (出.indexOf(g) < 0) 出.push(g);
+    }
+    return 出;
+}
+// 画参数区：紧凑列表（中文名 + 控件）；v1.70 全量态按 组 分节渲染
 function 画参数区() {
     界面跑(function () {
         try { ui.rcParamList.removeAllViews(); } catch (e) {}
@@ -1109,10 +1136,33 @@ function 画参数区() {
             弹窗行(ui.rcParamList, "（还没拿到电脑端参数，进页自动拉或点「重拉」）", function () {}, "#FF8A8F98");
             return;
         }
-        for (var i = 0; i < 参数表.length; i++) {
-            try { 参数行(参数表[i]); } catch (e) { 记日志("参数行异常：" + e); }
+        if (参数全量) {
+            var 上组 = "\u0000";   // 不存在的哨兵组名，保证第一节前必插头
+            for (var i = 0; i < 参数表.length; i++) {
+                try {
+                    var g = String(参数表[i].组 || "其他");
+                    if (g !== 上组) {
+                        上组 = g;
+                        参数组头(g);
+                    }
+                    参数行(参数表[i]);
+                } catch (e) { 记日志("参数行异常：" + e); }
+            }
+            return;
+        }
+        for (var i2 = 0; i2 < 参数表.length; i2++) {
+            try { 参数行(参数表[i2]); } catch (e2) { 记日志("参数行异常：" + e2); }
         }
     });
+}
+// v1.70：全量参数的组头行（绿字小标题，如 face detector）
+function 参数组头(组名) {
+    var 头 = new android.widget.TextView(context);
+    头.setText("—— " + 组名 + " ——");
+    头.setTextSize(11);
+    头.setTextColor(0xFF9CDC9C | 0);
+    头.setPadding(0, dp(6), 0, dp(2));
+    ui.rcParamList.addView(头);
 }
 // 一条参数行：中文名(左，占满) + 控件(右)——有"选择"数组做弹选，否则输入框（list 逗号分隔）
 function 参数行(项) {
@@ -2331,9 +2381,13 @@ var 布局 =
     '      <TextView id="btnRcMirrorRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '     </horizontal>' +
     '     <TextView id="rcMirrorHint" text="电脑端还没选素材——去电脑GUI选，或去选图页勾" textSize="11" textColor="#FF8A8F98" marginTop="4"/>' +
-    '     <TextView id="rcRefText" text="参考图 0 张" textSize="12" textColor="#FFFFFFFF" marginTop="4"/>' +
+    '     <TextView id="rcRefText" text="参考图 0 张" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" marginTop="4"/>' +
+    '     <TextView id="btnRefAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginTop="4"/>' +
+    '     <TextView id="btnRefNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6" marginTop="4"/>' +
     '     <vertical id="rcRefRow" layout_width="match_parent" layout_height="wrap_content" marginTop="2"/>' +
-    '     <TextView id="rcTgtText" text="目标 0 个" textSize="12" textColor="#FFFFFFFF" marginTop="4"/>' +
+    '     <TextView id="rcTgtText" text="目标 0 个" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" marginTop="4"/>' +
+    '     <TextView id="btnTgtAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginTop="4"/>' +
+    '     <TextView id="btnTgtNone" text="全撤" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6" marginTop="4"/>' +
     '     <vertical id="rcTgtRow" layout_width="match_parent" layout_height="wrap_content" marginTop="2"/>' +
     '     <TextView id="btnRcGoSel" text="去选图" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="40" gravity="center" bg="#FF2A2D33" marginTop="6"/>' +
     '    </vertical>' +
@@ -2383,6 +2437,7 @@ var 布局 =
  '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF1A1C20" padding="14" margin="14">' +
  '    <horizontal layout_width="match_parent" gravity="center_vertical" paddingBottom="8">' +
  '     <TextView text="—— 电脑端参数 ——（发起只传改过的）" textSize="14" textColor="#FFFFFFFF" layout_width="0" layout_weight="1"/>' +
+ '     <TextView id="btnParamAll" text="全量" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginRight="6"/>' +
  '     <TextView id="btnParamRf" text="重拉" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
  '    </horizontal>' +
  '    <vertical id="rcParamList" layout_width="match_parent" layout_height="wrap_content"/>' +
@@ -2518,6 +2573,7 @@ function 回执算t(m) {
     if (m["阶段"] === "受理") return m["键"] ? "pull" : "get";
     if (m["阶段"] === "完成" && m["键"]) return "get";
     if (m["阶段"] === "完成" && (m.kind === "ref" || m.kind === "tgt")) return "pull";
+    if (m["全选"] != null) return "checkall";   // v1.70：整池全选/全撤回执（须在 check 映射之前判）
     if (m.ok === 1 && m.on != null && (m.kind === "ref" || m.kind === "tgt") && !m["阶段"]) return "check";
     if (Array.isArray(m["参数"])) return "params";
     if (m["状态"] != null) return "stat";
@@ -2726,13 +2782,26 @@ function 绑定() {
             带反馈发送(造mirrorSlim(), ui.btnRcMirrorRf, "正在跟电脑对证任务卡…", "对证完成，池子已同步");   // v1.68
         }
     }));
+    // v1.70：两池各自「全选/全撤」（服务端写 check_all，主界面逐项建/撤卡，勾选态随镜像自动回）
+    ui.btnRefAll.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 全选池("ref", true); }
+    }));
+    ui.btnRefNone.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 全选池("ref", false); }
+    }));
+    ui.btnTgtAll.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 全选池("tgt", true); }
+    }));
+    ui.btnTgtNone.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 全选池("tgt", false); }
+    }));
     // v1.66：参数弹层开/关、拉成品清单、上传本地素材
     ui.btnRcParam.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
             try {
                 ui.paramMask.setVisibility(0);
                 if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
-                带反馈发送(造paramsGet(), ui.btnRcParam, "正在跟电脑拉参数…", "参数已取回");   // v1.68
+                带反馈发送(造paramsGet(参数全量), ui.btnRcParam, "正在跟电脑拉参数…", "参数已取回");   // v1.70：按当前全量态拉
             } catch (e) { 记日志("弹参数层异常：" + e); }
         }
     }));
@@ -2747,7 +2816,16 @@ function 绑定() {
     }));
     ui.btnParamRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
-            带反馈发送(造paramsGet(), ui.btnParamRf, "正在跟电脑拉参数…", "参数已取回");   // v1.68
+            带反馈发送(造paramsGet(参数全量), ui.btnParamRf, "正在跟电脑拉参数…", "参数已取回");   // v1.70：按当前全量态拉
+        }
+    }));
+    // v1.70：全量/核心切换——切态重拉，回包自动分组/平铺重画
+    ui.btnParamAll.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () {
+            var 目标态 = !参数全量;
+            带反馈发送(造paramsGet(目标态), ui.btnParamAll,
+                "正在跟电脑拉" + (目标态 ? "全量" : "核心") + "参数…",
+                (目标态 ? "全量" : "核心") + "参数已取回");
         }
     }));
     ui.btnRcRun.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
@@ -2785,7 +2863,37 @@ function 绑定() {
 // ============================================================
 // 九、启动
 // ============================================================
+// v1.70 单实例守卫：启动先清同源旧引擎（部署 execScriptFile 新起引擎、旧的不死＝双实例同频道抢帧、旧UI盖新UI）
+function 清旧实例() {
+    if (typeof engines === "undefined") return;   // node 单测/无引擎环境跳过
+    try {
+        var 我 = engines.myEngine();
+        var 我id = 我.id;
+        var 旧s = engines.all();
+        for (var i = 0; i < 旧s.length; i++) {
+            var e = 旧s[i];
+            try {
+                if (e.id === 我id) continue;
+                var src = String(e.getSource() || "");
+                if (src.indexOf("FF选图助手") >= 0) {
+                    e.forceStop();
+                    记日志("清掉旧实例 id=" + e.id + " src=" + src);
+                }
+            } catch (e2) {}
+        }
+    } catch (e3) {}
+}
+// v1.70 回前台自愈：转后台再回来各种不可见 → 重渲染两池+刷新指示/计数/进度，弹层状态不动
+function 回前台自愈() {
+    try { 画镜像区(); } catch (e) {}          // 缓存+当前镜像数据重画两池
+    try { 更新电脑指示(); } catch (e1) {}     // 电脑在线指示
+    try { 更新计数(); } catch (e2) {}         // 参0/目0 计数
+    try { 更新进度栏(); } catch (e3) {}       // 进度栏三态摘要
+    try { 顶条闪("已回到面板"); } catch (e4) {}
+    try { 记日志("回前台自愈：两池重渲染+指示/计数/进度刷新"); } catch (e5) {}
+}
 function 启动() {
+    清旧实例();   // v1.70：先杀同源旧引擎，永不双开
     try { ui.statusText.setText("FF选图助手 v" + APP_VERSION + " 启动…"); } catch (e) {}
     读镜像缓存渲染();   // v1.67：启动即重现上次池子（本地缓存+缩略缓存，不等服务器）
     切页("rc");   // v1.62：默认首页＝遥控页（发 lib/params 此刻还没连上，静默失败；握手完成后补拉）
@@ -2797,6 +2905,8 @@ function 启动() {
     记日志("启动 v" + APP_VERSION + "，软件号=" + 设备ID + "，设备名=" + 设备名 +
         "，频道=" + FF频道 + "，发送优先=" + 优先线);
     try { events.on("exit", function () { try { 断开全部(); } catch (e) {} }); } catch (e2) {}
+    try { ui.emitter.on("resume", 回前台自愈); } catch (e3) {}   // v1.70：回前台自愈（AutoX ui 事件）
+    try { events.on("resume", 回前台自愈); } catch (e4) {}       // v1.70：老版本运行时兜底
     连线("ws4");
     连线("ws5");
 }
@@ -2817,7 +2927,7 @@ if (typeof module !== "undefined" && module.exports) {
         造hello: 造hello, 造dir: 造dir, 造thb: 造thb, 造orig: 造orig, 造pick: 造pick, 造lib: 造lib,
         造cfgGet: 造cfgGet, 造cfgSet: 造cfgSet, 造stat: 造stat, 进度摘要: 进度摘要,
         造paramsGet: 造paramsGet, 造run: 造run, 造stop: 造stop, 造mirror: 造mirror,
-        造check: 造check, 造tasks: 造tasks, 造get: 造get, 造del: 造del, 造pull: 造pull,
+        造check: 造check, 造checkAll: 造checkAll, 造tasks: 造tasks, 造get: 造get, 造del: 造del, 造pull: 造pull,
         造mirrorSlim: 造mirrorSlim, 造thbNeed: 造thbNeed,
         缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
         缓存条目: 缓存条目, 镜像指纹算: 镜像指纹算,
@@ -2829,6 +2939,7 @@ if (typeof module !== "undefined" && module.exports) {
         镜像项名: 镜像项名,
         st回执判别: st回执判别, 遥控钮态: 遥控钮态, 参数转换: 参数转换,
         参数改动汇总: 参数改动汇总, 库路径s: 库路径s,
+        参数组名单: 参数组名单,
         split路径: split路径, 规整库: 规整库
     };
 }
