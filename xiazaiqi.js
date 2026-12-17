@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.57";  // v6.57 相册顶栏压下刘海根治（老板 12-17 怒令：刘海区留主色空条、按钮压下来）：病根=取状态栏顶px() 靠 getRootWindowInsets() 在 AutoX 常量出 0（启动早期未分发/LAYOUT_FULLSCREEN 吃 inset），量 0 就不垫=老板看着像没干；修=①量高加 status_bar_height dimen 系统资源兜底永远量得到（状态栏高≥刘海高，竖屏垫它必压到刘海下）②校浏览铺顶() 量 0 自动重试 6轮×400ms ③打开相册() 开头必校一轮；mainCol padding 垫的空条=软件主色黑底即老板要的「主色空条」
+var APP_VERSION = "v6.58";  // v6.58 铺顶补位被监听清零根治（老板 12-18 报「v6.57 没效果」）：真凶=v6.52 的 mainCol insets 监听在铺顶开时不检查量值，AutoX 里 insets 传到 mainCol 常被上层吃成 0 → 每次切相册/转屏/布局变化触发 insets 分发都把主动校垫好的空条 setPadding(0) 清零（v6.55/v6.57 反复白垫的根源）；修=监听加守卫：铺顶开时只有量到 顶>0 才写 padding，量 0 不许动现有补位；全屏铺图期清零分支保留（有意动作）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4145,8 +4145,12 @@ try {
                         try {
                             var 顶 = 0;
                             try { 顶 = ins.getSystemWindowInsetTop() || 0; } catch (eI1) {}
-                            if (浏览铺顶开) vv.setPadding(vv.getPaddingLeft(), 顶, vv.getPaddingRight(), vv.getPaddingBottom());
-                            else vv.setPadding(vv.getPaddingLeft(), 0, vv.getPaddingRight(), vv.getPaddingBottom());
+                            if (!浏览铺顶开) {
+                                vv.setPadding(vv.getPaddingLeft(), 0, vv.getPaddingRight(), vv.getPaddingBottom());   // 全屏铺图期清零（有意动作）
+                            } else if (顶 > 0) {   // v6.58 关键守卫：铺顶开时只有量到非零才写——AutoX 里 insets 传到 mainCol 常被上层吃成 0，此前量 0 也写＝每次切相册/转屏都把主动校垫好的空条清零（v6.55/v6.57 白垫的真凶）
+                                vv.setPadding(vv.getPaddingLeft(), 顶, vv.getPaddingRight(), vv.getPaddingBottom());
+                            }
+                            // 铺顶开但量 0：什么都不做，保住现有补位
                         } catch (eI) {}
                         return ins;
                     }
