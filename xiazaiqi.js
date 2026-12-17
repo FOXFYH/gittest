@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.50";  // v6.50 收藏分页连点黑屏根治（老板 12-17 报：横竖屏收藏来回切换切成黑屏）——分页切换本就不转屏，真凶两件：①每击都全额清列表+起扫描线程+同步写盘，连点时几个重扫描并发互挤；②末击撞上"索引不新鲜→叫补扫"而补扫被占直接退出，线程裸退不渲染，屏上只剩"载入中…"＝黑屏。修：切页只认最后一击（点击只亮钮，250ms 静默才真正落页刷新，半路点击全弃）＋补扫被占也轮等索引新鲜后必回刷，杜绝裸退
+var APP_VERSION = "v6.51";  // v6.51 双设置菜单互跳+堆报告简化（老板 12-17 令）：①网页设置底排加「相册」钮（☁云同步/相册/彻底退出/关闭 四钮一排），点它直开相册设置；②相册设置底排复制同款四钮（☁云同步/网页/彻底退出/关闭），「网页」钮跳回网页设置——两个菜单一键互跳（打开网页设置/关闭网页设置 成对函数）；③相册顶栏专门的 ☁ 云同步钮取消（相册设置里已有云同步入口）；④堆行文本简化为分子分母「堆内存：用Xm/总Ym」（弃 限/分/空）；⑤CPU 温度拿到才显示，拿不到整个不提（不再出现 温--）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -3866,10 +3866,12 @@ ui.layout(
       '<horizontal gravity="center_vertical" marginTop="8">' +
         '<TextView id="synOpen" text="☁ 云同步" layout_width="0" layout_weight="1" layout_height="40"' +
         ' marginRight="3" textSize="12" textColor="#7CFC00" gravity="center" bg="#CC333333"/>' +
+        '<TextView id="setAlb" text="相册" layout_width="0" layout_weight="1" layout_height="40"' +
+        ' marginRight="3" textSize="12" textColor="#64B5F6" gravity="center" bg="#CC333333"/>' +
         '<TextView id="btnExit" text="彻底退出" layout_width="0" layout_weight="1" layout_height="40"' +
-        ' marginLeft="3" marginRight="3" textSize="12" textColor="#FF5252" gravity="center" bg="#CC333333"/>' +
+        ' marginRight="3" textSize="12" textColor="#FF5252" gravity="center" bg="#CC333333"/>' +
         '<TextView id="setClose" text="关闭" layout_width="0" layout_weight="1" layout_height="40"' +
-        ' marginLeft="3" textSize="12" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
+        ' textSize="12" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
       '</horizontal>' +
     '</vertical>' +
     '<vertical id="pvPanel" layout_width="match_parent" layout_height="match_parent"' +
@@ -3912,7 +3914,6 @@ ui.layout(
         '<TextView id="alSet" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="⚙" textSize="15" textColor="#FFFFFF" bg="#FF444444"/>' +
         '<TextView id="alFav" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="★" textSize="15" textColor="#FFFFFF" bg="#FF444444"/>' +
         '<TextView id="alBin" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="🗑" textSize="15" textColor="#FFFFFF" bg="#FF444444"/>' +
-        '<TextView id="alSync" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="☁" textSize="15" textColor="#7CFC00" bg="#FF444444"/>' +
         '<TextView id="alFold" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="≡" textSize="22" textColor="#FFFFFF" bg="#FF444444" visibility="gone"/>' +
         '<TextView id="alMode" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="折叠" textSize="15" textColor="#FFFFFF" bg="#FF444444"/>' +
       '</horizontal>' +
@@ -4052,10 +4053,14 @@ ui.layout(
         '<TextView id="decAll" text="全局解密" textSize="13" textColor="#FF8A80" padding="9" bg="#33FFFFFF"/>' +
       '</horizontal>' +
       '<horizontal gravity="center_vertical" marginTop="10">' +
+        '<TextView id="synOpen2" text="☁ 云同步" layout_width="0" layout_weight="1" layout_height="40"' +
+        ' marginRight="3" textSize="12" textColor="#7CFC00" gravity="center" bg="#CC333333"/>' +
+        '<TextView id="alSetWeb" text="网页" layout_width="0" layout_weight="1" layout_height="40"' +
+        ' marginRight="3" textSize="12" textColor="#64B5F6" gravity="center" bg="#CC333333"/>' +
         '<TextView id="alSetExit" text="彻底退出" layout_width="0" layout_weight="1" layout_height="40"' +
-        ' marginRight="4" textSize="12" textColor="#FF5252" gravity="center" bg="#CC333333"/>' +
+        ' marginRight="3" textSize="12" textColor="#FF5252" gravity="center" bg="#CC333333"/>' +
         '<TextView id="alSetClose" text="关闭" layout_width="0" layout_weight="1" layout_height="40"' +
-        ' marginLeft="4" textSize="12" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
+        ' textSize="12" textColor="#FFFFFF" gravity="center" bg="#CC333333"/>' +
       '</horizontal>' +
     '</vertical>' +
     '<vertical id="synPanel" layout_width="320" layout_height="wrap_content"' +
@@ -8239,11 +8244,18 @@ function 读CPU温度() {          // v5.13：thermal_zone 找 cpu/soc 最热一
 }
 function 堆行文本() {
     var rt = java.lang.Runtime.getRuntime();
-    var 限 = Math.round(rt.maxMemory() / 1048576), 分 = Math.round(rt.totalMemory() / 1048576);
+    var 总 = Math.round(rt.totalMemory() / 1048576);
     var 用 = Math.round((rt.totalMemory() - rt.freeMemory()) / 1048576);
     var 补 = "";
-    try { var c = 采CPU样本(); if (c) 补 += " | CPU：本" + c.本 + "% 全" + c.全 + "% 温" + 读CPU温度(); } catch (eC) {}
-    return "堆内存：限" + 限 + "M 分" + 分 + "M 用" + 用 + "M 空" + (分 - 用) + "M · " + (typeof 是打包壳 !== "undefined" && 是打包壳 ? "独立APK" : "主壳") + 补;
+    try {   // v6.51：老板令——堆报告只写分子分母（已用/总数）；温度拿到才显示，拿不到（"--"）整个不提
+        var c = 采CPU样本();
+        if (c) {
+            补 = " | CPU：本" + c.本 + "% 全" + c.全 + "%";
+            var 温 = 读CPU温度();
+            if (温 && 温 !== "--") 补 += " 温" + 温;
+        }
+    } catch (eC) {}
+    return "堆内存：" + 用 + "M/" + 总 + "M · " + (typeof 是打包壳 !== "undefined" && 是打包壳 ? "独立APK" : "主壳") + 补;
 }
 function 刷新设置显示() {
     try { ui.mwV.setText(设置.最小宽 === 0 ? "不限" : (设置.最小宽 + "")); } catch (e) {}
@@ -8483,7 +8495,9 @@ function 问彻底退出() {
 try { ui.btnExit.on("click", function () { 问彻底退出(); }); } catch (e) {}
 try { ui.alSetExit.on("click", function () { 关闭相册设置(); 问彻底退出(); }); } catch (e) {}
 try { ui.synOpen.on("click", function () { ui.setPanel.setVisibility(8); 开同步面板(); }); } catch (e) {}
-try { ui.alSync.on("click", function () { 开同步面板(); }); } catch (e) {}
+try { ui.setAlb.on("click", function () { 关闭网页设置(); 打开相册设置(); }); } catch (e) {}   // v6.51：网页设置 ⇄ 相册设置 互跳
+try { ui.synOpen2.on("click", function () { 关闭相册设置(); 开同步面板(); }); } catch (e) {}
+try { ui.alSetWeb.on("click", function () { 关闭相册设置(); 打开网页设置(); }); } catch (e) {}
 try { ui.btnView.on("click", function () { 切换主视图(); }); } catch (e) {}
 
 try { ui.sbPrev.on("click", function () { 单图上一张(); }); } catch (e) {}
@@ -16404,6 +16418,8 @@ function 打开相册设置() {
     try { ui.alSetPanel.setVisibility(0); } catch (e) {}
 }
 function 关闭相册设置() { try { ui.alSetPanel.setVisibility(8); } catch (e) {} }
+function 打开网页设置() { try { 刷新设置显示(); ui.setPanel.setVisibility(0); } catch (e) {} }   // v6.51：与网页底排「相册」钮配套的回跳
+function 关闭网页设置() { try { ui.setPanel.setVisibility(8); } catch (e) {} }
 function 刷新相册设置显示() {
     var 高 = android.graphics.Color.parseColor("#7CFC00"), 常 = android.graphics.Color.parseColor("#FFFFFF");
     try { ui.soSlot.setTextColor(设置.相册排序 === "排序位" ? 高 : 常); } catch (e) {}
