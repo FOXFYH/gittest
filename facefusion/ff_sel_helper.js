@@ -28,7 +28,8 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.66";   // v1.66：遥控页大改（老板令：主界面腾给图）——①镜像区删「前8+余数」横向缩略条，改两池纵向网格全量展示（参考图池≤72张/目标池≤8个，每项=缩略图+名字+勾选态亮边框）；②交互语义改：点一下=切勾选（发check→电脑建卡/撤卡）、长按=确认后移出池子（发pick on:false）；③参数区整体收进弹层（rcParamMask，遥控页只留「参数」小按钮）；④产出区改任务完成区：拉成品清单发tasks、点文件发get→收{键,大小}→R2 SigV4 GET下载到 Download/FF成品/→发del清理；⑤选图页/素材库页加「上传本地素材到电脑」：扫DCIM/Pictures/Download→SigV4 PUT到 FaceFusion中转/手机上传/<时刻戳>_<名>→发pull{键,类}；⑥新增 R2 直传节（SigV4 自 看图器上传助手.js:381-426 移植，流式SHA256/流式上传下载不整读内存）+新指令构造 造check/造tasks/造get/造del/造pull
+var APP_VERSION = "1.67";   // v1.67：缩略图编号缓存（老板设计三条规矩：编号没变=内容没变/缺哪张传哪张/先对证后补内容）——①镜像项加「编号」（电脑端与缩略缓存键同源），收镜像先按编号对账：命中的直接复用本地缩略、缺的记缺号表；②两步拉法：握手/进页先发 mirror{slim:1} 省流对证（只回编号+路径+勾选无缩略b64），缺号分批 thb_need{kind,ids≤30} 补图（回 thb{kind,items:[{编号,图}]}，补到一批渲染一批）；③缩略落盘缓存 /storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/缩略缓存/<编号>.png（收thb写盘、对账命中读盘）；④新增持久化：每次收镜像后原子写 镜像缓存.json（.tmp+rename，每池[{编号,路径,名,视频,勾选}]），启动/进遥控页先读缓存+缩略缓存立刻渲染上次的池子（不等服务器，没图的格子灰底占位），再 slim 对账：服务器为准增删、勾选以服务器为准、对账期间不锁交互（点图勾选照发）；⑤对账后用服务器真值覆盖镜像缓存.json
+// v1.66：遥控页大改（老板令：主界面腾给图）——①镜像区删「前8+余数」横向缩略条，改两池纵向网格全量展示（参考图池≤72张/目标池≤8个，每项=缩略图+名字+勾选态亮边框）；②交互语义改：点一下=切勾选（发check→电脑建卡/撤卡）、长按=确认后移出池子（发pick on:false）；③参数区整体收进弹层（rcParamMask，遥控页只留「参数」小按钮）；④产出区改任务完成区：拉成品清单发tasks、点文件发get→收{键,大小}→R2 SigV4 GET下载到 Download/FF成品/→发del清理；⑤选图页/素材库页加「上传本地素材到电脑」：扫DCIM/Pictures/Download→SigV4 PUT到 FaceFusion中转/手机上传/<时刻戳>_<名>→发pull{键,类}；⑥新增 R2 直传节（SigV4 自 看图器上传助手.js:381-426 移植，流式SHA256/流式上传下载不整读内存）+新指令构造 造check/造tasks/造get/造del/造pull
 // v1.65：镜像大帧送达修复——①FOX_IDLE_MS 60→300秒（PieSocket free 档节流实测 8 段 500KB 滴 28 秒，60 秒超时把段缓存清掉＝老板看到的「镜像全空」真凶之一）；②多段重组超时丢弃/JSON解析失败/消息处理异常 三处补记日志（原先全静默吞，排障两眼一抹黑）
 // v1.64：遥控页素材区改「电脑端任务卡镜像」——①新协议 mirror：发{t:"mirror"}→st{ok,镜像:{更新时间,参考图/目标:[{名,路径,视频,勾选,缩略}]}}、电脑GUI一变就推广播{t:"mirror",镜像}；收镜像只更新UI绝不回帧、内容md5没变不重画；②素材区两行文本→两条横向缩略条（64dp缩略块BitmapFactory解码/null与视频无图占位底色+首字/视频▶角标/名字≤8字省略/未勾半透明/前8+…等N个/点项确认后发pick on:false从电脑移除）+标题「—— 电脑任务卡（实时镜像）——」+刷新钮；③库ref/库tgt在库判断改由镜像勾选项同步生成（lib回包兼容照旧）；④run只发{t:"run",参数}不再传参考图/目标（电脑用当前勾选），确认框改「按电脑当前勾选发起」
 // v1.63：致命修复——WS回包处理整体搬回UI线程（此前在OkHttp线程直接摸UI，被安卓 CalledFromWrongThreadException 全部拒绝且静默吞掉：目录/素材库/参数/进度全画不出来=老板看到的「啥都没有」）；设置弹层插桩 弹设置开/弹设置关（每步记日志，可远程读日志诊断）
@@ -314,6 +315,42 @@ function 造get(路径) { return { t: "get", 路径: String(路径 || "") }; }
 function 造del(键) { return { t: "del", 键: String(键 || "") }; }
 // 手机素材上传登记（PUT R2 成功后发；回 受理 + 完成 st{ok,阶段:'完成',路径,名,大小,键}）
 function 造pull(键, 类) { return { t: "pull", 键: String(键 || ""), 类: String(类 || "") }; }
+// ---- v1.67 编号对账缩略 ----
+// slim 对证：只回 编号+路径+mtime+名+视频+勾选，不带缩略b64（省流两步走第一步）
+function 造mirrorSlim() { return { t: "mirror", slim: 1 }; }
+// 缺号拉取：单批≤30个编号；回 thb{kind,items:[{编号,图}]}（复用 thb 通道分段发送）
+function 造thbNeed(kind, ids) { return { t: "thb_need", kind: String(kind || ""), ids: (ids || []).slice(0, 30) }; }
+// 纯函数：缩略落盘缓存路径（node 可断言）——痕迹目录下 缩略缓存/<编号>.png
+var 缩略缓存目录 = "/storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/缩略缓存";
+var 镜像缓存文件 = "/storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/镜像缓存.json";
+function 缩略缓存路径(编号) { return 缩略缓存目录 + "/" + String(编号 || "") + ".png"; }
+// 纯函数：对账缺号（node 可断言）——列=[{编号,...}]，有图集=Set/对象（编号→有图）
+//   返回 {缺号:[编号...]（≤上限）, 命中:n, 总数:n}；没有编号的项按路径兜底
+function 对账缺号(列, 有图集, 上限) {
+    上限 = 上限 || 90;                     // 72+8 全量兜顶
+    var 缺号 = [], 命中 = 0;
+    for (var i = 0; i < 列.length; i++) {
+        var it = 列[i];
+        var id = String(it && it.编号 || "");
+        if (!id) { continue; }
+        if (有图集 && 有图集[id]) { 命中++; continue; }
+        if (缺号.length < 上限) 缺号.push(id);
+    }
+    return { 缺号: 缺号, 命中: 命中, 总数: 列.length };
+}
+// 纯函数：编号分批（node 可断言）——每批≤每批个（协议30）
+function 编号分批(ids, 每批) {
+    每批 = 每批 || 30;
+    var 出 = [];
+    for (var i = 0; i < ids.length; i += 每批) 出.push(ids.slice(i, i + 每批));
+    return 出;
+}
+// 纯函数：持久化镜像缓存条目瘦身（node 可断言）——只留 编号/路径/名/视频/勾选
+function 缓存条目(项) {
+    return { 编号: String((项 && 项.编号) || ""), 路径: String((项 && 项.路径) || ""),
+             名: String((项 && 项.名) || ""), 视频: (项 && 项.视频) ? 1 : 0,
+             勾选: (项 && 项.勾选) ? 1 : 0 };
+}
 
 // ============================================================
 // 二·B、R2 直传线路（v1.66；SigV4/S3 自 看图器上传助手.js:381-426 移植）
@@ -640,7 +677,7 @@ function 标记握手(名) {
     记日志("握手成功（" + 名 + "，电脑端在线）");
     if (!握手完成) {
         握手完成 = true;
-        发指令(造mirror());                           // v1.64：拉电脑任务卡镜像（原 lib 请求）
+        发指令(造mirrorSlim());       // v1.67：握手成功先发 slim 对证（省流两步走），缺号由收镜像自动补拉
         if (当前页 === "rc") 发指令(造paramsGet());   // 启动时就在遥控页：握手一成补拉参数（进页那次发早了还没连上）
         要目录(当前目录);
     }
@@ -800,7 +837,12 @@ function 处理消息(m, 线名) {
     if (t === "mirror") { 收镜像(m); return; }   // v1.64：电脑GUI任务卡一变就推的广播——只更新UI，绝不回帧（省流铁律防自乒乓）
     if (t === "prog") { 收进度(m); return; }   // v1.61：电脑端任务进度广播——只更新UI，绝不回帧（省流铁律防自乒乓）
     if (t === "dir") { 画目录(m); return; }
-    if (t === "thb") { 应用批量缩略(m); return; }
+    if (t === "thb") {
+        if (m.kind && Array.isArray(m.items) && m.items.length && m.items[0] && m.items[0]["编号"] != null) {
+            收缺号缩略(m); return;   // v1.67 编号补图帧
+        }
+        应用批量缩略(m); return;     // 老目录批量缩略帧
+    }
     if (t === "th") { 应用单缩略(m); return; }
     if (t === "og") { 看远端图(m); return; }
 }
@@ -1185,7 +1227,9 @@ function 停止遥控任务() {
 // ============================================================
 var 镜像 = { 参考图: [], 目标: [], 更新时间: "" };   // 电脑GUI任务卡的实时镜像
 var 镜像指纹 = "";                                  // 上次已画内容的 md5（没变不重画）
-// 纯函数：镜像项 {名,路径,视频,勾选,缩略} → 统一结构（拆父目录+名，键=fullPath 口径与老lib一致；node 可断言）
+var 缩略内存 = {};                                  // v1.67 编号→b64（进程内缓存，与落盘缓存二级）
+// 纯函数：镜像项 {名,路径,视频,勾选,缩略,编号} → 统一结构（拆父目录+名，键=fullPath 口径与老lib一致；node 可断言）
+//   v1.67：透传「编号」；缩略字段保留（slim 对证帧没有缩略→null，由对账补）
 function 镜像项规整(arr) {
     var 出 = [];
     if (!Array.isArray(arr)) return 出;
@@ -1202,6 +1246,7 @@ function 镜像项规整(arr) {
             f: sp.f,
             视频: it["视频"] ? 1 : 0,
             勾选: it["勾选"] ? 1 : 0,
+            编号: String(it["编号"] || ""),
             缩略: (typeof it["缩略"] === "string" && it["缩略"]) ? it["缩略"] : null,   // null/空串/缺失→null（画层占位）
             键: fullPath(sp.p, sp.f)
         });
@@ -1218,8 +1263,164 @@ function 镜像勾选库(列) {
     }
     return 出;
 }
-// 纯函数：内容指纹（node 可断言）
-function 镜像指纹算(参考, 目标) { return md5hex(JSON.stringify([参考 || [], 目标 || []])); }
+// 纯函数：内容指纹（node 可断言）——v1.67 只按 编号+勾选 算，与缩略有无无关：
+//   slim 对证帧和全量广播帧指到同一个指纹，内容没变就不重画不重拉（省流）
+function 镜像指纹算(参考, 目标) {
+    var 提 = function (列) {
+        var 出 = [];
+        for (var i = 0; i < (列 || []).length; i++) {
+            var it = 列[i];
+            if (!it) continue;
+            出.push([String(it.编号 || it.路径 || ""), it.勾选 ? 1 : 0]);
+        }
+        return 出;
+    };
+    return md5hex(JSON.stringify([提(参考), 提(目标)]));
+}
+// v1.67：缩略二级缓存——内存命中→落盘命中→无（等 thb_need 补）
+function 缩略取自缓存(编号) {
+    var id = String(编号 || "");
+    if (!id) return null;
+    if (缩略内存[id]) return 缩略内存[id];
+    try {
+        var 文件 = 缩略缓存路径(id);
+        if (typeof files !== "undefined" && files.exists(文件)) {
+            var b64 = android.util.Base64.encodeToString(
+                files.readBytes(文件), android.util.Base64.NO_WRAP);
+            if (b64) { 缩略内存[id] = b64; return b64; }
+        }
+    } catch (e) {}
+    return null;
+}
+function 缩略存缓存(编号, b64) {
+    var id = String(编号 || "");
+    if (!id || !b64) return;
+    缩略内存[id] = b64;
+    while (Object.keys(缩略内存).length > 400) delete 缩略内存[Object.keys(缩略内存)[0]];
+    try {
+        if (typeof files !== "undefined") {
+            files.ensureDir(缩略缓存目录 + "/");
+            files.writeBytes(缩略缓存路径(id),
+                android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+        }
+    } catch (e) { 记日志("缩略写盘失败 " + id + "：" + e); }
+}
+// v1.67：镜像状态持久化（原子写：先 .tmp 再 rename，防写一半）
+function 存镜像缓存() {
+    try {
+        if (typeof files === "undefined") return;
+        var 数据 = {
+            版本: APP_VERSION, 更新时间: 镜像.更新时间,
+            参考图: 镜像.参考图.map(缓存条目),
+            目标: 镜像.目标.map(缓存条目)
+        };
+        files.ensureDir(痕迹目录 + "/");
+        var 临时 = 镜像缓存文件 + ".tmp";
+        files.write(临时, JSON.stringify(数据));
+        try { files.remove(镜像缓存文件); } catch (e0) {}
+        files.move(临时, 镜像缓存文件);
+    } catch (e) { 记日志("镜像缓存落盘失败：" + e); }
+}
+// v1.67：启动/进遥控页——读镜像缓存.json + 缩略缓存，立刻渲染上次的池子（不等服务器）
+function 读镜像缓存渲染() {
+    try {
+        if (typeof files === "undefined" || !files.exists(镜像缓存文件)) return false;
+        var 数据 = JSON.parse(files.read(镜像缓存文件));
+        if (!数据 || typeof 数据 !== "object") return false;
+        var 新参 = [], 新目 = [];
+        var 挂缩略 = function (列) {
+            var 出 = [];
+            for (var i = 0; i < (列 || []).length; i++) {
+                var it = 列[i];
+                if (!it || !it.路径) continue;
+                var sp = split路径(it.路径);
+                出.push({
+                    名: String(it.名 || "") || sp.f, 路径: String(it.路径),
+                    p: sp.p, f: sp.f, 视频: it.视频 ? 1 : 0, 勾选: it.勾选 ? 1 : 0,
+                    编号: String(it.编号 || ""),
+                    缩略: 缩略取自缓存(it.编号), 键: fullPath(sp.p, sp.f)
+                });
+            }
+            return 出;
+        };
+        新参 = 挂缩略(数据["参考图"]);
+        新目 = 挂缩略(数据["目标"]);
+        if (!新参.length && !新目.length) return false;
+        镜像 = { 参考图: 新参, 目标: 新目, 更新时间: String(数据["更新时间"] || "（本地缓存）") };
+        镜像指纹 = 镜像指纹算(新参, 新目);
+        同步库自镜像();
+        画镜像区();
+        更新计数();
+        记日志("镜像缓存重现：参 " + 新参.length + " / 目 " + 新目.length + "（未对账）");
+        return true;
+    } catch (e) { 记日志("读镜像缓存失败：" + e); return false; }
+}
+// 镜像统一入口：st{镜像} 回执 与 {t:"mirror"} 广播 都进这里——只更新UI，绝不回帧
+// v1.67：先按编号对账（命中的复用本地缩略缓存，缺的记缺号表分批 thb_need 补），
+//        对账完用服务器真值覆盖镜像缓存.json；对账期间不锁交互（点图勾选照发）
+function 收镜像(m) {
+    var 镜 = (m && typeof m === "object") ? m["镜像"] : null;
+    if (!镜 || typeof 镜 !== "object") return;
+    var 新参 = 镜像项规整(镜["参考图"]);
+    var 新目 = 镜像项规整(镜["目标"]);
+    var 指纹 = 镜像指纹算(新参, 新目);
+    if (指纹 === 镜像指纹) {   // 编号+勾选没变：只更新时间戳，不重画不刷徽（省流）
+        镜像.更新时间 = String(镜["更新时间"] || 镜像.更新时间);
+        // 但 slim 对证帧也可能带新缩略场景：编号没变就不用动，直接覆盖缓存收尾
+        存镜像缓存();
+        return;
+    }
+    // 全量帧（广播）里带缩略的项先入缓存（编号→b64），slim 帧则逐项对账
+    var 缺号 = [];
+    var 挂缓存 = function (列) {
+        for (var i = 0; i < 列.length; i++) {
+            var it = 列[i];
+            if (!it.编号) continue;
+            if (it.缩略) { 缩略存缓存(it.编号, it.缩略); continue; }
+            var b64 = 缩略取自缓存(it.编号);
+            if (b64) { it.缩略 = b64; }
+            else 缺号.push({ kind: null, id: it.编号 });   // kind 后面按池归属补
+        }
+    };
+    挂缓存(新参);
+    挂缓存(新目);
+    镜像指纹 = 指纹;
+    镜像 = { 参考图: 新参, 目标: 新目, 更新时间: String(镜["更新时间"] || "") };
+    同步库自镜像();
+    画镜像区();
+    更新计数();
+    刷新所有徽();
+    if (当前页 === "lib") 画素材库页();
+    存镜像缓存();
+    // 缺号分批补拉：ref/tgt 各自归池（编号在哪个池就算哪池），每批≤30，后台线程带间隔发
+    var 需ref = [], 需tgt = [];
+    var 池归 = function (列, kind, 收) {
+        for (var i = 0; i < 列.length; i++) {
+            var it = 列[i];
+            if (it.编号 && !it.缩略) 收.push(it.编号);
+        }
+    };
+    池归(镜像.参考图, "ref", 需ref);
+    池归(镜像.目标, "tgt", 需tgt);
+    if (需ref.length || 需tgt.length) {
+        new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+            run: function () {
+                try {
+                    var 批s = 编号分批(需ref, 30).map(function (b) { return ["ref", b]; })
+                        .concat(编号分批(需tgt, 30).map(function (b) { return ["tgt", b]; }));
+                    for (var i = 0; i < 批s.length; i++) {
+                        if (!发指令(造thbNeed(批s[i][0], 批s[i][1]))) {
+                            记日志("thb_need 发送失败（" + 批s[i][0] + " " + 批s[i][1].length + "个）");
+                        }
+                        if (i < 批s.length - 1) 歇(400);   // 批间隔，防大帧挤兑
+                    }
+                } catch (e) { 记日志("缺号补拉线程异常：" + e); }
+            }
+        })).start();
+        记日志("镜像对账：缺号 ref " + 需ref.length + " / tgt " + 需tgt.length + "，分批补拉中");
+    }
+    记日志("镜像已更新：参 " + 新参.length + " / 目 " + 新目.length + "（" + 镜像.更新时间 + "）");
+}
 // 纯函数：两池展示上限（v1.66 老板令：全量展示，参考图池≤72/目标池≤8；node 可断言）
 function 镜像池上限(kind) { return kind === "ref" ? 72 : 8; }
 function 镜像截取(列, kind) {
@@ -1240,25 +1441,30 @@ function 同步库自镜像() {
     计数参 = 库ref.length;
     计数目 = 库tgt.length;
 }
-// 镜像统一入口：st{镜像} 回执 与 {t:"mirror"} 广播 都进这里——只更新UI，绝不回帧
-function 收镜像(m) {
-    var 镜 = (m && typeof m === "object") ? m["镜像"] : null;
-    if (!镜 || typeof 镜 !== "object") return;
-    var 新参 = 镜像项规整(镜["参考图"]);
-    var 新目 = 镜像项规整(镜["目标"]);
-    var 指纹 = 镜像指纹算(新参, 新目);
-    if (指纹 === 镜像指纹) {   // 内容没变：只更新时间戳，不重画不刷徽（省流）
-        镜像.更新时间 = String(镜["更新时间"] || 镜像.更新时间);
-        return;
+// （v1.67：旧版收镜像已并入上方带编号对账的版本，勿在此重复定义）
+// v1.67：收 thb{kind,items:[{编号,图}]}（缺号补图帧）——写盘缓存→内存→挂回镜像项→重画。
+//   对账期间用户照常可点（勾选语义不锁），补到一批渲染一批。
+function 收缺号缩略(m) {
+    var items = Array.isArray(m.items) ? m.items : [];
+    var 收 = 0;
+    for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var id = String(it["编号"] || ""), 图 = it["图"];
+        if (!id || typeof 图 !== "string" || !图) continue;
+        缩略存缓存(id, 图);
+        收++;
     }
-    镜像指纹 = 指纹;
-    镜像 = { 参考图: 新参, 目标: 新目, 更新时间: String(镜["更新时间"] || "") };
-    同步库自镜像();
+    if (!收) return;
+    var 挂 = function (列) {
+        for (var j = 0; j < 列.length; j++) {
+            var it = 列[j];
+            if (it.编号 && !it.缩略 && 缩略内存[it.编号]) it.缩略 = 缩略内存[it.编号];
+        }
+    };
+    挂(镜像.参考图);
+    挂(镜像.目标);
     画镜像区();
-    更新计数();
-    刷新所有徽();
-    if (当前页 === "lib") 画素材库页();
-    记日志("镜像已更新：参 " + 新参.length + " / 目 " + 新目.length + "（" + 镜像.更新时间 + "）");
+    记日志("缺号缩略补到 " + 收 + " 张（kind=" + String(m.kind) + "）");
 }
 // 画镜像区：两池纵向网格全量展示 + 空镜像引导文案（v1.66）
 function 画镜像区() {
@@ -2257,10 +2463,12 @@ function 切页(m, 保目录) {
     } catch (e) {}
     if (当前页 === "rc") {
         存参数输入();                 // 先收正在编辑的参数值，防重画丢输入
-        发指令(造mirror());           // v1.64：进页拉一次电脑任务卡镜像（原 lib 请求；素材库页保留 lib 兼容）
+        发指令(造mirrorSlim());       // v1.67：进页发 slim 对证（省流两步走），本地缓存已先重现
         发指令(造paramsGet());        // 每次进页拉一次电脑端参数（不轮询）
         画参数区();
-        画镜像区();                   // 先用已收到的镜像画一版（回执/广播到了会再刷）
+        读镜像缓存渲染();             // v1.67：先用本地缓存重现上次的池子（不等服务器）
+        画镜像区();                   // 再用已收到的内存镜像画一版（回执/广播到了会再刷）
+        发指令(造mirrorSlim());       // v1.67：进页改发 slim 对证（省流两步走），缺号由收镜像自动补拉
         画成品清单();
         拉成品清单(true);             // v1.66：进页静默拉一次成品清单（进区即拉，无 toast）
     }
@@ -2375,8 +2583,8 @@ function 绑定() {
     }));
     ui.btnRcMirrorRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
-            if (!发指令(造mirror())) { 顶条闪("还没连上电脑端"); return; }
-            顶条闪("正在拉电脑任务卡镜像…");
+            if (!发指令(造mirrorSlim())) { 顶条闪("还没连上电脑端"); return; }
+            顶条闪("正在对证电脑任务卡…");
         }
     }));
     // v1.66：参数弹层开/关、拉成品清单、上传本地素材
@@ -2443,6 +2651,7 @@ function 绑定() {
 // ============================================================
 function 启动() {
     try { ui.statusText.setText("FF选图助手 v" + APP_VERSION + " 启动…"); } catch (e) {}
+    读镜像缓存渲染();   // v1.67：启动即重现上次池子（本地缓存+缩略缓存，不等服务器）
     切页("rc");   // v1.62：默认首页＝遥控页（发 lib/params 此刻还没连上，静默失败；握手完成后补拉）
     绑定();
     挂看手势();
@@ -2473,6 +2682,9 @@ if (typeof module !== "undefined" && module.exports) {
         造cfgGet: 造cfgGet, 造cfgSet: 造cfgSet, 造stat: 造stat, 进度摘要: 进度摘要,
         造paramsGet: 造paramsGet, 造run: 造run, 造stop: 造stop, 造mirror: 造mirror,
         造check: 造check, 造tasks: 造tasks, 造get: 造get, 造del: 造del, 造pull: 造pull,
+        造mirrorSlim: 造mirrorSlim, 造thbNeed: 造thbNeed,
+        缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
+        缓存条目: 缓存条目, 镜像指纹算: 镜像指纹算,
         R2总前缀: R2总前缀, 手机上传前缀: 手机上传前缀, 成品前缀: 成品前缀,
         上传对象键: 上传对象键, 成品展平: 成品展平, 镜像池上限: 镜像池上限, 镜像截取: 镜像截取,
         md5hex: md5hex, 镜像指纹算: 镜像指纹算, 镜像项规整: 镜像项规整, 镜像勾选库: 镜像勾选库,
