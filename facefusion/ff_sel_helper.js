@@ -21,7 +21,8 @@
  *       orig↔og / pick{kind,p,f,on}↔st{ok,ref,tgt}+lib广播 / lib{ref,tgt}。
  * 界面：分页「遥控」「选图」「素材库」+设置弹层；竖屏暗色；全程静默（无声音无震动），
  *       有回执才动 UI。
- * 版本：1.78（2026-12-17 成果页缩略图+编号缓存对账（老板令：成果这边也一样用缩略图展示。缩略图也一样，只需要传输一次，以后靠代码核对，没有变化不用反复传缩略图。所有涉及缩略图的都是凭缩略图号进行核对的，进行增删补改）——①服务端 tasks 回包每条成品带「编号」＝md5(路径|mtime|size)[:16] 与素材池口径逐字同源（旧字段全保留兼容旧手机端）；②手机端成果页文字列表→缩略图网格（沿用两池网格做法：6列、视频▶角标、无缩略先占位后补、点格=取回手机，get/del 行为不变）；③收 tasks 先与本地 成品缓存.json 对账（纯函数 成品对账）：命中编号直接用 缩略缓存/<编号>.png 渲染（与素材共用缓存夹，同号=同一文件天然复用）、缺号收拢发 thb_need{kind:'out'} 批量≤30拉取、号消失=删格+清缓存文件、号不变=零传输零重拉；④收到 thb{kind:'out'} 落盘缓存再渲染；缩略拉取失败重试一次不拦整体；⑤服务端 thb_need 扩 kind:'out'（编号→路径映射 tasks 时顺带建）+兼容 ids/需要 字段名；⑥v1.75/1.76/1.77 行为零回退；XML text 属性值无半角<； storages 键不动）
+ * 版本：1.79（2026-12-17 输入页=任务台（老板两条：①主界面有一个行写着上级还写着刷新，主界面又不需要浏览，有添加按钮就行了，这一行没有意义②主界面最重要的按钮我没看到，就是创建任务啊，我勾选完这些图片就是为了形成任务）——①输入页两池上方加「▶ 创建任务」大钮＝打开参数弹层 rcParamMask（参数确认+发起，run 链路零改动；弹参数层() 抽函数与「参数」小钮共用）；②输入页移除常驻浏览工具行（pathRow：↑上级/路径/刷新），返回键在输入页不再触发隐形目录加载；③电脑目录浏览整体迁入添加页 pcAddArea（pathRow+btnUp+btnRf+dirScroll/gridList 代码平移 id 不变零重写）：「从电脑添加」改 toggle 展开+当场要目录，钮文 电脑添加钮文本(展开) 纯函数可断言，与手机浏览区互斥（开一个收另一个），切离添加页自动收起；rcMirrorHint 提示语改「点＋添加从电脑目录勾参目」；④其余刷新钮/素材库/两池/镜像/进度全保留；v1.75~1.78 行为零回退；XML text 属性值无半角<；storages 键不动）
+ *       1.78（2026-12-17 成果页缩略图+编号缓存对账（老板令：成果这边也一样用缩略图展示。缩略图也一样，只需要传输一次，以后靠代码核对，没有变化不用反复传缩略图。所有涉及缩略图的都是凭缩略图号进行核对的，进行增删补改）——①服务端 tasks 回包每条成品带「编号」＝md5(路径|mtime|size)[:16] 与素材池口径逐字同源（旧字段全保留兼容旧手机端）；②手机端成果页文字列表→缩略图网格（沿用两池网格做法：6列、视频▶角标、无缩略先占位后补、点格=取回手机，get/del 行为不变）；③收 tasks 先与本地 成品缓存.json 对账（纯函数 成品对账）：命中编号直接用 缩略缓存/<编号>.png 渲染（与素材共用缓存夹，同号=同一文件天然复用）、缺号收拢发 thb_need{kind:'out'} 批量≤30拉取、号消失=删格+清缓存文件、号不变=零传输零重拉；④收到 thb{kind:'out'} 落盘缓存再渲染；缩略拉取失败重试一次不拦整体；⑤服务端 thb_need 扩 kind:'out'（编号→路径映射 tasks 时顺带建）+兼容 ids/需要 字段名；⑥v1.75/1.76/1.77 行为零回退；XML text 属性值无半角<； storages 键不动）
  *       1.77（2026-12-17 添加页两级收敛（老板两条：①主界面怎么那么多个刷新②主界面那边还有个选择上级按钮，那个是干什么用的；定调：那个在主界面不用出现，等我在主界面点击添加以后，看看我是想发送手机文件，还是想待选电脑文件，那个时候再来体验这些文件浏览器的功能）——①添加页入口层只留「从电脑添加」「从手机添加」两大钮，phoneAddArea 整块（工具行+进度行+列表+底条）默认 gone 不摆出来；②「从手机添加」改 toggle：点一次展开+立即扫媒体库，再点收起，钮文随态变（展开「收起手机浏览」/收起「从手机添加」，模板 手机添加钮文本() 纯函数可断言）；③切离添加页（去输入/成果页签）自动收起 phoneAddArea 并复位钮文，下次进添加页重新从入口层开始；④「从电脑添加」行为不变；⑤其余四个刷新钮各司其职不动；v1.75 本地优先选区与 v1.76 添加逻辑零回退）
  *       1.76（2026-12-17 添加页（老板令：全选这边新增一个「添加」按钮，跳转专门的添加页面，两种方式添加——一个从电脑上添加，一个从手机上添加）——①页签 2→3：「输入in/成果out」＋新「添加add」，遥控页两池按钮行（全选/全撤处）各加「＋添加」小钮同跳添加页；②添加页顶部两大入口：「从电脑添加」＝跳输入页（dir/thumb/参目入库那套现成能力，不重复造）+顶条提示；「从手机添加」＝新做手机本地添加子区：MediaStore 查询图片+视频（media_type IN(1,3)，近500条按日期倒序，带 大小/日期/时长/路径），files.listDir 目录浏览兜底（DCIM/Pictures/Download 起步，不碰 Android/data）；③多选：点行选/取消（选中绿底），底条「已选 N 项」+「添加到：参考图池/目标池」两钮；④确认后逐个 R2 SigV4 直传（复用 R2整文件PUT 同款签名/流式 1MB 分片写，新增进度回调出 单文件百分比；pull 端 boto3 整件下载决定只能单对象，失败自动重试一次，单文件失败标红不拦整体）→ 传完一个立即发 造pull(键,类) 让电脑拉取入池 → 全传完顶条汇总+清空已选；⑤新增纯函数 格式字节/格式时长/手机条目文本/添加底条文本/添加对象键 node 可断言；⑥v1.75 本地优先选区逻辑零回退：添加页产生的池变化走 pull/lib 广播，不动 sync 口径；XML text 属性值无半角<；storages 键不动）
  *       1.75（2026-12-17 选区本地优先+一口气同步（老板令：操作有点卡顿，比如选中或全选——不该跟服务器一来一回，手机上操作完，一口气发任务过去才确认）——①池内选区操作全本地化：镜像项单勾/取消、全选/全撤、长按移出，一律只改本地镜像勾选字段+一次性重渲染，操作瞬间零联网；全选本地循环置位后渲染一次，不再发 checkall 帧（造checkAll 保留不再调用）；②新指令 sync：造syncSel()={t:"sync",sel:{ref:[勾选全量路径],tgt:[...]}}，防抖1.5秒静默后一口气发（期间新操作重置计时）；③强指令前置：run/stop 发出前若 sync 挂着，先冲发 sync 再发原指令（保顺序）；④st{sync:1} 回执只记日志+顶条轻提示「已同步电脑」，绝不触发重渲染；⑤mirror/lib 广播合并规则：有未落地的本地选区操作时勾选字段以本地为准（叠本地勾选），其余字段照广播，防旧广播冲掉刚点的勾；⑥失败：sync err/20秒超时→顶条「同步电脑失败，稍后重试」+重排一次；v1.73 单笔回滚保留适配；⑦选图页「参/目」入库（切勾选→pick）保留联网：sync 协议按规格只改勾选布尔、找不到的路径忽略，无法新增池成员，入库必须走 pick（详见回报）；⑧新增纯函数 造syncSel/勾选路径s node 可断言）
@@ -35,7 +36,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.78";   // v1.78：成果页缩略图+编号缓存对账——tasks 带编号(素材同口径)、成果文字列表→缩略网格(点格=取回)、收 tasks 先对 成品缓存.json 对账(纯函数 成品对账)：命中编号用本地 缩略缓存 复用、缺号 thb_need{kind:'out'} 批量≤30拉、号消失删格清缓存、号不变零传输；失败重试一次
+var APP_VERSION = "1.79";   // v1.79：输入页=任务台——「▶ 创建任务」大钮开参数弹层（run 链路零改动）；输入页移除 pathRow 浏览行；电脑目录浏览迁添加页 pcAddArea（「从电脑添加」toggle+互斥+切离自动收起，电脑添加钮文本 纯函数）
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -2581,13 +2582,30 @@ function 开手机添加区() {      // v1.77：toggle——点一次展开+立�
     手机添加区展开 = true;
     try { ui.phoneAddArea.setVisibility(0); } catch (e0) {}
     try { ui.btnAddPhone.setText(手机添加钮文本(true)); } catch (e1) {}
+    if (电脑添加区展开) 收电脑添加区(true);   // v1.79：两个浏览区互斥，开一个收另一个
     刷手机列表();
 }
-// 从电脑添加＝跳输入页（dir/thumb/参目入库现成能力，选图页零改动；提示放切页后防被对证等待话术盖掉）
+// v1.79 纯函数：电脑添加钮文本（node 可断言）——收起态=入口层「从电脑添加」，展开态=「收起电脑浏览」
+function 电脑添加钮文本(展开) { return 展开 ? "收起电脑浏览" : "从电脑添加"; }
+var 电脑添加区展开 = false;    // pcAddArea 当前是否展开（v1.79 电脑目录浏览整体迁入添加页）
+function 收电脑添加区(静默) {
+    电脑添加区展开 = false;
+    try { ui.pcAddArea.setVisibility(8); } catch (e0) {}
+    try { ui.btnAddPc.setText(电脑添加钮文本(false)); } catch (e1) {}
+    if (!静默) 顶条闪("已收起电脑浏览");
+}
+// 从电脑添加（v1.79 改 toggle）：展开 pcAddArea（路径行+上级+刷新+目录缩略墙+参目入库，
+// 代码平移自输入页零重写）+当场要一次目录；再点收起。原「跳输入页」行为废止（老板令）
 function 从电脑添加() {
-    切页("in");
-    顶条闪("请浏览电脑目录，点参/目入库");
-    记日志("添加页：从电脑添加→跳输入页");
+    if (电脑添加区展开) { 收电脑添加区(); return; }
+    电脑添加区展开 = true;
+    try { ui.pcAddArea.setVisibility(0); } catch (e0) {}
+    try { ui.pathRow.setVisibility(0); } catch (e3) {}   // 看远端图曾把 pathRow 藏掉，展开时强制恢复
+    try { ui.btnAddPc.setText(电脑添加钮文本(true)); } catch (e1) {}
+    if (手机添加区展开) 收手机添加区(true);   // v1.79：两个浏览区互斥
+    要目录(当前目录);                         // 展开即扫（有缓存目录接着看，没有从根开始；等待话术由 v1.68 统一反馈给）
+    顶条闪("请浏览电脑目录，点参/目入库");     // 提示放要目录之后（盖掉等待话术，指路比进度重要）
+    记日志("添加页：从电脑添加→展开电脑浏览区");
 }
 // 确认上传：多选逐个 R2 直传（1MB 流式分片+单文件百分比；失败标红不拦整体），传完一个立即 pull 入池
 function 添加页确认上传(类) {
@@ -3107,11 +3125,6 @@ var 布局 =
     '   <TextView id="tabOut" text="成果" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '   <TextView id="tabAdd" text="添加" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '  </horizontal>' +
-    '  <horizontal id="pathRow" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="8" paddingRight="8" paddingTop="4" paddingBottom="4">' +
-    '   <TextView id="btnUp" text="↑上级" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
-    '   <TextView id="pathText" text="/（根目录：盘符列表）" textSize="11" textColor="#FF8A8F98" layout_weight="1" singleLine="true" paddingLeft="8"/>' +
-    '   <TextView id="btnRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
-    '  </horizontal>' +
     '  <TextView id="statusText" text="正在准备…" textSize="11" textColor="#FF8A8F98" bg="#FF0F1012" paddingLeft="12" paddingRight="12" paddingTop="2" paddingBottom="4" maxLines="2"/>' +
     // —— v1.73 输入页（inPage）：页面本身不滚，各区块=固定高框，内容在框里滚（老板令「框本身是不动的」）——
     '  <vertical id="inPage" layout_width="match_parent" layout_height="0" layout_weight="1">' +
@@ -3123,6 +3136,8 @@ var 布局 =
     '    </vertical>' +
     '    <TextView id="btnProgRf" text="刷新进度" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
     '   </horizontal>' +
+    // —— v1.79 创建任务大钮（老板令：主界面最重要的按钮；勾选完一眼看到点它）——
+    '   <TextView id="btnCreateTask" text="▶ 创建任务" textSize="16" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="48" gravity="center" bg="#FF2E7D32" marginTop="4"/>' +
     // —— 素材区：两池各=固定高3行框，池内 ScrollView 上下滚（框不动，内容滚）——
     '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="4" paddingLeft="12" paddingRight="12" paddingTop="6" paddingBottom="6">' +
     '    <horizontal layout_width="match_parent" gravity="center_vertical">' +
@@ -3131,7 +3146,7 @@ var 布局 =
     '     <TextView id="btnRcParam" text="参数" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '     <TextView id="btnRcMirrorRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '    </horizontal>' +
-    '    <TextView id="rcMirrorHint" text="电脑端还没选素材——去电脑GUI选，或在下方电脑目录里勾「参」「目」" textSize="11" textColor="#FF8A8F98" marginTop="3"/>' +
+    '    <TextView id="rcMirrorHint" text="电脑端还没选素材——去电脑GUI选，或点「＋添加」从电脑目录里勾「参」「目」" textSize="11" textColor="#FF8A8F98" marginTop="3"/>' +
     '    <horizontal layout_width="match_parent" gravity="center_vertical" marginTop="3">' +
     '     <TextView id="rcRefText" text="参考图 0 张" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1"/>' +
     '     <TextView id="btnRefAll" text="全选" textSize="11" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="30" gravity="center" bg="#FF2A2D33" paddingLeft="8" paddingRight="8" marginLeft="6"/>' +
@@ -3152,13 +3167,7 @@ var 布局 =
     '    <TextView id="btnRcRun" text="发起任务" textSize="15" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="44" gravity="center" bg="#FF2E7D32"/>' +
     '    <TextView id="btnRcStop" text="停止任务" textSize="15" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="44" gravity="center" bg="#FF3A3D43" marginLeft="6"/>' +
     '   </horizontal>' +
-    // —— 电脑目录区：固定框（权重分配高度），框内滚 ——
-    '   <vertical layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF141518" marginTop="4" paddingTop="4" paddingLeft="12" paddingRight="12">' +
-    '    <TextView text="—— 电脑目录 ——（点图看原图，「参」「目」入库）" textSize="11" textColor="#FF9CDC9C"/>' +
-    '    <scroll id="dirScroll" layout_width="match_parent" layout_height="0" layout_weight="1">' +
-    '     <vertical id="gridList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
-    '    </scroll>' +
-    '   </vertical>' +
+    // —— 电脑目录区：v1.79 整体迁入添加页（pcAddArea），输入页不再常驻浏览（老板令）——
     // —— 素材库区：固定框（权重分配高度），框内滚 ——
     '   <vertical layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF141518" marginTop="4" marginBottom="4" paddingTop="4" paddingLeft="12" paddingRight="12">' +
     '    <horizontal layout_width="match_parent" gravity="center_vertical">' +
@@ -3211,6 +3220,19 @@ var 布局 =
     '     <TextView id="btnAddToRef" text="添加到：参考图池" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF2E7D32" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '     <TextView id="btnAddToTgt" text="添加到：目标池" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF24516B" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
     '    </horizontal>' +
+    '   </vertical>' +
+    // —— v1.79 电脑浏览区（pcAddArea）：路径行+上级+刷新+目录缩略墙+参目入库 整体从输入页迁入；
+    //    入口层不摆（默认 gone），点「从电脑添加」toggle 展开，切离添加页自动收起 ——
+    '   <vertical id="pcAddArea" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone" bg="#FF141518" marginTop="4" marginBottom="4" paddingTop="4" paddingLeft="12" paddingRight="12">' +
+    '    <TextView text="—— 电脑目录 ——（点图看原图，「参」「目」入库）" textSize="11" textColor="#FF9CDC9C"/>' +
+    '    <horizontal id="pathRow" layout_width="match_parent" layout_height="wrap_content" gravity="center_vertical" paddingTop="4" paddingBottom="4">' +
+    '     <TextView id="btnUp" text="↑上级" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    '     <TextView id="pathText" text="/（根目录：盘符列表）" textSize="11" textColor="#FF8A8F98" layout_weight="1" singleLine="true" paddingLeft="8"/>' +
+    '     <TextView id="btnRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    '    </horizontal>' +
+    '    <scroll id="dirScroll" layout_width="match_parent" layout_height="0" layout_weight="1">' +
+    '     <vertical id="gridList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2"/>' +
+    '    </scroll>' +
     '   </vertical>' +
     '  </vertical>' +
     ' </vertical>' +
@@ -3341,6 +3363,7 @@ function 画tab() {
         圆角(ui.btnParamRf, 0xFF2A2D33, 8);
         圆角(ui.btnRcRun, 0xFF2E7D32, 10);
         圆角(ui.btnRcStop, 0xFF3A3D43, 10);
+        圆角(ui.btnCreateTask, 0xFF2E7D32, 10);   // v1.79 输入页创建任务大钮
         圆角(ui.btnRefAdd, 0xFF24516B, 8);    // v1.76 两池「＋添加」
         圆角(ui.btnTgtAdd, 0xFF24516B, 8);
         圆角(ui.btnAddPc, 0xFF2E7D32, 10);    // v1.76 添加页
@@ -3476,14 +3499,17 @@ function 更新计数() {
 var 当前页 = "in";              // "in"=输入（v1.72 默认首页）/ "out"=成果 / "add"=添加（v1.76 三页签）
 function 切页(m, 保目录) {
     当前页 = (m === "out" || m === "add") ? m : "in";
-    if (当前页 !== "add" && 手机添加区展开) 收手机添加区(true);   // v1.77：切离添加页自动收起，下次进页重新从入口层开始
+    // v1.77/v1.79：切离添加页自动收起两个浏览区（手机媒体/电脑目录），下次进页重新从入口层开始
+    if (当前页 !== "add") {
+        if (手机添加区展开) 收手机添加区(true);
+        if (电脑添加区展开) 收电脑添加区(true);
+    }
     画tab();
     var 看图占 = 看图开;
     try {
         ui.inPage.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
         ui.outPage.setVisibility(!看图占 && 当前页 === "out" ? 0 : 8);
         ui.addPage.setVisibility(!看图占 && 当前页 === "add" ? 0 : 8);   // v1.76
-        ui.pathRow.setVisibility(!看图占 && 当前页 === "in" ? 0 : 8);
     } catch (e) {}
     if (当前页 === "in") {
         存参数输入();                 // 先收正在编辑的参数值，防重画丢输入
@@ -3537,6 +3563,14 @@ function 保存线路并重连() {
     画设置();
     记日志("线路已改并重连：频道=" + ch + " WS4=" + w4 + " WS5=" + w5);
     顶条闪("线路已保存，正在按新地址重连…");
+}
+// v1.79：参数弹层开（创建任务大钮与「参数」小钮共用）——参数确认+发起，run 链路零改动
+function 弹参数层() {
+    try {
+        ui.paramMask.setVisibility(0);
+        if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+        带反馈发送(造paramsGet(参数全量), ui.btnRcParam, "正在跟电脑拉参数…", "参数已取回");   // v1.70：按当前全量态拉
+    } catch (e) { 记日志("弹参数层异常：" + e); }
 }
 // v1.63 设置弹层开关（插桩：每步记日志，老板点了没反应时可远程读日志定位）
 function 弹设置开() {
@@ -3661,15 +3695,13 @@ function 绑定() {
     ui.btnTgtNone.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 全选池("tgt", false); }
     }));
+    // v1.79：创建任务大钮（输入页最显眼处）＝打开参数弹层（参数确认+发起，run 链路零改动）
+    ui.btnCreateTask.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 弹参数层(); }
+    }));
     // v1.66：参数弹层开/关、拉成品清单、上传本地素材
     ui.btnRcParam.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () {
-            try {
-                ui.paramMask.setVisibility(0);
-                if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
-                带反馈发送(造paramsGet(参数全量), ui.btnRcParam, "正在跟电脑拉参数…", "参数已取回");   // v1.70：按当前全量态拉
-            } catch (e) { 记日志("弹参数层异常：" + e); }
-        }
+        onClick: function () { 弹参数层(); }
     }));
     ui.btnParamClose.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { try { ui.paramMask.setVisibility(8); } catch (e) {} }
@@ -3726,12 +3758,13 @@ function 绑定() {
         try { if (ui.setMask.getVisibility() === 0) { 弹设置关(); return; } } catch (eS) {}
         try { if (ui.paramMask.getVisibility() === 0) { ui.paramMask.setVisibility(8); return; } } catch (eP) {}
         try { if (ui.rcGoMask.getVisibility() === 0) { ui.rcGoMask.setVisibility(8); 顶条闪("已取消发起"); return; } } catch (eG) {}
-        // v1.76：添加页返回键——目录模式先逐级上级，否则退回输入页（不直接退应用）
+        // v1.76：添加页返回键——电脑/手机浏览区先逐级上级，否则退回输入页（不直接退应用）
         if (当前页 === "add") {
+            if (电脑添加区展开 && 当前目录) { 要目录(父目录(当前目录)); return; }   // v1.79：电脑目录浏览先上级
             if (手机模式 === "dir" && 手机当前目录 && 手机当前目录 !== "/storage/emulated/0") { 手机目录上级(); return; }
             切页("in"); return;
         }
-        if (当前页 === "in" && 当前目录) { 要目录(父目录(当前目录)); return; }   // 返回键＝上一级（v1.72 输入页）
+        // v1.79：输入页不再常驻电脑目录浏览（迁添加页），返回键在输入页不再触发隐形目录加载
         try { activity.finish(); } catch (er2) {}
         try { exit(); } catch (er3) {}
     }
@@ -3810,7 +3843,7 @@ if (typeof module !== "undefined" && module.exports) {
         造syncSel: 造syncSel, 勾选路径s: 勾选路径s,
         格式字节: 格式字节, 格式时长: 格式时长, 格式日期: 格式日期,
         手机条目文本: 手机条目文本, 添加底条文本: 添加底条文本, 添加对象键: 添加对象键,
-        模式按钮文本: 模式按钮文本, 添加进度行: 添加进度行, 手机添加钮文本: 手机添加钮文本,
+        模式按钮文本: 模式按钮文本, 添加进度行: 添加进度行, 手机添加钮文本: 手机添加钮文本, 电脑添加钮文本: 电脑添加钮文本,
         成品展平: 成品展平, 成品对账: 成品对账,
         造mirrorSlim: 造mirrorSlim, 造thbNeed: 造thbNeed,
         缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
