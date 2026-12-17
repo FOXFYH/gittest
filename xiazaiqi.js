@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.42";  // v6.42 账本说谎根治+精准结论上大字（老板 12-17 报障三连）：①上传机同步/快速上传的"云端已有"判定改按桶里真实列举（核_列举代号），不再信云端账本的"说有"——旧账本少发的坑货每轮自动补传，账本永远追着事实跑（155缺口根因）；②精准检测的实测结论（云端真实SHA数/该传/该删）直接写进顶部大字区，不再死咬两本账的旧口径；③校正成功后大字区归位（本地SHA=云端SHA、待传0待删0、基线=实测对齐）；面板与远程触发两条路同款
+var APP_VERSION = "v6.44";  // v6.44 固定模式三改（老板 12-17）：①切换钮并入主排正中间（◀☆删[切换]⬇下一夹▶，不再孤悬；自由模式仍独立浮置不受影响）；②固定模式横屏改画面底缘居中（弃"右缘=物理底部"旧摆法，与竖屏同款横排贴底居中）；③智能防撑破屏——按钮上限改按排内真实可见数动态算（切换钮入排自动计入），允许下限 38→24dp 自动降级缩小，横竖屏按各自屏宽/屏高取轴，永不超出屏幕
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -7601,9 +7601,10 @@ function 放单图浮层(x, y, 贴底) {
     try {
         var lp = new android.widget.FrameLayout.LayoutParams(-2, -2);   // WRAP_CONTENT
         if (贴底) {
-            if (单图横图) {   // v5.83：横屏模式贴画面右缘＝物理底部（本机 LANDSCAPE 实测），回竖屏自动恢复贴底
-                lp.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
-                lp.rightMargin = Math.round(24 * 密度()) + 下巴厚();   // v6.19：扣下巴
+            if (单图横图) {   // v6.44：固定模式横屏改画面底缘居中（老板 12-17：贴右缘中点看起来不在底部也不居中；改与竖屏同款＝横排贴画面底缘、左右居中）
+                lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
+                lp.bottomMargin = Math.round(24 * 密度()) + 下巴厚();
+                lp.rightMargin = 0;
             } else {
                 lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
                 lp.bottomMargin = Math.round(24 * 密度()) + 下巴厚();   // v6.19：扣下巴
@@ -7620,16 +7621,24 @@ function 放单图浮层(x, y, 贴底) {
 function 单图按钮可见数() { return 本地看图 ? 5 : 3; }
 function 屏宽dp() { try { var dm = context.getResources().getDisplayMetrics(); return dm.widthPixels / (dm.density || 2.625); } catch (e) { return 360; } }
 function 屏高dp() { try { var dm = context.getResources().getDisplayMetrics(); return dm.heightPixels / (dm.density || 2.625); } catch (e) { return 640; } }
+function 单图排内可见数() {   // v6.44：数主排里真实可见的按钮（含已并入的切换钮）——自动缩小按真实数量算，切换钮入排后不再漏算
+    var n = 0;
+    try {
+        var bar = ui.sgBar;
+        for (var i = 0; i < bar.getChildCount(); i++) { if (bar.getChildAt(i).getVisibility() === 0) n++; }
+    } catch (e) { return 单图按钮可见数(); }
+    return Math.max(1, n);
+}
 function 单图按钮上限dp() {
-    var n = 单图按钮可见数();
+    var n = 单图排内可见数();
     var 限 = (设置.单图按钮 === "竖版")
         ? Math.floor((屏高dp() - 120) / n) - 6      // 竖版：留出状态栏/提示/边距
         : Math.floor((屏宽dp() - 14) / n) - 6;      // 横版：两边各留 7dp
-    return Math.max(38, Math.min(90, 限));
+    return Math.max(24, Math.min(90, 限));   // v6.44：下限 38→24，排太长时允许缩到更小（自动降级）
 }
 function 生效单图按钮边() {
     var 想 = parseInt(设置.单图按钮边, 10); if (!(想 > 0)) 想 = 54;
-    想 = Math.max(38, Math.min(90, 想));
+    想 = Math.max(24, Math.min(90, 想));          // v6.44：下限 38→24（自动降级到不撑破屏为准）
     return Math.min(想, 单图按钮上限dp());          // 超了就用屏幕允许的最大值，绝不撑出去
 }
 function 应用单图按钮尺寸() {
@@ -7686,12 +7695,18 @@ function 应用单图按钮布局() {
         应用单图按钮尺寸();
         if (设置.单图按钮 === "竖版") {
             ui.sgBar.setOrientation(1);                       // 纵向
+            切换钮归位();   // v6.44：自由模式切换钮回根 frame 原位，继续走独立浮置
             var 槽 = 单图按钮槽读();   // v6.03：按屏向分槽读位置
             var x = 槽 ? 槽[0] : -1, y = 槽 ? 槽[1] : -1;
             if (!(x >= 0) || !(y >= 0)) {
                 var dm = context.getResources().getDisplayMetrics();
-                x = Math.max(0, Math.round(dm.widthPixels - 62 * (dm.density || 2.6) - (单图横图 ? 下巴厚() : 0)));   // v6.19：横屏右缘＝物理底部，扣下巴
-                y = Math.round(dm.heightPixels * 0.42);
+                if (单图横图) {   // v6.43：横屏默认位＝老板 12-17 在 12s Pro 摆好的实测位按比例落地（19/2195, 180/1080）——新设备不同分辨率也落同一个相对位置
+                    x = Math.max(0, Math.round(dm.widthPixels * 0.00865));
+                    y = Math.max(0, Math.round(dm.heightPixels * 0.1667));
+                } else {          // v6.43：竖屏默认位＝老板实测位按比例（5/1080, 768/2195），替代旧的"右缘-62dp/42%高"算式
+                    x = Math.max(0, Math.round(dm.widthPixels * 0.00463));
+                    y = Math.max(0, Math.round(dm.heightPixels * 0.3499));
+                }
             }
             放单图浮层(x, y, false);
             ui.post(function () {   // v6.03：布局落定后按真实尺寸补夹一次（布局前量的自宽/自高可能是旧屏向的，防按钮溢出屏幕）
@@ -7702,6 +7717,7 @@ function 应用单图按钮布局() {
             }, 120);
         } else {
             ui.sgBar.setOrientation(0);                        // 横向
+            切换钮入排();   // v6.44：固定模式切换钮并入主排正中间
             放单图浮层(0, 0, true);
         }
         应用单图按钮尺寸();
@@ -14066,8 +14082,51 @@ function 虚板重算() {   // v5.84：转屏回竖屏后所有相册虚板按�
         try { 记日志("虚板重算：" + 虚板表.length + " 板按竖屏宽重排"); } catch (eV2) {}
     } catch (e) {}
 }
+var _sbRot原父 = null, _sbRot原下标 = -1;   // v6.44：记录切换钮在根 frame 里的原位，自由模式归位用
+function _sbRot记原位() {
+    if (_sbRot原父) return;
+    try {
+        var p = ui.sbRot.getParent();
+        if (p && p.indexOfChild) { _sbRot原父 = p; _sbRot原下标 = p.indexOfChild(ui.sbRot); }
+    } catch (e) {}
+}
+function _sbRot出排() {   // v6.44：把切换钮从当前父容器摘下来
+    try {
+        var p = ui.sbRot.getParent();
+        if (p && p.indexOfChild) p.removeView(ui.sbRot);
+    } catch (e) {}
+}
+function 切换钮入排() {   // v6.44：固定模式——切换钮并入主排、插在中间（老板令 12-17：不再孤悬，和主按钮成一排、位置靠中间）
+    try {
+        _sbRot记原位();
+        var bar = ui.sgBar;
+        if (ui.sbRot.getParent() === bar) { try { ui.sbRot.setText(单图横图 ? "竖屏" : "横屏"); } catch (eT5) {} return; }
+        _sbRot出排();
+        var dp3 = Math.round(3 * 密度());
+        var lp = new android.widget.LinearLayout.LayoutParams(-2, -2);   // WRAP_CONTENT，尺寸随 应用单图按钮尺寸 统一调
+        lp.setMargins(dp3, dp3, dp3, dp3);
+        var 插位 = Math.max(1, Math.min(3, bar.getChildCount() - 1));     // ◀ ☆ 删 [切换] ⬇ 下一夹 ▶ —— 第 4 位＝全排正中间
+        bar.addView(ui.sbRot, 插位, lp);
+        ui.sbRot.setVisibility(0);
+        try { ui.sbRot.setText(单图横图 ? "竖屏" : "横屏"); } catch (eT6) {}
+    } catch (e) { try { 记日志("切换钮入排失败：" + e); } catch (e2) {} }
+}
+function 切换钮归位() {   // v6.44：自由模式——切换钮退出主排、回根 frame 原位（摆放仍由 摆横图钮 管）
+    try {
+        _sbRot记原位();
+        if (!_sbRot原父) return;
+        if (ui.sbRot.getParent() === _sbRot原父) return;
+        _sbRot出排();
+        _sbRot原父.addView(ui.sbRot, Math.max(0, Math.min(_sbRot原下标, _sbRot原父.getChildCount())));
+        ui.sbRot.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-2, -2));
+    } catch (e) { try { 记日志("切换钮归位失败：" + e); } catch (e2) {} }
+}
 function 摆横图钮() {   // v5.81：横图按钮独立浮置（老板令 16:07）——竖屏贴屏幕底部居中，横屏贴画面左缘居中＝物理底部居中
     try {
+        if (设置.单图按钮 !== "竖版" && ui.sbRot.getParent() === ui.sgBar) {   // v6.44：固定模式切换钮已并入主排，不再单独浮置，只随屏向改文案
+            try { ui.sbRot.setText(单图横图 ? "竖屏" : "横屏"); } catch (eT4) {}
+            return;
+        }
         var lp = ui.sbRot.getLayoutParams();
         if (!(lp instanceof android.widget.FrameLayout.LayoutParams)) return;
         if (单图横图) {   // v5.88：画面右缘＝物理底部，贴边 8dp 与剪切钮一致（老板令 16:26：垂直对齐、参数一致）
