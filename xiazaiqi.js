@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.45";  // v6.45 按钮大小不搞天天算（老板 12-17：浪费资源）——生效按钮边加缓存：首次运行算好；只有①首次②边长设置被＋/－改动③转屏 三个离散事件才重算，其余调用一律吃缓存零计算；防撑破屏守卫（上限dp夹取）不变，只是不再每次布局都重算
+var APP_VERSION = "v6.46";  // v6.46 翻页抖动根治（老板 12-17：从定格图切到下一张，下一张会抖一下像黑屏闪动；正常图互切反而稳）——真凶＝引擎载图在旧图还挂着显示时就立刻应用变换复位：放大铺满的旧图被瞬间拍回1倍、四周黑边露出＝黑一下，随后新图换帧＝又闪一下；修＝喂图只重置内部变量不动画面，复位/定格全并入 onload 换帧那一拍（夹紧+定格收+应用变换本来就在那），旧图原样保持到换帧、单帧完成切换零闪动
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -13424,7 +13424,7 @@ function 单图大图HTML() {
         + 'function 定格收(){try{var 有待=!!待定格;var z=0;if(待定格){z=待定格.z;}location.href="foxlog:定格收 有待="+有待+" z="+z;if(!待定格)return;var zz=待定格.z,fx=待定格.fx,fy=待定格.fy;待定格=null;if(!(zz>1.02))return;var W=舞台.clientWidth,H=舞台.clientHeight,iw=活.naturalWidth,ih=活.naturalHeight;if(!iw||!ih||!W||!H){location.href="foxlog:定格收失败 尺寸没好";return;}var s=Math.min(W/iw,H/ih);缩放=zz;平移X=(iw/2-fx*iw)*s*zz;平移Y=(ih/2-fy*ih)*s*zz;夹紧();应用变换(false);定格锁=true;location.href="foxlog:定格收应用 倍="+zz;}catch(e){location.href="foxlog:定格收异常 "+e;}}'   // v5.92：图载好后首帧直接摆到定格态（无跳动）；v5.97 应用成功即上锁；v5.98 foxlog 诊断
         + 'function 定格(z,fx,fy){try{待定格=(z>1.02)?{z:z,fx:fx,fy:fy}:null;}catch(e){}}'   // v5.92：宿主喂图后推入定格参数，onload 时生效
         + 'function 上报(){try{var W=舞台.clientWidth,H=舞台.clientHeight,iw=活.naturalWidth,ih=活.naturalHeight;if(!iw||!ih||!W||!H)return;if(缩放>1.02){var s=Math.min(W/iw,H/ih);var fx=(iw/2-平移X/(s*缩放))/iw,fy=(ih/2-平移Y/(s*缩放))/ih;location.href="foxzoom:"+encodeURIComponent(本键)+","+缩放+","+fx+","+fy;}else{location.href="foxzoom:"+encodeURIComponent(本键)+",1";}}catch(e){}}'   // v5.92：手势收工把缩放态上报宿主记账；v5.99 首段=本图身份键（宿主核对防写错图）
-        + 'function 载图(a,k){缩放=1;平移X=0;平移Y=0;待定格=null;定格锁=false;本键=(typeof k==="string")?k:"";应用变换(false);备.style.opacity="0";location.href="foxlog:载图 键="+encodeURIComponent(本键).slice(0,18);备.onload=function(){备.onload=null;备.style.opacity="1";活.style.opacity="0";var t=活;活=备;备=t;夹紧();定格收();应用变换(false);};备.src=a;}'   // v5.99：喂图带身份键
+        + 'function 载图(a,k){缩放=1;平移X=0;平移Y=0;待定格=null;定格锁=false;本键=(typeof k==="string")?k:"";备.style.opacity="0";location.href="foxlog:载图 键="+encodeURIComponent(本键).slice(0,18);备.onload=function(){备.onload=null;备.style.opacity="1";活.style.opacity="0";var t=活;活=备;备=t;夹紧();定格收();应用变换(false);};备.src=a;}'   // v6.46：喂图不再提前 应用变换 复位（v5.99 病灶：旧图还挂着就拍回 1 倍＝放大图切走时黑边瞬间露出＝老板看到的"下一张抖一下/黑一下"；现在只重置内部变量不动画面，复位/定格全在 onload 换帧那一拍一并应用＝单帧切换零闪动）
         + 'function 两点距(t){var dx=t[0].clientX-t[1].clientX,dy=t[0].clientY-t[1].clientY;return Math.sqrt(dx*dx+dy*dy)||1;}'
         + '舞台.addEventListener("touchstart",function(e){起刻=Date.now();if(e.touches.length>=2){手势="缩放";起距=两点距(e.touches);起缩放=缩放;定格锁=false;}else{手势="拖";起X=e.touches[0].clientX;起Y=e.touches[0].clientY;起平X=平移X;起平Y=平移Y;起缩放=缩放;}},{passive:true});'   // v5.99：拖动也记 起缩放（真凶：拖动分支不更新起缩放，残留旧值 → 定格图滑动翻页时 上报条件 恒真 → 误报 foxzoom 把定格态写给下一张）
         + '舞台.addEventListener("touchmove",function(e){if(手势==="缩放"&&e.touches.length>=2){e.preventDefault();缩放=Math.max(1,Math.min(8,起缩放*(两点距(e.touches)/起距)));夹紧();应用变换(false);}else if(手势==="拖"&&缩放>1&&!定格锁&&e.touches.length===1){e.preventDefault();平移X=起平X+(e.touches[0].clientX-起X);平移Y=起平Y+(e.touches[0].clientY-起Y);夹紧();应用变换(false);}},{passive:false});'
