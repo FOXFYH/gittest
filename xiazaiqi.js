@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.60";  // v6.60 相册顶行压下刘海真修复（老板 12-18 实锤「改错地方」）：设置/删除/收藏/平铺折叠那一行=albumPanel 顶行，而 albumPanel/pvPanel/setPanel/alSetPanel/synPanel 是根 frame 里与 mainCol 平级的全屏覆盖层——v6.55~v6.59 垫条/padding 全落在 mainCol 只压到网页侧，相册面板从未被碰过；修=校浏览铺顶() 对五个覆盖面板同步补顶 padding=取状态栏顶px()（insets+dimen 双路兜底），全屏期（挂透明栏）同步清零；mainCol 实体垫条机制保留不动
+var APP_VERSION = "v6.60";  // v6.60 相册顶行压下刘海真修复（老板 12-18 实锤「改错地方」）：设置/删除/收藏/平铺折叠那一行=albumPanel 顶行，而 albumPanel/pvPanel 是根 frame 里与 mainCol 平级的全屏覆盖层——v6.55~v6.59 垫条/padding 全落在 mainCol 只压到网页侧，相册面板从未被碰过；修=新增 _顶垫条() 登记表机制：albumPanel/pvPanel 各自懒挂一块主色实体垫条（竖向 LinearLayout 第 0 位，与 mainCol 同款物理顶下，不靠 padding 不靠监听），高度=取状态栏顶px()（insets+dimen 双路永远非零）；挂透明栏() 全屏期全部垫条 GONE；setPanel/alSetPanel/synPanel 居中弹窗不贴顶不管；mainCol 实体垫条机制保留不动
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4205,18 +4205,31 @@ function 挂浏览铺顶() {   // v6.52：浏览模式温和铺顶——状态�
         记日志("v6.52 浏览铺顶已挂：横幅可堆刘海条");
     } catch (e) { try { 记日志("v6.52 浏览铺顶挂载失败：" + e); } catch (e2) {} }
 }
-var _铺顶垫条 = null;   // v6.59：实体垫条视图——老板 12-18 令「顶部塞实体图、我们的东西向下画」：padding/insets 三连败（AutoX 根容器不吃分发），改为真 View 插进 mainCol 第 0 位，主色空条物理把地址栏/相册顶栏全部顶到刘海下面，不依赖系统任何回调
-function 校浏览铺顶(_轮) {   // v6.59：铺顶补位改实体垫条——懒挂一块主色空 View 到 mainCol（竖向 LinearLayout）第 0 位，高度=系统顶高（insets 量 0 有 status_bar_height 兜底），物理顶下所有内容；全屏期（铺顶开=false）垫条 GONE 让图铺满刘海。v6.55/v6.57 的 padding 方案退役：mainCol paddingTop 一律归零，防垫条+padding 双重下压
+var _铺顶垫条 = null;   // v6.59：mainCol 的实体垫条
+var _顶垫条表 = [];   // v6.60：根层级全屏覆盖层垫条登记表——albumPanel/pvPanel 是根 frame 里与 mainCol 平级的全屏覆盖层（老板 12-18 实锤「改错地方」：相册顶行「网页/⚙/★/🗑/折叠」从头到尾没被压过，因为垫条只插在 mainCol 里、顶不到兄弟节点）；setPanel/alSetPanel/synPanel 是居中弹窗不贴顶、不涉刘海，不管
+function _顶垫条(容器) {   // v6.60：懒挂/取某容器的实体垫条——竖向 LinearLayout 第 0 位插一块主色空 View，物理顶下该栏全部内容
+    for (var i = 0; i < _顶垫条表.length; i++) { if (_顶垫条表[i].容 === 容器) return _顶垫条表[i].条; }
+    try {
+        var 条 = new android.view.View(activity);
+        条.setBackgroundColor(android.graphics.Color.parseColor("#FF1E1E1E"));   // 主色空条＝老板要的「画一块跟软件主色调重叠刘海」
+        var lp0 = new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0);
+        容器.addView(条, 0, lp0);
+        _顶垫条表.push({ 容: 容器, 条: 条 });
+        try { 记日志("v6.60 实体垫条已插入兄弟容器第0位，登记数=" + _顶垫条表.length); } catch (eL0) {}
+        return 条;
+    } catch (eS0) { return null; }
+}
+function 校浏览铺顶(_轮) {   // v6.60：实体垫条铺满所有根层级全屏覆盖层（mainCol+albumPanel+pvPanel 同一机制）——高度=取状态栏顶px()（insets+status_bar_height 双路永远非零）；全屏期（铺顶开=false）全部 GONE；量 0 重试 6×400ms 保留
     try {
         if (typeof ui === "undefined" || !ui.mainCol) return;
-        if (!_铺顶垫条) {   // 懒挂：只挂一次
+        if (!_铺顶垫条) {   // mainCol 垫条懒挂：只挂一次
             try {
                 _铺顶垫条 = new android.view.View(activity);
                 _铺顶垫条.setBackgroundColor(android.graphics.Color.parseColor("#FF1E1E1E"));   // 主色空条＝老板要的「画一块跟软件主色调重叠刘海」
                 var lp0 = new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0);
                 ui.mainCol.addView(_铺顶垫条, 0, lp0);
                 try { ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 0, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom()); } catch (eP1) {}   // padding 退役归零
-                try { 记日志("v6.59 实体垫条已插入 mainCol 第0位"); } catch (eL0) {}
+                try { 记日志("v6.60 实体垫条已插入 mainCol 第0位"); } catch (eL0) {}
             } catch (eS0) { _铺顶垫条 = null; return; }
         }
         var 顶 = 取状态栏顶px();
@@ -4228,32 +4241,37 @@ function 校浏览铺顶(_轮) {   // v6.59：铺顶补位改实体垫条——�
         if (浏览铺顶开) {
             if (lpS && lpS.height !== 顶) { lpS.height = 顶; _铺顶垫条.setLayoutParams(lpS); }
             if (_铺顶垫条.getVisibility() !== android.view.View.VISIBLE) _铺顶垫条.setVisibility(android.view.View.VISIBLE);
-            try { 记日志("v6.59 实体垫条→" + 顶 + "px"); } catch (eL) {}
         } else {
             if (_铺顶垫条.getVisibility() !== android.view.View.GONE) _铺顶垫条.setVisibility(android.view.View.GONE);
         }
-        try {   // v6.60 关键补漏：albumPanel/pvPanel/setPanel/alSetPanel/synPanel 是根 frame 里与 mainCol 平级的全屏覆盖层——此前垫条/padding 全落在 mainCol 上，相册「网页/⚙/★/🗑/折叠」顶行从头到尾没被压过（老板 12-18 实锤「改错地方」）。这些面板自己也补顶 padding=系统顶高，顶行从此在刘海下面；singlePanel 单图除外（要铺满刘海）
-            var 面板名 = ["albumPanel", "pvPanel", "setPanel", "alSetPanel", "synPanel"];
-            var 目标顶 = 浏览铺顶开 ? 顶 : 0;
-            for (var pi = 0; pi < 面板名.length; pi++) {
-                try {
-                    var pv = ui[面板名[pi]];
-                    if (pv && pv.getPaddingTop() !== 目标顶) pv.setPadding(pv.getPaddingLeft(), 目标顶, pv.getPaddingRight(), pv.getPaddingBottom());
-                } catch (ePv) {}
+        try {   // v6.60 关键补漏：albumPanel/pvPanel 是根 frame 里与 mainCol 平级的全屏覆盖层——顶行要避让刘海，各自插实体垫条（与 mainCol 同一机制，不靠 padding 不靠监听）；singlePanel 单图除外（要铺满刘海）
+            var 面板表 = [];
+            try { if (ui.albumPanel) 面板表.push(ui.albumPanel); } catch (ePa1) {}
+            try { if (ui.pvPanel) 面板表.push(ui.pvPanel); } catch (ePa2) {}
+            for (var pi = 0; pi < 面板表.length; pi++) {
+                var 条2 = _顶垫条(面板表[pi]);
+                if (!条2) continue;
+                var lp2 = 条2.getLayoutParams();
+                if (浏览铺顶开) {
+                    if (lp2 && lp2.height !== 顶) { lp2.height = 顶; 条2.setLayoutParams(lp2); }
+                    if (条2.getVisibility() !== android.view.View.VISIBLE) 条2.setVisibility(android.view.View.VISIBLE);
+                } else {
+                    if (条2.getVisibility() !== android.view.View.GONE) 条2.setVisibility(android.view.View.GONE);
+                }
             }
+            try { if (浏览铺顶开) 记日志("v6.60 实体垫条→" + 顶 + "px×" + (1 + 面板表.length) + "栏"); } catch (eL) {}
         } catch (ePanels) {}
     } catch (e) {}
 }
 function 挂透明栏() {   // v6.07：单图全屏定稿＝回到 v6.01/v6.02「透明栏」配方（老板 12-17 令：v6.06 整树关 fitsSystemWindows 更糟——顶区没拿来看图还多出一条横条，双倍损失；最初方案就行＝状态栏/下巴全透明、图铺到栏底下，电池信号图标显出来就显出来、重叠就重叠，显示面积优先）：DRAWS+状态/导航条 TRANSPARENT+LAYOUT_STABLE|LAYOUT_FULLSCREEN|LAYOUT_HIDE_NAVIGATION——不藏任何栏、不碰 fitsSystemWindows、不用窗口旗标。名字沿用 v6.01，挂点不变（进入单图/进入看图/回竖屏/进横屏）
     try {
-        try {   // v6.52→v6.60：全屏铺图期间关铺顶补位——mainCol padding 清零+实体垫条 GONE+覆盖面板顶 padding 清零，保证图真正铺满刘海
+        try {   // v6.52→v6.60：全屏铺图期间关铺顶补位——mainCol padding 清零+全部实体垫条 GONE，保证图真正铺满刘海
             浏览铺顶开 = false;
             ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 0, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom());
             try { if (_铺顶垫条) _铺顶垫条.setVisibility(android.view.View.GONE); } catch (eS2) {}
-            try {   // v6.60：覆盖面板顶 padding 同步清零（它们是全屏层，不清会顶下图片面板的兄弟视觉）
-                var 面板名2 = ["albumPanel", "pvPanel", "setPanel", "alSetPanel", "synPanel"];
-                for (var pj = 0; pj < 面板名2.length; pj++) {
-                    try { var pw = ui[面板名2[pj]]; if (pw) pw.setPadding(pw.getPaddingLeft(), 0, pw.getPaddingRight(), pw.getPaddingBottom()); } catch (ePw) {}
+            try {   // v6.60：兄弟覆盖层（albumPanel/pvPanel）的实体垫条同步 GONE
+                for (var pj = 0; pj < _顶垫条表.length; pj++) {
+                    try { _顶垫条表[pj].条.setVisibility(android.view.View.GONE); } catch (ePw) {}
                 }
             } catch (ePanels2) {}
         } catch (eP0) {}
