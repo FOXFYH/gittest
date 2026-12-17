@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.58";  // v6.58 铺顶补位被监听清零根治（老板 12-18 报「v6.57 没效果」）：真凶=v6.52 的 mainCol insets 监听在铺顶开时不检查量值，AutoX 里 insets 传到 mainCol 常被上层吃成 0 → 每次切相册/转屏/布局变化触发 insets 分发都把主动校垫好的空条 setPadding(0) 清零（v6.55/v6.57 反复白垫的根源）；修=监听加守卫：铺顶开时只有量到 顶>0 才写 padding，量 0 不许动现有补位；全屏铺图期清零分支保留（有意动作）
+var APP_VERSION = "v6.59";  // v6.59 实体垫条方案（老板 12-18 令「顶部塞实体图、我们的东西向下画」，padding/insets 三连败后换物理方案）：新增 _铺顶垫条 真 View 懒挂进 mainCol（竖向 LinearLayout）第 0 位，主色 #FF1E1E1E 空条、高度=取状态栏顶px()（insets+status_bar_height 双路，永远非零），物理把地址栏/相册顶栏全部顶到刘海下面——不依赖 insets 分发/监听/padding 任何一条；mainCol paddingTop 一律归零防垫条+padding 双重下压；insets 监听改为只触发 校浏览铺顶()（不再写 padding）；挂透明栏() 全屏期垫条 GONE 保图铺满刘海；校浏览铺顶() 保留量 0 重试 6×400ms
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4143,14 +4143,7 @@ try {
                 ui.mainCol.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener({
                     onApplyWindowInsets: function (vv, ins) {
                         try {
-                            var 顶 = 0;
-                            try { 顶 = ins.getSystemWindowInsetTop() || 0; } catch (eI1) {}
-                            if (!浏览铺顶开) {
-                                vv.setPadding(vv.getPaddingLeft(), 0, vv.getPaddingRight(), vv.getPaddingBottom());   // 全屏铺图期清零（有意动作）
-                            } else if (顶 > 0) {   // v6.58 关键守卫：铺顶开时只有量到非零才写——AutoX 里 insets 传到 mainCol 常被上层吃成 0，此前量 0 也写＝每次切相册/转屏都把主动校垫好的空条清零（v6.55/v6.57 白垫的真凶）
-                                vv.setPadding(vv.getPaddingLeft(), 顶, vv.getPaddingRight(), vv.getPaddingBottom());
-                            }
-                            // 铺顶开但量 0：什么都不做，保住现有补位
+                            校浏览铺顶();   // v6.59：监听只做触发器，补位全交实体垫条（padding 退役，防垫条+padding 双重下压）
                         } catch (eI) {}
                         return ins;
                     }
@@ -4212,26 +4205,41 @@ function 挂浏览铺顶() {   // v6.52：浏览模式温和铺顶——状态�
         记日志("v6.52 浏览铺顶已挂：横幅可堆刘海条");
     } catch (e) { try { 记日志("v6.52 浏览铺顶挂载失败：" + e); } catch (e2) {} }
 }
-function 校浏览铺顶(_轮) {   // v6.55：铺顶补位主动校——直接量顶 inset 给 mainCol 补 padding（＝老板要的「主色空条」：垫一块软件底色的空当把按钮压到刘海下面）；v6.57 量到 0 自动重试（AutoX insets 启动早期常量 0，400ms 后再量，最多 6 轮），量到非零立刻垫上
+var _铺顶垫条 = null;   // v6.59：实体垫条视图——老板 12-18 令「顶部塞实体图、我们的东西向下画」：padding/insets 三连败（AutoX 根容器不吃分发），改为真 View 插进 mainCol 第 0 位，主色空条物理把地址栏/相册顶栏全部顶到刘海下面，不依赖系统任何回调
+function 校浏览铺顶(_轮) {   // v6.59：铺顶补位改实体垫条——懒挂一块主色空 View 到 mainCol（竖向 LinearLayout）第 0 位，高度=系统顶高（insets 量 0 有 status_bar_height 兜底），物理顶下所有内容；全屏期（铺顶开=false）垫条 GONE 让图铺满刘海。v6.55/v6.57 的 padding 方案退役：mainCol paddingTop 一律归零，防垫条+padding 双重下压
     try {
         if (typeof ui === "undefined" || !ui.mainCol) return;
+        if (!_铺顶垫条) {   // 懒挂：只挂一次
+            try {
+                _铺顶垫条 = new android.view.View(activity);
+                _铺顶垫条.setBackgroundColor(android.graphics.Color.parseColor("#FF1E1E1E"));   // 主色空条＝老板要的「画一块跟软件主色调重叠刘海」
+                var lp0 = new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0);
+                ui.mainCol.addView(_铺顶垫条, 0, lp0);
+                try { ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 0, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom()); } catch (eP1) {}   // padding 退役归零
+                try { 记日志("v6.59 实体垫条已插入 mainCol 第0位"); } catch (eL0) {}
+            } catch (eS0) { _铺顶垫条 = null; return; }
+        }
         var 顶 = 取状态栏顶px();
-        if (浏览铺顶开 && 顶 === 0 && (_轮 || 0) < 6) {   // v6.57：量 0 别放弃，排一轮重试
+        if (浏览铺顶开 && 顶 === 0 && (_轮 || 0) < 6) {   // v6.57 保留：量 0 别放弃，排一轮重试
             ui.mainCol.postDelayed(function () { try { 校浏览铺顶((_轮 || 0) + 1); } catch (eR1) {} }, 400);
             return;
         }
-        var 目标 = 浏览铺顶开 ? 顶 : 0;
-        if (ui.mainCol.getPaddingTop() !== 目标) {
-            ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 目标, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom());
-            try { 记日志("v6.55 铺顶补位→" + 目标 + "px"); } catch (eL) {}
+        var lpS = _铺顶垫条.getLayoutParams();
+        if (浏览铺顶开) {
+            if (lpS && lpS.height !== 顶) { lpS.height = 顶; _铺顶垫条.setLayoutParams(lpS); }
+            if (_铺顶垫条.getVisibility() !== android.view.View.VISIBLE) _铺顶垫条.setVisibility(android.view.View.VISIBLE);
+            try { 记日志("v6.59 实体垫条→" + 顶 + "px"); } catch (eL) {}
+        } else {
+            if (_铺顶垫条.getVisibility() !== android.view.View.GONE) _铺顶垫条.setVisibility(android.view.View.GONE);
         }
     } catch (e) {}
 }
 function 挂透明栏() {   // v6.07：单图全屏定稿＝回到 v6.01/v6.02「透明栏」配方（老板 12-17 令：v6.06 整树关 fitsSystemWindows 更糟——顶区没拿来看图还多出一条横条，双倍损失；最初方案就行＝状态栏/下巴全透明、图铺到栏底下，电池信号图标显出来就显出来、重叠就重叠，显示面积优先）：DRAWS+状态/导航条 TRANSPARENT+LAYOUT_STABLE|LAYOUT_FULLSCREEN|LAYOUT_HIDE_NAVIGATION——不藏任何栏、不碰 fitsSystemWindows、不用窗口旗标。名字沿用 v6.01，挂点不变（进入单图/进入看图/回竖屏/进横屏）
     try {
-        try {   // v6.52：全屏铺图期间关铺顶补位——mainCol padding 清零，保证图真正铺满刘海
+        try {   // v6.52→v6.59：全屏铺图期间关铺顶补位——padding 清零+实体垫条 GONE，保证图真正铺满刘海
             浏览铺顶开 = false;
             ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 0, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom());
+            try { if (_铺顶垫条) _铺顶垫条.setVisibility(android.view.View.GONE); } catch (eS2) {}
         } catch (eP0) {}
         var _w = activity.getWindow();
         _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
