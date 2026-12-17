@@ -28,7 +28,8 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.67";   // v1.67：缩略图编号缓存（老板设计三条规矩：编号没变=内容没变/缺哪张传哪张/先对证后补内容）——①镜像项加「编号」（电脑端与缩略缓存键同源），收镜像先按编号对账：命中的直接复用本地缩略、缺的记缺号表；②两步拉法：握手/进页先发 mirror{slim:1} 省流对证（只回编号+路径+勾选无缩略b64），缺号分批 thb_need{kind,ids≤30} 补图（回 thb{kind,items:[{编号,图}]}，补到一批渲染一批）；③缩略落盘缓存 /storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/缩略缓存/<编号>.png（收thb写盘、对账命中读盘）；④新增持久化：每次收镜像后原子写 镜像缓存.json（.tmp+rename，每池[{编号,路径,名,视频,勾选}]），启动/进遥控页先读缓存+缩略缓存立刻渲染上次的池子（不等服务器，没图的格子灰底占位），再 slim 对账：服务器为准增删、勾选以服务器为准、对账期间不锁交互（点图勾选照发）；⑤对账后用服务器真值覆盖镜像缓存.json
+var APP_VERSION = "1.68";   // v1.68：按钮即时反馈（老板令：点按钮必须有反应，要联网的必须说清"正在跟电脑通信"）——①统一封装 带反馈发送(指令,钮,等待话术,完成话术,超时秒)：点下200ms内顶条长显等待话术+按钮置灰防重复，回执一到即恢复+成功提示，15秒无回执自动恢复+「电脑没回应（可能不在线），稍后重试」15秒长提示；②等待状态机 等待表/回执算t/回执清等待 挂在 处理消息 开头（对应指令的回执自动清等待，ok0/err 也算有回应）；③断线 onClosed/onFailure 即清全部等待+「线路断开」长提示；④接入统一封装的按钮：刷新进度/刷新镜像/参数弹层拉取/参数重拉/拉成品清单/素材库刷新/cfg读写/目录导航(要目录)/原图查看/镜像项点选check/长按移出pick/选图页参目勾选pick/成品取回get/上传登记pull；⑤追加7：两池网格改4列×可视高固定3行（池内ScrollView上下滑动看余量），图块等分屏宽自适应，滚动中长按不触发移出（OnScrollChange记时刻）；⑥顺手修掉 v1.67 进遥控页双发 slim 的重复帧；⑦发起/停止已有互斥置灰+即时话术保持原机制不重复造；纯本地动作（切页tab高亮/弹层遮罩/参数弹窗）视觉反馈已有。服务端零改动
+// v1.67：缩略图编号缓存（老板设计三条规矩：编号没变=内容没变/缺哪张传哪张/先对证后补内容）——①镜像项加「编号」（电脑端与缩略缓存键同源），收镜像先按编号对账：命中的直接复用本地缩略、缺的记缺号表；②两步拉法：握手/进页先发 mirror{slim:1} 省流对证（只回编号+路径+勾选无缩略b64），缺号分批 thb_need{kind,ids≤30} 补图（回 thb{kind,items:[{编号,图}]}，补到一批渲染一批）；③缩略落盘缓存 /storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/缩略缓存/<编号>.png（收thb写盘、对账命中读盘）；④新增持久化：每次收镜像后原子写 镜像缓存.json（.tmp+rename，每池[{编号,路径,名,视频,勾选}]），启动/进遥控页先读缓存+缩略缓存立刻渲染上次的池子（不等服务器，没图的格子灰底占位），再 slim 对账：服务器为准增删、勾选以服务器为准、对账期间不锁交互（点图勾选照发）；⑤对账后用服务器真值覆盖镜像缓存.json
 // v1.66：遥控页大改（老板令：主界面腾给图）——①镜像区删「前8+余数」横向缩略条，改两池纵向网格全量展示（参考图池≤72张/目标池≤8个，每项=缩略图+名字+勾选态亮边框）；②交互语义改：点一下=切勾选（发check→电脑建卡/撤卡）、长按=确认后移出池子（发pick on:false）；③参数区整体收进弹层（rcParamMask，遥控页只留「参数」小按钮）；④产出区改任务完成区：拉成品清单发tasks、点文件发get→收{键,大小}→R2 SigV4 GET下载到 Download/FF成品/→发del清理；⑤选图页/素材库页加「上传本地素材到电脑」：扫DCIM/Pictures/Download→SigV4 PUT到 FaceFusion中转/手机上传/<时刻戳>_<名>→发pull{键,类}；⑥新增 R2 直传节（SigV4 自 看图器上传助手.js:381-426 移植，流式SHA256/流式上传下载不整读内存）+新指令构造 造check/造tasks/造get/造del/造pull
 // v1.65：镜像大帧送达修复——①FOX_IDLE_MS 60→300秒（PieSocket free 档节流实测 8 段 500KB 滴 28 秒，60 秒超时把段缓存清掉＝老板看到的「镜像全空」真凶之一）；②多段重组超时丢弃/JSON解析失败/消息处理异常 三处补记日志（原先全静默吞，排障两眼一抹黑）
 // v1.64：遥控页素材区改「电脑端任务卡镜像」——①新协议 mirror：发{t:"mirror"}→st{ok,镜像:{更新时间,参考图/目标:[{名,路径,视频,勾选,缩略}]}}、电脑GUI一变就推广播{t:"mirror",镜像}；收镜像只更新UI绝不回帧、内容md5没变不重画；②素材区两行文本→两条横向缩略条（64dp缩略块BitmapFactory解码/null与视频无图占位底色+首字/视频▶角标/名字≤8字省略/未勾半透明/前8+…等N个/点项确认后发pick on:false从电脑移除）+标题「—— 电脑任务卡（实时镜像）——」+刷新钮；③库ref/库tgt在库判断改由镜像勾选项同步生成（lib回包兼容照旧）；④run只发{t:"run",参数}不再传参考图/目标（电脑用当前勾选），确认框改「按电脑当前勾选发起」
@@ -727,6 +728,7 @@ function 连线(名) {
                 if (代 !== 线.代) return;
                 线.就绪 = false; 线.正在连 = false; 线.连 = null; 线.acked = false; 线.nonce = null;
                 记日志("WS" + (名 === "ws4" ? "4" : "5") + " 断开 " + code);
+                清全部等待("电脑线路断开，正在重连…");   // v1.68：等回执的按钮立刻恢复，别让用户干等
                 更新点();
                 排重连(名);
             },
@@ -734,6 +736,7 @@ function 连线(名) {
                 if (代 !== 线.代) return;
                 线.就绪 = false; 线.正在连 = false; 线.连 = null; 线.acked = false; 线.nonce = null;
                 记日志("WS" + (名 === "ws4" ? "4" : "5") + " 失败：" + t);
+                清全部等待("电脑线路断开，正在重连…");   // v1.68
                 更新点();
                 排重连(名);
             }
@@ -789,6 +792,8 @@ function 处理原文(线名, 文本) {
     });
 }
 function 处理消息(m, 线名) {
+    回执清等待(m);      // v1.68：任何电脑帧先过等待状态机（对应指令的按钮即恢复）
+    if (m && (m.ok === 0 || m.v === "err")) 清全部等待();   // 电脑明确报错=有回应：全部恢复按钮，错误话术由下方分支长显
     var t = String(m.t || m.cmd || "");          // cfg 协议走 cmd:"st"，握手等走 t:"st"，两者都认
     if (t === "st") {
         if (m.n != null) {                            // 严格握手：n 必须是我发的 nonce
@@ -850,10 +855,9 @@ function 处理消息(m, 线名) {
 // ---- cfg 电脑端配置（设置页第二区）----
 var cfg等 = null, cfg等刻 = 0;         // "get"/"set" = 已发 cfg 指令等回执
 function cfg发(o, kind) {
-    var ok = 发指令(o);
-    if (ok) { cfg等 = kind; cfg等刻 = Date.now(); }
-    else 顶条闪("没发出去（WS 未连），稍后再试");
-    return ok;
+    if (!带反馈发送(o, null, "正在跟电脑读写配置…")) return false;   // v1.68 统一反馈（cfg等窗口照旧）
+    cfg等 = kind; cfg等刻 = Date.now();
+    return true;
 }
 function 首个非空() {
     for (var i = 0; i < arguments.length; i++) {
@@ -956,9 +960,9 @@ function 更新进度栏() {
 function 刷新进度(now) {
     now = (now == null ? Date.now() : Number(now));
     if (now - 进度发刻 < 60000) { 顶条闪("刚刷过（60秒内只刷一次）"); return false; }
-    if (!发指令(造stat())) { 顶条闪("没发出去（WS 未连），稍后再试"); return false; }
+    if (!带反馈发送(造stat(), (typeof ui !== "undefined" && ui.btnProgRf) || null,
+            "正在跟电脑要进度…", "进度已刷新")) return false;   // v1.68 统一反馈
     进度发刻 = now;
-    顶条闪("已发刷新，等电脑回进度…");
     return true;
 }
 
@@ -1479,23 +1483,42 @@ function 画镜像区() {
         } catch (e) { 记日志("画镜像区异常：" + e); }
     });
 }
-// 一池纵向网格：3列行铺满全部（上限内，v1.66 删前8横向条）
+// 纯函数：池子格子尺寸（node 可断言）——4列等分屏宽（扣除左右 12dp 内边距）
+function 池格宽(屏宽px) { return Math.max(40, Math.floor(((屏宽px || 1080) - dp(24)) / 4)); }
+// 纯函数：池子可视高（node 可断言）＝3 行图块（老板令：一行4个、最多显3行，其余池内滚动）
+function 池可视高(格宽, 名高) { return (格宽 + (名高 || dp(14)) + dp(4)) * 3 + dp(2); }
+var 池滚动刻 = {};            // v1.68：各池最近滚动时刻（防滚动中误触发长按移出）
+// 一池：4列网格，可视高固定3行，超过12个池内上下滑动（ScrollView 限定池子区域）
 function 画镜像池(容器, kind, 列) {
     try { 容器.removeAllViews(); } catch (e) {}
     if (!列.length) return;
     var 前 = 镜像截取(列, kind);
-    var 每列宽 = Math.floor((屏宽() - dp(24) - dp(8)) / 3);
+    var 格宽 = 池格宽(屏宽());
+    var 名高 = dp(14);
+    var 卷 = new android.widget.ScrollView(context);
+    卷.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, 池可视高(格宽, 名高)));
+    卷.setVerticalScrollBarEnabled(false);
+    try {   // v1.68 追加7：滚动中不触发长按移出（记最近滚动时刻）
+        卷.setOnScrollChangeListener(new JavaAdapter(android.view.View.OnScrollChangeListener, {
+            onScrollChange: function (v, x, y, ox, oy) {
+                if (y !== oy) 池滚动刻[kind] = Date.now();
+            }
+        }));
+    } catch (e0) { 记日志("池滚动监听不可用（旧系统）：kind=" + kind); }
+    var 内 = new android.widget.LinearLayout(context);
+    内.setOrientation(1);
+    内.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
     var 行 = null;
     for (var i = 0; i < 前.显.length; i++) {
-        if (i % 3 === 0) {
+        if (i % 4 === 0) {
             行 = new android.widget.LinearLayout(context);
             行.setOrientation(0);
             行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
             行.setPadding(dp(1), dp(1), dp(1), dp(1));
-            容器.addView(行);
+            内.addView(行);
         }
         try {
-            var v = 镜像项视图(前.显[i], kind, 每列宽);
+            var v = 镜像项视图(前.显[i], kind, 格宽);
             行.addView(v);
         } catch (e2) { 记日志("镜像项视图异常：" + e2); }
     }
@@ -1505,8 +1528,10 @@ function 画镜像池(容器, kind, 列) {
         多.setTextSize(10);
         多.setTextColor(0xFF8A8F98 | 0);
         多.setPadding(dp(4), dp(2), dp(4), dp(2));
-        容器.addView(多);
+        内.addView(多);
     }
+    卷.addView(内);
+    容器.addView(卷);
 }
 // 一个镜像项：缩略图（b64解码/占位首字/▶角标）+ 名字 + 勾选态亮边框；
 // v1.66 语义：点一下=切勾选（check 建卡/撤卡）、长按=确认后移出池子（pick）
@@ -1578,17 +1603,19 @@ function 镜像项视图(项, kind, 项宽) {
 }
 // 点镜像项：直接切勾选（不弹窗）——check{kind,p,f,on:!当前}，电脑建卡/撤卡，镜像自动回（v1.66）
 function 镜像项点击(kind, 项) {
-    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
     var on = !项.勾选;
-    if (!发指令(造check(kind, 项.p, 项.f, on))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
-    顶条闪(on ? "已发勾选，等电脑建卡…" : "已发撤选，等电脑撤卡…");
+    // v1.68：统一反馈（无钮可灰，靠顶条长显；check 回执/镜像刷新即清）
+    带反馈发送(造check(kind, 项.p, 项.f, on), null,
+        on ? "正在跟电脑建卡（勾选）…" : "正在跟电脑撤卡（取消勾选）…");
 }
 // 长按镜像项：确认后移出池子——pick{kind,p,f,on:false}（v1.66 降为次交互）
 function 镜像项长按(kind, 项) {
+    if (Date.now() - (池滚动刻[kind] || 0) < 400) {   // v1.68 追加7：池子滚动中不触发移出
+        顶条闪("滑动中不触发移出，松手后再长按"); return;
+    }
     if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
     var ok = 弹确认("从电脑任务卡移除？", joinPath(项.p, 项.f) + "\n（电脑端对应素材会一并移除）", function () {
-        if (!发指令(造pick(kind, 项.p, 项.f, false))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
-        顶条闪("已发移除，等电脑端镜像刷新…");
+        带反馈发送(造pick(kind, 项.p, 项.f, false), null, "正在跟电脑改池子（移除）…");   // v1.68
     }, "移除");
     if (!ok) 顶条闪("弹窗失败，请重试");
 }
@@ -1604,8 +1631,14 @@ function 拉成品清单(静默) {
     if (!握手完成) { if (!静默) 顶条闪("还没跟电脑端握手，稍候再点"); return; }
     var now = Date.now();
     if (!静默 && now - 成品.拉刻 < 60000) { 顶条闪("刚拉过清单，稍候再点"); return; }
-    if (发指令(造tasks())) { 成品.拉刻 = now; if (!静默) 顶条闪("已发清单请求…"); }
-    else 顶条闪("没发出去（WS 未连），稍后再试");
+    // v1.68：手点=统一反馈（置灰+等待话术）；进页静默拉=不发话术不置灰
+    if (!静默) {
+        if (!带反馈发送(造tasks(), (typeof ui !== "undefined" && ui.btnRcTasks) || null,
+                "正在跟电脑扫成品…", "成品清单已到")) return;
+    } else {
+        if (!发指令(造tasks())) return;
+    }
+    成品.拉刻 = now;
 }
 // 纯函数：tasks 回包 → 扁平列表 [{批次,时间,名,路径,大小}]（node 可断言）
 function 成品展平(任务s) {
@@ -1674,11 +1707,10 @@ function 成品文件行(it) {
     return 行;
 }
 function 取回成品(it) {
-    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
     if (成品等键) { 顶条闪("上一个还在取回，稍等"); return; }
-    if (!发指令(造get(it.路径))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
+    // v1.68：统一反馈（get 受理帧即算电脑回应，等待即刻解除）
+    if (!带反馈发送(造get(it.路径), null, "正在跟电脑传成品上R2…")) return;
     成品等键 = { 名: it.名, 大小: it.大小 };
-    顶条闪("已发取回请求，电脑上传R2中…");
 }
 function 收成品键(m) {
     var 键 = String(m["键"] || "");
@@ -1798,10 +1830,12 @@ function 执行上传(项, 类) {
         run: function () {
             try {
                 var r = R2整文件PUT(项.路径, 键);
-                if (!r.ok) { 顶条闪("上传失败：" + r.err); 记日志("上传失败 " + 键 + "：" + r.err); return; }
+                if (!r.ok) { 顶条长闪("上传失败：" + r.err, 10000); 记日志("上传失败 " + 键 + "：" + r.err); return; }
                 记日志("已传 R2：" + R2总前缀 + "/" + 键 + "（" + r.大小 + "B），发 pull 类=" + 类);
-                if (!发指令(造pull(键, 类))) { 顶条闪("R2已传好但 pull 没发出去（WS未连）"); return; }
-                顶条闪("已登记，等电脑拉取入库…");
+                // v1.68：统一反馈（pull 受理帧即清；R2 上传本身耗时，先给足等待话术）
+                if (!带反馈发送(造pull(键, 类), null, "云端已传好，正在等电脑拉取入库…")) {
+                    顶条长闪("R2已传好但登记没发出去（WS未连），电脑端收不到", 15000);
+                }
             } catch (e) { 记日志("上传线程异常：" + e); 顶条闪("上传线程异常：" + e); }
         }
     })).start();
@@ -1858,9 +1892,8 @@ var 当前目录 = "";               // "" = 根 = 盘符列表
 var 目录数据 = { folders: [], imgs: [], vids: [], trunc: 0 };
 var 格表 = {};                  // 键(p|f) -> {框, iv, 参, 目, p, f, vid}
 function 要目录(p) {
-    var ok = 发指令(造dir(p));
-    if (!ok) 顶条闪("还没连上电脑端，稍后再试");
-    return ok;
+    // v1.68：目录读取走统一反馈（dir 回包清等待）；不传钮（导航钮多且瞬态）
+    return 带反馈发送(造dir(p), null, "正在读电脑目录…", "", 15);
 }
 function 画目录(m) {
     if (!Array.isArray(m.folders)) return;
@@ -2025,9 +2058,11 @@ function 切勾选(kind, p, f) {
     if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
     var 已 = 在库(kind, p, f);
     var on = !已;
-    var ok = 发指令(造pick(kind, p, f, on));
-    if (!ok) { 顶条闪("没发出去（WS 未连），再点一次试试"); return; }
-    // 乐观先亮，电脑回执 st{ref,tgt} + lib 广播随后对账纠正
+    // v1.68：统一反馈（点下即知"正在跟电脑通信"；回执 st{ref,tgt} 清等待）。
+    // 乐观先亮保留——回执/镜像广播随后对账纠正，不因等待锁交互。
+    if (!带反馈发送(造pick(kind, p, f, on), null,
+            on ? "正在跟电脑加入" + (kind === "ref" ? "参考图" : "目标") + "…"
+               : "正在跟电脑移除…")) return;
     if (on) {
         var 表 = (kind === "ref") ? 库ref : 库tgt;
         表.push({ p: p, f: f, path: joinPath(p, f), 键: fullPath(p, f) });
@@ -2072,8 +2107,8 @@ var 视矩阵 = null, 视矩形 = null;
 var 看图栏开 = true;
 function 要原图(p, f) {
     if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
-    顶条闪("正在取原图：" + f);
-    if (!发指令(造orig(p, f))) 顶条闪("没发出去（WS 未连）");
+    顶条闪("正在跟电脑取原图：" + f);   // v1.68：点下立有反馈
+    带反馈发送(造orig(p, f), null, "正在跟电脑取原图…", "", 20);   // 原图大帧慢，超时放宽20秒
 }
 function 看远端图(m) {
     if (!m || !m.img) return;
@@ -2427,6 +2462,87 @@ function 顶条闪(s) {
         顶条定时 = setTimeout(function () { 更新状态栏(); }, 2600);
     } catch (e) {}
 }
+// v1.68：顶条长显（默认 6 秒，超时提示用 15 秒——老板：别1秒就消失）
+function 顶条长闪(s, 毫秒) {
+    try {
+        ui.statusText.setText(String(s));
+        if (顶条定时) clearTimeout(顶条定时);
+        顶条定时 = setTimeout(function () { 更新状态栏(); }, 毫秒 || 6000);
+    } catch (e) {}
+}
+// ============================================================
+// v1.68 按钮即时反馈状态机：
+//   任何联网按钮 200ms 内必有反馈；等待期间按钮置灰防重复点；
+//   回执一到即恢复+成功提示；15秒无回执自动恢复+「电脑没回应」长提示。
+//   所有联网按钮统一走 带反馈发送()，不许散写各造一套。
+// ============================================================
+var 等待表 = {};              // 指令t -> {钮, 刻, 定时}
+// 纯函数：等待是否超时（node 可断言）
+function 等待超时(刻, now, 超时秒) { return (now - 刻) >= (超时秒 || 15) * 1000; }
+// 纯函数：由回执帧判别它回应哪条指令（node 可断言）——返回值与 发出的 指令.t 对齐；
+//   对不上的回执返回 ""（不误清别的等待）
+function 回执算t(m) {
+    if (!m || typeof m !== "object") return "";
+    var t = String(m.t || m.cmd || "");
+    if (t !== "st") return t;                      // dir/thb/th/og/lib/mirror广播/prog 原样对应
+    if (m.n != null) return "hello";
+    if (m["镜像"] != null) return "mirror";
+    if (m["任务s"] != null) return "tasks";
+    if (m.cfg != null) return "cfg";
+    if (m["阶段"] === "受理") return m["键"] ? "pull" : "get";
+    if (m["阶段"] === "完成" && m["键"]) return "get";
+    if (m["阶段"] === "完成" && (m.kind === "ref" || m.kind === "tgt")) return "pull";
+    if (m.ok === 1 && m.on != null && (m.kind === "ref" || m.kind === "tgt") && !m["阶段"]) return "check";
+    if (Array.isArray(m["参数"])) return "params";
+    if (m["状态"] != null) return "stat";
+    if (m["批次"] != null) return "run";
+    if (m.ok === 1 && (m.ref != null || m.tgt != null)) return "pick";
+    if (m.ok === 1 && m.kind != null && m.on != null) return "check";   // 兜底
+    return "";                                     // ok0/err 等：由超时兜底恢复
+}
+// 收到电脑帧统一入口（处理消息开头调）：对应等待即清；
+//   ok0/err 显式报错由 处理消息 里 清全部等待() 兜底恢复（算「电脑有回应」）
+function 回执清等待(m) {
+    var t = 回执算t(m);
+    if (!t || !等待表[t]) return;
+    var 等 = 等待表[t];
+    delete 等待表[t];
+    if (等.定时) { try { clearTimeout(等.定时); } catch (e) {} }
+    界面跑(function () {
+        恢复钮(等.钮);
+        if (等.完成话术) 顶条闪(等.完成话术);
+    });
+}
+// 发送失败/超时的统一恢复（处理消息外层也调）
+function 清全部等待(提示) {
+    for (var k in 等待表) {
+        var 等 = 等待表[k];
+        if (等.定时) { try { clearTimeout(等.定时); } catch (e) {} }
+        界面跑(function () { 恢复钮(等.钮); });
+    }
+    等待表 = {};
+    if (提示) 顶条长闪(提示, 15000);
+}
+// 联网按钮统一封装：点下立刻长闪等待话术+按钮置灰；回执自动恢复+完成话术；
+//   15秒没回执自动恢复+「电脑没回应」15秒长提示。返回 true=已发出。
+function 带反馈发送(指令, 钮, 等待话术, 完成话术, 超时秒) {
+    超时秒 = 超时秒 || 15;
+    if (!握手完成) { 顶条长闪("还没跟电脑端握手（线路未通），稍候再试", 6000); return false; }
+    if (等待表[指令.t]) { 顶条长闪("上一条「" + 指令.t + "」还没回应，稍等…", 4000); return false; }
+    if (!发指令(指令)) { 顶条长闪("没发出去（WS 未连），稍后再试", 6000); return false; }
+    等 = { 钮: 钮 || null, 刻: Date.now(), 定时: null, 完成话术: 完成话术 || "" };
+    等待表[指令.t] = 等;
+    界面跑(function () { 置钮灰(等.钮); 顶条长闪(等待话术 || "已发出，等电脑回应…", 超时秒 * 1000); });
+    等.定时 = setTimeout(function () {
+        if (!等待表[指令.t]) return;
+        delete 等待表[指令.t];
+        界面跑(function () {
+            恢复钮(等.钮);
+            顶条长闪("电脑没回应（可能不在线），稍后重试", 15000);
+        });
+    }, 超时秒 * 1000);
+    return true;
+}
 function 更新状态栏() {
     var ws = 握手完成 ? "在线" : (线表.ws4.就绪 || 线表.ws5.就绪 ? "连接中" : "未连");
     if (当前页 === "rc") {
@@ -2463,12 +2579,11 @@ function 切页(m, 保目录) {
     } catch (e) {}
     if (当前页 === "rc") {
         存参数输入();                 // 先收正在编辑的参数值，防重画丢输入
-        发指令(造mirrorSlim());       // v1.67：进页发 slim 对证（省流两步走），本地缓存已先重现
         发指令(造paramsGet());        // 每次进页拉一次电脑端参数（不轮询）
         画参数区();
         读镜像缓存渲染();             // v1.67：先用本地缓存重现上次的池子（不等服务器）
         画镜像区();                   // 再用已收到的内存镜像画一版（回执/广播到了会再刷）
-        发指令(造mirrorSlim());       // v1.67：进页改发 slim 对证（省流两步走），缺号由收镜像自动补拉
+        带反馈发送(造mirrorSlim(), null, "正在跟电脑对证任务卡…");   // v1.67 slim 对证（v1.68 统一反馈；去掉了此前进页双发的重复帧）
         画成品清单();
         拉成品清单(true);             // v1.66：进页静默拉一次成品清单（进区即拉，无 toast）
     }
@@ -2545,8 +2660,7 @@ function 绑定() {
     }));
     ui.btnLibRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
-            if (!发指令(造lib())) { 顶条闪("还没连上电脑端"); return; }
-            顶条闪("正在拉素材库…");
+            带反馈发送(造lib(), ui.btnLibRf, "正在跟电脑拉素材库…", "素材库已同步");   // v1.68
         }
     }));
     ui.btnSet.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
@@ -2583,8 +2697,7 @@ function 绑定() {
     }));
     ui.btnRcMirrorRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
-            if (!发指令(造mirrorSlim())) { 顶条闪("还没连上电脑端"); return; }
-            顶条闪("正在对证电脑任务卡…");
+            带反馈发送(造mirrorSlim(), ui.btnRcMirrorRf, "正在跟电脑对证任务卡…", "对证完成，池子已同步");   // v1.68
         }
     }));
     // v1.66：参数弹层开/关、拉成品清单、上传本地素材
@@ -2593,8 +2706,7 @@ function 绑定() {
             try {
                 ui.paramMask.setVisibility(0);
                 if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
-                if (!发指令(造paramsGet())) { 顶条闪("还没连上电脑端"); return; }
-                顶条闪("正在拉电脑端参数…");
+                带反馈发送(造paramsGet(), ui.btnRcParam, "正在跟电脑拉参数…", "参数已取回");   // v1.68
             } catch (e) { 记日志("弹参数层异常：" + e); }
         }
     }));
@@ -2609,9 +2721,7 @@ function 绑定() {
     }));
     ui.btnParamRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
-            if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
-            if (!发指令(造paramsGet())) { 顶条闪("还没连上电脑端"); return; }
-            顶条闪("正在拉电脑端参数…");
+            带反馈发送(造paramsGet(), ui.btnParamRf, "正在跟电脑拉参数…", "参数已取回");   // v1.68
         }
     }));
     ui.btnRcRun.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
@@ -2685,6 +2795,8 @@ if (typeof module !== "undefined" && module.exports) {
         造mirrorSlim: 造mirrorSlim, 造thbNeed: 造thbNeed,
         缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
         缓存条目: 缓存条目, 镜像指纹算: 镜像指纹算,
+        带反馈发送依赖: { 等待超时: 等待超时, 回执算t: 回执算t },
+        池格宽: 池格宽, 池可视高: 池可视高,
         R2总前缀: R2总前缀, 手机上传前缀: 手机上传前缀, 成品前缀: 成品前缀,
         上传对象键: 上传对象键, 成品展平: 成品展平, 镜像池上限: 镜像池上限, 镜像截取: 镜像截取,
         md5hex: md5hex, 镜像指纹算: 镜像指纹算, 镜像项规整: 镜像项规整, 镜像勾选库: 镜像勾选库,
