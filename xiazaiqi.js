@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.51";  // v6.51 双设置菜单互跳+堆报告简化（老板 12-17 令）：①网页设置底排加「相册」钮（☁云同步/相册/彻底退出/关闭 四钮一排），点它直开相册设置；②相册设置底排复制同款四钮（☁云同步/网页/彻底退出/关闭），「网页」钮跳回网页设置——两个菜单一键互跳（打开网页设置/关闭网页设置 成对函数）；③相册顶栏专门的 ☁ 云同步钮取消（相册设置里已有云同步入口）；④堆行文本简化为分子分母「堆内存：用Xm/总Ym」（弃 限/分/空）；⑤CPU 温度拿到才显示，拿不到整个不提（不再出现 温--）
+var APP_VERSION = "v6.52";  // v6.52 顶部横幅真堆刘海（老板 12-17 令）：v6.47 只对全屏成立、浏览模式窗口没铺顶，inset 下移反而落到网页顶部继续遮挡——根治＝浏览模式温和铺顶（状态栏透明+LAYOUT_FULLSCREEN，不碰 fitsSystemWindows/不藏导航，避开 v6.06 灾难），mainCol insets 监听自动补 padding＝地址栏视觉原位；flashBar 贴顶+2dp 堆进刘海条；loadingOverlay 同待遇；胶囊动态补回系统顶 inset 保持原视觉；退出全屏还原改挂温和铺顶
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4134,14 +4134,26 @@ ui.layout(
     threads.start(function () { 让位退出(); });
 }
 
+var 浏览铺顶开 = true;   // v6.52：浏览模式温和铺顶开关（true=mainCol 自动补状态栏 padding，地址栏视觉原位；false=全屏铺图期间，padding 清零保铺满）
 try {
     ui.run(function () {
         try {
-            var _w = activity.getWindow();
-            _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            _w.setStatusBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));   // v6.27 状态栏=软件顶条色
-            _w.setNavigationBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));   // v6.27 下巴=软件顶条色（老板令：底部导航栏配色跟软件风格统一）
-        } catch (eM) { try { 记日志("v6.27 浏览模式栏配色失败：" + eM); } catch (e2) {} }
+            // v6.52：mainCol insets 监听——铺顶开时窗口顶=屏幕顶，补一条状态栏 padding 让地址栏视觉不变；全屏期清零
+            try {
+                ui.mainCol.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener({
+                    onApplyWindowInsets: function (vv, ins) {
+                        try {
+                            var 顶 = 0;
+                            try { 顶 = ins.getSystemWindowInsetTop() || 0; } catch (eI1) {}
+                            if (浏览铺顶开) vv.setPadding(vv.getPaddingLeft(), 顶, vv.getPaddingRight(), vv.getPaddingBottom());
+                            else vv.setPadding(vv.getPaddingLeft(), 0, vv.getPaddingRight(), vv.getPaddingBottom());
+                        } catch (eI) {}
+                        return ins;
+                    }
+                }));
+            } catch (eLis) { try { 记日志("v6.52 insets监听挂载失败：" + eLis); } catch (eLis2) {} }
+            挂浏览铺顶();   // v6.52：浏览模式温和铺顶——状态栏透明+LAYOUT_FULLSCREEN，窗口顶=屏幕顶，横幅从此可堆进刘海条
+        } catch (eM) { try { 记日志("v6.52 浏览铺顶失败：" + eM); } catch (e2) {} }
     });
 } catch (eLiu) {}
 
@@ -4165,8 +4177,33 @@ try {
     记日志("v1.76 系统视图存档已禁用（防退后台被杀）");
 } catch (e) { 记日志("v1.76 禁视图存档失败：" + e); }
 
+function 取状态栏顶px() {   // v6.52：当前窗口的系统顶 inset（状态栏/刘海），供胶囊等原视觉元素补位
+    try {
+        var ins = activity.getWindow().getDecorView().getRootWindowInsets();
+        if (!ins) return 0;
+        return (ins.getSystemWindowInsetTop ? ins.getSystemWindowInsetTop() : 0) || 0;
+    } catch (e) { return 0; }
+}
+function 挂浏览铺顶() {   // v6.52：浏览模式温和铺顶——状态栏透明+LAYOUT_STABLE|LAYOUT_FULLSCREEN（不藏导航栏、不碰 fitsSystemWindows，避开 v6.06 灾难）；窗口顶=屏幕顶后，mainCol 由 insets 监听补 padding 保持地址栏原视觉，横幅/遮罩条从此能堆进刘海条（老板 12-17 令）
+    try {
+        var _w = activity.getWindow();
+        _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        _w.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        _w.setNavigationBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));   // 下巴配色不变（v6.27 老板令）
+        _w.getDecorView().setSystemUiVisibility(
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        浏览铺顶开 = true;
+        try { ui.mainCol.requestApplyInsets(); } catch (eR) { try { ui.mainCol.post(function () { try { ui.mainCol.requestApplyInsets(); } catch (eR2) {} }); } catch (eR3) {} }
+        记日志("v6.52 浏览铺顶已挂：横幅可堆刘海条");
+    } catch (e) { try { 记日志("v6.52 浏览铺顶挂载失败：" + e); } catch (e2) {} }
+}
 function 挂透明栏() {   // v6.07：单图全屏定稿＝回到 v6.01/v6.02「透明栏」配方（老板 12-17 令：v6.06 整树关 fitsSystemWindows 更糟——顶区没拿来看图还多出一条横条，双倍损失；最初方案就行＝状态栏/下巴全透明、图铺到栏底下，电池信号图标显出来就显出来、重叠就重叠，显示面积优先）：DRAWS+状态/导航条 TRANSPARENT+LAYOUT_STABLE|LAYOUT_FULLSCREEN|LAYOUT_HIDE_NAVIGATION——不藏任何栏、不碰 fitsSystemWindows、不用窗口旗标。名字沿用 v6.01，挂点不变（进入单图/进入看图/回竖屏/进横屏）
     try {
+        try {   // v6.52：全屏铺图期间关铺顶补位——mainCol padding 清零，保证图真正铺满刘海
+            浏览铺顶开 = false;
+            ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 0, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom());
+        } catch (eP0) {}
         var _w = activity.getWindow();
         _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         _w.setStatusBarColor(android.graphics.Color.TRANSPARENT);
@@ -4183,23 +4220,17 @@ function 挂透明栏() {   // v6.07：单图全屏定稿＝回到 v6.01/v6.02�
         记日志("v6.07 单图透明栏已挂：栏全透明、图铺到栏底下（图标可重叠）");
     } catch (e) { try { 记日志("v6.07 单图透明栏挂载失败：" + e); } catch (e2) {} }
 }
-function 还原系统栏() {   // v6.02：退出单图＝恢复系统默认栏（老板令 12-16：全屏只留单图查看，主界面顶部圆角区按钮不友好）；v6.07 撤 fitsSystemWindows 还原逻辑（v6.06 那套已废弃）
+function 还原系统栏() {   // v6.02：退出单图＝恢复系统默认栏（老板令 12-16：全屏只留单图查看，主界面顶部圆角区按钮不友好）；v6.52 起恢复＝温和铺顶（不再回 v6.27 不透明栏，横幅要常驻刘海条能力）
     try {
         var _w = activity.getWindow();
-        _w.getDecorView().setSystemUiVisibility(0);
         try { _w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN); } catch (eC1) {}
-        try { _w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); } catch (eC2) {}
         try {   // v6.17：还原刘海模式为默认（单图挂 SHORT_EDGES，退出单图归位）
             var _at2 = _w.getAttributes();
             _at2.layoutInDisplayCutoutMode = 0;   // LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
             _w.setAttributes(_at2);
         } catch (eCut2) {}
-        try {   // v6.27：退出单图回浏览模式＝栏配色统一——不再铺刘海（刘海留给官方状态栏图标，v6.25 已撤销），状态/导航条设软件顶条色 #FF1E1E1E（老板令：下巴配色跟软件风格统一）
-            _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            _w.setStatusBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));
-            _w.setNavigationBarColor(android.graphics.Color.parseColor("#FF1E1E1E"));
-        } catch (eB) { }
-        记日志("v6.02 系统栏已还原（退出单图）");
+        挂浏览铺顶();   // v6.52：状态栏透明+LAYOUT_FULLSCREEN，mainCol insets 补 padding＝地址栏视觉原位
+        记日志("v6.02 系统栏已还原（退出单图，v6.52 温和铺顶）");
     } catch (e) { try { 记日志("v6.02 系统栏还原失败：" + e); } catch (e2) {} }
 }
 
@@ -4538,9 +4569,9 @@ function 顶条闪(文字) {
     ui.run(function () {
         try {
             ui.flashBar.setText(文);
-            try {   // v6.47：flashBar 挂在最外层 frame 左上，原样显示正好压住地址栏（老板 12-17 再令：推到刘海区下方）——每次显示时动态取刘海 inset，横竖屏各自跟正
+            try {   // v6.52：浏览/全屏两种模式窗口顶都=屏幕顶（温和铺顶），横幅贴顶+2dp 余量＝正好堆进刘海条（v6.47 的 inset 下移只对全屏成立、浏览模式反而落到网页顶部继续遮挡——已废）
                 var lpF = ui.flashBar.getLayoutParams();
-                if (lpF) { lpF.topMargin = 取刘海顶px() + Math.round(2 * (密度() || 2.6)); ui.flashBar.setLayoutParams(lpF); }
+                if (lpF) { lpF.topMargin = Math.round(2 * (密度() || 2.6)); ui.flashBar.setLayoutParams(lpF); }
             } catch (eF1) {}
             ui.flashBar.setVisibility(0);
         } catch (e) {}
@@ -4908,6 +4939,12 @@ function 胶囊提示(文) {
             for (var j = 0; j < 表.length; j++) {
                 try {
                     表[j].setText(String(文));
+                    try {   // v6.52：铺顶后窗口顶=屏幕顶，胶囊按 XML 38dp 会跑进状态栏条——动态补回一条系统顶 inset，保持「标题行上方」原视觉（alCapsule 随相册顶栏走、不受影响）
+                        if (表[j] === ui.toastCapsule) {
+                            var lpC = 表[j].getLayoutParams();
+                            if (lpC) { lpC.topMargin = Math.round(38 * (密度() || 2.6)) + 取状态栏顶px(); 表[j].setLayoutParams(lpC); }
+                        }
+                    } catch (eC52) {}
                     表[j].setVisibility(android.view.View.VISIBLE);
                     亮++;
                 } catch (e1) {}
