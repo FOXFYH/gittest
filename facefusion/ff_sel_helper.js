@@ -1646,7 +1646,7 @@ function 镜像项视图(项, kind, 项宽) {
         占.setText(眼睛占位文本(眼睛遮挡, 项.名));
         占.setTextSize(眼睛遮挡 ? 24 : 20);
         占.setTextColor(0xFFEEEEEE | 0);
-        占.setBackgroundColor(眼睛遮挡 ? 0xFF1A1C20 : 0xFF22262C);
+        占.setBackgroundColor((眼睛遮挡 ? 0xFF1A1C20 : 0xFF22262C) | 0);   // ★ 8位色值必须 |0（Rhino 转 Java 整型，v1.71血泪）
         面.addView(占);
     }
     if (项.视频) {   // 视频项 ▶ 角标
