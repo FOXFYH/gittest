@@ -21,7 +21,8 @@
  *       orig↔og / pick{kind,p,f,on}↔st{ok,ref,tgt}+lib广播 / lib{ref,tgt}。
  * 界面：分页「遥控」「选图」「素材库」+设置弹层；竖屏暗色；全程静默（无声音无震动），
  *       有回执才动 UI。
- * 版本：1.79（2026-12-17 输入页=任务台（老板两条：①主界面有一个行写着上级还写着刷新，主界面又不需要浏览，有添加按钮就行了，这一行没有意义②主界面最重要的按钮我没看到，就是创建任务啊，我勾选完这些图片就是为了形成任务）——①输入页两池上方加「▶ 创建任务」大钮＝打开参数弹层 rcParamMask（参数确认+发起，run 链路零改动；弹参数层() 抽函数与「参数」小钮共用）；②输入页移除常驻浏览工具行（pathRow：↑上级/路径/刷新），返回键在输入页不再触发隐形目录加载；③电脑目录浏览整体迁入添加页 pcAddArea（pathRow+btnUp+btnRf+dirScroll/gridList 代码平移 id 不变零重写）：「从电脑添加」改 toggle 展开+当场要目录，钮文 电脑添加钮文本(展开) 纯函数可断言，与手机浏览区互斥（开一个收另一个），切离添加页自动收起；rcMirrorHint 提示语改「点＋添加从电脑目录勾参目」；④其余刷新钮/素材库/两池/镜像/进度全保留；v1.75~1.78 行为零回退；XML text 属性值无半角<；storages 键不动）
+ * 版本：1.80（2026-12-17 成果批量取回（老板原话：成果可视化，也就是这里可展开查看各个成果，我可以单个拿，也可以批量拿货）——①成果网格多选：长按任意成品格进多选（该格先勾上），多选态点格=勾/取消（✔角标），再长按或「取消」退出；底条「已选 N 项」+「⬇ 批量取回」+「取消」（沿用手机添加区底条样式）；②批量取回=逐个走现有 get 链路（落地 Download/FF成品 不变）：逐项进度（x/N+文件名）+完成汇总+单项失败标红不拦整体、失败项勾保留可重试；进行中防重入（长按/点格/再点批量全拦）；③单个拿=点格即取（v1.78 行为）不变，del/编号对账/缩略缓存全不动；④切离成果页自动退出多选并取消批量；⑤新增纯函数 多选底条文本/批量进度文本 node 可断言；v1.75~1.79 行为零回退；XML text 属性值无半角<；storages 键不动）
+ *       1.79（2026-12-17 输入页=任务台（老板两条：①主界面有一个行写着上级还写着刷新，主界面又不需要浏览，有添加按钮就行了，这一行没有意义②主界面最重要的按钮我没看到，就是创建任务啊，我勾选完这些图片就是为了形成任务）——①输入页两池上方加「▶ 创建任务」大钮＝打开参数弹层 rcParamMask（参数确认+发起，run 链路零改动；弹参数层() 抽函数与「参数」小钮共用）；②输入页移除常驻浏览工具行（pathRow：↑上级/路径/刷新），返回键在输入页不再触发隐形目录加载；③电脑目录浏览整体迁入添加页 pcAddArea（pathRow+btnUp+btnRf+dirScroll/gridList 代码平移 id 不变零重写）：「从电脑添加」改 toggle 展开+当场要目录，钮文 电脑添加钮文本(展开) 纯函数可断言，与手机浏览区互斥（开一个收另一个），切离添加页自动收起；rcMirrorHint 提示语改「点＋添加从电脑目录勾参目」；④其余刷新钮/素材库/两池/镜像/进度全保留；v1.75~1.78 行为零回退；XML text 属性值无半角<；storages 键不动）
  *       1.78（2026-12-17 成果页缩略图+编号缓存对账（老板令：成果这边也一样用缩略图展示。缩略图也一样，只需要传输一次，以后靠代码核对，没有变化不用反复传缩略图。所有涉及缩略图的都是凭缩略图号进行核对的，进行增删补改）——①服务端 tasks 回包每条成品带「编号」＝md5(路径|mtime|size)[:16] 与素材池口径逐字同源（旧字段全保留兼容旧手机端）；②手机端成果页文字列表→缩略图网格（沿用两池网格做法：6列、视频▶角标、无缩略先占位后补、点格=取回手机，get/del 行为不变）；③收 tasks 先与本地 成品缓存.json 对账（纯函数 成品对账）：命中编号直接用 缩略缓存/<编号>.png 渲染（与素材共用缓存夹，同号=同一文件天然复用）、缺号收拢发 thb_need{kind:'out'} 批量≤30拉取、号消失=删格+清缓存文件、号不变=零传输零重拉；④收到 thb{kind:'out'} 落盘缓存再渲染；缩略拉取失败重试一次不拦整体；⑤服务端 thb_need 扩 kind:'out'（编号→路径映射 tasks 时顺带建）+兼容 ids/需要 字段名；⑥v1.75/1.76/1.77 行为零回退；XML text 属性值无半角<； storages 键不动）
  *       1.77（2026-12-17 添加页两级收敛（老板两条：①主界面怎么那么多个刷新②主界面那边还有个选择上级按钮，那个是干什么用的；定调：那个在主界面不用出现，等我在主界面点击添加以后，看看我是想发送手机文件，还是想待选电脑文件，那个时候再来体验这些文件浏览器的功能）——①添加页入口层只留「从电脑添加」「从手机添加」两大钮，phoneAddArea 整块（工具行+进度行+列表+底条）默认 gone 不摆出来；②「从手机添加」改 toggle：点一次展开+立即扫媒体库，再点收起，钮文随态变（展开「收起手机浏览」/收起「从手机添加」，模板 手机添加钮文本() 纯函数可断言）；③切离添加页（去输入/成果页签）自动收起 phoneAddArea 并复位钮文，下次进添加页重新从入口层开始；④「从电脑添加」行为不变；⑤其余四个刷新钮各司其职不动；v1.75 本地优先选区与 v1.76 添加逻辑零回退）
  *       1.76（2026-12-17 添加页（老板令：全选这边新增一个「添加」按钮，跳转专门的添加页面，两种方式添加——一个从电脑上添加，一个从手机上添加）——①页签 2→3：「输入in/成果out」＋新「添加add」，遥控页两池按钮行（全选/全撤处）各加「＋添加」小钮同跳添加页；②添加页顶部两大入口：「从电脑添加」＝跳输入页（dir/thumb/参目入库那套现成能力，不重复造）+顶条提示；「从手机添加」＝新做手机本地添加子区：MediaStore 查询图片+视频（media_type IN(1,3)，近500条按日期倒序，带 大小/日期/时长/路径），files.listDir 目录浏览兜底（DCIM/Pictures/Download 起步，不碰 Android/data）；③多选：点行选/取消（选中绿底），底条「已选 N 项」+「添加到：参考图池/目标池」两钮；④确认后逐个 R2 SigV4 直传（复用 R2整文件PUT 同款签名/流式 1MB 分片写，新增进度回调出 单文件百分比；pull 端 boto3 整件下载决定只能单对象，失败自动重试一次，单文件失败标红不拦整体）→ 传完一个立即发 造pull(键,类) 让电脑拉取入池 → 全传完顶条汇总+清空已选；⑤新增纯函数 格式字节/格式时长/手机条目文本/添加底条文本/添加对象键 node 可断言；⑥v1.75 本地优先选区逻辑零回退：添加页产生的池变化走 pull/lib 广播，不动 sync 口径；XML text 属性值无半角<；storages 键不动）
@@ -36,7 +37,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.79";   // v1.79：输入页=任务台——「▶ 创建任务」大钮开参数弹层（run 链路零改动）；输入页移除 pathRow 浏览行；电脑目录浏览迁添加页 pcAddArea（「从电脑添加」toggle+互斥+切离自动收起，电脑添加钮文本 纯函数）
+var APP_VERSION = "1.80";   // v1.80：成果批量取回——长按成品格进多选+底条（已选N项/⬇批量取回/取消）；批量=逐个走现有 get 链路，逐项进度+失败标红可重试+防重入；单个拿（点格即取）不变
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -1959,6 +1960,17 @@ function 镜像项长按(kind, 项) {
 var 成品 = { 任务s: [], 拉刻: 0 };
 var 成品等键 = null;            // 发过 get 后等终帧（同一时刻只允许一个取回）
 var 成品目录 = "/storage/emulated/0/Download/FF成品/";
+// v1.80 成果多选+批量取回状态
+var 成品多选 = false;           // 多选态（长按进/再长按出）
+var 成品勾 = {};                // 勾选集：路径 → 1（失败项留勾可重试）
+var 成品批中 = false;           // 批量取回进行中（防重入）
+var 成品批队列 = [];            // 剩余待取项
+var 成品批总 = 0;               // 本轮总数
+var 成品批序 = 0;               // 当前第几项（1基）
+var 成品批完 = 0;               // 已成功项数
+var 成品批败 = {};              // 路径 → 错误（红名标示，可重试）
+var 成品批定时 = null;          // 单项看门狗（get 发出 20 秒没等到键判失败）
+var 成品批在途 = null;          // 已发 get 等键的当前项
 var 上传登记 = [];              // 本机可上传素材缓存
 function 拉成品清单(静默) {
     if (!握手完成) { if (!静默) 顶条闪("还没跟电脑端握手，稍候再点"); return; }
@@ -2034,6 +2046,17 @@ function 存成品缓存() {
     } catch (e) { 记日志("成品缓存落盘失败：" + e); }
 }
 function 成品类型布尔(名) { return 成品类型徽标(名) === "🎬" ? 1 : 0; }
+// v1.80 纯函数：多选底条文本（node 可断言）——「已选 N 项」
+function 多选底条文本(勾数) { return "已选 " + (parseInt(勾数, 10) || 0) + " 项"; }
+// v1.80 纯函数：批量进度文本（node 可断言）——「取回 x/N 名」；序钳到 1..N，总数非法=就绪提示
+function 批量进度文本(序, 总, 名) {
+    总 = parseInt(总, 10) || 0;
+    if (总 <= 0) return "批量取回就绪";
+    序 = parseInt(序, 10) || 0;
+    if (序 < 1) 序 = 1;
+    if (序 > 总) 序 = 总;
+    return "取回 " + 序 + "/" + 总 + " " + String(名 || "");
+}
 // 纯函数：成品文件类型徽标（node 可断言）——按扩展名分 🖼图 / 🎬视频 / 📄其他（v1.72 成果页）
 function 成品类型徽标(名) {
     var 低 = String(名 || "").toLowerCase();
@@ -2202,13 +2225,41 @@ function 成品格视图(项, 项宽) {
     var 名 = new android.widget.TextView(context);
     名.setText(镜像项名(项.名));
     名.setTextSize(8);
-    名.setTextColor(0xFFCCCCCC | 0);
+    名.setTextColor(成品批败[项.路径] ? (0xFFFF5252 | 0) : (0xFFCCCCCC | 0));   // v1.80 批量失败标红可重试
     名.setSingleLine(true);
     名.setGravity(android.view.Gravity.CENTER);
     名.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, -2));
     格.addView(名);
+    // v1.80 多选勾角标（左下 ✔，多选态才显）
+    var 勾标 = new android.widget.TextView(context);
+    var lp勾 = new android.widget.FrameLayout.LayoutParams(-2, -2);
+    lp勾.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.LEFT;
+    勾标.setLayoutParams(lp勾);
+    勾标.setText("✔");
+    勾标.setTextSize(11);
+    勾标.setTextColor(0xFFFFFFFF | 0);
+    勾标.setBackgroundColor(0xFF2E7D32 | 0);
+    勾标.setPadding(dp(2), 0, dp(2), 0);
+    勾标.setVisibility(成品勾[项.路径] ? 0 : 8);
+    面.addView(勾标);
+    // v1.80 多选态点格=勾/取消；非多选点格=取回（v1.78 行为不变）；长按=进/出多选
     格.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function (v) { 取回成品(项); }
+        onClick: function (v) {
+            if (成品批中) { 顶条闪("批量取回进行中，稍等"); return; }
+            if (!成品多选) { 取回成品(项); return; }
+            if (成品勾[项.路径]) { delete 成品勾[项.路径]; 勾标.setVisibility(8); }
+            else { 成品勾[项.路径] = 1; 勾标.setVisibility(0); }
+            更新多选底条();
+        }
+    }));
+    格.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+        onLongClick: function (v) {
+            if (成品批中) { 顶条闪("批量取回进行中，稍等"); return true; }
+            if (!成品多选) { 成品多选 = true; 成品勾 = {}; 成品勾[项.路径] = 1; 显批量底条(); }
+            else { 收成品多选(); }        // 再长按退出多选（清勾）
+            画成品清单();
+            return true;
+        }
     }));
     return 格;
 }
@@ -2220,6 +2271,7 @@ function 取回成品(it) {
 }
 function 收成品键(m) {
     var 键 = String(m["键"] || "");
+    if (成品批中) { 批量收键(键); return; }   // v1.80 批量链路接管（逐个走 get）
     var 等 = 成品等键; 成品等键 = null;
     var 名 = (等 && 等.名) || 路名(键);
     顶条闪("云端就绪，开始下载 " + 名 + " …");
@@ -2237,6 +2289,122 @@ function 收成品键(m) {
             } catch (e) { 记日志("成品下载线程异常：" + e); 顶条闪("下载线程异常：" + e); }
         }
     })).start();
+}
+// —— v1.80 成果多选底条 + 批量取回（老板令「可以单个拿，也可以批量拿货」）——
+// 逐个走现有 get 链路：批量取回开始→步（发get+20秒看门狗）→收成品键 批量分支→R2下载线程→完成/失败→下一项；
+// 失败标红不拦整体、失败项勾保留可重试；进行中防重入（长按/点格/再点批量全拦）
+function 成品勾数() { var n = 0; for (var k in 成品勾) n++; return n; }
+function 显批量底条() {
+    界面跑(function () {
+        try { ui.selBar.setVisibility(0); } catch (e) {}
+        try { ui.selProg.setText(""); } catch (e2) {}
+        try { ui.selCount.setText(多选底条文本(成品勾数())); } catch (e3) {}
+    });
+}
+function 收成品多选() {
+    成品多选 = false; 成品勾 = {};
+    界面跑(function () { try { ui.selBar.setVisibility(8); } catch (e) {} });
+}
+function 更新多选底条() {
+    界面跑(function () { try { ui.selCount.setText(多选底条文本(成品勾数())); } catch (e) {} });
+}
+function 批量取回开始() {
+    if (成品批中) { 顶条闪("批量取回进行中，别急"); return; }
+    if (!成品多选) { 顶条闪("先长按成品格进多选"); return; }
+    var 单s = [];
+    for (var i = 0; i < 成品.任务s.length; i++) { if (成品勾[成品.任务s[i].路径]) 单s.push(成品.任务s[i]); }
+    if (!单s.length) { 顶条闪("先勾上要取回的成品格"); return; }
+    成品批中 = true; 成品批队列 = 单s; 成品批总 = 单s.length;
+    成品批序 = 0; 成品批完 = 0; 成品批败 = {}; 成品批在途 = null;
+    顶条闪("批量取回开始，共 " + 成品批总 + " 项");
+    批量取回步();
+}
+function 批量取回步() {
+    if (!成品批中) return;
+    if (!成品批队列.length) { 批量收尾(); return; }
+    成品批序++;
+    var it = 成品批队列[0];
+    界面跑(function () { try { ui.selProg.setText(批量进度文本(成品批序, 成品批总, it.名)); } catch (e) {} });
+    成品批定时 = setTimeout(function () {     // 看门狗：get 发出 20 秒没等到键判失败进下一项
+        if (!成品批中) return;
+        成品批定时 = null;
+        批量标败(it, "电脑没回应（20秒）");
+        批量下一项();
+    }, 20000);
+    if (!带反馈发送(造get(it.路径), null, "批量取回(" + 成品批序 + "/" + 成品批总 + ") " + it.名 + "…")) {
+        if (成品批定时) { clearTimeout(成品批定时); 成品批定时 = null; }
+        批量标败(it, "发送失败");
+        setTimeout(function () { 批量下一项(); }, 300);
+    } else {
+        成品批在途 = it;
+    }
+}
+function 批量收键(键) {                     // 收成品键 批量分支：云端键就绪→下载线程→完成/失败→下一项
+    if (成品批定时) { clearTimeout(成品批定时); 成品批定时 = null; }
+    var it = 成品批在途 || { 名: 路名(键), 路径: "" };
+    成品批在途 = null;
+    var 名 = it.名 || 路名(键);
+    顶条闪("云端就绪，开始下载 " + 名 + " …");
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            var 败 = "";
+            try {
+                var 落盘 = 成品目录 + 名;
+                files.ensureDir(成品目录);
+                var r = R2对象GET(键, 落盘);
+                if (!r.ok) { 败 = r.err; 记日志("批量下载失败 " + 键 + "：" + 败); }
+                else {
+                    记日志("成品已下载：" + 落盘 + "（" + r.大小 + "B）");
+                    var d = R2对象DEL(键);   // 清理约定同单个：下载完即删云端中转件
+                    记日志("del " + 键 + "：" + (d.ok ? "已清" : ("失败 " + d.err)));
+                }
+            } catch (e) { 败 = String(e); }
+            界面跑(function () {
+                if (!成品批中) return;                 // 批量被取消：本件照常落盘不再打扰
+                if (败) 批量标败(it, 败); else 成品批完++;
+                setTimeout(function () { 批量下一项(); }, 200);
+            });
+        }
+    })).start();
+}
+function 批量下一项() {
+    if (!成品批中) return;
+    if (成品批队列.length) 成品批队列.shift();
+    批量取回步();
+}
+function 批量标败(it, err) {
+    成品批败[it.路径 || it.名] = String(err || "失败");
+    记日志("批量取回失败 " + (it.名 || "") + "：" + err);
+}
+function 批量收尾() {
+    成品批中 = false; 成品批在途 = null;
+    var 败N = 0; for (var k in 成品批败) 败N++;
+    // 成功项移出勾选（失败项留着可重试）
+    for (var i = 0; i < 成品.任务s.length; i++) {
+        var p = 成品.任务s[i].路径;
+        if (!成品批败[p] && 成品勾[p]) delete 成品勾[p];
+    }
+    界面跑(function () {
+        try { ui.selProg.setText(""); } catch (e0) {}
+        if (败N) {
+            顶条长闪("已取回 " + 成品批完 + "/" + 成品批总 + " 项到 Download/FF成品/，" + 败N + " 项失败已标红（勾着可再点批量取回重试）", 9000);
+            if (!成品勾数()) 收成品多选();
+            else { try { ui.selCount.setText(多选底条文本(成品勾数())); } catch (e1) {} }
+        } else {
+            顶条长闪("已取回 " + 成品批完 + " 项到 Download/FF成品/", 6000);
+            收成品多选();
+        }
+        画成品清单();     // 重画：失败红名/勾角标状态刷新
+    });
+}
+function 批量取消(静默) {
+    var 进行中 = 成品批中;
+    成品批中 = false;
+    if (成品批定时) { clearTimeout(成品批定时); 成品批定时 = null; }
+    成品批队列 = []; 成品批在途 = null;
+    收成品多选();
+    画成品清单();
+    if (!静默 && 进行中) 顶条闪("批量取回已取消");
 }
 // —— 本地素材上传（选图/素材库页「上传本地素材到电脑」入口）——
 var 上传扫描目录 = ["/storage/emulated/0/DCIM", "/storage/emulated/0/Pictures", "/storage/emulated/0/Download"];
@@ -3197,6 +3365,15 @@ var 布局 =
     '     <vertical id="rcProdList" layout_width="match_parent" layout_height="wrap_content"/>' +
     '    </scroll>' +
     '   </vertical>' +
+    // —— v1.80 成果多选底条（默认 gone）：长按成品格进多选才显；「已选 N 项」+⬇批量取回+取消 ——
+    '   <vertical id="selBar" layout_width="match_parent" layout_height="wrap_content" visibility="gone" bg="#FF141518" marginTop="2" marginBottom="2" paddingTop="6" paddingLeft="12" paddingRight="12">' +
+    '    <TextView id="selProg" text="" textSize="11" textColor="#FFFFB300" maxLines="2"/>' +
+    '    <horizontal layout_width="match_parent" gravity="center_vertical" paddingTop="4">' +
+    '     <TextView id="selCount" text="已选 0 项" textSize="12" textColor="#FFFFFFFF" layout_weight="1"/>' +
+    '     <TextView id="btnSelCancel" text="取消" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF3A3D43" paddingLeft="12" paddingRight="12" marginLeft="6"/>' +
+    '     <TextView id="btnSelGo" text="⬇ 批量取回" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="38" gravity="center" bg="#FF2E7D32" paddingLeft="12" paddingRight="12" marginLeft="6"/>' +
+    '    </horizontal>' +
+    '   </vertical>' +
     '  </vertical>' +
     // —— v1.76 添加页（addPage）：顶部两大入口 + 手机本地添加子区（页面不滚，列表框内滚）——
     '  <vertical id="addPage" layout_width="match_parent" layout_height="0" layout_weight="1" visibility="gone">' +
@@ -3373,6 +3550,8 @@ function 画tab() {
         圆角(ui.btnPhoneRf, 0xFF2A2D33, 8);
         圆角(ui.btnAddToRef, 0xFF2E7D32, 8);
         圆角(ui.btnAddToTgt, 0xFF24516B, 8);
+        圆角(ui.btnSelGo, 0xFF2E7D32, 8);     // v1.80 成果多选底条
+        圆角(ui.btnSelCancel, 0xFF3A3D43, 8);
         圆角(ui.btnRcGoYes, 0xFF2E7D32, 8);   // v1.73 发起确认卡
         圆角(ui.btnRcGoNo, 0xFF2A2D33, 8);
         圆角(ui.btnSet, 0xFF2A2D33, 9);
@@ -3503,6 +3682,11 @@ function 切页(m, 保目录) {
     if (当前页 !== "add") {
         if (手机添加区展开) 收手机添加区(true);
         if (电脑添加区展开) 收电脑添加区(true);
+    }
+    // v1.80：切离成果页自动退出多选；批量进行中则停止后续项（在途一件照常收尾）
+    if (当前页 !== "out") {
+        if (成品多选) 收成品多选();
+        if (成品批中) 批量取消(true);
     }
     画tab();
     var 看图占 = 看图开;
@@ -3709,6 +3893,13 @@ function 绑定() {
     ui.btnRcTasks.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 拉成品清单(false); }
     }));
+    // v1.80 成果多选底条两钮：⬇批量取回=逐个走 get 链路；取消=清勾退出多选（批量进行中=停止后续项）
+    ui.btnSelGo.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 批量取回开始(); }
+    }));
+    ui.btnSelCancel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 批量取消(false); }
+    }));
     ui.btnLibUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 上传入口(); }
     }));
@@ -3843,7 +4034,7 @@ if (typeof module !== "undefined" && module.exports) {
         造syncSel: 造syncSel, 勾选路径s: 勾选路径s,
         格式字节: 格式字节, 格式时长: 格式时长, 格式日期: 格式日期,
         手机条目文本: 手机条目文本, 添加底条文本: 添加底条文本, 添加对象键: 添加对象键,
-        模式按钮文本: 模式按钮文本, 添加进度行: 添加进度行, 手机添加钮文本: 手机添加钮文本, 电脑添加钮文本: 电脑添加钮文本,
+        模式按钮文本: 模式按钮文本, 添加进度行: 添加进度行, 手机添加钮文本: 手机添加钮文本, 电脑添加钮文本: 电脑添加钮文本, 多选底条文本: 多选底条文本, 批量进度文本: 批量进度文本,
         成品展平: 成品展平, 成品对账: 成品对账,
         造mirrorSlim: 造mirrorSlim, 造thbNeed: 造thbNeed,
         缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
