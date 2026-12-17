@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.60";  // v6.60 相册顶行压下刘海真修复（老板 12-18 实锤「改错地方」）：设置/删除/收藏/平铺折叠那一行=albumPanel 顶行，而 albumPanel/pvPanel 是根 frame 里与 mainCol 平级的全屏覆盖层——v6.55~v6.59 垫条/padding 全落在 mainCol 只压到网页侧，相册面板从未被碰过；修=新增 _顶垫条() 登记表机制：albumPanel/pvPanel 各自懒挂一块主色实体垫条（竖向 LinearLayout 第 0 位，与 mainCol 同款物理顶下，不靠 padding 不靠监听），高度=取状态栏顶px()（insets+dimen 双路永远非零）；挂透明栏() 全屏期全部垫条 GONE；setPanel/alSetPanel/synPanel 居中弹窗不贴顶不管；mainCol 实体垫条机制保留不动
+var APP_VERSION = "v6.61";  // v6.61 相册顶部两行贴紧（老板 12-18 令「顶部更紧凑、两行之间不用有间隔」）：⚙★🗑折叠按钮行 paddingTop 6→2/paddingBottom 6→0（按钮上移贴顶），下面「↑上级/全部/查重/＋夹」行 paddingTop 4→0（查重行上贴按钮行，两行零间隔），横向 padding 不动；仅 albumPanel 顶两行，网页地址栏/单图/收藏视图一律不牵连
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -3907,7 +3907,7 @@ ui.layout(
     ' bg="#FF000000" visibility="gone">' +
       '<frame layout_width="match_parent" layout_height="wrap_content">' +
       '<horizontal layout_width="match_parent" layout_height="wrap_content"' +
-      ' bg="#FF1E1E1E" gravity="center_vertical" padding="6">' +
+      ' bg="#FF1E1E1E" gravity="center_vertical" paddingLeft="6" paddingRight="6" paddingTop="2" paddingBottom="0">' +
         '<TextView id="alClose" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="网页" textSize="15" textColor="#FFFFFF"/>' +
         '<TextView id="alTitle" layout_width="0" layout_height="34dp" layout_weight="1" text="相册" textSize="15"' +
         ' textColor="#FFFFFF" gravity="center" singleLine="true"/>' +
@@ -3922,7 +3922,7 @@ ui.layout(
       ' paddingLeft="12" paddingRight="12" paddingTop="2" paddingBottom="2"/>' +
       '</frame>' +
       '<horizontal id="alPathBar" layout_width="match_parent" layout_height="wrap_content"' +
-      ' bg="#FF151515" gravity="center_vertical" padding="4">' +
+      ' bg="#FF151515" gravity="center_vertical" paddingLeft="4" paddingRight="4" paddingTop="0" paddingBottom="2">' +
         '<TextView id="alUp" text="↑ 上级" textSize="13" textColor="#FFFFFF" padding="8"/>' +
         '<TextView id="alPath" layout_width="0" layout_weight="1" text="" textSize="12"' +
         ' textColor="#BDBDBD" paddingLeft="6" singleLine="true"/>' +
