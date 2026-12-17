@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.48";  // v6.48 收藏分页横竖屏（老板 12-17 令）：①收藏夹顶行不是文件夹浏览器该有的东西——↑上级/＋夹/全部/查重/加密信息五钮在收藏视图全部让位，换成「横屏收藏」「竖屏收藏」两个分页切换钮（选中金色，记忆上次选择）；②分页按账 w/h 过滤（判据沿用横竖判据，横页=宽≥高(1+判据)；竖图/方图/账里暂无宽高归竖页兜底；账没备好原样放行）；③横屏收藏页点图自动进横屏查看器（裁剪横屏(true)，延 150ms 等面板落定），竖屏分页维持竖屏，退出单图照旧收工回竖屏
+var APP_VERSION = "v6.49";  // v6.49 上传末轮集体重试（老板 12-17 问：当场重试还是最后集体重试）——此前一次都不重试，一个网络抖动就废整轮；现改为：八路首轮跑完→歇 2 秒→失败者集体再排一轮→最多补 2 轮（核_传新文件 与 校正补传 两路同款）；已成功的一个不重传；重试后仍失败才一票否决（账本不发、多余不删）——账本只能在"零失败"之后上线，不怕桶里 SHA 比账本多，就怕账本比桶里多
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -1700,34 +1700,48 @@ function 核_传新文件(清单, 根目录, 云代号集, 进度) {
         var 代号 = 行["终身代号"];
         if (代号 && !云代号集[代号]) 待传.push(行);
     }
-    var 总 = 待传.length, 传了 = { n: 0 }, 失败 = [];
-    if (总 === 0) return { 传了: 0, 失败: 失败, 总: 0 };
+    var 总 = 待传.length, 传了 = { n: 0 };
+    if (总 === 0) return { 传了: 0, 失败: [], 总: 0 };
     if (进度) 进度("待传 " + 总 + " 个，八路并行开传");
-    var 下一个 = { n: 0 };
     var 并发锁 = new java.util.concurrent.locks.ReentrantLock();
+    var 表 = 待传, 下一个 = { n: 0 }, 败行 = [];
     function 工人() {
         while (true) {
             var 序 = -1;
             并发锁.lock();
-            try { if (下一个.n < 待传.length) { 序 = 下一个.n; 下一个.n++; } } finally { try { 并发锁.unlock(); } catch (eL) { } }
+            try { if (下一个.n < 表.length) { 序 = 下一个.n; 下一个.n++; } } finally { try { 并发锁.unlock(); } catch (eL) { } }
             if (序 < 0) return;
-            var 行 = 待传[序];
+            var 项 = 表[序], 行 = 项.行 || 项;   // v6.49：重试轮里表元素是 {行,错} 包装，首轮是裸行
             try {
                 核_上传文件(根目录 + "/" + 行["文件名"], 行["终身代号"]);
                 并发锁.lock();
                 try { 云代号集[行["终身代号"]] = true; 传了.n++; } finally { try { 并发锁.unlock(); } catch (eL2) { } }
             } catch (e) {
                 并发锁.lock();
-                try { 失败.push(行["文件名"] + "：" + e); } finally { try { 并发锁.unlock(); } catch (eL3) { } }
+                try { 败行.push({ 行: 行, 错: String(e) }); } finally { try { 并发锁.unlock(); } catch (eL3) { } }
             }
             并发锁.lock();
             try { if (进度) 进度("正在上传 " + 传了.n + "/" + 总); } finally { try { 并发锁.unlock(); } catch (eL4) { } }
         }
     }
-    var 线程们 = [];
-    for (var w = 0; w < Math.min(8, 总); w++) 线程们.push(threads.start(工人));
-    for (var j = 0; j < 线程们.length; j++) { try { 线程们[j].join(); } catch (eJ) { } }
-    if (进度) 进度("上传完成 " + 传了.n + "/" + 总 + (失败.length ? "，失败 " + 失败.length + " 个" : ""));
+    function 跑一轮() {   // v6.49：一轮八路并行，失败者末轮集体重试用
+        下一个 = { n: 0 };
+        var 线程们 = [];
+        for (var w = 0; w < Math.min(8, 表.length); w++) 线程们.push(threads.start(工人));
+        for (var j = 0; j < 线程们.length; j++) { try { 线程们[j].join(); } catch (eJ) { } }
+    }
+    跑一轮();
+    // v6.49 末轮集体重试（老板 12-17 问：当场重试还是最后集体重试）——不当场重试（八路正在飞，当场补只会在网络抖时火上浇油）；
+    // 首轮跑完歇 2 秒，失败者集体再排一轮，最多补 2 轮；已成功的一个不重传；仍失败的才进最终失败名单 → 上层一票否决、账本不发、多余不删
+    for (var 轮 = 0; 轮 < 2 && 败行.length; 轮++) {
+        if (进度) 进度("失败 " + 败行.length + " 个，歇 2 秒集体重试（第 " + (轮 + 1) + "/2 轮）");
+        sleep(2000);
+        表 = 败行; 败行 = [];
+        跑一轮();
+    }
+    var 失败 = [];
+    for (var f = 0; f < 败行.length; f++) 失败.push(败行[f].行["文件名"] + "：" + 败行[f].错);
+    if (进度) 进度("上传完成 " + 传了.n + "/" + 总 + (失败.length ? "，重试后仍失败 " + 失败.length + " 个" : ""));
     return { 传了: 传了.n, 失败: 失败, 总: 总 };
 }
 function 核_首次初始化上传(根目录, 进度) {
@@ -2045,33 +2059,44 @@ function 核_校正内容ID(根目录, 进度, 缓存) {
         if (!代号 || 云代号集[代号]) continue;
         待传行.push(行);
     }
-    var 传了 = { n: 0 }, 补败 = { e: null };
-    var 下一个P = { n: 0 };
+    var 传了 = { n: 0 }, 败行P = [];
+    var 下一个P = { n: 0 }, 表P = 待传行;
     var 并锁P = new java.util.concurrent.locks.ReentrantLock();
     function 补传工() {
         while (true) {
             var 序 = -1;
             并锁P.lock();
-            try { if (下一个P.n < 待传行.length) { 序 = 下一个P.n; 下一个P.n++; } } finally { try { 并锁P.unlock(); } catch (eL) { } }
+            try { if (下一个P.n < 表P.length) { 序 = 下一个P.n; 下一个P.n++; } } finally { try { 并锁P.unlock(); } catch (eL) { } }
             if (序 < 0) return;
-            var 行P = 待传行[序];
+            var 项P = 表P[序], 行P = 项P.行 || 项P;   // v6.49：重试轮里表元素是 {行,错} 包装，首轮是裸行
             try {
                 核_上传文件(根目录 + "/" + 行P["文件名"], 行P["终身代号"]);
                 并锁P.lock();
                 try { 云代号集[行P["终身代号"]] = true; 传了.n++; } finally { try { 并锁P.unlock(); } catch (eL2) { } }
             } catch (e) {
                 并锁P.lock();
-                try { if (!补败.e) 补败.e = 行P["文件名"] + "：" + e; } finally { try { 并锁P.unlock(); } catch (eL3) { } }
+                try { 败行P.push({ 行: 行P, 错: String(e) }); } finally { try { 并锁P.unlock(); } catch (eL3) { } }
             }
             并锁P.lock();
             try { if (进度) 进度("已补传 " + 传了.n + "/" + 待传行.length); } finally { try { 并锁P.unlock(); } catch (eL4) { } }
         }
     }
-    var 工sP = [];
-    for (var wP = 0; wP < Math.min(8, 待传行.length); wP++) 工sP.push(threads.start(补传工));
-    for (var jP = 0; jP < 工sP.length; jP++) { try { 工sP[jP].join(); } catch (eJ) { } }
+    function 跑一轮P() {   // v6.49：一轮八路并行，失败者末轮集体重试用
+        下一个P = { n: 0 };
+        var 工sP = [];
+        for (var wP = 0; wP < Math.min(8, 表P.length); wP++) 工sP.push(threads.start(补传工));
+        for (var jP = 0; jP < 工sP.length; jP++) { try { 工sP[jP].join(); } catch (eJ) { } }
+    }
+    跑一轮P();
+    // v6.49 末轮集体重试（同 核_传新文件 口径）：歇 2 秒把失败者集体再排一轮，最多补 2 轮；仍失败才中止（账本不发、多余不删）
+    for (var 轮P = 0; 轮P < 2 && 败行P.length; 轮P++) {
+        if (进度) 进度("补传失败 " + 败行P.length + " 个，歇 2 秒集体重试（第 " + (轮P + 1) + "/2 轮）");
+        sleep(2000);
+        表P = 败行P; 败行P = [];
+        跑一轮P();
+    }
     var 传了个 = 传了.n;
-    if (补败.e) throw new Error("校正补传失败（中止：账本不发、多余不删）：" + 补败.e);
+    if (败行P.length) throw new Error("校正补传失败（中止：账本不发、多余不删；重试2轮后仍败 " + 败行P.length + " 个）：" + 败行P[0].行["文件名"] + "：" + 败行P[0].错);
     var 多余 = [], 云键s = Object.keys(云代号集);
     for (var k = 0; k < 云键s.length; k++) if (!本代号集[云键s[k]]) 多余.push(核_库前缀 + 云键s[k]);
     var 删了 = 0;
