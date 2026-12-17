@@ -28,7 +28,8 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.68";   // v1.68：按钮即时反馈（老板令：点按钮必须有反应，要联网的必须说清"正在跟电脑通信"）——①统一封装 带反馈发送(指令,钮,等待话术,完成话术,超时秒)：点下200ms内顶条长显等待话术+按钮置灰防重复，回执一到即恢复+成功提示，15秒无回执自动恢复+「电脑没回应（可能不在线），稍后重试」15秒长提示；②等待状态机 等待表/回执算t/回执清等待 挂在 处理消息 开头（对应指令的回执自动清等待，ok0/err 也算有回应）；③断线 onClosed/onFailure 即清全部等待+「线路断开」长提示；④接入统一封装的按钮：刷新进度/刷新镜像/参数弹层拉取/参数重拉/拉成品清单/素材库刷新/cfg读写/目录导航(要目录)/原图查看/镜像项点选check/长按移出pick/选图页参目勾选pick/成品取回get/上传登记pull；⑤追加7：两池网格改4列×可视高固定3行（池内ScrollView上下滑动看余量），图块等分屏宽自适应，滚动中长按不触发移出（OnScrollChange记时刻）；⑥顺手修掉 v1.67 进遥控页双发 slim 的重复帧；⑦发起/停止已有互斥置灰+即时话术保持原机制不重复造；纯本地动作（切页tab高亮/弹层遮罩/参数弹窗）视觉反馈已有。服务端零改动
+var APP_VERSION = "1.69";   // v1.69：双向在线显示（老板令：手机要看见电脑在不在线，电脑也要看见手机在不在线）——①顶栏加常驻「电脑：●在线/○离线/○离线·连接中」指示，判定复用现有握手状态零新增帧：任一线握手成功=在线、两线全断=离线、有连接未握手=离线·连接中；②纯函数 电脑在线态(四参) node 可断言；③握手/断线/重连三态切换全走 更新电脑指示()（挂 更新点 里，所有线路状态变化处自动刷新）；④追加：池网格4列改6列（一行6个最多显3行=18个，其余池内滚动），池格宽 6列纯等分不设40px下限保证正好一行6个，名字标签降一号+≤7字截断防撑高3行；在线指示是本地显示不加任何心跳帧
+// v1.68：按钮即时反馈（老板令：点按钮必须有反应，要联网的必须说清"正在跟电脑通信"）——①统一封装 带反馈发送(指令,钮,等待话术,完成话术,超时秒)：点下200ms内顶条长显等待话术+按钮置灰防重复，回执一到即恢复+成功提示，15秒无回执自动恢复+「电脑没回应（可能不在线），稍后重试」15秒长提示；②等待状态机 等待表/回执算t/回执清等待 挂在 处理消息 开头（对应指令的回执自动清等待，ok0/err 也算有回应）；③断线 onClosed/onFailure 即清全部等待+「线路断开」长提示；④接入统一封装的按钮：刷新进度/刷新镜像/参数弹层拉取/参数重拉/拉成品清单/素材库刷新/cfg读写/目录导航(要目录)/原图查看/镜像项点选check/长按移出pick/选图页参目勾选pick/成品取回get/上传登记pull；⑤追加7：两池网格改4列×可视高固定3行（池内ScrollView上下滑动看余量），图块等分屏宽自适应，滚动中长按不触发移出（OnScrollChange记时刻）；⑥顺手修掉 v1.67 进遥控页双发 slim 的重复帧；⑦发起/停止已有互斥置灰+即时话术保持原机制不重复造；纯本地动作（切页tab高亮/弹层遮罩/参数弹窗）视觉反馈已有。服务端零改动
 // v1.67：缩略图编号缓存（老板设计三条规矩：编号没变=内容没变/缺哪张传哪张/先对证后补内容）——①镜像项加「编号」（电脑端与缩略缓存键同源），收镜像先按编号对账：命中的直接复用本地缩略、缺的记缺号表；②两步拉法：握手/进页先发 mirror{slim:1} 省流对证（只回编号+路径+勾选无缩略b64），缺号分批 thb_need{kind,ids≤30} 补图（回 thb{kind,items:[{编号,图}]}，补到一批渲染一批）；③缩略落盘缓存 /storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手/缩略缓存/<编号>.png（收thb写盘、对账命中读盘）；④新增持久化：每次收镜像后原子写 镜像缓存.json（.tmp+rename，每池[{编号,路径,名,视频,勾选}]），启动/进遥控页先读缓存+缩略缓存立刻渲染上次的池子（不等服务器，没图的格子灰底占位），再 slim 对账：服务器为准增删、勾选以服务器为准、对账期间不锁交互（点图勾选照发）；⑤对账后用服务器真值覆盖镜像缓存.json
 // v1.66：遥控页大改（老板令：主界面腾给图）——①镜像区删「前8+余数」横向缩略条，改两池纵向网格全量展示（参考图池≤72张/目标池≤8个，每项=缩略图+名字+勾选态亮边框）；②交互语义改：点一下=切勾选（发check→电脑建卡/撤卡）、长按=确认后移出池子（发pick on:false）；③参数区整体收进弹层（rcParamMask，遥控页只留「参数」小按钮）；④产出区改任务完成区：拉成品清单发tasks、点文件发get→收{键,大小}→R2 SigV4 GET下载到 Download/FF成品/→发del清理；⑤选图页/素材库页加「上传本地素材到电脑」：扫DCIM/Pictures/Download→SigV4 PUT到 FaceFusion中转/手机上传/<时刻戳>_<名>→发pull{键,类}；⑥新增 R2 直传节（SigV4 自 看图器上传助手.js:381-426 移植，流式SHA256/流式上传下载不整读内存）+新指令构造 造check/造tasks/造get/造del/造pull
 // v1.65：镜像大帧送达修复——①FOX_IDLE_MS 60→300秒（PieSocket free 档节流实测 8 段 500KB 滴 28 秒，60 秒超时把段缓存清掉＝老板看到的「镜像全空」真凶之一）；②多段重组超时丢弃/JSON解析失败/消息处理异常 三处补记日志（原先全静默吞，排障两眼一抹黑）
@@ -684,7 +685,31 @@ function 标记握手(名) {
     }
     更新点();
 }
+// 纯函数：电脑在线三态（node 可断言）——任一线握手成功=在线；两线全断=离线；有连接未握手=连接中
+function 电脑在线态(w4握手, w4连着, w5握手, w5连着) {
+    if (w4握手 || w5握手) return "在线";
+    return (w4连着 || w5连着) ? "连接中" : "离线";
+}
+function 更新电脑指示() {
+    var 态 = 电脑在线态(线表.ws4.acked, (线表.ws4.就绪 || 线表.ws4.正在连),
+                       线表.ws5.acked, (线表.ws5.就绪 || 线表.ws5.正在连));
+    界面跑(function () {
+        try {
+            if (态 === "在线") {
+                ui.pcStat.setText("电脑：●在线");
+                ui.pcStat.setTextColor(android.graphics.Color.parseColor("#FF4CAF50"));
+            } else if (态 === "连接中") {
+                ui.pcStat.setText("电脑：○离线·连接中");
+                ui.pcStat.setTextColor(android.graphics.Color.parseColor("#FFFFB300"));
+            } else {
+                ui.pcStat.setText("电脑：○离线");
+                ui.pcStat.setTextColor(android.graphics.Color.parseColor("#FF8A8F98"));
+            }
+        } catch (e) {}
+    });
+}
 function 更新点() {
+    更新电脑指示();   // v1.69：电脑在线指示随线路状态一起刷（握手/断线/重连三处都过这里）
     界面跑(function () {
         try { ui.dot4.setTextColor(android.graphics.Color.parseColor(线表.ws4.acked ? "#FF4CAF50" : (线表.ws4.就绪 ? "#FFFFB300" : "#FFEF5350"))); } catch (e) {}
         try { ui.dot5.setTextColor(android.graphics.Color.parseColor(线表.ws5.acked ? "#FF4CAF50" : (线表.ws5.就绪 ? "#FFFFB300" : "#FFEF5350"))); } catch (e2) {}
@@ -1433,10 +1458,10 @@ function 镜像截取(列, kind) {
     for (var i = 0; i < 列.length && i < 上限; i++) 显.push(列[i]);
     return { 显: 显, 余数: Math.max(0, 列.length - 显.length) };
 }
-// 纯函数：名字 ≤8 字省略（node 可断言）
+// 纯函数：名字 ≤7 字省略（v1.69 追加：6列小格防名字撑高，node 可断言）
 function 镜像项名(f) {
     var s = String(f || "");
-    return s.length > 8 ? s.substring(0, 8) + "…" : s;
+    return s.length > 7 ? s.substring(0, 7) + "…" : s;
 }
 // 在库判断数据源切换：镜像勾选项 → 库ref/库tgt（选图页徽标/计数跟着镜像走）
 function 同步库自镜像() {
@@ -1483,12 +1508,12 @@ function 画镜像区() {
         } catch (e) { 记日志("画镜像区异常：" + e); }
     });
 }
-// 纯函数：池子格子尺寸（node 可断言）——4列等分屏宽（扣除左右 12dp 内边距）
-function 池格宽(屏宽px) { return Math.max(40, Math.floor(((屏宽px || 1080) - dp(24)) / 4)); }
-// 纯函数：池子可视高（node 可断言）＝3 行图块（老板令：一行4个、最多显3行，其余池内滚动）
+// 纯函数：池子格子尺寸（node 可断言）——v1.69 追加：6列纯等分屏宽（扣除左右 12dp 内边距），不设下限保证正好一行6个
+function 池格宽(屏宽px) { return Math.floor(((屏宽px || 1080) - dp(24)) / 6); }
+// 纯函数：池子可视高（node 可断言）＝3 行图块（老板令：一行6个、最多显3行，其余池内滚动）
 function 池可视高(格宽, 名高) { return (格宽 + (名高 || dp(14)) + dp(4)) * 3 + dp(2); }
 var 池滚动刻 = {};            // v1.68：各池最近滚动时刻（防滚动中误触发长按移出）
-// 一池：4列网格，可视高固定3行，超过12个池内上下滑动（ScrollView 限定池子区域）
+// 一池：6列网格，可视高固定3行，超过18个池内上下滑动（ScrollView 限定池子区域）
 function 画镜像池(容器, kind, 列) {
     try { 容器.removeAllViews(); } catch (e) {}
     if (!列.length) return;
@@ -1510,7 +1535,7 @@ function 画镜像池(容器, kind, 列) {
     内.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
     var 行 = null;
     for (var i = 0; i < 前.显.length; i++) {
-        if (i % 4 === 0) {
+        if (i % 6 === 0) {
             行 = new android.widget.LinearLayout(context);
             行.setOrientation(0);
             行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
@@ -1584,7 +1609,7 @@ function 镜像项视图(项, kind, 项宽) {
     }
     var 名 = new android.widget.TextView(context);
     名.setText(镜像项名(项.名));
-    名.setTextSize(9);
+    名.setTextSize(8);
     名.setTextColor(0xFFCCCCCC | 0);
     名.setSingleLine(true);
     名.setGravity(android.view.Gravity.CENTER);
@@ -2271,6 +2296,7 @@ var 布局 =
     '   <TextView text="FF选图助手" textSize="16" textColor="#FFFFFFFF" layout_weight="1" singleLine="true"/>' +
     '   <TextView id="verText" text="v' + APP_VERSION + '" textSize="10" textColor="#FF8A8F98" paddingRight="6"/>' +
     '   <TextView id="cntText" text="参0/目0" textSize="11" textColor="#FF9CDC9C" paddingRight="6"/>' +
+    '   <TextView id="pcStat" text="电脑：○离线" textSize="10" textColor="#FF8A8F98" paddingRight="6"/>' +
     '   <TextView id="dot4" text="●4" textSize="10" textColor="#FFEF5350" paddingRight="3"/>' +
     '   <TextView id="dot5" text="●5" textSize="10" textColor="#FFEF5350" paddingRight="6"/>' +
     '   <TextView id="btnSet" text="⚙" textSize="18" textColor="#FFFFFFFF" layout_width="38" layout_height="38" gravity="center" bg="#FF2A2D33"/>' +
@@ -2796,7 +2822,7 @@ if (typeof module !== "undefined" && module.exports) {
         缩略缓存路径: 缩略缓存路径, 对账缺号: 对账缺号, 编号分批: 编号分批,
         缓存条目: 缓存条目, 镜像指纹算: 镜像指纹算,
         带反馈发送依赖: { 等待超时: 等待超时, 回执算t: 回执算t },
-        池格宽: 池格宽, 池可视高: 池可视高,
+        池格宽: 池格宽, 池可视高: 池可视高, 电脑在线态: 电脑在线态,
         R2总前缀: R2总前缀, 手机上传前缀: 手机上传前缀, 成品前缀: 成品前缀,
         上传对象键: 上传对象键, 成品展平: 成品展平, 镜像池上限: 镜像池上限, 镜像截取: 镜像截取,
         md5hex: md5hex, 镜像指纹算: 镜像指纹算, 镜像项规整: 镜像项规整, 镜像勾选库: 镜像勾选库,
