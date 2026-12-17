@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.59";  // v6.59 实体垫条方案（老板 12-18 令「顶部塞实体图、我们的东西向下画」，padding/insets 三连败后换物理方案）：新增 _铺顶垫条 真 View 懒挂进 mainCol（竖向 LinearLayout）第 0 位，主色 #FF1E1E1E 空条、高度=取状态栏顶px()（insets+status_bar_height 双路，永远非零），物理把地址栏/相册顶栏全部顶到刘海下面——不依赖 insets 分发/监听/padding 任何一条；mainCol paddingTop 一律归零防垫条+padding 双重下压；insets 监听改为只触发 校浏览铺顶()（不再写 padding）；挂透明栏() 全屏期垫条 GONE 保图铺满刘海；校浏览铺顶() 保留量 0 重试 6×400ms
+var APP_VERSION = "v6.60";  // v6.60 相册顶行压下刘海真修复（老板 12-18 实锤「改错地方」）：设置/删除/收藏/平铺折叠那一行=albumPanel 顶行，而 albumPanel/pvPanel/setPanel/alSetPanel/synPanel 是根 frame 里与 mainCol 平级的全屏覆盖层——v6.55~v6.59 垫条/padding 全落在 mainCol 只压到网页侧，相册面板从未被碰过；修=校浏览铺顶() 对五个覆盖面板同步补顶 padding=取状态栏顶px()（insets+dimen 双路兜底），全屏期（挂透明栏）同步清零；mainCol 实体垫条机制保留不动
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -4232,14 +4232,30 @@ function 校浏览铺顶(_轮) {   // v6.59：铺顶补位改实体垫条——�
         } else {
             if (_铺顶垫条.getVisibility() !== android.view.View.GONE) _铺顶垫条.setVisibility(android.view.View.GONE);
         }
+        try {   // v6.60 关键补漏：albumPanel/pvPanel/setPanel/alSetPanel/synPanel 是根 frame 里与 mainCol 平级的全屏覆盖层——此前垫条/padding 全落在 mainCol 上，相册「网页/⚙/★/🗑/折叠」顶行从头到尾没被压过（老板 12-18 实锤「改错地方」）。这些面板自己也补顶 padding=系统顶高，顶行从此在刘海下面；singlePanel 单图除外（要铺满刘海）
+            var 面板名 = ["albumPanel", "pvPanel", "setPanel", "alSetPanel", "synPanel"];
+            var 目标顶 = 浏览铺顶开 ? 顶 : 0;
+            for (var pi = 0; pi < 面板名.length; pi++) {
+                try {
+                    var pv = ui[面板名[pi]];
+                    if (pv && pv.getPaddingTop() !== 目标顶) pv.setPadding(pv.getPaddingLeft(), 目标顶, pv.getPaddingRight(), pv.getPaddingBottom());
+                } catch (ePv) {}
+            }
+        } catch (ePanels) {}
     } catch (e) {}
 }
 function 挂透明栏() {   // v6.07：单图全屏定稿＝回到 v6.01/v6.02「透明栏」配方（老板 12-17 令：v6.06 整树关 fitsSystemWindows 更糟——顶区没拿来看图还多出一条横条，双倍损失；最初方案就行＝状态栏/下巴全透明、图铺到栏底下，电池信号图标显出来就显出来、重叠就重叠，显示面积优先）：DRAWS+状态/导航条 TRANSPARENT+LAYOUT_STABLE|LAYOUT_FULLSCREEN|LAYOUT_HIDE_NAVIGATION——不藏任何栏、不碰 fitsSystemWindows、不用窗口旗标。名字沿用 v6.01，挂点不变（进入单图/进入看图/回竖屏/进横屏）
     try {
-        try {   // v6.52→v6.59：全屏铺图期间关铺顶补位——padding 清零+实体垫条 GONE，保证图真正铺满刘海
+        try {   // v6.52→v6.60：全屏铺图期间关铺顶补位——mainCol padding 清零+实体垫条 GONE+覆盖面板顶 padding 清零，保证图真正铺满刘海
             浏览铺顶开 = false;
             ui.mainCol.setPadding(ui.mainCol.getPaddingLeft(), 0, ui.mainCol.getPaddingRight(), ui.mainCol.getPaddingBottom());
             try { if (_铺顶垫条) _铺顶垫条.setVisibility(android.view.View.GONE); } catch (eS2) {}
+            try {   // v6.60：覆盖面板顶 padding 同步清零（它们是全屏层，不清会顶下图片面板的兄弟视觉）
+                var 面板名2 = ["albumPanel", "pvPanel", "setPanel", "alSetPanel", "synPanel"];
+                for (var pj = 0; pj < 面板名2.length; pj++) {
+                    try { var pw = ui[面板名2[pj]]; if (pw) pw.setPadding(pw.getPaddingLeft(), 0, pw.getPaddingRight(), pw.getPaddingBottom()); } catch (ePw) {}
+                }
+            } catch (ePanels2) {}
         } catch (eP0) {}
         var _w = activity.getWindow();
         _w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
