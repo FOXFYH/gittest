@@ -19,13 +19,22 @@
  *       同一条消息双线各到一份，按 发送者|mid 去重只处理一次。
  * 指令（JSON正文）：hello{n}↔st{v:'ok',n} 严格握手 / dir / thb / th /
  *       orig↔og / pick{kind,p,f,on}↔st{ok,ref,tgt}+lib广播 / lib{ref,tgt}。
- * 界面：两个分页「选图」「素材库」；竖屏暗色；全程静默（无声音无震动），
+ * 界面：分页「遥控」「选图」「素材库」+设置弹层；竖屏暗色；全程静默（无声音无震动），
  *       有回执才动 UI。
- * 版本：1.59（2026-12-16 首版，自底子 1.58 复制改造）
+ * 版本：1.62（2026-12-17 新增「遥控」页并设为默认首页：tab改遥控/选图/素材库/设置；v1.61进度栏挪遥控页顶部；素材区两栏计数+去选图；参数区进页自动发params把10项渲染成列表（有选择弹窗选、数字/文本/逗号分隔list输入），改动暂存storages键"遥控参数"；操作区发起/停止互斥置灰+run前置校验两栏非零；产出区列最近任务产出文件；st回执新增判别：参数数组→渲染参数区/批次→run回执/文本+20秒内发过stop→stop回执）
+ *       1.61（2026-12-17 进度接收+主动刷新：收prog帧选图页顶部进度栏，收帧只更新UI绝不回帧；「刷新进度」按钮发 stat，60秒节流；收st含"状态"字段同UI更新）
+ *       1.60（2026-12-17 设置页扩四区：线路可调/电脑端配置cfg/R2快传只读/关于）
+ *       1.59（2026-12-16 首版，自底子 1.58 复制改造）
  * ============================================================
  */
 
-var APP_VERSION = "1.59";   // v1.59：自《看图器上传助手》v1.58 复制改造为 FF选图助手——①通道改 FaceFusion 双线（WS4主/WS5备，频道 ffpanel2026），FOX 帧同构、新增多段组帧/重组/去重；②指令集改 hello/dir/thb/th/orig/pick/lib；③分页改「选图」「素材库」两个，原图片/文件/答题三页与本地相册/快传/拍照整块移除；④设备身份独立 storages("ff_sel_helper")；⑤电脑目录浏览+缩略图墙+原图预览+素材库勾选（参/目两类）
+var APP_VERSION = "1.66";   // v1.66：遥控页大改（老板令：主界面腾给图）——①镜像区删「前8+余数」横向缩略条，改两池纵向网格全量展示（参考图池≤72张/目标池≤8个，每项=缩略图+名字+勾选态亮边框）；②交互语义改：点一下=切勾选（发check→电脑建卡/撤卡）、长按=确认后移出池子（发pick on:false）；③参数区整体收进弹层（rcParamMask，遥控页只留「参数」小按钮）；④产出区改任务完成区：拉成品清单发tasks、点文件发get→收{键,大小}→R2 SigV4 GET下载到 Download/FF成品/→发del清理；⑤选图页/素材库页加「上传本地素材到电脑」：扫DCIM/Pictures/Download→SigV4 PUT到 FaceFusion中转/手机上传/<时刻戳>_<名>→发pull{键,类}；⑥新增 R2 直传节（SigV4 自 看图器上传助手.js:381-426 移植，流式SHA256/流式上传下载不整读内存）+新指令构造 造check/造tasks/造get/造del/造pull
+// v1.65：镜像大帧送达修复——①FOX_IDLE_MS 60→300秒（PieSocket free 档节流实测 8 段 500KB 滴 28 秒，60 秒超时把段缓存清掉＝老板看到的「镜像全空」真凶之一）；②多段重组超时丢弃/JSON解析失败/消息处理异常 三处补记日志（原先全静默吞，排障两眼一抹黑）
+// v1.64：遥控页素材区改「电脑端任务卡镜像」——①新协议 mirror：发{t:"mirror"}→st{ok,镜像:{更新时间,参考图/目标:[{名,路径,视频,勾选,缩略}]}}、电脑GUI一变就推广播{t:"mirror",镜像}；收镜像只更新UI绝不回帧、内容md5没变不重画；②素材区两行文本→两条横向缩略条（64dp缩略块BitmapFactory解码/null与视频无图占位底色+首字/视频▶角标/名字≤8字省略/未勾半透明/前8+…等N个/点项确认后发pick on:false从电脑移除）+标题「—— 电脑任务卡（实时镜像）——」+刷新钮；③库ref/库tgt在库判断改由镜像勾选项同步生成（lib回包兼容照旧）；④run只发{t:"run",参数}不再传参考图/目标（电脑用当前勾选），确认框改「按电脑当前勾选发起」
+// v1.63：致命修复——WS回包处理整体搬回UI线程（此前在OkHttp线程直接摸UI，被安卓 CalledFromWrongThreadException 全部拒绝且静默吞掉：目录/素材库/参数/进度全画不出来=老板看到的「啥都没有」）；设置弹层插桩 弹设置开/弹设置关（每步记日志，可远程读日志诊断）
+// v1.61：进度接收+主动刷新——①收prog帧：选图页顶部进度栏（横条=阶段+进度%+步·目标，文本行=文本字段；任务=idle/error 分别显示"电脑空闲"/"电脑端出错：文本"），只存内存+更新UI、绝不回帧（省流铁律防自乒乓）；②「刷新进度」按钮发 {t:"stat"}，60秒节流（重复点toast"刚刷过"）；③收st回执含"状态"字段→同prog的UI更新；新增 造stat/进度摘要/收进度/更新进度栏/刷新进度
+// v1.60：设置页扩成四区——①线路区（频道/WS4/WS5地址可编辑+保存并重连，原WS4/WS5优先切换并入）②电脑端配置区（cfg get/set，收st回执展示）③R2·快传区（只读灰显，P2开通后启用）④关于区（软件号只读）；新增 造cfgGet/造cfgSet；st回执兼容 t/cmd 两种字段；线路参数存 storages("ff_sel_helper") 键 频道/WS4地址/WS5地址
+// v1.59：自《看图器上传助手》v1.58 复制改造为 FF选图助手——①通道改 FaceFusion 双线（WS4主/WS5备，频道 ffpanel2026），FOX 帧同构、新增多段组帧/重组/去重；②指令集改 hello/dir/thb/th/orig/pick/lib；③分页改「选图」「素材库」两个，原图片/文件/答题三页与本地相册/快传/拍照整块移除；④设备身份独立 storages("ff_sel_helper")；⑤电脑目录浏览+缩略图墙+原图预览+素材库勾选（参/目两类）
 
 // ===== 通道常量（与电脑端 手机服务.pyw 逐字钉死，一字不能差）=====
 var FF频道 = "ffpanel2026";
@@ -36,7 +45,7 @@ var WS_URLS = {
 var FOX_MAX = 65479;          // 单段正文上限（字节）
 var FOX_MAX_SEG = 999;        // 分段上限
 var FOX_SEG_MS = 200;         // 段间隔
-var FOX_IDLE_MS = 60000;      // 多段重组空闲硬超时
+var FOX_IDLE_MS = 300000;     // 多段重组空闲硬超时（v1.65：60→300秒。PieSocket free 档对多帧有节流，实测 8 段 500KB 滴了 28 秒，60 秒会把段缓存清掉＝镜像永远收不到）
 
 // ===== 本机设置（独立 storages，不与现役看图器助手共用任何键）=====
 var 存 = null;
@@ -54,6 +63,17 @@ var 设备名 = "";
 try { 设备名 = String(device.model || "").replace(/\s+/g, ""); } catch (e) {}
 if (!设备名) 设备名 = "手机" + 设备ID.slice(-4);
 var 优先线 = (存.get("优先线", "ws4") === "ws5") ? "ws5" : "ws4";   // 发送优先走哪条线（设置页可切）
+// 线路参数可被设置页修改：从 storages 读回（没存过就用上面钉死的默认值）
+(function () {
+    try {
+        var _ch = 存.get("频道", "");
+        if (_ch) FF频道 = String(_ch);
+        var _w4 = 存.get("WS4地址", "");
+        if (_w4) WS_URLS.ws4 = String(_w4);
+        var _w5 = 存.get("WS5地址", "");
+        if (_w5) WS_URLS.ws5 = String(_w5);
+    } catch (e) {}
+})();
 
 // ===== 痕迹 / 日志（06 规范：不进项目文件夹）=====
 var 痕迹目录 = "/storage/emulated/0/脚本/痕迹/软件痕迹/FF选图助手";
@@ -176,7 +196,12 @@ function 解FOX(文本) {
 var 段缓存 = {};
 function 段收(p) {
     var now = Date.now(), k;
-    for (k in 段缓存) if (now - 段缓存[k].ts > FOX_IDLE_MS) delete 段缓存[k];
+    for (k in 段缓存) if (now - 段缓存[k].ts > FOX_IDLE_MS) {
+        var 已 = 0, j;
+        for (j in 段缓存[k].件) 已++;
+        记日志("多段重组超时丢弃：mid=" + k + " 已收 " + 已 + "/" + 段缓存[k].n + " 段");
+        delete 段缓存[k];
+    }
     var 键 = p.from + "|" + p.mid;
     var 段 = 段缓存[键];
     if (!段) 段 = 段缓存[键] = { n: p.total, 件: {}, ts: now };
@@ -204,6 +229,50 @@ function fullPath(p, f) { return normKey(joinPath(p, f)); }
 function 路名(p) { var s = String(p || "").replace(/\\/g, "/").replace(/\/+$/, ""); return s.substring(s.lastIndexOf("/") + 1) || s; }
 function 父目录(p) { var i = String(p || "").lastIndexOf("/"); return i < 0 ? "" : String(p).slice(0, i); }
 
+// ---- 内容指纹 md5（纯 JS，Rhino/Node 同构；v1.64 镜像内容去重用）----
+function md5hex(s) {
+    function au(x, y) { var l = (x & 0xFFFF) + (y & 0xFFFF), m = (x >> 16) + (y >> 16) + (l >> 16); return (m << 16) | (l & 0xFFFF); }
+    function rl(n, c) { return (n << c) | (n >>> (32 - c)); }
+    function cmn(q, a, b, x, s, t) { return au(rl(au(au(a, q), au(x, t)), s), b); }
+    function ff(a, b, c, d, x, s, t) { return cmn((b & c) | (~b & d), a, b, x, s, t); }
+    function gg(a, b, c, d, x, s, t) { return cmn((b & d) | (c & ~d), a, b, x, s, t); }
+    function hh(a, b, c, d, x, s, t) { return cmn(b ^ c ^ d, a, b, x, s, t); }
+    function ii(a, b, c, d, x, s, t) { return cmn(c ^ (b | ~d), a, b, x, s, t); }
+    function hexh(n2) {
+        var hx = "0123456789abcdef", s2 = "";
+        for (var j = 0; j < 4; j++) s2 += hx.charAt((n2 >> (j * 8 + 4)) & 0x0F) + hx.charAt((n2 >> (j * 8)) & 0x0F);
+        return s2;
+    }
+    var b = utf8字节(String(s)), n = ((b.length + 8) >> 6) + 1, 全长 = n * 16, x = [];
+    for (var w = 0; w < 全长; w++) x[w] = 0;
+    for (var i = 0; i < b.length; i++) x[i >> 2] |= (b[i] & 0xFF) << ((i % 4) * 8);
+    x[b.length >> 2] |= 0x80 << ((b.length % 4) * 8);
+    x[全长 - 2] = b.length * 8;
+    x[全长 - 1] = 0;
+    var a = 1732584193, bb = -271733879, c = -1732584194, d = 271733878;
+    for (var k = 0; k < 全长; k += 16) {
+        var oa = a, ob = bb, oc = c, od = d;
+        a = ff(a, bb, c, d, x[k], 7, -680876936); d = ff(d, a, bb, c, x[k + 1], 12, -389564586); c = ff(c, d, a, bb, x[k + 2], 17, 606105819); bb = ff(bb, c, d, a, x[k + 3], 22, -1044525330);
+        a = ff(a, bb, c, d, x[k + 4], 7, -176418897); d = ff(d, a, bb, c, x[k + 5], 12, 1200080426); c = ff(c, d, a, bb, x[k + 6], 17, -1473231341); bb = ff(bb, c, d, a, x[k + 7], 22, -45705983);
+        a = ff(a, bb, c, d, x[k + 8], 7, 1770035416); d = ff(d, a, bb, c, x[k + 9], 12, -1958414417); c = ff(c, d, a, bb, x[k + 10], 17, -42063); bb = ff(bb, c, d, a, x[k + 11], 22, -1990404162);
+        a = ff(a, bb, c, d, x[k + 12], 7, 1804603682); d = ff(d, a, bb, c, x[k + 13], 12, -40341101); c = ff(c, d, a, bb, x[k + 14], 17, -1502002290); bb = ff(bb, c, d, a, x[k + 15], 22, 1236535329);
+        a = gg(a, bb, c, d, x[k + 1], 5, -165796510); d = gg(d, a, bb, c, x[k + 6], 9, -1069501632); c = gg(c, d, a, bb, x[k + 11], 14, 643717713); bb = gg(bb, c, d, a, x[k], 20, -373897302);
+        a = gg(a, bb, c, d, x[k + 5], 5, -701558691); d = gg(d, a, bb, c, x[k + 10], 9, 38016083); c = gg(c, d, a, bb, x[k + 15], 14, -660478335); bb = gg(bb, c, d, a, x[k + 4], 20, -405537848);
+        a = gg(a, bb, c, d, x[k + 9], 5, 568446438); d = gg(d, a, bb, c, x[k + 14], 9, -1019803690); c = gg(c, d, a, bb, x[k + 3], 14, -187363961); bb = gg(bb, c, d, a, x[k + 8], 20, 1163531501);
+        a = gg(a, bb, c, d, x[k + 13], 5, -1444681467); d = gg(d, a, bb, c, x[k + 2], 9, -51403784); c = gg(c, d, a, bb, x[k + 7], 14, 1735328473); bb = gg(bb, c, d, a, x[k + 12], 20, -1926607734);
+        a = hh(a, bb, c, d, x[k + 5], 4, -378558); d = hh(d, a, bb, c, x[k + 8], 11, -2022574463); c = hh(c, d, a, bb, x[k + 11], 16, 1839030562); bb = hh(bb, c, d, a, x[k + 14], 23, -35309556);
+        a = hh(a, bb, c, d, x[k + 1], 4, -1530992060); d = hh(d, a, bb, c, x[k + 4], 11, 1272893353); c = hh(c, d, a, bb, x[k + 7], 16, -155497632); bb = hh(bb, c, d, a, x[k + 10], 23, -1094730640);
+        a = hh(a, bb, c, d, x[k + 13], 4, 681279174); d = hh(d, a, bb, c, x[k], 11, -358537222); c = hh(c, d, a, bb, x[k + 3], 16, -722521979); bb = hh(bb, c, d, a, x[k + 6], 23, 76029189);
+        a = hh(a, bb, c, d, x[k + 9], 4, -640364487); d = hh(d, a, bb, c, x[k + 12], 11, -421815835); c = hh(c, d, a, bb, x[k + 15], 16, 530742520); bb = hh(bb, c, d, a, x[k + 2], 23, -995338651);
+        a = ii(a, bb, c, d, x[k], 6, -198630844); d = ii(d, a, bb, c, x[k + 7], 10, 1126891415); c = ii(c, d, a, bb, x[k + 14], 15, -1416354905); bb = ii(bb, c, d, a, x[k + 5], 21, -57434055);
+        a = ii(a, bb, c, d, x[k + 12], 6, 1700485571); d = ii(d, a, bb, c, x[k + 3], 10, -1894986606); c = ii(c, d, a, bb, x[k + 10], 15, -1051523); bb = ii(bb, c, d, a, x[k + 1], 21, -2054922799);
+        a = ii(a, bb, c, d, x[k + 8], 6, 1873313359); d = ii(d, a, bb, c, x[k + 15], 10, -30611744); c = ii(c, d, a, bb, x[k + 6], 15, -1560198380); bb = ii(bb, c, d, a, x[k + 13], 21, 1309151649);
+        a = ii(a, bb, c, d, x[k + 4], 6, -145523070); d = ii(d, a, bb, c, x[k + 11], 10, -1120210379); c = ii(c, d, a, bb, x[k + 2], 15, 718787259); bb = ii(bb, c, d, a, x[k + 9], 21, -343485551);
+        a = au(a, oa); bb = au(bb, ob); c = au(c, oc); d = au(d, od);
+    }
+    return hexh(a) + hexh(bb) + hexh(c) + hexh(d);
+}
+
 // ---- 指令构造（node 可断言字段）----
 function 造hello(n) { return { t: "hello", n: n }; }
 function 造dir(p) { return { t: "dir", p: String(p || "") }; }
@@ -211,6 +280,305 @@ function 造thb(p) { return { t: "thb", p: String(p || "") }; }
 function 造orig(p, f) { return { t: "orig", p: String(p || ""), f: String(f || "") }; }
 function 造pick(kind, p, f, on) { return { t: "pick", kind: kind, p: String(p || ""), f: String(f || ""), on: !!on }; }
 function 造lib() { return { t: "lib" }; }
+// ---- 进度刷新指令（v1.61：手机主动问电脑端当前任务进展）----
+function 造stat() { return { t: "stat" }; }
+// ---- cfg 指令（电脑端配置；服务端分发只认 t 字段，op=get/set）----
+function 造cfgGet() { return { t: "cfg", op: "get" }; }
+function 造cfgSet(频道, ws4, ws5) {
+    var o = { t: "cfg", op: "set" };
+    if (频道) o["频道"] = String(频道);
+    if (ws4) o.ws4 = String(ws4);
+    if (ws5) o.ws5 = String(ws5);
+    return o;
+}
+// ---- 遥控指令（v1.62：拉参数/发起任务/停止；服务端只认 t 字段）----
+function 造paramsGet() { return { t: "params", op: "get" }; }
+// v1.64：run 只发参数——两栏不传（电脑端用自己当前勾选）
+function 造run(参数) {
+    return { t: "run", "参数": (参数 || {}) };
+}
+function 造stop() { return { t: "stop" }; }
+// v1.64：拉电脑端任务卡镜像（回执 st{ok,镜像} / 广播 {t:"mirror",镜像}）
+function 造mirror() { return { t: "mirror" }; }
+// ---- v1.66 R2 中转指令（与电脑端 手机服务.pyw v1.5+ 协议钉死）----
+var R2总前缀 = "FaceFusion中转";
+var 手机上传前缀 = "手机上传";        // 手机传素材的对象键前缀（R2总前缀下）
+var 成品前缀 = "成品";                // get 取回成品的对象键前缀（R2总前缀下）
+// 切勾选（≠pick！pick是进出池子，check只动勾选=建卡/撤卡；勾选态随镜像自动回）
+function 造check(kind, p, f, on) { return { t: "check", kind: kind, p: String(p || ""), f: String(f || ""), on: !!on }; }
+// 成品清单（回 st{ok,任务s:[{批次,时间,文件:[{名,路径,大小,时间}]}],截断}）
+function 造tasks() { return { t: "tasks" }; }
+// 取回成品（回 受理 st{ok,阶段:'受理'} + 完成 st{ok,阶段:'完成',键:'FaceFusion中转/成品/<时刻>_<名>',大小}）
+function 造get(路径) { return { t: "get", 路径: String(路径 || "") }; }
+// 删云端中转件（成品下载完必发；只许 成品/ 与 手机上传/ 前缀）
+function 造del(键) { return { t: "del", 键: String(键 || "") }; }
+// 手机素材上传登记（PUT R2 成功后发；回 受理 + 完成 st{ok,阶段:'完成',路径,名,大小,键}）
+function 造pull(键, 类) { return { t: "pull", 键: String(键 || ""), 类: String(类 || "") }; }
+
+// ============================================================
+// 二·B、R2 直传线路（v1.66；SigV4/S3 自 看图器上传助手.js:381-426 移植）
+//   · 只读手机 r2_config.ini 的 [R2] 段，绝不写回；
+//   · 上传=单对象整 PUT（对象键 FaceFusion中转/手机上传/<时刻戳>_<名>），
+//     流式 SHA256 + 流式写体，不整读进内存；下载同口径流式落盘；
+//   · 电脑端 pull/tasks/get/del 四指令管登记/取回/清理，手机只管传与下。
+// ============================================================
+var S3用户代理 = "rclone/v1.74.0";       // R2 网关强制校验 UA
+var R2配置路径 = ["/storage/emulated/0/脚本/r2_config.ini",
+                  "/storage/emulated/0/r2_config.ini"];
+var R2凭据缓存 = null;
+
+function 读INI(路径) {
+    var 文本 = "";
+    try { if (files.exists(路径)) 文本 = String(files.read(路径)); } catch (e) { return null; }
+    文本 = 文本.replace(/^\uFEFF/, "");
+    if (!文本) return null;
+    var 段表 = {}, 当前 = "", 行们 = 文本.split(/\r?\n/);
+    for (var i = 0; i < 行们.length; i++) {
+        var s = String(行们[i]).replace(/^\s+|\s+$/g, "");
+        if (!s || s.charAt(0) === "#" || s.charAt(0) === ";") continue;
+        var m = s.match(/^\[(.+?)\]$/);
+        if (m) { 当前 = m[1].replace(/^\s+|\s+$/g, ""); if (!段表[当前]) 段表[当前] = {}; continue; }
+        var k = s.indexOf("=");
+        if (k <= 0 || !当前) continue;
+        段表[当前][s.substring(0, k).replace(/^\s+|\s+$/g, "")] =
+            s.substring(k + 1).replace(/^\s+|\s+$/g, "");
+    }
+    return 段表;
+}
+// R2 凭据：缺关键项返回 null（调用方据此提示不可用）
+function 取R2凭据() {
+    if (R2凭据缓存) return R2凭据缓存;
+    var ini = null;
+    for (var i = 0; i < R2配置路径.length; i++) { ini = 读INI(R2配置路径[i]); if (ini) break; }
+    var s = (ini && ini["R2"]) ? ini["R2"] : {};
+    var 取 = function (名们) {
+        for (var j = 0; j < 名们.length; j++) if (s[名们[j]]) return String(s[名们[j]]);
+        return "";
+    };
+    var 桶 = 取(["bucket_name", "bucket"]) || "fox";
+    var ak = 取(["access_key", "access_key_id"]);
+    var sk = 取(["secret_key", "secret_access_key"]);
+    var 端点 = (取(["endpoint_url", "endpoint"]) || "").replace(/\/+$/, "");
+    var 区域 = 取(["region"]) || "us-east-1";
+    if (!(ak && sk && 端点 && 桶)) return null;
+    R2凭据缓存 = { 桶: 桶, ak: ak, sk: sk, 基址: 端点,
+                   主机: 端点.replace(/^https?:\/\//i, ""), 区域: 区域 };
+    return R2凭据缓存;
+}
+function 十六(字节) {
+    var sb = "";
+    for (var i = 0; i < 字节.length; i++) {
+        var v = (字节[i] & 0xff).toString(16);
+        if (v.length < 2) v = "0" + v;
+        sb += v;
+    }
+    return sb;
+}
+function HMAC字节(密钥, 数据) {
+    var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+    mac.init(new javax.crypto.spec.SecretKeySpec(密钥, "HmacSHA256"));
+    return mac.doFinal(数据);
+}
+// RFC3986 严格编码（除 A-Za-z0-9-_.~ 全转义；路径保留 /）
+function 严格编码(s, 保斜杠) {
+    var b = utf8字节(String(s)), 出 = "";
+    for (var i = 0; i < b.length; i++) {
+        var c = b[i] & 0xff, ch = String.fromCharCode(c);
+        if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) ||
+            ch === "-" || ch === "_" || ch === "." || ch === "~" || (保斜杠 && ch === "/")) 出 += ch;
+        else { var h = c.toString(16).toUpperCase(); 出 += "%" + (h.length < 2 ? "0" + h : h); }
+    }
+    return 出;
+}
+function 字节数组SHA256(字节) {
+    var md = java.security.MessageDigest.getInstance("SHA-256");
+    md.update(字节);
+    return md.digest();
+}
+// 文件 SHA256（流式，8MB 缓冲，不整读内存）
+function 文件SHA256(本地) {
+    var md = java.security.MessageDigest.getInstance("SHA-256");
+    var fis = new java.io.FileInputStream(本地);
+    try {
+        var buf = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 8 * 1024 * 1024);
+        for (;;) {
+            var n = fis.read(buf);
+            if (n < 0) break;
+            if (n > 0) md.update(buf, 0, n);
+        }
+    } finally { try { fis.close(); } catch (e) {} }
+    return 十六(md.digest());
+}
+function 裸HTTP(方法, url, 头, 体字节) {
+    var 连 = null;
+    try {
+        连 = new java.net.URL(url).openConnection();
+        连.setRequestMethod(方法);
+        连.setConnectTimeout(20000);
+        连.setReadTimeout(300000);
+        连.setDoInput(true);
+        if (体字节) 连.setDoOutput(true);
+        try { 连.setRequestProperty("User-Agent", S3用户代理); } catch (e) {}
+        for (var k in 头) {
+            if (String(k).toLowerCase() === "host") continue;
+            连.setRequestProperty(k, String(头[k]));
+        }
+        if (体字节) {
+            连.setFixedLengthStreamingMode(体字节.length);
+            var os = 连.getOutputStream();
+            try { os.write(体字节); os.flush(); } finally { try { os.close(); } catch (e) {} }
+        }
+        var 码 = 连.getResponseCode();
+        var 流 = (码 >= 200 && 码 < 300) ? 连.getInputStream() : 连.getErrorStream();
+        var 包 = new java.io.ByteArrayOutputStream();
+        var buf = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 64 * 1024);
+        if (流) { try { var n; while ((n = 流.read(buf)) > 0) 包.write(buf, 0, n); } finally { try { 流.close(); } catch (e2) {} } }
+        var 体 = 包.toByteArray();
+        return { 码: 码, 体: 体, 文: String(new java.lang.String(体, "UTF-8")) };
+    } finally { try { if (连) 连.disconnect(); } catch (e) {} }
+}
+// 一次带 SigV4 签名的 S3 请求（载荷SHA 由调用方给好：小体算字节、文件流式算）
+function S3签名请求(凭据, 方法, 对象键, 体字节, 载荷SHA, 响应落盘) {
+    var 载荷SHA实 = 载荷SHA || (体字节 ? 十六(字节数组SHA256(体字节))
+                                    : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    var 格式 = new java.text.SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'");
+    格式.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+    var 时刻 = 格式.format(new java.util.Date());
+    var 日 = 时刻.substring(0, 8);
+    var 键 = String(对象键 || "").replace(/\\/g, "/").replace(/^\/+/, "");
+    var 路径 = "/" + 严格编码(键, true);          // R2 虚拟主机式：host=桶.主机
+    var 主机 = 凭据.桶 + "." + 凭据.主机;
+    var 请求基址 = 凭据.基址.replace(/^(https?):\/\//i, "$1://" + 凭据.桶 + ".");
+    var 头表 = { "host": 主机, "x-amz-content-sha256": 载荷SHA实, "x-amz-date": 时刻 };
+    var 名表 = [];
+    for (var n in 头表) 名表.push(n);
+    名表.sort();
+    var 规范头 = "";
+    for (var j = 0; j < 名表.length; j++)
+        规范头 += 名表[j] + ":" + String(头表[名表[j]]).replace(/^\s+|\s+$/g, "") + "\n";
+    var 签名头 = 名表.join(";");
+    var 待签 = "AWS4-HMAC-SHA256\n" + 时刻 + "\n" + 日 + "/" + 凭据.区域 + "/s3/aws4_request\n" +
+               十六(字节数组SHA256(utf8字节(方法 + "\n" + 路径 + "\n" + "\n" + 规范头 + "\n" +
+                                签名头 + "\n" + 载荷SHA实)));
+    var k = HMAC字节(utf8字节("AWS4" + 凭据.sk), utf8字节(日));
+    k = HMAC字节(k, utf8字节(凭据.区域));
+    k = HMAC字节(k, utf8字节("s3"));
+    k = HMAC字节(k, utf8字节("aws4_request"));
+    头表["Authorization"] = "AWS4-HMAC-SHA256 Credential=" + 凭据.ak + "/" + 日 + "/" +
+        凭据.区域 + "/s3/aws4_request, SignedHeaders=" + 签名头 + ", Signature=" +
+        十六(HMAC字节(k, utf8字节(待签)));
+    // 响应落盘模式（GET 成品）：流式写文件，返回 {码,落盘}
+    if (响应落盘) {
+        var 连 = null;
+        try {
+            连 = new java.net.URL(请求基址 + 路径).openConnection();
+            连.setRequestMethod(方法);
+            连.setConnectTimeout(20000);
+            连.setReadTimeout(600000);
+            try { 连.setRequestProperty("User-Agent", S3用户代理); } catch (e0) {}
+            for (var h in 头表) {
+                if (String(h).toLowerCase() === "host") continue;
+                连.setRequestProperty(h, String(头表[h]));
+            }
+            var 码 = 连.getResponseCode();
+            if (码 < 200 || 码 >= 300) {
+                var 错流 = 连.getErrorStream();
+                var 错文 = "";
+                if (错流) { try { 错文 = String(new java.lang.String(裸读尽(错流), "UTF-8")); } catch (e1) {} }
+                return { 码: 码, 错: 错文.substring(0, 400) };
+            }
+            var ins = 连.getInputStream();
+            var fos = new java.io.FileOutputStream(响应落盘);
+            var b2 = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 64 * 1024);
+            var 总 = 0;
+            try { var n2; while ((n2 = ins.read(b2)) > 0) { fos.write(b2, 0, n2); 总 += n2; } }
+            finally { try { fos.close(); } catch (e2) {} try { ins.close(); } catch (e3) {} }
+            return { 码: 码, 落盘: 响应落盘, 大小: 总 };
+        } finally { try { if (连) 连.disconnect(); } catch (e4) {} }
+    }
+    return 裸HTTP(方法, 请求基址 + 路径, 头表, 体字节 || null);
+}
+function 裸读尽(流) {
+    var 包 = new java.io.ByteArrayOutputStream();
+    var buf = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 64 * 1024);
+    try { var n; while ((n = 流.read(buf)) > 0) 包.write(buf, 0, n); } finally { try { 流.close(); } catch (e) {} }
+    return 包.toByteArray();
+}
+// 整文件流式 PUT 到 R2（对象键任意前缀下）；成功 return {ok:1,大小}，失败 {ok:0,err}
+function R2整文件PUT(本地, 对象键) {
+    var 凭据 = 取R2凭据();
+    if (!凭据) return { ok: 0, err: "手机未找到 R2 凭据（r2_config.ini [R2]）" };
+    if (!files.exists(本地)) return { ok: 0, err: "本地文件不存在：" + 本地 };
+    var 大小 = new java.io.File(本地).length();
+    var sha = 文件SHA256(本地);
+    var fis = new java.io.FileInputStream(本地);
+    try {
+        var 格式 = new java.text.SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'");
+        格式.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        var 时刻 = 格式.format(new java.util.Date());
+        var 日 = 时刻.substring(0, 8);
+        var 键 = String(对象键 || "").replace(/\\/g, "/").replace(/^\/+/, "");
+        var 路径 = "/" + 严格编码(键, true);
+        var 主机 = 凭据.桶 + "." + 凭据.主机;
+        var 头表 = { "host": 主机, "x-amz-content-sha256": sha, "x-amz-date": 时刻 };
+        var 名表 = [];
+        for (var n in 头表) 名表.push(n);
+        名表.sort();
+        var 规范头 = "";
+        for (var j = 0; j < 名表.length; j++)
+            规范头 += 名表[j] + ":" + String(头表[名表[j]]).replace(/^\s+|\s+$/g, "") + "\n";
+        var 签名头 = 名表.join(";");
+        var 待签 = "AWS4-HMAC-SHA256\n" + 时刻 + "\n" + 日 + "/" + 凭据.区域 + "/s3/aws4_request\n" +
+                   十六(字节数组SHA256(utf8字节("PUT\n" + 路径 + "\n" + "\n" + 规范头 + "\n" +
+                                    签名头 + "\n" + sha)));
+        var k = HMAC字节(utf8字节("AWS4" + 凭据.sk), utf8字节(日));
+        k = HMAC字节(k, utf8字节(凭据.区域));
+        k = HMAC字节(k, utf8字节("s3"));
+        k = HMAC字节(k, utf8字节("aws4_request"));
+        头表["Authorization"] = "AWS4-HMAC-SHA256 Credential=" + 凭据.ak + "/" + 日 + "/" +
+            凭据.区域 + "/s3/aws4_request, SignedHeaders=" + 签名头 + ", Signature=" +
+            十六(HMAC字节(k, utf8字节(待签)));
+        var url = 凭据.基址.replace(/^(https?):\/\//i, "$1://" + 凭据.桶 + ".") + 路径;
+        var 连 = new java.net.URL(url).openConnection();
+        try {
+            连.setRequestMethod("PUT");
+            连.setConnectTimeout(20000);
+            连.setReadTimeout(600000);
+            连.setDoOutput(true);
+            连.setFixedLengthStreamingMode(大小);
+            try { 连.setRequestProperty("User-Agent", S3用户代理); } catch (e0) {}
+            for (var h in 头表) {
+                if (String(h).toLowerCase() === "host") continue;
+                连.setRequestProperty(h, String(头表[h]));
+            }
+            var os = 连.getOutputStream();
+            var buf = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, 1024 * 1024);
+            try { var n2; while ((n2 = fis.read(buf)) > 0) os.write(buf, 0, n2); os.flush(); }
+            finally { try { os.close(); } catch (e2) {} }
+            var 码 = 连.getResponseCode();
+            if (码 >= 200 && 码 < 300) return { ok: 1, 大小: 大小 };
+            var 错 = "";
+            try { 错 = String(new java.lang.String(裸读尽(连.getErrorStream()), "UTF-8")); } catch (e3) {}
+            return { ok: 0, err: "HTTP " + 码 + " " + 错.substring(0, 300) };
+        } finally { try { 连.disconnect(); } catch (e4) {} }
+    } finally { try { fis.close(); } catch (e5) {} }
+}
+// R2 GET 对象流式落盘；成功 {ok:1,大小}，失败 {ok:0,err}
+function R2对象GET(对象键, 落盘路径) {
+    var 凭据 = 取R2凭据();
+    if (!凭据) return { ok: 0, err: "手机未找到 R2 凭据（r2_config.ini [R2]）" };
+    var r = S3签名请求(凭据, "GET", 对象键, null, null, 落盘路径);
+    if (r.码 >= 200 && r.码 < 300) return { ok: 1, 大小: r.大小, 落盘: r.落盘 };
+    try { if (files.exists(落盘路径)) files.remove(落盘路径); } catch (e) {}
+    return { ok: 0, err: "HTTP " + r.码 + " " + (r.错 || "") };
+}
+// R2 DELETE 对象
+function R2对象DEL(对象键) {
+    var 凭据 = 取R2凭据();
+    if (!凭据) return { ok: 0, err: "手机未找到 R2 凭据" };
+    var r = S3签名请求(凭据, "DELETE", 对象键, null, null, null);
+    return (r.码 >= 200 && r.码 < 300) ? { ok: 1 } : { ok: 0, err: "HTTP " + r.码 };
+}
 
 // ============================================================
 // 二、WS 双线（WS4主 / WS5备，各一条 OkHttp 连接，断线各自退避重连）
@@ -272,7 +640,8 @@ function 标记握手(名) {
     记日志("握手成功（" + 名 + "，电脑端在线）");
     if (!握手完成) {
         握手完成 = true;
-        发指令(造lib());
+        发指令(造mirror());                           // v1.64：拉电脑任务卡镜像（原 lib 请求）
+        if (当前页 === "rc") 发指令(造paramsGet());   // 启动时就在遥控页：握手一成补拉参数（进页那次发早了还没连上）
         要目录(当前目录);
     }
     更新点();
@@ -372,12 +741,18 @@ function 处理原文(线名, 文本) {
     if (已见mid[键]) return;
     已见mid[键] = now;
     var o = null;
-    try { o = JSON.parse(正文); } catch (e) { return; }
+    try { o = JSON.parse(正文); } catch (e) { 记日志("JSON解析失败 len=" + 正文.length + "：" + e); return; }
     if (!o || typeof o !== "object") return;
-    处理消息(o, 线名);
+    // v1.63 致命修复：回包处理全在 OkHttp WS 线程，直接摸 UI 会被安卓
+    // CalledFromWrongThreadException 拒掉（日志「弹窗行构建异常」实锤），
+    // 目录/素材库/参数/进度从此全都画不出来。统一经 界面跑 搬回 UI 线程。
+    界面跑(function () {
+        try { 处理消息(o, 线名); }
+        catch (e) { 记日志("消息处理异常 t=" + (o && o.t) + "：" + e); }
+    });
 }
 function 处理消息(m, 线名) {
-    var t = String(m.t || "");
+    var t = String(m.t || m.cmd || "");          // cfg 协议走 cmd:"st"，握手等走 t:"st"，两者都认
     if (t === "st") {
         if (m.n != null) {                            // 严格握手：n 必须是我发的 nonce
             var 命中 = false;
@@ -388,20 +763,842 @@ function 处理消息(m, 线名) {
             if (!命中 && m.v === "err") 顶条闪("电脑端应答异常：" + String(m.msg || ""));
             return;
         }
-        if (m.ok === 1) {                             // pick 回执：更新计数
-            if (typeof m.ref === "number") 计数参 = m.ref;
-            if (typeof m.tgt === "number") 计数目 = m.tgt;
-            更新计数();
+        if (m.cfg != null && typeof m.cfg === "object") { 展示电脑配置(m.cfg); return; }   // cfg get 回执
+        if (m["状态"] != null && typeof m["状态"] === "object") {                         // stat 主动刷新回执：回包带"状态"字段→同 prog 的UI更新（v1.61）
+            收进度(m["状态"]);
+            顶条闪("进度已刷新");
             return;
         }
-        if (m.ok === 0 || m.v === "err") { 顶条闪("电脑：" + String(m.msg || "操作失败")); return; }
+        if (m["镜像"] != null && typeof m["镜像"] === "object") { 收镜像(m); return; }   // v1.64 mirror 请求回执 st{ok,镜像}：只更新UI，绝不回帧（省流）
+        if (m["任务s"] != null && typeof m["任务s"] === "object") { 收成品清单(m); return; }   // v1.66 tasks 回执
+        if (m["阶段"] === "受理") { 顶条闪("电脑已受理，处理中…"); return; }                   // v1.66 pull/get 受理帧
+        if (m["阶段"] === "完成" && m["键"]) { 收成品键(m); return; }                           // v1.66 get 终帧（云端键就绪）
+        if (m["阶段"] === "完成" && (m.kind === "ref" || m.kind === "tgt")) { 顶条闪("素材已入电脑池子：" + 路名(String(m["路径"] || ""))); return; }   // v1.66 pull 终帧
+        if (m.ok === 1 && m.on != null && (m.kind === "ref" || m.kind === "tgt")) { 顶条闪("勾选已切换，等电脑端镜像刷新…"); return; }   // v1.66 check 确认帧（勾选态随后随镜像自动回）
+        var 回类 = st回执判别(m, Date.now() - 停止等刻);   // v1.62：参数数组/批次/stop文本 三类新回执判别
+        if (回类 === "参数") { 收参数(m); return; }
+        if (回类 === "run") { 顶条闪("任务已发起 批次 " + String(m["批次"])); return; }
+        if (回类 === "stop") { 停止等刻 = 0; 顶条闪(String(m["文本"] || "已停止")); return; }
+        if (m.ok === 1) {
+            if (typeof m.ref === "number" || typeof m.tgt === "number") {  // pick 回执：更新计数
+                if (typeof m.ref === "number") 计数参 = m.ref;
+                if (typeof m.tgt === "number") 计数目 = m.tgt;
+                更新计数();
+                return;
+            }
+            if (cfg等 === "set" && Date.now() - cfg等刻 < 20000) {          // cfg set 回执
+                cfg等 = null;
+                顶条闪("电脑端配置已保存（改完线路后两端须一致）");
+                return;
+            }
+            return;
+        }
+        if (m.ok === 0 || m.v === "err") { 顶条闪("电脑：" + String(m.err || m.msg || "操作失败")); return; }
         return;
     }
     if (t === "lib") { 存库(m); return; }
+    if (t === "mirror") { 收镜像(m); return; }   // v1.64：电脑GUI任务卡一变就推的广播——只更新UI，绝不回帧（省流铁律防自乒乓）
+    if (t === "prog") { 收进度(m); return; }   // v1.61：电脑端任务进度广播——只更新UI，绝不回帧（省流铁律防自乒乓）
     if (t === "dir") { 画目录(m); return; }
     if (t === "thb") { 应用批量缩略(m); return; }
     if (t === "th") { 应用单缩略(m); return; }
     if (t === "og") { 看远端图(m); return; }
+}
+
+// ---- cfg 电脑端配置（设置页第二区）----
+var cfg等 = null, cfg等刻 = 0;         // "get"/"set" = 已发 cfg 指令等回执
+function cfg发(o, kind) {
+    var ok = 发指令(o);
+    if (ok) { cfg等 = kind; cfg等刻 = Date.now(); }
+    else 顶条闪("没发出去（WS 未连），稍后再试");
+    return ok;
+}
+function 首个非空() {
+    for (var i = 0; i < arguments.length; i++) {
+        var v = arguments[i];
+        if (v != null && v !== "") return String(v);
+    }
+    return "（空）";
+}
+function 展示电脑配置(c) {
+    cfg等 = null;
+    var r2 = (c && typeof c.r2 === "object" && c.r2 != null) ? c.r2 : {};
+    var 文 = [
+        "—— 电脑端配置（" + 现在() + " 取回）——",
+        "频道：" + 首个非空(c["频道"], c.chan),
+        "WS4：" + 首个非空(c.ws4),
+        "WS5：" + 首个非空(c.ws5),
+        "数据根：" + 首个非空(c["数据根"], c.root),
+        "版本：" + 首个非空(c["版本"], c.ver),
+        "R2桶：" + 首个非空(r2["桶"], r2.bucket),
+        "R2前缀：" + 首个非空(r2["前缀"], r2.prefix),
+        "R2凭据：" + 首个非空(r2["凭据"], r2.cred)
+    ].join("\n");
+    界面跑(function () {
+        try { ui.cfgText.setText(文); } catch (e) {}
+    });
+    顶条闪("已取到电脑端配置");
+}
+function 看电脑配置() {
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    cfg发(造cfgGet(), "get");
+}
+function 发电脑配置修改() {
+    var ch = "", w4 = "", w5 = "";
+    try {
+        ch = String(ui.cfgCh.getText() || "").trim();
+        w4 = String(ui.cfgWs4.getText() || "").trim();
+        w5 = String(ui.cfgWs5.getText() || "").trim();
+    } catch (e) { 顶条闪("读取输入框失败：" + e); return; }
+    if (!ch && !w4 && !w5) { 顶条闪("三项都留空＝没有要改的"); return; }
+    if (w4 && !/^wss:\/\//.test(w4)) { 顶条闪("WS4地址须以 wss:// 开头，未发送"); return; }
+    if (w5 && !/^wss:\/\//.test(w5)) { 顶条闪("WS5地址须以 wss:// 开头，未发送"); return; }
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    if (cfg发(造cfgSet(ch, w4, w5), "set")) 顶条闪("已发电脑端配置修改，等回执…");
+}
+
+// ============================================================
+// 三B、电脑端任务进度（prog 广播 / stat 主动刷新，v1.61）
+// ============================================================
+var 进度态 = null;               // 最近一次 prog/st{状态} 的状态对象（选图页不可见时也只存内存）
+var 进度发刻 = 0;                // 上次成功发出 stat 的时刻（60秒节流）
+// 纯函数：由状态对象生成进度栏两行文本（node 可断言）
+function 进度摘要(s) {
+    s = (s && typeof s === "object") ? s : {};
+    var 任务 = String(s["任务"] || "run");
+    if (任务 === "idle") return { 横: "电脑空闲", 文: String(s["文本"] || "") };
+    if (任务 === "error") return { 横: "电脑端出错：" + String(s["文本"] || "未知错误"), 文: "" };
+    var 横 = String(s["阶段"] || "正在处理");
+    if (s["进度"] != null) 横 += " " + Math.round(Number(s["进度"]) || 0) + "%";
+    if (s["步"]) 横 += " · " + String(s["步"]);
+    if (s["目标"]) 横 += " · " + String(s["目标"]);
+    return { 横: 横, 文: String(s["文本"] || "") };
+}
+// 收 prog 帧 / st{状态} 回执统一入口：只存内存+更新UI，绝不回帧（省流铁律防自乒乓）
+function 收进度(m) {
+    if (!m || typeof m !== "object") return;
+    进度态 = {
+        任务: String(m["任务"] || ""),
+        阶段: String(m["阶段"] || ""),
+        进度: (m["进度"] != null && !isNaN(Number(m["进度"]))) ? Number(m["进度"]) : null,
+        步: String(m["步"] || ""),
+        目标: String(m["目标"] || ""),
+        文本: String(m["文本"] || ""),
+        时间戳: String(m["时间戳"] || ""),
+        产出: Array.isArray(m["产出"]) ? m["产出"] : []    // v1.62：产出文件数组（遥控页产出区用）
+    };
+    更新进度栏();
+}
+// 渲染进度栏：v1.62 起进度栏挪到遥控页顶部（仅遥控页显示）；没拿到过进度时给引导文案
+function 更新进度栏() {
+    界面跑(function () {
+        try {
+            var 显 = (当前页 === "rc");
+            ui.progRow.setVisibility(显 ? 0 : 8);
+            if (!显) return;
+            if (!进度态) {
+                ui.progMain.setText("电脑任务：未获取（点「刷新进度」拉取）");
+                ui.progSub.setVisibility(8);
+            } else {
+                var s = 进度摘要(进度态);
+                ui.progMain.setText(s.横);
+                ui.progSub.setText(s.文);
+                ui.progSub.setVisibility(s.文 ? 0 : 8);
+            }
+        } catch (e) {}
+        try { 画产出(); } catch (e2) {}
+        try { 更新遥控钮(); } catch (e3) {}
+    });
+}
+// 「刷新进度」按钮：发 {t:"stat"}，60秒内只发一次（now 参数留给单测 mock 时间）
+function 刷新进度(now) {
+    now = (now == null ? Date.now() : Number(now));
+    if (now - 进度发刻 < 60000) { 顶条闪("刚刷过（60秒内只刷一次）"); return false; }
+    if (!发指令(造stat())) { 顶条闪("没发出去（WS 未连），稍后再试"); return false; }
+    进度发刻 = now;
+    顶条闪("已发刷新，等电脑回进度…");
+    return true;
+}
+
+// ============================================================
+// 三C、遥控页：参数拉取渲染 + 发起/停止任务（v1.62）
+// ============================================================
+var 参数表 = [];                  // [{键,中文名,类型,选择,默认}]（电脑端 params 回执）
+var param控件表 = {};             // 键 -> {类型:"sel"/"input", 控件, 项}
+var 停止等刻 = 0;                 // 最近成功发出 stop 的时刻（stop 回执按 20 秒窗口判别）
+var 遥控参数 = (function () {     // 改动暂存：键=参数键，值=用户改的值；storages 持久化
+    try {
+        var s = String(存.get("遥控参数", "") || "");
+        var o = JSON.parse(s);
+        if (o && typeof o === "object") return o;
+    } catch (e) {}
+    return {};
+})();
+
+// 纯函数：st 回执判别（node 可断言）——参数数组/批次/stop文本 三类；都带则按此优先级；返回 null 走老分支
+function st回执判别(m, 停止距今) {
+    if (Array.isArray(m["参数"])) return "参数";
+    if (m["批次"] != null) return "run";
+    if (m["文本"] != null && 停止距今 < 20000) return "stop";
+    return null;
+}
+// 纯函数：互斥置灰逻辑（node 可断言）——进度态.任务==="run" 时禁发起、开停止
+function 遥控钮态(s) {
+    var 任务 = "";
+    if (s && typeof s === "object") 任务 = String(s["任务"] || s.任务 || "");
+    var run = (任务 === "run");
+    return { 可发起: !run, 可停止: run };
+}
+// 纯函数：按类型把输入文本转成协议值（node 可断言）——int/float 转 Number，list 逗号分隔成数组，str 原样
+function 参数转换(类型, v) {
+    类型 = String(类型 || "str");
+    if (类型 === "int") { var n = parseInt(v, 10); return isNaN(n) ? String(v) : n; }
+    if (类型 === "float") { var f = parseFloat(v); return isNaN(f) ? String(v) : f; }
+    if (类型 === "list") {
+        var parts = String(v == null ? "" : v).split(",");
+        var 出 = [];
+        for (var i = 0; i < parts.length; i++) { var s2 = parts[i].replace(/^\s+|\s+$/g, ""); if (s2) 出.push(s2); }
+        return 出;
+    }
+    return String(v == null ? "" : v);
+}
+// 纯函数：汇总改动参数（node 可断言）——与默认相同或空串的不传，只传改过的
+function 参数改动汇总(表, 取值) {
+    var 出 = {};
+    for (var i = 0; i < 表.length; i++) {
+        var 项 = 表[i];
+        var v = 取值(项);
+        if (v == null || String(v).replace(/^\s+|\s+$/g, "") === "") continue;
+        var 转 = 参数转换(项.类型, v);
+        var 默 = 参数转换(项.类型, 项.默认);
+        if (JSON.stringify(转) === JSON.stringify(默)) continue;
+        出[项.键] = 转;
+    }
+    return 出;
+}
+// 纯函数：素材库一栏 → 全量路径数组（run 帧用）
+function 库路径s(列) {
+    var 出 = [];
+    for (var i = 0; i < 列.length; i++) 出.push(String(列[i].path));
+    return 出;
+}
+// 当前该显示的参数值：暂存优先，否则默认；list 数组转逗号串
+function 参数显示值(项) {
+    var v = (遥控参数[项.键] != null) ? 遥控参数[项.键] : 项.默认;
+    if (Array.isArray(v)) return v.join(", ");
+    return String(v == null ? "" : v);
+}
+// 读某项当前值：输入框读控件，选择项读暂存/默认
+function 参数当前值(项) {
+    var c = param控件表[项.键];
+    if (c && c.类型 === "input") {
+        try { return String(c.控件.getText()); } catch (e) { return 参数显示值(项); }
+    }
+    return 参数显示值(项);
+}
+// 把输入框当前值收进暂存并持久化（切页重画/收新参数/发起任务前调用，防丢输入）
+function 存参数输入() {
+    for (var k in param控件表) {
+        var c = param控件表[k];
+        if (c.类型 !== "input") continue;
+        try { 遥控参数[k] = String(c.控件.getText()); } catch (e) {}
+    }
+    try { 存.put("遥控参数", JSON.stringify(遥控参数)); } catch (e2) {}
+}
+function 参数改动汇总UI() {
+    存参数输入();
+    return 参数改动汇总(参数表, 参数当前值);
+}
+// 收 params 回执：先收输入防丢 → 重建参数表 → 重画
+function 收参数(m) {
+    var arr = Array.isArray(m["参数"]) ? m["参数"] : [];
+    存参数输入();
+    var 出 = [];
+    for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it || typeof it !== "object" || it["键"] == null) continue;
+        出.push({
+            键: String(it["键"]),
+            中文名: String(it["中文名"] || it["键"]),
+            类型: String(it["类型"] || "str"),
+            选择: Array.isArray(it["选择"]) ? it["选择"] : null,
+            默认: it["默认"]
+        });
+    }
+    参数表 = 出;
+    画参数区();
+    顶条闪("已取到电脑端参数 " + 参数表.length + " 项");
+}
+// 画参数区：紧凑列表（中文名 + 控件）
+function 画参数区() {
+    界面跑(function () {
+        try { ui.rcParamList.removeAllViews(); } catch (e) {}
+        param控件表 = {};
+        if (!参数表.length) {
+            弹窗行(ui.rcParamList, "（还没拿到电脑端参数，进页自动拉或点「重拉」）", function () {}, "#FF8A8F98");
+            return;
+        }
+        for (var i = 0; i < 参数表.length; i++) {
+            try { 参数行(参数表[i]); } catch (e) { 记日志("参数行异常：" + e); }
+        }
+    });
+}
+// 一条参数行：中文名(左，占满) + 控件(右)——有"选择"数组做弹选，否则输入框（list 逗号分隔）
+function 参数行(项) {
+    var 行 = new android.widget.LinearLayout(context);
+    行.setOrientation(0);
+    行.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+    行.setPadding(0, dp(2), 0, dp(2));
+    var 名 = new android.widget.TextView(context);
+    名.setText(String(项.中文名 || 项.键));
+    名.setTextSize(12);
+    名.setTextColor(0xFFDDDDDD | 0);
+    var lp名 = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+    名.setLayoutParams(lp名);
+    行.addView(名);
+    if (Array.isArray(项.选择) && 项.选择.length) {
+        var 值v = new android.widget.TextView(context);
+        值v.setText(参数显示值(项));
+        值v.setTextSize(12);
+        值v.setTextColor(0xFFFFB300 | 0);
+        值v.setGravity(android.view.Gravity.CENTER);
+        值v.setPadding(dp(10), dp(5), dp(10), dp(5));
+        值v.setSingleLine(true);
+        var lp值 = new android.widget.LinearLayout.LayoutParams(-2, -2);
+        值v.setLayoutParams(lp值);
+        值v.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+            onClick: function (v) { 弹参数选择(项, 值v); }
+        }));
+        行.addView(值v);
+        圆角(值v, 0xFF2A2D33, 6);
+        param控件表[项.键] = { 类型: "sel", 控件: 值v, 项: 项 };
+    } else {
+        var 输 = new android.widget.EditText(context);
+        输.setText(参数显示值(项));
+        输.setTextSize(12);
+        输.setTextColor(0xFFFFFFFF | 0);
+        输.setSingleLine(true);
+        输.setPadding(dp(6), dp(2), dp(6), dp(2));
+        if (项.类型 === "list") 输.setHint("逗号分隔");
+        输.setLayoutParams(new android.widget.LinearLayout.LayoutParams(dp(170), -2));
+        行.addView(输);
+        圆角(输, 0xFF22262C, 6);
+        param控件表[项.键] = { 类型: "input", 控件: 输, 项: 项 };
+    }
+    ui.rcParamList.addView(行);
+}
+// 选择项点击：AlertDialog 弹"选择"数组
+function 弹参数选择(项, 值v) {
+    try {
+        var 项s = [];
+        for (var i = 0; i < 项.选择.length; i++) 项s.push(String(项.选择[i]));
+        var jarr = java.lang.reflect.Array.newInstance(java.lang.String, 项s.length);
+        for (var j = 0; j < 项s.length; j++) jarr[j] = 项s[j];
+        new android.app.AlertDialog.Builder(activity)
+            .setTitle(String(项.中文名 || 项.键))
+            .setItems(jarr, new JavaAdapter(android.content.DialogInterface.OnClickListener, {
+                onClick: function (d, w) { 参数选中(项, 项s[w], 值v); }
+            }))
+            .setNegativeButton("取消", null)
+            .show();
+    } catch (e) { 记日志("参数选择弹窗异常：" + e); 顶条闪("弹窗失败，可选：" + 项.选择.join("/")); }
+}
+// 选中某项：按类型转值 → 暂存+持久化 → 刷新行显示
+function 参数选中(项, 值, 值v) {
+    遥控参数[项.键] = 参数转换(项.类型, 值);
+    try { 值v.setText(参数显示值(项)); } catch (e) {}
+    try { 存.put("遥控参数", JSON.stringify(遥控参数)); } catch (e2) {}
+}
+// 产出区：进度态.产出 非空列文件名（点击显示完整路径）
+function 画产出() {
+    界面跑(function () {
+        try { ui.rcOutList.removeAllViews(); } catch (e) {}
+        var 产 = (进度态 && Array.isArray(进度态.产出)) ? 进度态.产出 : [];
+        if (!产.length) {
+            弹窗行(ui.rcOutList, "（暂无产出）", function () {}, "#FF8A8F98");
+            return;
+        }
+        for (var i = 0; i < 产.length; i++) {
+            (function (p) {
+                弹窗行(ui.rcOutList, "📄 " + 路名(p), function () { 顶条闪(String(p)); }, "#FF9CDC9C");
+            })(String(产[i]));
+        }
+    });
+}
+// 发起/停止互斥置灰（进度态.任务==="run"：发起灰、停止单亮）
+function 更新遥控钮() {
+    var 态 = 遥控钮态(进度态);
+    界面跑(function () {
+        try {
+            ui.btnRcRun.setEnabled(态.可发起);
+            ui.btnRcRun.setText(态.可发起 ? "发起任务" : "任务进行中…");
+            圆角(ui.btnRcRun, 态.可发起 ? 0xFF2E7D32 : 0xFF3A3D43, 10);
+            ui.btnRcStop.setEnabled(态.可停止);
+            ui.btnRcStop.setText(态.可停止 ? "停止任务" : "无任务在跑");
+            圆角(ui.btnRcStop, 态.可停止 ? 0xFF8B2E2E : 0xFF3A3D43, 10);
+        } catch (e) {}
+    });
+}
+function 弹确认(标题, 文本, 确认, 确认字) {
+    try {
+        new android.app.AlertDialog.Builder(activity)
+            .setTitle(String(标题))
+            .setMessage(String(文本))
+            .setPositiveButton(String(确认字 || "发起"), new JavaAdapter(android.content.DialogInterface.OnClickListener, {
+                onClick: function (d, w) { try { 确认(); } catch (e) { 记日志("确认执行异常：" + e); } }
+            }))
+            .setNegativeButton("取消", null)
+            .show();
+        return true;
+    } catch (e) { 记日志("弹确认异常：" + e); return false; }
+}
+// 「发起任务」：校验（没在跑/已握手/两栏非零）→ 确认框 → 发 run（v1.64 只发改动参数，两栏用电脑当前勾选）
+function 发起遥控任务() {
+    if (!遥控钮态(进度态).可发起) { 顶条闪("任务正在跑，先「停止任务」再发起"); return; }
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    if (!计数参 || !计数目) { 顶条闪("电脑任务卡还有空栏（参" + 计数参 + " 目" + 计数目 + "），去电脑GUI勾或「选图」页入库"); return; }
+    var 改 = 参数改动汇总UI();
+    var ks = [];
+    for (var k in 改) ks.push(k);
+    var 改文 = ks.length ? ks.join("、") : "无（全部用电脑端默认）";
+    var ok = 弹确认("发起 FaceFusion 任务",
+        "按电脑当前勾选发起：参 " + 计数参 + " × 目 " + 计数目 + "\n参数改动：" + 改文,
+        function () {
+            var 改2 = 参数改动汇总UI();
+            if (!发指令(造run(改2))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
+            顶条闪("已发任务，等电脑端回执…");
+        });
+    if (!ok) 顶条闪("弹窗失败，请重试");
+}
+// 「停止任务」：发 stop，记时刻供回执判别（20 秒窗口）
+function 停止遥控任务() {
+    if (!遥控钮态(进度态).可停止) { 顶条闪("当前没有任务在跑"); return; }
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    if (!发指令(造stop())) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
+    停止等刻 = Date.now();
+    顶条闪("已发停止，等电脑端回执…");
+}
+
+// ============================================================
+// 三D、电脑任务卡镜像（v1.64：mirror 回执/广播 → 素材区缩略条）
+// ============================================================
+var 镜像 = { 参考图: [], 目标: [], 更新时间: "" };   // 电脑GUI任务卡的实时镜像
+var 镜像指纹 = "";                                  // 上次已画内容的 md5（没变不重画）
+// 纯函数：镜像项 {名,路径,视频,勾选,缩略} → 统一结构（拆父目录+名，键=fullPath 口径与老lib一致；node 可断言）
+function 镜像项规整(arr) {
+    var 出 = [];
+    if (!Array.isArray(arr)) return 出;
+    for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it || typeof it !== "object" || it["路径"] == null || it["路径"] === "") continue;
+        var 路径 = String(it["路径"]);
+        var sp = split路径(路径);
+        var 名 = String(it["名"] || "") || sp.f;
+        出.push({
+            名: 名,
+            路径: 路径,
+            p: sp.p,
+            f: sp.f,
+            视频: it["视频"] ? 1 : 0,
+            勾选: it["勾选"] ? 1 : 0,
+            缩略: (typeof it["缩略"] === "string" && it["缩略"]) ? it["缩略"] : null,   // null/空串/缺失→null（画层占位）
+            键: fullPath(sp.p, sp.f)
+        });
+    }
+    return 出;
+}
+// 纯函数：镜像列表 → 勾选=1 的项转库条目 [{p,f,path,键}]（在库判断数据源；node 可断言）
+function 镜像勾选库(列) {
+    var 出 = [];
+    for (var i = 0; i < 列.length; i++) {
+        var it = 列[i];
+        if (!it || !it.勾选) continue;
+        出.push({ p: it.p, f: it.f, path: it.路径, 键: it.键 });
+    }
+    return 出;
+}
+// 纯函数：内容指纹（node 可断言）
+function 镜像指纹算(参考, 目标) { return md5hex(JSON.stringify([参考 || [], 目标 || []])); }
+// 纯函数：两池展示上限（v1.66 老板令：全量展示，参考图池≤72/目标池≤8；node 可断言）
+function 镜像池上限(kind) { return kind === "ref" ? 72 : 8; }
+function 镜像截取(列, kind) {
+    var 上限 = 镜像池上限(kind);
+    var 显 = [];
+    for (var i = 0; i < 列.length && i < 上限; i++) 显.push(列[i]);
+    return { 显: 显, 余数: Math.max(0, 列.length - 显.length) };
+}
+// 纯函数：名字 ≤8 字省略（node 可断言）
+function 镜像项名(f) {
+    var s = String(f || "");
+    return s.length > 8 ? s.substring(0, 8) + "…" : s;
+}
+// 在库判断数据源切换：镜像勾选项 → 库ref/库tgt（选图页徽标/计数跟着镜像走）
+function 同步库自镜像() {
+    库ref = 镜像勾选库(镜像.参考图);
+    库tgt = 镜像勾选库(镜像.目标);
+    计数参 = 库ref.length;
+    计数目 = 库tgt.length;
+}
+// 镜像统一入口：st{镜像} 回执 与 {t:"mirror"} 广播 都进这里——只更新UI，绝不回帧
+function 收镜像(m) {
+    var 镜 = (m && typeof m === "object") ? m["镜像"] : null;
+    if (!镜 || typeof 镜 !== "object") return;
+    var 新参 = 镜像项规整(镜["参考图"]);
+    var 新目 = 镜像项规整(镜["目标"]);
+    var 指纹 = 镜像指纹算(新参, 新目);
+    if (指纹 === 镜像指纹) {   // 内容没变：只更新时间戳，不重画不刷徽（省流）
+        镜像.更新时间 = String(镜["更新时间"] || 镜像.更新时间);
+        return;
+    }
+    镜像指纹 = 指纹;
+    镜像 = { 参考图: 新参, 目标: 新目, 更新时间: String(镜["更新时间"] || "") };
+    同步库自镜像();
+    画镜像区();
+    更新计数();
+    刷新所有徽();
+    if (当前页 === "lib") 画素材库页();
+    记日志("镜像已更新：参 " + 新参.length + " / 目 " + 新目.length + "（" + 镜像.更新时间 + "）");
+}
+// 画镜像区：两池纵向网格全量展示 + 空镜像引导文案（v1.66）
+function 画镜像区() {
+    界面跑(function () {
+        try {
+            var 空 = (!镜像.参考图.length && !镜像.目标.length);
+            ui.rcMirrorHint.setVisibility(空 ? 0 : 8);
+            画镜像池(ui.rcRefRow, "ref", 镜像.参考图);
+            画镜像池(ui.rcTgtRow, "tgt", 镜像.目标);
+            ui.rcRefText.setText("参考图 " + 镜像.参考图.length + " 张");
+            ui.rcTgtText.setText("目标 " + 镜像.目标.length + " 个");
+        } catch (e) { 记日志("画镜像区异常：" + e); }
+    });
+}
+// 一池纵向网格：3列行铺满全部（上限内，v1.66 删前8横向条）
+function 画镜像池(容器, kind, 列) {
+    try { 容器.removeAllViews(); } catch (e) {}
+    if (!列.length) return;
+    var 前 = 镜像截取(列, kind);
+    var 每列宽 = Math.floor((屏宽() - dp(24) - dp(8)) / 3);
+    var 行 = null;
+    for (var i = 0; i < 前.显.length; i++) {
+        if (i % 3 === 0) {
+            行 = new android.widget.LinearLayout(context);
+            行.setOrientation(0);
+            行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+            行.setPadding(dp(1), dp(1), dp(1), dp(1));
+            容器.addView(行);
+        }
+        try {
+            var v = 镜像项视图(前.显[i], kind, 每列宽);
+            行.addView(v);
+        } catch (e2) { 记日志("镜像项视图异常：" + e2); }
+    }
+    if (前.余数 > 0) {
+        var 多 = new android.widget.TextView(context);
+        多.setText("（还有" + 前.余数 + "个没显示，去电脑GUI看全量）");
+        多.setTextSize(10);
+        多.setTextColor(0xFF8A8F98 | 0);
+        多.setPadding(dp(4), dp(2), dp(4), dp(2));
+        容器.addView(多);
+    }
+}
+// 一个镜像项：缩略图（b64解码/占位首字/▶角标）+ 名字 + 勾选态亮边框；
+// v1.66 语义：点一下=切勾选（check 建卡/撤卡）、长按=确认后移出池子（pick）
+function 镜像项视图(项, kind, 项宽) {
+    var 宽 = 项宽 || dp(64);
+    var 格 = new android.widget.LinearLayout(context);
+    格.setOrientation(1);
+    var lp格 = new android.widget.LinearLayout.LayoutParams(宽, -2);
+    lp格.setMargins(dp(2), dp(1), dp(2), dp(1));
+    格.setLayoutParams(lp格);
+    var 面 = new android.widget.FrameLayout(context);
+    面.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, 宽));
+    格.addView(面);
+    var 已图 = false;
+    if (项.缩略) {
+        try {
+            var 字节 = android.util.Base64.decode(项.缩略, android.util.Base64.DEFAULT);
+            var bmp = android.graphics.BitmapFactory.decodeByteArray(字节, 0, 字节.length);
+            if (bmp) {
+                var iv = new android.widget.ImageView(context);
+                iv.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
+                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                iv.setImageBitmap(bmp);
+                面.addView(iv);
+                已图 = true;
+            }
+        } catch (e) {}
+    }
+    if (!已图) {   // 缩略 null（含瘦身帧/视频无图）：占位底色 + 名字首字
+        var 占 = new android.widget.TextView(context);
+        占.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
+        占.setGravity(android.view.Gravity.CENTER);
+        占.setText(项.名 ? 项.名.charAt(0) : "？");
+        占.setTextSize(20);
+        占.setTextColor(0xFFEEEEEE | 0);
+        占.setBackgroundColor(0xFF22262C | 0);
+        面.addView(占);
+    }
+    if (项.视频) {   // 视频项 ▶ 角标
+        var 角 = new android.widget.TextView(context);
+        var lp角 = new android.widget.FrameLayout.LayoutParams(-2, -2);
+        lp角.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT;
+        角.setLayoutParams(lp角);
+        角.setText("▶");
+        角.setTextSize(11);
+        角.setTextColor(0xFFFFB300 | 0);
+        角.setBackgroundColor(0x99000000 | 0);
+        角.setPadding(dp(2), 0, dp(2), 0);
+        面.addView(角);
+    }
+    var 名 = new android.widget.TextView(context);
+    名.setText(镜像项名(项.名));
+    名.setTextSize(9);
+    名.setTextColor(0xFFCCCCCC | 0);
+    名.setSingleLine(true);
+    名.setGravity(android.view.Gravity.CENTER);
+    名.setLayoutParams(new android.widget.LinearLayout.LayoutParams(宽, -2));
+    格.addView(名);
+    // 勾选态：勾选=绿边框亮起；未勾=半透明灰边（v1.66：勾选组成命令是主交互）
+    if (项.勾选) 圆角(格, 0xFF1E3A26, 8, 0xFF4CAF50, 2);
+    else 圆角(格, 0x00000000, 8, 0x66444A52, 1);
+    格.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function (v) { 镜像项点击(kind, 项); }
+    }));
+    格.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+        onLongClick: function (v) { 镜像项长按(kind, 项); return true; }
+    }));
+    return 格;
+}
+// 点镜像项：直接切勾选（不弹窗）——check{kind,p,f,on:!当前}，电脑建卡/撤卡，镜像自动回（v1.66）
+function 镜像项点击(kind, 项) {
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    var on = !项.勾选;
+    if (!发指令(造check(kind, 项.p, 项.f, on))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
+    顶条闪(on ? "已发勾选，等电脑建卡…" : "已发撤选，等电脑撤卡…");
+}
+// 长按镜像项：确认后移出池子——pick{kind,p,f,on:false}（v1.66 降为次交互）
+function 镜像项长按(kind, 项) {
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    var ok = 弹确认("从电脑任务卡移除？", joinPath(项.p, 项.f) + "\n（电脑端对应素材会一并移除）", function () {
+        if (!发指令(造pick(kind, 项.p, 项.f, false))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
+        顶条闪("已发移除，等电脑端镜像刷新…");
+    }, "移除");
+    if (!ok) 顶条闪("弹窗失败，请重试");
+}
+
+// ============================================================
+// 三E、任务完成区（成品）与本地素材上传（v1.66 R2 中转）
+// ============================================================
+var 成品 = { 任务s: [], 拉刻: 0 };
+var 成品等键 = null;            // 发过 get 后等终帧（同一时刻只允许一个取回）
+var 成品目录 = "/storage/emulated/0/Download/FF成品/";
+var 上传登记 = [];              // 本机可上传素材缓存
+function 拉成品清单(静默) {
+    if (!握手完成) { if (!静默) 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    var now = Date.now();
+    if (!静默 && now - 成品.拉刻 < 60000) { 顶条闪("刚拉过清单，稍候再点"); return; }
+    if (发指令(造tasks())) { 成品.拉刻 = now; if (!静默) 顶条闪("已发清单请求…"); }
+    else 顶条闪("没发出去（WS 未连），稍后再试");
+}
+// 纯函数：tasks 回包 → 扁平列表 [{批次,时间,名,路径,大小}]（node 可断言）
+function 成品展平(任务s) {
+    var 出 = [];
+    if (!Array.isArray(任务s)) return 出;
+    for (var i = 0; i < 任务s.length; i++) {
+        var t = 任务s[i];
+        if (!t || typeof t !== "object") continue;
+        var fs = Array.isArray(t["文件"]) ? t["文件"] : [];
+        for (var j = 0; j < fs.length; j++) {
+            var it = fs[j];
+            if (!it || !it["路径"]) continue;
+            出.push({ 批次: String(t["批次"] || ""), 时间: String(t["时间"] || ""),
+                      名: String(it["名"] || ""), 路径: String(it["路径"]),
+                      大小: Number(it["大小"]) || 0 });
+        }
+    }
+    return 出;
+}
+function 收成品清单(m) {
+    成品.任务s = 成品展平(m["任务s"]);
+    if (m["截断"] === 1) 顶条闪("批次较多，只显示了最新一部分");
+    画成品清单();
+    记日志("成品清单已收：" + 成品.任务s.length + " 个文件");
+}
+function 大小说(s) {
+    if (s >= 1048576) return (s / 1048576).toFixed(1) + "MB";
+    if (s >= 1024) return (s / 1024).toFixed(0) + "KB";
+    return String(s) + "B";
+}
+function 画成品清单() {
+    界面跑(function () {
+        try {
+            ui.rcOutList.removeAllViews();
+            if (!成品.任务s.length) {
+                var 空 = new android.widget.TextView(context);
+                空.setText("还没有成品。先发起任务，完成后点「拉成品清单」。");
+                空.setTextSize(11); 空.setTextColor(0xFF8A8F98 | 0);
+                ui.rcOutList.addView(空);
+                return;
+            }
+            var 当前批 = "";
+            for (var i = 0; i < 成品.任务s.length; i++) {
+                var it = 成品.任务s[i];
+                if (it.批次 !== 当前批) {
+                    当前批 = it.批次;
+                    var 批行 = new android.widget.TextView(context);
+                    批行.setText("▸ 批次 " + it.批次 + "（" + it.时间 + "）");
+                    批行.setTextSize(11); 批行.setTextColor(0xFF9CDC9C | 0);
+                    批行.setPadding(dp(2), dp(4), dp(2), dp(2));
+                    ui.rcOutList.addView(批行);
+                }
+                ui.rcOutList.addView(成品文件行(it));
+            }
+        } catch (e) { 记日志("画成品清单异常：" + e); }
+    });
+}
+function 成品文件行(it) {
+    var 行 = new android.widget.TextView(context);
+    行.setText("  " + it.名 + "（" + 大小说(it.大小) + "）— 点取回");
+    行.setTextSize(11); 行.setTextColor(0xFFDDDDDD | 0);
+    行.setPadding(dp(10), dp(3), dp(2), dp(3));
+    行.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function (v) { 取回成品(it); }
+    }));
+    return 行;
+}
+function 取回成品(it) {
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+    if (成品等键) { 顶条闪("上一个还在取回，稍等"); return; }
+    if (!发指令(造get(it.路径))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
+    成品等键 = { 名: it.名, 大小: it.大小 };
+    顶条闪("已发取回请求，电脑上传R2中…");
+}
+function 收成品键(m) {
+    var 键 = String(m["键"] || "");
+    var 等 = 成品等键; 成品等键 = null;
+    var 名 = (等 && 等.名) || 路名(键);
+    顶条闪("云端就绪，开始下载 " + 名 + " …");
+    var 落盘 = 成品目录 + 名;
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            try {
+                files.ensureDir(成品目录);
+                var r = R2对象GET(键, 落盘);
+                if (!r.ok) { 顶条闪("下载失败：" + r.err); 记日志("成品下载失败 " + 键 + "：" + r.err); return; }
+                记日志("成品已下载：" + 落盘 + "（" + r.大小 + "B）");
+                var d = R2对象DEL(键);   // 清理约定：下载完即删云端中转件
+                记日志("del " + 键 + "：" + (d.ok ? "已清" : ("失败 " + d.err)));
+                顶条闪("已下载到 Download/FF成品/" + 名);
+            } catch (e) { 记日志("成品下载线程异常：" + e); 顶条闪("下载线程异常：" + e); }
+        }
+    })).start();
+}
+// —— 本地素材上传（选图/素材库页「上传本地素材到电脑」入口）——
+var 上传扫描目录 = ["/storage/emulated/0/DCIM", "/storage/emulated/0/Pictures", "/storage/emulated/0/Download"];
+var 上传图片扩展 = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"];
+var 上传视频扩展 = [".mp4", ".avi", ".mov", ".mkv", ".flv", ".webm", ".wmv"];
+// 纯函数：上传对象键拼法（node 可断言）——手机上传/<时刻戳>_<名>（电脑端自动归到 FaceFusion中转/ 下）
+function 上传对象键(时刻戳, 名) { return 手机上传前缀 + "/" + String(时刻戳) + "_" + String(名); }
+function 扫本地素材() {
+    var 出 = [];
+    var 是媒体 = function (低) {
+        for (var e = 0; e < 上传图片扩展.length; e++) if (低.indexOf(上传图片扩展[e]) === 低.length - 上传图片扩展[e].length && 低.length >= 上传图片扩展[e].length) return true;
+        for (var e2 = 0; e2 < 上传视频扩展.length; e2++) if (低2(低, 上传视频扩展[e2])) return true;
+        return false;
+    };
+    var 低2 = function (低, 后缀) {
+        if (低.length < 后缀.length) return false;
+        return 低.substring(低.length - 后缀.length) === 后缀;
+    };
+    var 收夹 = function (夹) {
+        try {
+            if (!files.exists(夹) || 出.length >= 300) return;
+            var 列表 = files.listDir(夹) || [];
+            for (var j = 0; j < 列表.length && 出.length < 300; j++) {
+                var 名 = String(列表[j]);
+                var 全路 = 夹 + "/" + 名;
+                if (!files.isFile(全路)) continue;
+                var 低 = 名.toLowerCase();
+                if (!是媒体(低)) continue;
+                var 视 = false;
+                for (var e3 = 0; e3 < 上传视频扩展.length; e3++) if (低2(低, 上传视频扩展[e3])) 视 = true;
+                出.push({ 名: 名, 路径: 全路, 视频: 视 ? 1 : 0 });
+            }
+        } catch (e4) {}
+    };
+    for (var i = 0; i < 上传扫描目录.length; i++) {
+        var 根 = 上传扫描目录[i];
+        收夹(根);
+        try {
+            if (!files.exists(根)) continue;
+            var 子夹 = files.listDir(根) || [];
+            for (var s = 0; s < 子夹.length && 出.length < 300; s++) {
+                var 子 = String(子夹[s]);
+                if (!files.isDir(根 + "/" + 子)) continue;
+                收夹(根 + "/" + 子);   // 子夹一层（DCIM/Camera 等）
+            }
+        } catch (e5) {}
+        if (出.length >= 300) break;
+    }
+    return 出;
+}
+function 上传入口() {
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再传"); return; }
+    if (!取R2凭据()) { 顶条闪("手机没有 r2_config.ini [R2] 凭据，传不了"); return; }
+    顶条闪("正在扫本机素材…");
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            try {
+                上传登记 = 扫本地素材();
+                if (!上传登记.length) { 顶条闪("DCIM/Pictures/Download 没扫到图片或视频"); return; }
+                界面跑(function () { 弹上传选择(); });
+            } catch (e) { 记日志("扫素材异常：" + e); 顶条闪("扫素材异常：" + e); }
+        }
+    })).start();
+}
+function 弹上传选择() {
+    try {
+        var 名单 = [];
+        for (var i = 0; i < 上传登记.length && i < 60; i++) {
+            var it = 上传登记[i];
+            名单.push((it.视频 ? "▶ " : "") + it.名 + "  (" + 路名(it.路径) + ")");
+        }
+        new android.app.AlertDialog.Builder(activity)
+            .setTitle("选要上传的素材（前" + 名单.length + "个）")
+            .setItems(名单, new JavaAdapter(android.content.DialogInterface.OnClickListener, {
+                onClick: function (d, w) { 弹上传类(上传登记[w]); }
+            }))
+            .setNegativeButton("取消", null)
+            .show();
+    } catch (e) { 记日志("弹上传选择异常：" + e); 顶条闪("弹窗失败：" + e); }
+}
+function 弹上传类(项) {
+    try {
+        new android.app.AlertDialog.Builder(activity)
+            .setTitle("上传到哪个池子？\n" + 项.名)
+            .setItems(["参考图（只收图片）", "目标（图片/视频）"], new JavaAdapter(android.content.DialogInterface.OnClickListener, {
+                onClick: function (d, w) { 执行上传(项, w === 0 ? "ref" : "tgt"); }
+            }))
+            .setNegativeButton("取消", null)
+            .show();
+    } catch (e) { 记日志("弹上传类异常：" + e); }
+}
+function 执行上传(项, 类) {
+    var ts = 时间戳十四位();
+    var 键 = 上传对象键(ts, 项.名);
+    顶条闪("上传中：" + 项.名 + " …");
+    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+        run: function () {
+            try {
+                var r = R2整文件PUT(项.路径, 键);
+                if (!r.ok) { 顶条闪("上传失败：" + r.err); 记日志("上传失败 " + 键 + "：" + r.err); return; }
+                记日志("已传 R2：" + R2总前缀 + "/" + 键 + "（" + r.大小 + "B），发 pull 类=" + 类);
+                if (!发指令(造pull(键, 类))) { 顶条闪("R2已传好但 pull 没发出去（WS未连）"); return; }
+                顶条闪("已登记，等电脑拉取入库…");
+            } catch (e) { 记日志("上传线程异常：" + e); 顶条闪("上传线程异常：" + e); }
+        }
+    })).start();
 }
 
 // ============================================================
@@ -440,6 +1637,7 @@ function 存库(m) {
     画素材库页();
     刷新所有徽();
     记日志("素材库对账：参 " + 计数参 + " / 目 " + 计数目);
+    if (m["镜像"] != null && typeof m["镜像"] === "object") 收镜像(m);   // v1.64：lib 回包带镜像→镜像口径为准（覆盖上面老结构计数）
 }
 function 在库(kind, p, f) {
     var 键 = fullPath(p, f), 列 = (kind === "ref") ? 库ref : 库tgt;
@@ -689,6 +1887,7 @@ function 打开远端图(bmp, 名) {
         ui.gridScroll.setVisibility(8);
         ui.libScroll.setVisibility(8);
         ui.pathRow.setVisibility(8);
+        ui.progRow.setVisibility(8);
         ui.bottomBar.setVisibility(8);
         ui.viewPrev.setVisibility(8);
         ui.viewNext.setVisibility(8);
@@ -836,8 +2035,10 @@ var 布局 =
     '   <TextView id="btnSet" text="⚙" textSize="18" textColor="#FFFFFFFF" layout_width="38" layout_height="38" gravity="center" bg="#FF2A2D33"/>' +
     '  </horizontal>' +
     '  <horizontal id="tabRow" layout_width="match_parent" layout_height="36" bg="#FF141518" gravity="center_vertical" padding="4">' +
-    '   <TextView id="tabSel" text="选图" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2E7D32" margin="2"/>' +
+    '   <TextView id="tabRc" text="遥控" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2E7D32" margin="2"/>' +
+    '   <TextView id="tabSel" text="选图" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '   <TextView id="tabLib" text="素材库" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '   <TextView id="tabSet" text="设置" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="30" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '  </horizontal>' +
     '  <horizontal id="pathRow" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="8" paddingRight="8" paddingTop="4" paddingBottom="4">' +
     '   <TextView id="btnUp" text="↑上级" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
@@ -845,12 +2046,53 @@ var 布局 =
     '   <TextView id="btnRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
     '  </horizontal>' +
     '  <TextView id="statusText" text="正在准备…" textSize="11" textColor="#FF8A8F98" bg="#FF0F1012" paddingLeft="12" paddingRight="12" paddingTop="2" paddingBottom="4" maxLines="2"/>' +
+    '  <scroll id="rcScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012" visibility="gone">' +
+    '   <vertical layout_width="match_parent" layout_height="wrap_content" paddingBottom="34">' +
+    // —— 进度栏（v1.62：v1.61 的 progRow 原样挪到遥控页顶部，三态摘要照旧）——
+    '    <horizontal id="progRow" layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" gravity="center_vertical" paddingLeft="12" paddingRight="6" paddingTop="3" paddingBottom="3">' +
+    '     <vertical layout_width="0" layout_weight="1" layout_height="wrap_content">' +
+    '      <TextView id="progMain" text="" textSize="12" textColor="#FFFFB300" singleLine="true"/>' +
+    '      <TextView id="progSub" text="" textSize="10" textColor="#FF8A8F98" singleLine="true"/>' +
+    '     </vertical>' +
+    '     <TextView id="btnProgRf" text="刷新进度" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    '    </horizontal>' +
+    // —— 素材区（v1.66：两池纵向网格全量展示，主界面腾给图；点=切勾选 长按=移除）——
+    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
+    '     <horizontal layout_width="match_parent" gravity="center_vertical">' +
+    '      <TextView text="—— 电脑任务卡（实时镜像）——" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
+    '      <TextView id="btnRcParam" text="参数" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '      <TextView id="btnRcMirrorRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '     </horizontal>' +
+    '     <TextView id="rcMirrorHint" text="电脑端还没选素材——去电脑GUI选，或去选图页勾" textSize="11" textColor="#FF8A8F98" marginTop="4"/>' +
+    '     <TextView id="rcRefText" text="参考图 0 张" textSize="12" textColor="#FFFFFFFF" marginTop="4"/>' +
+    '     <vertical id="rcRefRow" layout_width="match_parent" layout_height="wrap_content" marginTop="2"/>' +
+    '     <TextView id="rcTgtText" text="目标 0 个" textSize="12" textColor="#FFFFFFFF" marginTop="4"/>' +
+    '     <vertical id="rcTgtRow" layout_width="match_parent" layout_height="wrap_content" marginTop="2"/>' +
+    '     <TextView id="btnRcGoSel" text="去选图" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="40" gravity="center" bg="#FF2A2D33" marginTop="6"/>' +
+    '    </vertical>' +
+    // —— 操作区（v1.66：参数区收进弹层，主界面只剩素材+任务+成品）——
+    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
+    '     <TextView text="—— 任务 ——（发起＝全量两栏＋改动参数）" textSize="11" textColor="#FF9CDC9C"/>' +
+    '     <TextView id="btnRcRun" text="发起任务" textSize="16" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="52" gravity="center" bg="#FF2E7D32" marginTop="6"/>' +
+    '     <TextView id="btnRcStop" text="停止任务" textSize="16" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="52" gravity="center" bg="#FF3A3D43" marginTop="6"/>' +
+    '    </vertical>' +
+    // —— 成品区（v1.66：任务完成区，拉清单→点文件取回→自动下载+del清理）——
+    '    <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF141518" marginTop="6" marginBottom="10" paddingLeft="12" paddingRight="12" paddingTop="8" paddingBottom="8">' +
+    '     <horizontal layout_width="match_parent" gravity="center_vertical">' +
+    '      <TextView text="—— 成品 ——（任务完成区：点文件取回下载）" textSize="11" textColor="#FF9CDC9C" layout_width="0" layout_weight="1"/>' +
+    '      <TextView id="btnRcTasks" text="拉成品清单" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10" marginLeft="6"/>' +
+    '     </horizontal>' +
+    '     <vertical id="rcOutList" layout_width="match_parent" layout_height="wrap_content" marginTop="4"/>' +
+    '    </vertical>' +
+    '   </vertical>' +
+    '  </scroll>' +
     '  <scroll id="gridScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012">' +
     '   <vertical id="gridList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2" paddingBottom="34"/>' +
     '  </scroll>' +
     '  <scroll id="libScroll" layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0F1012" visibility="gone">' +
     '   <vertical layout_width="match_parent" layout_height="wrap_content">' +
     '    <TextView id="btnLibRf" text="刷新素材库" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="40" gravity="center" bg="#FF2A2D33" margin="6"/>' +
+ '    <TextView id="btnLibUp" text="上传本地素材到电脑" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="40" gravity="center" bg="#FF24516B" margin="6"/>' +
     '    <vertical id="libList" layout_width="match_parent" layout_height="wrap_content" paddingLeft="4" paddingRight="4" paddingTop="2" paddingBottom="34"/>' +
     '   </vertical>' +
     '  </scroll>' +
@@ -869,16 +2111,58 @@ var 布局 =
     '  </horizontal>' +
     ' </frame>' +
 
-    ' <frame id="setMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone">' +
+    ' <frame id="paramMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone">' +
+ '  <scroll layout_width="match_parent" layout_height="match_parent">' +
+ '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF1A1C20" padding="14" margin="14">' +
+ '    <horizontal layout_width="match_parent" gravity="center_vertical" paddingBottom="8">' +
+ '     <TextView text="—— 电脑端参数 ——（发起只传改过的）" textSize="14" textColor="#FFFFFFFF" layout_width="0" layout_weight="1"/>' +
+ '     <TextView id="btnParamRf" text="重拉" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+ '    </horizontal>' +
+ '    <vertical id="rcParamList" layout_width="match_parent" layout_height="wrap_content"/>' +
+ '    <TextView id="btnParamClose" text="关闭" textSize="13" textColor="#FFFFFFFF" layout_height="42" gravity="center" bg="#FF2A2D33" marginTop="10"/>' +
+ '   </vertical>' +
+ '  </scroll>' +
+ ' </frame>' +
+
+ ' <frame id="setMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone">' +
     '  <scroll layout_width="match_parent" layout_height="match_parent">' +
     '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF1A1C20" padding="14" margin="14">' +
     '    <TextView text="设置" textSize="16" textColor="#FFFFFFFF" gravity="center" paddingBottom="8"/>' +
-    '    <TextView text="发送优先线（两条都常连；优先线没就绪自动落另一条）" textSize="11" textColor="#FF8A8F98"/>' +
+    // —— 一、线路区（可调）——
+    '    <TextView text="—— 一、线路 ——（改完点「保存并重连」才生效）" textSize="11" textColor="#FF9CDC9C"/>' +
+    '    <TextView text="发送优先线（两条都常连；优先线没就绪自动落另一条）" textSize="11" textColor="#FF8A8F98" marginTop="4"/>' +
     '    <horizontal layout_width="match_parent" marginTop="4">' +
     '     <TextView id="setWs4" text="WS4 主线优先" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="42" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '     <TextView id="setWs5" text="WS5 备线优先" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="42" gravity="center" bg="#FF2A2D33" margin="2"/>' +
     '    </horizontal>' +
-    '    <TextView id="setIdText" text="" textSize="10" textColor="#FF8A8F98" marginTop="10" maxLines="3"/>' +
+    '    <TextView text="频道" textSize="11" textColor="#FF8A8F98" marginTop="6"/>' +
+    '    <input id="inputCh" text="" hint="频道名" textSize="12" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="wrap_content" bg="#FF22262C" padding="8" singleLine="true"/>' +
+    '    <TextView text="WS4 主线地址（须 wss:// 开头）" textSize="11" textColor="#FF8A8F98" marginTop="6"/>' +
+    '    <input id="inputWs4" text="" hint="wss://…piesocket.com/v3/频道?api_key=…" textSize="12" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="wrap_content" bg="#FF22262C" padding="8" singleLine="true"/>' +
+    '    <TextView text="WS5 备线地址（须 wss:// 开头）" textSize="11" textColor="#FF8A8F98" marginTop="6"/>' +
+    '    <input id="inputWs5" text="" hint="wss://…piesocket.com/v3/频道?api_key=…" textSize="12" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="wrap_content" bg="#FF22262C" padding="8" singleLine="true"/>' +
+    '    <TextView id="btnSaveLine" text="保存并重连" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="42" gravity="center" bg="#FF2E7D32" marginTop="8"/>' +
+    // —— 二、电脑端配置区（远端真实参数）——
+    '    <TextView text="—— 二、电脑端配置 ——（远端真实参数）" textSize="11" textColor="#FF9CDC9C" marginTop="12"/>' +
+    '    <horizontal layout_width="match_parent" marginTop="4">' +
+    '     <TextView id="btnCfgGet" text="查看电脑端配置" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="40" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '     <TextView id="btnCfgSet" text="修改电脑端配置" textSize="12" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="40" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '    </horizontal>' +
+    '    <vertical id="cfgEditArea" visibility="gone" layout_width="match_parent" marginTop="6">' +
+    '     <TextView text="三项留空＝不改；注意：电脑端改完线路后，手机这边也要改成一致" textSize="10" textColor="#FFFFB300" paddingBottom="4"/>' +
+    '     <input id="cfgCh" text="" hint="频道（留空=不改）" textSize="12" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="wrap_content" bg="#FF22262C" padding="8" singleLine="true"/>' +
+    '     <input id="cfgWs4" text="" hint="WS4地址（留空=不改，wss://开头）" textSize="12" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="wrap_content" bg="#FF22262C" padding="8" marginTop="4" singleLine="true"/>' +
+    '     <input id="cfgWs5" text="" hint="WS5地址（留空=不改，wss://开头）" textSize="12" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="wrap_content" bg="#FF22262C" padding="8" marginTop="4" singleLine="true"/>' +
+    '     <TextView id="btnCfgSend" text="发送修改" textSize="13" textColor="#FFFFFFFF" layout_width="match_parent" layout_height="40" gravity="center" bg="#FF2E7D32" marginTop="6"/>' +
+    '    </vertical>' +
+    '    <TextView id="cfgText" text="" textSize="10" textColor="#FFDDDDDD" marginTop="6"/>' +
+    // —— 三、R2·中转区（v1.66 已启用：上传素材/取回成品都走这里）——
+    '    <TextView text="—— 三、R2 · 中转 ——（已启用）" textSize="11" textColor="#FF9CDC9C" marginTop="12"/>' +
+    '    <TextView text="R2桶：fox&#10;上传素材键：FaceFusion中转/手机上传/＜时刻戳＞_＜名＞&#10;取回成品键：FaceFusion中转/成品/＜时刻戳＞_＜名＞&#10;凭据位置：手机 /storage/emulated/0/脚本/r2_config.ini [R2]" textSize="10" textColor="#FF8A8F98" marginTop="4"/>' +
+    // —— 四、关于区 ——
+    '    <TextView text="—— 四、关于 —— " textSize="11" textColor="#FF9CDC9C" marginTop="12"/>' +
+    '    <TextView text="FF选图助手 v' + APP_VERSION + '（安卓 / AutoX.js）" textSize="11" textColor="#FF8A8F98" marginTop="2"/>' +
+    '    <TextView id="setIdText" text="" textSize="10" textColor="#FF8A8F98" marginTop="6" maxLines="3"/>' +
     '    <TextView id="btnSetClose" text="关闭" textSize="13" textColor="#FFFFFFFF" layout_height="42" gravity="center" bg="#FF2A2D33" marginTop="10"/>' +
     '    <TextView text="说明：浏览的是【电脑】的文件夹；「参」=加入参考图，「目」=加入目标；已入库的按钮亮绿，再点即移除。全程静默，有回执才动界面。" textSize="10" textColor="#FF8A8F98" marginTop="8"/>' +
     '   </vertical>' +
@@ -902,15 +2186,31 @@ function 圆角(v, 色, 半径dp, 描边色, 描边dp) {
 }
 function 画tab() {
     try {
+        圆角(ui.tabRc, (当前页 === "rc" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.tabSel, (当前页 === "sel" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.tabLib, (当前页 === "lib" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
+        圆角(ui.tabSet, 0xFF2A2D33, 9);
         圆角(ui.setWs4, (优先线 === "ws4" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.setWs5, (优先线 === "ws5" ? 0xFF2E7D32 : 0xFF2A2D33), 9);
         圆角(ui.btnUp, 0xFF2A2D33, 8);
         圆角(ui.btnRf, 0xFF2A2D33, 8);
+        圆角(ui.btnProgRf, 0xFF2A2D33, 8);
         圆角(ui.btnLibRf, 0xFF2A2D33, 8);
+        圆角(ui.btnRcGoSel, 0xFF2A2D33, 8);
+        圆角(ui.btnRcMirrorRf, 0xFF2A2D33, 8);
+        圆角(ui.btnRcParam, 0xFF24516B, 8);
+        圆角(ui.btnRcTasks, 0xFF24516B, 8);
+        圆角(ui.btnLibUp, 0xFF24516B, 8);
+        圆角(ui.btnParamClose, 0xFF2A2D33, 8);
+        圆角(ui.btnParamRf, 0xFF2A2D33, 8);
+        圆角(ui.btnRcRun, 0xFF2E7D32, 10);
+        圆角(ui.btnRcStop, 0xFF3A3D43, 10);
         圆角(ui.btnSet, 0xFF2A2D33, 9);
         圆角(ui.btnSetClose, 0xFF2A2D33, 8);
+        圆角(ui.btnSaveLine, 0xFF2E7D32, 8);
+        圆角(ui.btnCfgGet, 0xFF2A2D33, 8);
+        圆角(ui.btnCfgSet, 0xFF2A2D33, 8);
+        圆角(ui.btnCfgSend, 0xFF2E7D32, 8);
     } catch (e) {}
 }
 var 顶条定时 = null;
@@ -923,6 +2223,10 @@ function 顶条闪(s) {
 }
 function 更新状态栏() {
     var ws = 握手完成 ? "在线" : (线表.ws4.就绪 || 线表.ws5.就绪 ? "连接中" : "未连");
+    if (当前页 === "rc") {
+        设置状态("遥控 · 参 " + 计数参 + " · 目 " + 计数目 + " · " + ws);
+        return;
+    }
     if (当前页 === "lib") {
         设置状态("素材库 · 参 " + 计数参 + " · 目 " + 计数目 + " · " + ws);
         return;
@@ -935,21 +2239,34 @@ function 设置状态(s) { try { ui.statusText.setText(String(s)); } catch (e) {
 function 更新计数() {
     界面跑(function () {
         try { ui.cntText.setText("参" + 计数参 + "/目" + 计数目); } catch (e) {}
+        try { ui.rcRefText.setText("参考图 " + 计数参 + " 张"); } catch (e2) {}     // v1.62 遥控页素材区
+        try { ui.rcTgtText.setText("目标 " + 计数目 + " 个"); } catch (e3) {}
         更新状态栏();
     });
 }
-var 当前页 = "sel";              // "sel"=选图 / "lib"=素材库
+var 当前页 = "rc";              // "rc"=遥控（默认首页） / "sel"=选图 / "lib"=素材库（v1.62）
 function 切页(m, 保目录) {
-    当前页 = (m === "lib") ? "lib" : "sel";
+    当前页 = (m === "lib") ? "lib" : ((m === "sel") ? "sel" : "rc");
     画tab();
     var 看图占 = 看图开;
     try {
+        ui.rcScroll.setVisibility(!看图占 && 当前页 === "rc" ? 0 : 8);
         ui.gridScroll.setVisibility(!看图占 && 当前页 === "sel" ? 0 : 8);
         ui.libScroll.setVisibility(!看图占 && 当前页 === "lib" ? 0 : 8);
         ui.pathRow.setVisibility(!看图占 && 当前页 === "sel" ? 0 : 8);
     } catch (e) {}
-    if (当前页 === "lib") 画素材库页();
+    if (当前页 === "rc") {
+        存参数输入();                 // 先收正在编辑的参数值，防重画丢输入
+        发指令(造mirror());           // v1.64：进页拉一次电脑任务卡镜像（原 lib 请求；素材库页保留 lib 兼容）
+        发指令(造paramsGet());        // 每次进页拉一次电脑端参数（不轮询）
+        画参数区();
+        画镜像区();                   // 先用已收到的镜像画一版（回执/广播到了会再刷）
+        画成品清单();
+        拉成品清单(true);             // v1.66：进页静默拉一次成品清单（进区即拉，无 toast）
+    }
+    else if (当前页 === "lib") 画素材库页();
     else if (!保目录) { /* 目录页保持现状，不重发请求 */ }
+    更新进度栏();
     更新状态栏();
 }
 
@@ -957,11 +2274,57 @@ function 切页(m, 保目录) {
 function 画设置() {
     try { ui.setIdText.setText("本机软件号：" + 设备ID + "（只读）\n设备名：" + 设备名 +
         "\n频道：" + FF频道 + "（WS4主 / WS5备，当前发送优先 " + 优先线.toUpperCase() + "）"); } catch (e) {}
+    try {
+        ui.inputCh.setText(FF频道);
+        ui.inputWs4.setText(WS_URLS.ws4);
+        ui.inputWs5.setText(WS_URLS.ws5);
+        ui.cfgEditArea.setVisibility(8);
+    } catch (e) {}
     画tab();
+}
+// 线路区：保存三项并按新值重连双线
+function 保存线路并重连() {
+    var ch = "", w4 = "", w5 = "";
+    try {
+        ch = String(ui.inputCh.getText() || "").trim();
+        w4 = String(ui.inputWs4.getText() || "").trim();
+        w5 = String(ui.inputWs5.getText() || "").trim();
+    } catch (e) { 顶条闪("读取输入框失败：" + e); return; }
+    if (!ch) { 顶条闪("频道不能为空，未保存"); return; }
+    if (!/^wss:\/\//.test(w4)) { 顶条闪("WS4地址必须以 wss:// 开头，未保存"); return; }
+    if (!/^wss:\/\//.test(w5)) { 顶条闪("WS5地址必须以 wss:// 开头，未保存"); return; }
+    存.put("频道", ch); 存.put("WS4地址", w4); 存.put("WS5地址", w5);
+    FF频道 = ch; WS_URLS.ws4 = w4; WS_URLS.ws5 = w5;
+    线表.ws4.地址 = w4; 线表.ws5.地址 = w5;
+    断开全部();
+    线表.ws4.退避 = 5000; 线表.ws5.退避 = 5000;
+    连线("ws4"); 连线("ws5");
+    画设置();
+    记日志("线路已改并重连：频道=" + ch + " WS4=" + w4 + " WS5=" + w5);
+    顶条闪("线路已保存，正在按新地址重连…");
+}
+// v1.63 设置弹层开关（插桩：每步记日志，老板点了没反应时可远程读日志定位）
+function 弹设置开() {
+    记日志("弹设置：点击进入");
+    画设置();
+    try {
+        if (!ui.setMask) { 记日志("弹设置异常：ui.setMask 不存在"); 顶条闪("设置层未找到，已记日志"); return; }
+        ui.setMask.setVisibility(0);
+        记日志("弹设置：已显示");
+    } catch (e) { 记日志("弹设置异常：" + e); 顶条闪("设置弹层异常：" + e); }
+}
+function 弹设置关() {
+    try { ui.setMask.setVisibility(8); 记日志("弹设置：已关闭"); } catch (e) { 记日志("弹设置关异常：" + e); }
 }
 function 绑定() {
     ui.tabSel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 切页("sel"); }
+    }));
+    ui.tabRc.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 切页("rc"); }
+    }));
+    ui.tabSet.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 弹设置开(); }
     }));
     ui.tabLib.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 切页("lib"); }
@@ -979,16 +2342,75 @@ function 绑定() {
         }
     }));
     ui.btnSet.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 画设置(); try { ui.setMask.setVisibility(0); } catch (e) {} }
+        onClick: function () { 弹设置开(); }
     }));
     ui.btnSetClose.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { try { ui.setMask.setVisibility(8); } catch (e) {} }
+        onClick: function () { 弹设置关(); }
     }));
     ui.setWs4.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 优先线 = "ws4"; 存.put("优先线", 优先线); 画设置(); 顶条闪("发送优先 WS4 主线"); }
     }));
     ui.setWs5.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 优先线 = "ws5"; 存.put("优先线", 优先线); 画设置(); 顶条闪("发送优先 WS5 备线"); }
+    }));
+    ui.btnSaveLine.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 保存线路并重连(); }
+    }));
+    ui.btnCfgGet.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 看电脑配置(); }
+    }));
+    ui.btnCfgSet.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () {
+            try { ui.cfgEditArea.setVisibility(ui.cfgEditArea.getVisibility() === 0 ? 8 : 0); } catch (e) {}
+        }
+    }));
+    ui.btnCfgSend.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 发电脑配置修改(); }
+    }));
+    ui.btnProgRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 刷新进度(); }
+    }));
+    ui.btnRcGoSel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 切页("sel"); }
+    }));
+    ui.btnRcMirrorRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () {
+            if (!发指令(造mirror())) { 顶条闪("还没连上电脑端"); return; }
+            顶条闪("正在拉电脑任务卡镜像…");
+        }
+    }));
+    // v1.66：参数弹层开/关、拉成品清单、上传本地素材
+    ui.btnRcParam.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () {
+            try {
+                ui.paramMask.setVisibility(0);
+                if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+                if (!发指令(造paramsGet())) { 顶条闪("还没连上电脑端"); return; }
+                顶条闪("正在拉电脑端参数…");
+            } catch (e) { 记日志("弹参数层异常：" + e); }
+        }
+    }));
+    ui.btnParamClose.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { try { ui.paramMask.setVisibility(8); } catch (e) {} }
+    }));
+    ui.btnRcTasks.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 拉成品清单(false); }
+    }));
+    ui.btnLibUp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 上传入口(); }
+    }));
+    ui.btnParamRf.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () {
+            if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点"); return; }
+            if (!发指令(造paramsGet())) { 顶条闪("还没连上电脑端"); return; }
+            顶条闪("正在拉电脑端参数…");
+        }
+    }));
+    ui.btnRcRun.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 发起遥控任务(); }
+    }));
+    ui.btnRcStop.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 停止遥控任务(); }
     }));
     ui.viewBack.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 关闭看图(); }
@@ -1006,7 +2428,8 @@ function 绑定() {
         if (now - 上次返回 < 300) return;
         上次返回 = now;
         if (看图开) { 关闭看图(); return; }
-        try { if (ui.setMask.getVisibility() === 0) { ui.setMask.setVisibility(8); return; } } catch (eS) {}
+        try { if (ui.setMask.getVisibility() === 0) { 弹设置关(); return; } } catch (eS) {}
+        try { if (ui.paramMask.getVisibility() === 0) { ui.paramMask.setVisibility(8); return; } } catch (eP) {}
         if (当前页 === "sel" && 当前目录) { 要目录(父目录(当前目录)); return; }   // 返回键＝上一级
         try { activity.finish(); } catch (er2) {}
         try { exit(); } catch (er3) {}
@@ -1020,11 +2443,12 @@ function 绑定() {
 // ============================================================
 function 启动() {
     try { ui.statusText.setText("FF选图助手 v" + APP_VERSION + " 启动…"); } catch (e) {}
-    画tab();
+    切页("rc");   // v1.62：默认首页＝遥控页（发 lib/params 此刻还没连上，静默失败；握手完成后补拉）
     绑定();
     挂看手势();
     更新点();
     更新计数();
+    更新进度栏();
     记日志("启动 v" + APP_VERSION + "，软件号=" + 设备ID + "，设备名=" + 设备名 +
         "，频道=" + FF频道 + "，发送优先=" + 优先线);
     try { events.on("exit", function () { try { 断开全部(); } catch (e) {} }); } catch (e2) {}
@@ -1046,6 +2470,15 @@ if (typeof module !== "undefined" && module.exports) {
         解FOX: 解FOX, 段收: 段收, 段缓存: 段缓存,
         normKey: normKey, joinPath: joinPath, fullPath: fullPath, 路名: 路名, 父目录: 父目录,
         造hello: 造hello, 造dir: 造dir, 造thb: 造thb, 造orig: 造orig, 造pick: 造pick, 造lib: 造lib,
+        造cfgGet: 造cfgGet, 造cfgSet: 造cfgSet, 造stat: 造stat, 进度摘要: 进度摘要,
+        造paramsGet: 造paramsGet, 造run: 造run, 造stop: 造stop, 造mirror: 造mirror,
+        造check: 造check, 造tasks: 造tasks, 造get: 造get, 造del: 造del, 造pull: 造pull,
+        R2总前缀: R2总前缀, 手机上传前缀: 手机上传前缀, 成品前缀: 成品前缀,
+        上传对象键: 上传对象键, 成品展平: 成品展平, 镜像池上限: 镜像池上限, 镜像截取: 镜像截取,
+        md5hex: md5hex, 镜像指纹算: 镜像指纹算, 镜像项规整: 镜像项规整, 镜像勾选库: 镜像勾选库,
+        镜像项名: 镜像项名,
+        st回执判别: st回执判别, 遥控钮态: 遥控钮态, 参数转换: 参数转换,
+        参数改动汇总: 参数改动汇总, 库路径s: 库路径s,
         split路径: split路径, 规整库: 规整库
     };
 }
