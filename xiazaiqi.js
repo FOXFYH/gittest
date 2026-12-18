@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.62";  // v6.62 剪切比例条抬离下巴区（老板 12-18 令）：窗口 v6.19 起铺进下巴区后，裁剪底部比例条（比例：自由+弹簧位）Gravity.BOTTOM 零边距贴屏底=压在手势条上点不了；修=底条 bottomMargin=下巴厚()+4dp（与 v6.20 浮球同一口径，下巴厚() 读 navigation_bar_height 横竖通用）
+var APP_VERSION = "v6.63";  // v6.63 收藏横屏自动转屏三修（老板 12-18 报：横屏收藏自动进横屏，切换钮落在底部中央、点一下才跳左侧、自由按钮漂移——「是不是有自己的一套方案」）：①真凶=进入看图() 自动转屏直接调 裁剪横屏(true) 没翻 单图横图 状态位（点击路径是先翻位再转屏）→摆横图钮按竖屏口径摆底部中央+主按钮组站竖屏槽=残留错位；修=自动入口先置 单图横图=true+文案/颜色同步再转屏；②摆横图钮() 横屏分支 RIGHT|CENTER_VERTICAL→LEFT|CENTER_VERTICAL+leftMargin 8dp（老板定案横屏切换钮在左侧；v5.88 右缘=假转身时代旧口径作废）；③裁剪横屏() 删落屏前的立即摆横图钮，横/回竖两条延迟线程统一改为 落定后 应用单图按钮布局()+单图转屏重摆()（v6.39 教训同款：dm 未落定摆位必歪，应用单图按钮布局() 末尾自带摆横图钮）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -13810,7 +13810,14 @@ function 进入看图(路径表, 起点) {
     try {
         if (相册收藏视图 && 收藏分页 === "横") threads.start(function () {
             try { sleep(150); } catch (eR1) {}
-            ui.run(function () { try { 裁剪横屏(true); } catch (eR2) { try { 记日志("收藏横屏自动转屏失败：" + eR2); } catch (x) {} } });
+            ui.run(function () {
+                try {
+                    单图横图 = true;   // v6.63：先翻状态位再转屏（此前直接调 裁剪横屏(true) 状态位还=false，摆横图钮按竖屏口径摆=按钮错落底部中央、点一下才跳位的真凶——与点击路径同一套状态，杜绝残留）
+                    try { ui.sbRot.setTextColor(android.graphics.Color.parseColor("#FFD24D")); } catch (eC) {}
+                    try { ui.sbRot.setText("竖屏"); } catch (eT0) {}
+                    裁剪横屏(true);
+                } catch (eR2) { try { 记日志("收藏横屏自动转屏失败：" + eR2); } catch (x) {} }
+            });
         });
     } catch (eR0) {}
     记日志("相册看图（共 " + 看图列表.length + " 张，起=" + (i + 1) + (相册收藏视图 ? "，收藏分页=" + 收藏分页 : "") + "）");
@@ -14318,10 +14325,10 @@ function 摆横图钮() {   // v5.81：横图按钮独立浮置（老板令 16:0
         }
         var lp = ui.sbRot.getLayoutParams();
         if (!(lp instanceof android.widget.FrameLayout.LayoutParams)) return;
-        if (单图横图) {   // v5.88：画面右缘＝物理底部，贴边 8dp 与剪切钮一致（老板令 16:26：垂直对齐、参数一致）
-            lp.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
-            lp.rightMargin = Math.round(8 * 密度()) + 下巴厚();   // v6.19：扣下巴（老板报横屏重叠严重）
-            lp.leftMargin = 0;
+        if (单图横图) {   // v6.63：横屏切换钮贴画面左缘居中（老板 12-18 定案：横屏时在左侧；v5.88 右缘方案是假转身时代的旧口径，真转屏下右缘=老板看的右侧，作废）
+            lp.gravity = android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL;
+            lp.leftMargin = Math.round(8 * 密度());
+            lp.rightMargin = 0;
             lp.bottomMargin = 0;
         } else {
             lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
@@ -14360,16 +14367,14 @@ function 裁剪横屏(开) {   // v5.78：单图横屏模式总开关（老板�
                 挂透明栏();
             } catch (eF1) {}
             记日志("转屏：横屏全屏（LANDSCAPE+IMMERSIVE）");
-            try { 摆横图钮(); } catch (eB1) {}
-            try { threads.start(function () { try { sleep(450); } catch (eD0) {} ui.run(function () { try { 单图转屏重摆(); } catch (eD1) {} }); }); } catch (eD2) {}   // v6.00：等横屏布局落定再按新屏向重摆当前图
+            try { threads.start(function () { try { sleep(450); } catch (eD0) {} ui.run(function () { try { 应用单图按钮布局(); } catch (eD6) {} try { 单图转屏重摆(); } catch (eD1) {} }); }); } catch (eD2) {}   // v6.63：转屏落定后重摆按钮组+切换钮（v6.39 同款教训：落定前 dm 还是旧屏向，摆了必歪——收藏自动进横屏漏重摆=按钮错位漂移真凶）；应用单图按钮布局() 末尾自带 摆横图钮()
         } else {
             activity.setRequestedOrientation(1);
             try {   // v6.01：回竖屏不再清光系统栏，改挂透明栏（全程透明沉浸；FLAG_FULLSCREEN 一并清掉）
                 挂透明栏();
             } catch (eF2) {}
             记日志("转屏：回竖屏（PORTRAIT）");
-            try { 摆横图钮(); } catch (eB2) {}
-            try { threads.start(function () { try { sleep(500); } catch (e0) {} ui.run(function () { try { 单图转屏重摆(); } catch (eV4) {} }); }); } catch (eV5) {}   // v6.00：回竖屏同样重摆当前图（定格档按竖屏取）
+            try { threads.start(function () { try { sleep(500); } catch (e0) {} ui.run(function () { try { 应用单图按钮布局(); } catch (eD7) {} try { 单图转屏重摆(); } catch (eV4) {} }); }); } catch (eV5) {}   // v6.63：回竖屏同样落定后重摆按钮（口径统一）
             try { threads.start(function () { try { sleep(500); } catch (e0) {} ui.run(function () { 虚板重算(); }); }); } catch (eV3) {}   // v5.84：等竖屏布局完成再重算虚板
         }
     } catch (e) { try { 记日志("转屏失败：" + e); } catch (e2) {} }
