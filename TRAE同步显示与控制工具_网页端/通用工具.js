@@ -741,7 +741,9 @@ function _convsSolidGuard(v){
        计数——旧写法拿上一台服务器的列表条数做「空帧/骤减不落地」比对，新服
        会话少一半以上就被永久拦下；空帧时还会从全局骨架缓存回填旧服列表，
        于是左侧列表一直显示旧服务器。首帧直接 return（不拦、不回填）。 */
-    const _sidNow = String(S.cur || '') + '|' + String(S.curSid || '');
+    /* 2026-12-18（老板铁律）：服务器身份只认实例号，不拼服务器名。 */
+    const _sidNow = (typeof srvInstNow === 'function')
+      ? srvInstNow() : String(S.curSid || '');
     if (_sidNow !== String(S.convs_srv_id || '')){
       S.convs_srv_id = _sidNow;
       S.convs_shrink_n = 0; S.convs_empty_n = 0; S.convs_stale_hint = 0;
