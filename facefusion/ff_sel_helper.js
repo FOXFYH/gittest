@@ -55,7 +55,8 @@
  *   A调C 37处、B调C 74处（C区两边各带一份的依据）
  * 【拆分姿势】按上面行号区间「直接连续剪切」：A区整体+其调用的C区函数 → FF文件浏览器；B区整体+其调用的C区函数 → FaceFusion遥控；布局XML与绑定按各软件界面裁剪；处理消息里对方区的帧处理分支删除。
  * ═══════ 两部分切割说明结束 ═══════
- * 版本：1.90（2026-12-18 创建任务先显任务量（老板实测点破：点「▶ 创建任务」弹出来的是参数面板，质问任务量这一环没做——复刻电脑任务生成系统要连任务量这一环一起复刻。电脑主界面 任务简述() 口径一字照抄——①纯函数 任务量摘要(refs,tgts) 挂 exports 可 node 断言：目标侧按扩展名分计视频/图片（复用 成品类型徽标 🎬 判定），参考图侧报个数，输出「参考图 N × 目标 N（视频 N / 图片 N）＝ N 个任务」，空选区返回空串由调用方显示红字提示（与发起校验同口径）；②弹参数层() 打开即刷新摘要块 rcParamSummary（paramMask 卡片标题行上方，16sp 加粗，有选区绿字/空选区红字，实时按当前选区算）——创建任务大钮与「参数」小钮共用同层同款；③发起校验与 run 链路一字不动；④exports +任务量摘要；⑤APP_VERSION 1.89→1.90）
+ * 版本：1.91（2026-12-18 创建任务四步交互链（老板补令四点模型原话：「首先创建任务，你得选择了池子里的参考图和目标图，至少都得有选吧？然后弹窗的时候至少得显示当前选择会构成哪些任务量，最后再决定要不要发送任务到电脑，然后告诉我电脑有没有开始运行了等等。」——第②步任务量显示 v1.90 已做，本版补齐其余三步——①入口校验：创建任务大钮点下先验选区（点创建任务()：勾选快照 两边都非空才开参数弹层，任一为空顶条红字报当前数拦在门外，弹层内 v1.90 空选区红字保留兜底）；③发送确认卡：参数层新增「▶ 发起任务」钮 btnParamGo 走 发起遥控任务() 现成链路（校验+画发起确认→rcGoMask），确认卡新增 rcGoSend 大字行「将发送 K 个任务到电脑，确认后电脑才开始执行」（K=M×N 用现成 任务计划算），「开始执行」才发 run，取消关卡回参数层（两遮罩叠层天然回退）；④电脑状态反馈：发起任务执行 发 run 后挂 15 秒回执看门狗（超时顶条「电脑没回应（可能不在线）」照 v1.68 口径），st run 回执→顶条长闪+进度栏「电脑已开始：共 K 个任务（批次 …）」（服务端回包不带任务数，本地算 refs×tgts=run发起量；若回包带 任务数 优先用），st ok:0 且 20 秒 run 语境→顶条长闪「电脑没开始：err」；stop 回执显示 v1.73 现状已有顶条文本满足。run/stop 原三段式按钮反馈保留；⑤APP_VERSION 1.90→1.91）
+ *       1.90（2026-12-18 创建任务先显任务量（老板实测点破：点「▶ 创建任务」弹出来的是参数面板，质问任务量这一环没做——复刻电脑任务生成系统要连任务量这一环一起复刻。电脑主界面 任务简述() 口径一字照抄——①纯函数 任务量摘要(refs,tgts) 挂 exports 可 node 断言：目标侧按扩展名分计视频/图片（复用 成品类型徽标 🎬 判定），参考图侧报个数，输出「参考图 N × 目标 N（视频 N / 图片 N）＝ N 个任务」，空选区返回空串由调用方显示红字提示（与发起校验同口径）；②弹参数层() 打开即刷新摘要块 rcParamSummary（paramMask 卡片标题行上方，16sp 加粗，有选区绿字/空选区红字，实时按当前选区算）——创建任务大钮与「参数」小钮共用同层同款；③发起校验与 run 链路一字不动；④exports +任务量摘要；⑤APP_VERSION 1.89→1.90）
  *       1.89（2026-12-18 四钮统一风格+⚙倒角+⋮操作菜单+fop（老板两批令。第一批原话：「然后这个本地文件和云端电脑，这个改成电脑文件。然后这两个按钮的风格和上面的统一一下，学习上面的参数…将 4 个按钮统一成上面的风格，对齐。然后两行按钮中间这里现在有一句话显示…我不是提到我们文件管理器自己的设置按钮吗？要放在这一行，并且要做好倒角，上面已经有一个了，跟它学习倒角风格一致。」）——【一批】①fmModeCloud 文案「云端电脑」→「电脑文件」（XML+fm岔路钮文本 两处）；②岔路两钮 fmModeLocal/fmModeCloud 统一成大页签同款：textSize 13/height 30/margin=2，圆角 8→9（fm刷岔路钮+画tab 四处）；fm成果模式 整行隐藏分支不动；③fmSetBtn 倒角：画tab 补 圆角(ui.fmSetBtn,0xFF2A2D33,9)（同 btnSet）——外观重刷路径自查：切页/画设置→画tab、fm成果锁→fm刷岔路钮、成果解/岔路切换→fm进页→fm刷岔路钮、回前台自愈不碰这批钮 Background（圆角不丢）【二批（追加令）】④显示名统一改叫文字列表「文字列表」（fm视图切文本/XML fmViewText/注释，版本史原话锚保留）；⑤文件操作底部菜单（下巴 fmOpMask+fmOpPanel/fmOpTitle/fmOpList 照 fmSetMask 路子）：⋮ 钮挂四处（fm铺网格格右上/fm铺文字行尾/fm造夹卡头行（原 AlertDialog 版 fm夹菜单 退役，云端 ⋮ 不再隐藏）/fm造夹行文字行尾），整项长按也弹同一菜单（网格/文字行/夹卡/夹行文字 四处 onLongClick 改），菜单项按目标类型：文件=打开预览/复制/剪切/重命名/删除/多选/取消，文件夹=打开/复制/剪切/粘贴到此处/重命名/删除/多选/取消（「多选」为保住原长按进多选功能超出令清单一项，报告写明）；⑥剪贴板加 来源 字段（"本地"/"云端"）：复制/剪切只写状态，本地→本地走现成 files API 链（fm粘贴剪贴板到(目标) 新目标参：底部条=剪贴目标、菜单「粘贴到此处」=该夹、空白长按=当前目录），云端→云端逐项发 造fop(op,路径,目标目录,新名)（op='copy'|'move'|'rename'|'del'，服务端处理器另一条线加），收 fop_r{ok,msg} ok 刷 fm刷当前 失败长闪 msg，跨源粘贴 toast 拦截；删除一律先确认框；⑦云端点夹旧剪贴板拦截两处退役；⑧剪贴板条加 [动作（来源）] 标；⑨exports +造fop/fm弹操作菜单/fm弹操作关/fmOp粘贴到；⑩APP_VERSION 1.88→1.89）
  *       1.88（2026-12-18 run帧=完整任务命令（老板原话：「你看一下电脑创建任务的时候，它用的是什么逻辑？复刻到手机上一模一样，能够创建出任务，然后它把这个任务发到电脑上可执行。原来的话是电脑勾选，现在改成手机勾选，不是到电脑上去复刻选择的过程，而是直接做成电脑能看得懂的，电脑上就不经历这些选择过程了，直接按照手机的命令来执行。」）——①造run 改三参 造run(参数,refs,tgts)：run 帧内嵌「参考图」「目标」勾选清单（手机本地选区=勾选快照() 现成函数），电脑端零选择过程直接执行；②发起任务执行 删 强发前冲同步 拦截（电脑不再收 sync 复刻选择），改本地校验：选区空（ref 或 tgt 空）→顶条「先勾选参考图和目标」不发，校验过直接发 run；③停止遥控任务 删前冲（停止与选区无关）；④同步机制处置：run/stop 不再触发 sync 后 同步排队 常挂 → 叠本地勾选 :1688 判据恒走本地覆盖分支=本地选区永久压过电脑广播（正面作用，视觉保真不再依赖对账时机）；发同步/强发前冲同步 定义保留为死代码存档，全文件调用点=0；⑤文案三处改口径「选区纯本地，创建任务时整体打包成命令发给电脑」（全选池/移出弹窗/v1.85块头注释）；⑥确认卡摘要「按电脑当前勾选」→「按手机当前勾选」、发起校验文案去「去电脑GUI勾」；⑦run 帧体积粗算：80 路径×约100字符≈8KB << FOX 65479 单段，远小于 PieSocket 3MB 上限，分段机制不动；⑧APP_VERSION 1.87→1.88）
  *       1.87（2026-12-18 文件浏览器全量无筛选+按入口筛选（老板原话：「这个文件管理器，现在你只给我显示图片或视频吗？你帮我做了筛选是不是？首先这个文件管理器自己本身应该是全功能无筛选的，所有的文件都能看得到，这是它的基础功能。然后我从主界面那边为池子添加文件的时候，你帮我跳转过来，由这边跳转过来的时候才特别帮我设置成筛选图片或视频类的。那我自己去的话，它就是个完整的文件浏览器，什么文件都能浏览。」）——①新状态 fm筛选媒体（默认 false=完整文件浏览器，不持久化=按进入口定的临时态）；②口子：btnRefAdd/btnTgtAdd（主界面两池「＋添加」=为池子添加意图）跳过来置 true；tabAdd 自由入口/fm成果进页（成果页不筛）/切页离 add 置 false；fm设置弹层新增「文件筛选」手动开关钮 fmFltMedia（老板可自己切）；③筛选态=true：本地枚举跳过非媒体文件（回到旧口径）、云端隐藏 others；路径行尾轻提示「（媒体筛选中）」；false：本地列全部文件（夹+媒+其他），云端铺 others（📄）；④夹卡项数：全量模式=全部文件数（fm数媒体 加 只媒体 参），筛选模式=媒体数；封面/首图仍媒体口径；⑤云端空夹文案改「（这个文件夹是空的）」；⑥非媒体文件点击=顶条「此类型暂不支持预览」不进查看器，长按多选/勾圈/批量动作照常（fm传电脑 参考图池只收图/跳视频 过滤 :3526 原样）；⑦云端岔路消费服务端 v1.8 dir 回包新增 others 数组（全量模式拼进文件组）；⑧APP_VERSION 1.86→1.87）
@@ -81,7 +82,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.90";   // v1.90：创建任务先显任务量（弹参数层顶部实时摘要，照电脑 任务简述 口径）
+var APP_VERSION = "1.91";   // v1.91：创建任务四步交互链（入口校验→任务量→确认卡→电脑状态反馈）
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -1074,7 +1075,23 @@ function 处理消息(m, 线名) {
         if (m.ok === 1 && m.on != null && (m.kind === "ref" || m.kind === "tgt")) { /* v1.73：check 成功回执静默（本地即时反馈已给足，镜像广播随后覆盖真值） */ return; }
         var 回类 = st回执判别(m, Date.now() - 停止等刻);   // v1.62：参数数组/批次/stop文本 三类新回执判别
         if (回类 === "参数") { 收参数(m); return; }
-        if (回类 === "run") { 顶条闪("任务已发起 批次 " + String(m["批次"])); return; }
+        if (回类 === "run") {   // v1.91 第④步：run 回执明确显示「电脑已开始」（顶条长闪+进度栏，不只按钮恢复）
+            if (run超时定时) { clearTimeout(run超时定时); run超时定时 = null; }
+            run发出刻 = 0;
+            var k = (m["任务数"] != null) ? (Number(m["任务数"]) || 0) : run发起量;   // 服务端暂不带任务数，本地算 refs×tgts
+            var 说 = "电脑已开始：共 " + k + " 个任务（批次 " + String(m["批次"]) + "）";
+            顶条长闪(说, 5000);
+            收进度({ "任务": "run", "阶段": "电脑已开始", "进度": 0, "步": "", "目标": "", "文本": 说 });
+            记日志("run 回执：批次 " + String(m["批次"]) + "，任务数 " + k);
+            return;
+        }
+        if (m.ok === 0 && run发出刻 && Date.now() - run发出刻 < 20000) {   // v1.91：run 被电脑拒绝（已在跑/缺清单/文件不存在等）
+            if (run超时定时) { clearTimeout(run超时定时); run超时定时 = null; }
+            run发出刻 = 0;
+            顶条长闪("电脑没开始：" + String(m.err || m.msg || "原因不明"), 6000);
+            记日志("run 被拒：" + String(m.err || m.msg || ""));
+            return;
+        }
         if (回类 === "stop") { 停止等刻 = 0; 顶条闪(String(m["文本"] || "已停止")); return; }
         if (m.ok === 1) {
             if (typeof m.ref === "number" || typeof m.tgt === "number") {  // pick 回执：更新计数
@@ -1516,6 +1533,7 @@ function 画发起确认() {
         }
         var 计 = 任务计划算(勾参.length, 勾目.length, 目视频);
         ui.rcGoSummary.setText("按手机当前勾选：" + 计.摘要);   // v1.88：选区=手机本地态，命令整体打包发电脑
+        ui.rcGoSend.setText("将发送 " + 计.K + " 个任务到电脑，确认后电脑才开始执行");   // v1.91 第③步：发送量一眼定夺
         ui.rcGoRefList.removeAllViews();
         if (!勾参.length) 弹窗行(ui.rcGoRefList, "（无勾选参考图）", function () {}, "#FF8A8F98");
         for (var a = 0; a < 勾参.length; a++)
@@ -1535,14 +1553,27 @@ function 画发起确认() {
 }
 // 确认卡「开始执行」：v1.88 老板令——run 帧=完整任务命令（手机本地选区清单内嵌），
 // 电脑不再经历 sync 同步/复刻选择过程，直接按手机命令执行
+// v1.91 第④步：发后挂 15 秒回执看门狗（照 v1.68 口径「电脑没回应（可能不在线）」），收 st（ok 或 err）即撤
+var run发出刻 = 0;      // run 发出时刻（err 回执判 run 语境用，20 秒窗口）
+var run超时定时 = null;
+var run发起量 = 0;      // 本地算任务数（服务端 st 回包不带任务数）
 function 发起任务执行() {
     try { ui.rcGoMask.setVisibility(8); } catch (e0) {}
     var 快 = 勾选快照();   // 纯本地选区（v1.85 现成函数，与确认卡展示同源）
     if (!快.ref.length || !快.tgt.length) { 顶条闪("先勾选参考图和目标，再发起任务"); return; }
     var 改 = 参数改动汇总UI();
     if (!发指令(造run(改, 快.ref, 快.tgt))) { 顶条闪("没发出去（WS 未连），稍后再试"); return; }
+    run发起量 = 快.ref.length * 快.tgt.length;
+    run发出刻 = Date.now();
+    if (run超时定时) { clearTimeout(run超时定时); run超时定时 = null; }
+    run超时定时 = setTimeout(function () {
+        run超时定时 = null;
+        run发出刻 = 0;
+        顶条长闪("电脑没回应（可能不在线）", 5000);
+        记日志("run 回执超时：15 秒无 st 回包");
+    }, 15000);
     顶条闪("任务命令已发给电脑，等回执…");
-    记日志("发起任务：run 帧内嵌清单（参 " + 快.ref.length + " × 目 " + 快.tgt.length + "），电脑零选择过程");
+    记日志("发起任务：run 帧内嵌清单（参 " + 快.ref.length + " × 目 " + 快.tgt.length + " ＝ " + run发起量 + " 个任务），电脑零选择过程");
 }
 // 「停止任务」：停止与选区无关（v1.88 删前冲），发 stop，记时刻供回执判别（20 秒窗口）
 function 停止遥控任务() {
@@ -4370,6 +4401,7 @@ var 布局 =
  '     <TextView id="btnParamRf" text="重拉" textSize="12" textColor="#FFFFFFFF" layout_width="wrap_content" layout_height="36" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
  '    </horizontal>' +
  '    <vertical id="rcParamList" layout_width="match_parent" layout_height="wrap_content"/>' +
+ '    <TextView id="btnParamGo" text="▶ 发起任务" textSize="14" textColor="#FFFFFFFF" layout_height="44" gravity="center" bg="#FF2E7D32" marginTop="10"/>' +
  '    <TextView id="btnParamClose" text="关闭" textSize="13" textColor="#FFFFFFFF" layout_height="42" gravity="center" bg="#FF2A2D33" marginTop="10"/>' +
  '   </vertical>' +
  '  </scroll>' +
@@ -4381,6 +4413,7 @@ var 布局 =
  '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF1A1C20" padding="14" margin="14">' +
  '    <TextView text="—— 发起任务确认 ——（一条任务＝一张参考脸×一个目标）" textSize="14" textColor="#FFFFFFFF"/>' +
  '    <TextView id="rcGoSummary" text="" textSize="13" textColor="#FFFFB300" marginTop="6"/>' +
+ '    <TextView id="rcGoSend" text="" textSize="14" textStyle="bold" textColor="#FF2E7D32" marginTop="4"/>' +
  '    <TextView text="—— 参考图明细 ——（已勾选）" textSize="11" textColor="#FF9CDC9C" marginTop="8"/>' +
  '    <vertical id="rcGoRefList" layout_width="match_parent" layout_height="wrap_content"/>' +
  '    <TextView text="—— 目标明细 ——（已勾选）" textSize="11" textColor="#FF9CDC9C" marginTop="8"/>' +
@@ -4679,6 +4712,17 @@ function 任务量摘要(refs, tgts) {
     for (var i = 0; i < t; i++) if (成品类型徽标(tgts[i]) === "🎬") v++;
     return "参考图 " + r + " × 目标 " + t + "（视频 " + v + " / 图片 " + (t - v) + "）＝ " + (r * t) + " 个任务";
 }
+// v1.91 第①步（老板四点交互模型）：创建任务大钮先验选区——两边都非空才弹参数层；
+// 任一为空=拦在门外顶条红字报当前数（弹层里的空选区红字保留兜底）
+function 点创建任务() {
+    var 快 = 勾选快照();
+    if (!快.ref.length || !快.tgt.length) {
+        顶条长闪("先在池子里勾选参考图和目标（当前参考 " + 快.ref.length + " 个 / 目标 " + 快.tgt.length + " 个）", 5000);
+        记日志("创建任务入口拦：参考 " + 快.ref.length + " / 目标 " + 快.tgt.length);
+        return;
+    }
+    弹参数层();
+}
 // v1.79：参数弹层开（创建任务大钮与「参数」小钮共用）——参数确认+发起，run 链路零改动
 function 弹参数层() {
     try {
@@ -4970,13 +5014,17 @@ function 绑定() {
     ui.btnTgtNone.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 全选池("tgt", false); }
     }));
-    // v1.79：创建任务大钮（输入页最显眼处）＝打开参数弹层（参数确认+发起，run 链路零改动）
+    // v1.91：创建任务大钮（输入页最显眼处）＝先验选区再开参数弹层（老板第①点：至少都得有选）
     ui.btnCreateTask.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { 弹参数层(); }
+        onClick: function () { 点创建任务(); }
     }));
     // v1.66：参数弹层开/关、拉成品清单、上传本地素材
     ui.btnRcParam.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 弹参数层(); }
+    }));
+    // v1.91：参数层内「发起任务」钮——走发起遥控任务现成链路（校验+确认卡，老板第③点：决定要不要发送）
+    ui.btnParamGo.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 发起遥控任务(); }
     }));
     ui.btnParamClose.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { try { ui.paramMask.setVisibility(8); } catch (e) {} }
