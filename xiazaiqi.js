@@ -8613,7 +8613,7 @@ try { ui.alSetExit.on("click", function () { 关闭相册设置(); 问彻底退�
 try { ui.synOpen.on("click", function () { ui.setPanel.setVisibility(8); 开同步面板(); }); } catch (e) {}
 try { ui.setAlb.on("click", function () { 关闭网页设置(); 打开相册设置(); }); } catch (e) {}   // v6.51：网页设置 ⇄ 相册设置 互跳
 try { ui.synOpen2.on("click", function () { 关闭相册设置(); 开同步面板(); }); } catch (e) {}
-try { ui.alSetWeb.on("click", function () { 关闭相册设置(); try { if (相册可见) 关闭相册(); } catch (eAW) {} 打开网页设置(); }); } catch (e) {}   // v6.64：跳网页设置前先收起相册全屏层——setPanel 在 XML 里排在 albumPanel 之前（z 序在相册之下），不收相册＝setPanel 置显了也被全屏盖住看不见
+try { ui.alSetWeb.on("click", function () { 关闭相册设置(); 打开网页设置(); }); } catch (e) {}
 try { ui.btnView.on("click", function () { 切换主视图(); }); } catch (e) {}
 
 try { ui.sbPrev.on("click", function () { 单图上一张(); }); } catch (e) {}
