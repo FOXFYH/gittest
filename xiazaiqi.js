@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.64";  // v6.64 相册设置→网页设置跳转修复（老板 12-18 报「相册这边的设置菜单跳不到网页设置，网页这边正常」）：真凶=根 frame z 层级——XML 里 setPanel(3771) 排在 albumPanel(3906) 之前，相册模式下 albumPanel 全屏盖在 setPanel 上，alSetWeb 点了 关闭相册设置+打开网页设置 都执行了但 setPanel 被压在 albumPanel 底下看不见（网页→相册方向正常是因为 alSetPanel(3993) 天然在 albumPanel 之上）；修=打开网页设置() 显示后 removeView+addView 把 setPanel 挪到根 frame 最上层，其余逻辑零改动
+var APP_VERSION = "v6.65";  // v6.65 家里 HT 交接两件（老板 12-19 令「安卓版归宿舍安卓开发负责」）：①猜图扩展() 补 ISO-BMFF 品牌表（ftyp 主品牌 avif/avis→.avif、heic族→.heic、mif1/msf1→.heif、qt→.mov、isom族→.mp4），认不出返回 ""（两处解密落盘 6456/13472 兜底 || ".fox" 保持 .fox 不动），废除「认不出默认 .jpg」的瞎猜（家里实测 377 个认不出 .fox 全是 avif；Py 版 v2.46 同款规则）；单图MIME() 补 image/avif|heic|heif 映射（Chromium 内核可解 avif）；②0 字节事故三闸：核_上传文件() 原文 0 字节拒传（空内容 SHA e3b0c442… 自洽会骗过 PUT+HEAD 校验）+ HEAD 回读加 云长>0、核_下载对象() 代号字节数<=0 拒收标异常；云端账本那条 0 字节行删除待老板点头
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -1012,6 +1012,7 @@ function 核_对象存在(键) {
 function 核_上传文件(绝对路径, 代号) {
     // 原版加密闸：读到非 FOX 明文 → 内存加密再上云，明文绝不落云端；密文恒比明文多 9 字节
     var b = 核_读全字节(绝对路径);
+    if (b.length === 0) throw new Error("0 字节空壳，拒绝上传（v6.65 防 0 字节事故）：" + 代号);   // v6.65：空内容 SHA 自洽会骗过 PUT+HEAD 校验，源头拦截
     var 载荷 = b;
     if (!是FOX头(b)) {
         载荷 = 加密字节(b);
@@ -1025,11 +1026,13 @@ function 核_上传文件(绝对路径, 代号) {
     if (!头.在) throw new Error("上传后 HEAD 404：" + 代号);
     if ((头.头["x-amz-meta-sha256"] || "") !== 代号.split("-")[0]) throw new Error("回读元数据 sha256 不符：" + 代号);
     var 云长 = parseInt(头.头["content-length"] || "-1", 10);
+    if (!(云长 > 0)) throw new Error("回读字节数异常(<=0)，疑似空壳：" + 代号);   // v6.65：0 字节对象一律不放行
     if (云长 !== 载荷.length) throw new Error("回读字节数不符：" + 代号 + " 云端" + 云长 + " 发送" + 载荷.length);
     return 载荷.length;
 }
 function 核_下载对象(代号, 目标路径, 相对路径p) {
     var 期望sha = 代号.split("-")[0], 期望长 = parseInt(代号.split("-")[1], 10);
+    if (!(期望长 > 0)) throw new Error("0 字节异常对象，拒收（v6.65，不下不记账）：" + 代号);   // v6.65：0 字节是事故壳（空 SHA 自洽骗过上传校验），下载侧标异常
     var 响 = 核_S3请求("GET", 核_库前缀 + 代号, {}, {}, 核_字节SHA256(核_取字节("")), null, null, 0);
     if (响.状态 !== 200) throw new Error("下载 HTTP " + 响.状态 + "：" + 代号);
     var 明 = 解密字节(响.体);
@@ -6453,7 +6456,7 @@ function 偏好转换批(清单) {
                 var 明 = 解密字节(b);
                 var 父 = String(p).replace(/\/[^\/]*$/, "");
                 var 基 = 末段名(p).replace(/\.fox$/i, "");
-                var 目标 = 防覆盖(父, 基 + 猜图扩展(明));
+                var 目标 = 防覆盖(父, 基 + (猜图扩展(明) || ".fox"));   // v6.65：猜不出后缀→保持 .fox 不动（禁瞎猜 .jpg）
                 var fos = new java.io.FileOutputStream(目标);
                 try { fos.write(明); } finally { try { fos.close(); } catch (e2) {} }
                 if (目标 !== p) { try { files.remove(p); } catch (e3) {} ; try { 收藏改名(p, 目标); } catch (e3b) {} }
@@ -13435,14 +13438,22 @@ function 相册收集待解(根) {
     })(根);
     return 待;
 }
-function 猜图扩展(b) {
+function 猜图扩展(b) {   // v6.65：补 ISO-BMFF 一族（avif/heic/heif/mov/mp4）；认不出返回 ""（保持 .fox 不动）——老板口径「解密＝恢复真实后缀」，禁瞎猜 .jpg 误改名（家里 Py 版 v2.46 同款规则）
     try {
         if (b.length > 3 && (b[0] & 0xff) === 0xFF && (b[1] & 0xff) === 0xD8) return ".jpg";
         if (b.length > 3 && (b[0] & 0xff) === 0x89 && (b[1] & 0xff) === 0x50) return ".png";
         if (b.length > 5 && (b[0] & 0xff) === 0x47 && (b[1] & 0xff) === 0x49 && (b[2] & 0xff) === 0x46) return ".gif";
         if (b.length > 11 && (b[0] & 0xff) === 0x52 && (b[1] & 0xff) === 0x49 && (b[8] & 0xff) === 0x57) return ".webp";
+        if (b.length >= 12 && (b[4] & 0xff) === 0x66 && (b[5] & 0xff) === 0x74 && (b[6] & 0xff) === 0x79 && (b[7] & 0xff) === 0x70) {   // 'ftyp'：ISO-BMFF 盒头
+            var 主 = String.fromCharCode(b[8] & 0xff, b[9] & 0xff, b[10] & 0xff, b[11] & 0xff);
+            if (主 === 'avif' || 主 === 'avis') return ".avif";
+            if (主 === 'heic' || 主 === 'heix' || 主 === 'hevc' || 主 === 'hevx' || 主 === 'heim' || 主 === 'heis') return ".heic";
+            if (主 === 'mif1' || 主 === 'msf1') return ".heif";
+            if (主 === 'qt  ') return ".mov";
+            if (主 === 'isom' || 主 === 'iso2' || 主 === 'mp41' || 主 === 'mp42' || 主 === 'avc1' || 主 === 'M4V ' || 主 === 'dash') return ".mp4";
+        }
     } catch (e) {}
-    return ".jpg";
+    return "";
 }
 function 解密这批(待解) {
     if (加密中) { toast("正在加密/解密中…"); return; }
@@ -13469,7 +13480,7 @@ function 解密这批(待解) {
                 var 明 = 解密字节(b);
                 var 父 = String(p).replace(/\/[^\/]*$/, "");
                 var 基 = 末段名(p).replace(/\.fox$/i, "");
-                var 目标 = 防覆盖(父, 基 + 猜图扩展(明));
+                var 目标 = 防覆盖(父, 基 + (猜图扩展(明) || ".fox"));   // v6.65：猜不出后缀→保持 .fox 不动（禁瞎猜 .jpg）
                 var fos = new java.io.FileOutputStream(目标);
                 try { fos.write(明); } finally { try { fos.close(); } catch (e2) {} }
                 if (目标 !== p) { try { files.remove(p); } catch (e3) {} ; try { 收藏改名(p, 目标); } catch (e3b) {} }
@@ -13558,6 +13569,9 @@ function 单图MIME(p) {
             if (e === ".png") return "image/png";
             if (e === ".gif") return "image/gif";
             if (e === ".webp") return "image/webp";
+            if (e === ".avif") return "image/avif";   // v6.65：Chromium 内核可解
+            if (e === ".heic") return "image/heic";
+            if (e === ".heif") return "image/heif";
         }
         return "image/jpeg";
     }
