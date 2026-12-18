@@ -55,7 +55,8 @@
  *   A调C 37处、B调C 74处（C区两边各带一份的依据）
  * 【拆分姿势】按上面行号区间「直接连续剪切」：A区整体+其调用的C区函数 → FF文件浏览器；B区整体+其调用的C区函数 → FaceFusion遥控；布局XML与绑定按各软件界面裁剪；处理消息里对方区的帧处理分支删除。
  * ═══════ 两部分切割说明结束 ═══════
- * 版本：1.86（2026-12-18 统一双岔路渲染+fm设置菜单（老板两令：①「手机版显示的文件夹列表和电脑版的不一致…我要求的是同一款软件…同一套方案查看手机和电脑…不要重复，各造轮子。」②「文件管理器按钮下方信息行最右新增设置按钮…专门管文件管理器自己的菜单。其中就一个切换按钮，切换文件夹的展示方式。现有的两种文件夹展示方式做成可切换的，一种叫图标列表，一种叫纯文字列表。手机和电脑查看器要求一致，切换以后一起变风格。」）——①施工一 统一渲染：fm铺网格 加 来源 参（本地/云端同一套网格构造，fm铺云端网格 退役并入）；fm铺文件区=统一渲染核心入口（按 fm视图模式 分派 fm铺网格/fm铺文字列表）；fm刷本地/fm刷云端数据/fm铺展开体 文件区全走 fm铺文件区；fm造夹卡 加 opts 参（云端:true,点夹:fn）——云端夹卡走同一套卡构造（四宫格封面=📁占位/⋮菜单隐藏/点击=钻取/长按夹多选照常+自动获得勾选徽）；fm铺文字列表=纯文字单行条目（类型标 📷/🎬/📄+名+云端已下载徽），行=FrameLayout 兼容 fm建圈 勾圈挂法；两岔路差异只剩：数据来源（files 直读 vs dir 单层钻取）与缩略来源（直读 vs thb 回填）②施工二 设置菜单：fmPath 行最右 fmSetBtn ⚙（34dp 照 btnSet 样式）→ fmSetMask 弹层（照 setMask 姿势）：核心切换项「文件夹展示方式」图标列表⇄纯文字列表（当前模式高亮绿，点切即生效+storages 键 fm视图模式 持久化+fm刷当前 双岔路一起变）+只读状态信息（岔路/展示方式/本地根/本地当前/云端当前/缩略缓存/已取回账本）+关闭钮+返回键关闭③视图模式纯函数 fm视图模式合法/fm视图切文本/fm文件类型标 node 可断言④未来拆分口径：渲染核心全落 fm 区，零反向依赖 FaceFusion 区⑤APP_VERSION 1.85→1.86）
+ * 版本：1.87（2026-12-18 文件浏览器全量无筛选+按入口筛选（老板原话：「这个文件管理器，现在你只给我显示图片或视频吗？你帮我做了筛选是不是？首先这个文件管理器自己本身应该是全功能无筛选的，所有的文件都能看得到，这是它的基础功能。然后我从主界面那边为池子添加文件的时候，你帮我跳转过来，由这边跳转过来的时候才特别帮我设置成筛选图片或视频类的。那我自己去的话，它就是个完整的文件浏览器，什么文件都能浏览。」）——①新状态 fm筛选媒体（默认 false=完整文件浏览器，不持久化=按进入口定的临时态）；②口子：btnRefAdd/btnTgtAdd（主界面两池「＋添加」=为池子添加意图）跳过来置 true；tabAdd 自由入口/fm成果进页（成果页不筛）/切页离 add 置 false；fm设置弹层新增「文件筛选」手动开关钮 fmFltMedia（老板可自己切）；③筛选态=true：本地枚举跳过非媒体文件（回到旧口径）、云端隐藏 others；路径行尾轻提示「（媒体筛选中）」；false：本地列全部文件（夹+媒+其他），云端铺 others（📄）；④夹卡项数：全量模式=全部文件数（fm数媒体 加 只媒体 参），筛选模式=媒体数；封面/首图仍媒体口径；⑤云端空夹文案改「（这个文件夹是空的）」；⑥非媒体文件点击=顶条「此类型暂不支持预览」不进查看器，长按多选/勾圈/批量动作照常（fm传电脑 参考图池只收图/跳视频 过滤 :3526 原样）；⑦云端岔路消费服务端 v1.8 dir 回包新增 others 数组（全量模式拼进文件组）；⑧APP_VERSION 1.86→1.87）
+ *       1.86（2026-12-18 统一双岔路渲染+fm设置菜单（老板两令：①「手机版显示的文件夹列表和电脑版的不一致…我要求的是同一款软件…同一套方案查看手机和电脑…不要重复，各造轮子。」②「文件管理器按钮下方信息行最右新增设置按钮…专门管文件管理器自己的菜单。其中就一个切换按钮，切换文件夹的展示方式。现有的两种文件夹展示方式做成可切换的，一种叫图标列表，一种叫纯文字列表。手机和电脑查看器要求一致，切换以后一起变风格。」）——①施工一 统一渲染：fm铺网格 加 来源 参（本地/云端同一套网格构造，fm铺云端网格 退役并入）；fm铺文件区=统一渲染核心入口（按 fm视图模式 分派 fm铺网格/fm铺文字列表）；fm刷本地/fm刷云端数据/fm铺展开体 文件区全走 fm铺文件区；fm造夹卡 加 opts 参（云端:true,点夹:fn）——云端夹卡走同一套卡构造（四宫格封面=📁占位/⋮菜单隐藏/点击=钻取/长按夹多选照常+自动获得勾选徽）；fm铺文字列表=纯文字单行条目（类型标 📷/🎬/📄+名+云端已下载徽），行=FrameLayout 兼容 fm建圈 勾圈挂法；两岔路差异只剩：数据来源（files 直读 vs dir 单层钻取）与缩略来源（直读 vs thb 回填）②施工二 设置菜单：fmPath 行最右 fmSetBtn ⚙（34dp 照 btnSet 样式）→ fmSetMask 弹层（照 setMask 姿势）：核心切换项「文件夹展示方式」图标列表⇄纯文字列表（当前模式高亮绿，点切即生效+storages 键 fm视图模式 持久化+fm刷当前 双岔路一起变）+只读状态信息（岔路/展示方式/本地根/本地当前/云端当前/缩略缓存/已取回账本）+关闭钮+返回键关闭③视图模式纯函数 fm视图模式合法/fm视图切文本/fm文件类型标 node 可断言④未来拆分口径：渲染核心全落 fm 区，零反向依赖 FaceFusion 区⑤APP_VERSION 1.85→1.86）
  *       1.85（2026-12-18 选区纯本地化（老板原话：输入界面，你帮我把电脑上的池子给展示出来就行啊。这些方块我在本地点选，不需要经过电脑跟我同不同意。它就是让我来形成一条最终指令的，指令打包到电脑去就行。我现在怎么感觉我每选一个格子，你都在跟电脑对账。是我生成了任务指令以后发过去，那时候才跟电脑对账）——①病根=排同步 挂 1.5 秒定时器到期自动发帧+握手完成 :886 挂 300ms 自动冲：点选/全选/移出后手机自动跟电脑对账；②修=排同步 只标脏（同步排队=true）+清残留定时器，删定时器调度；发同步 保留改实际发送器（返回 true=已发出，挂 20 秒超时看门狗），只被 强发前冲同步/超时重试/err重排 三处调；③握手完成不再自动冲，只记日志；④与电脑唯一对账时机=老板点「创建任务/发起任务」（run :1520）或「停止」（stop :1530）那一刻 强发前冲同步 一口气打包，机制原样保留；⑤超时/err 重试改补发收尾一帧（同步排队=true;发同步()），对已发生对账的收尾非新对账，按令只一次；⑥顶条/弹窗文案改「发起任务时一并同步」；⑦广播合并 叠本地勾选 与排队长期挂兼容（排队=true→勾选以本地为准，电脑广播不冲老板点选）；⑧APP_VERSION 1.84→1.85）
  *       1.84（2026-12-18 修成果解锁目录残留（老板原话：来到文件管理器这个大分页，再来到电脑这个分页。为什么这里锚定了一个文件夹？来到电脑这个分页，不应该来到电脑的整个根目录吗？相当于是 C盘、D盘的根目录，这样才能全局访问整个电脑。是 FaceFusion 这边的下载成果，这边你才锚定输出根目录）——①fm成果解() 补一行 fm云端目录=""：解锁即把云端目录复位到根（""=盘符列表），自由浏览的「电脑」岔路永远从 C/D 盘根起步全局访问；②锚定输出根目录只在 fm成果模式=true 期间生效（fm成果锁/fm刷岔路钮/fm上级兜底 三处判据不动）；③复现链=进成果页→点文件管理器大页签解锁→点电脑岔路→fm进页() 拿残留 fm云端目录 落输出目录；④APP_VERSION 1.83→1.84）
  *       1.83（2026-12-17 ⑪成果页并入统一文件浏览器（老板原话：结果页面你现在设计的这些可以直接拆除，一样是复用我们的本地文件浏览器。把云端的结果文件夹做成定向访问的，只能浏览这个文件夹。多选、勾选、取回本地。取回本地以后也不用专门的显示区，就在它的文件图像上新增『已下载到本地』的徽章。查看远端和查看本地可以重叠成一个功能一个页面）——①outPage 专门成果页整块拆除（成品网格/最近产出/selBar 底条 XML+渲染函数+tasks 拉取链全退役）；②成果场景走⑩统一浏览器 fm 云端岔路「定向锁定模式」：FF大页「成果」子页签=进 addPage 锁定云端输出目录（fm成果模式：岔路钮隐藏、fm上级不越过输出目录顶层、返回键在顶层退回输入页）；输出目录路径=握手后静默 cfgGet 从电脑端配置回包取（c["输出目录"]），storages 缓存；③多选勾选→「传电脑钮」在锁定模式下=「取回」（fm取回选中 复用 v1.80 成品批链路 20秒看门狗落地 Download/FF成品 不变）；④徽章：批量收键下载成功记 已取回账本.json（远端路径→1，痕迹目录），fm铺云端网格 对已取回路径盖「已下载到本地」绿徽，取回完成自动重刷可见；⑤查看远端/查看本地重叠=⑩双岔路本就一页两面，锁定模式只是预选了云端方向+指定了起点目录；⑥减法：v1.78 成果缩略对账整链（收成品清单/成品展平/成品对账/成品缓存/缺号补拉/thb kind=out 分支/画成品清单/成品格视图/取回成品/成品多选组/批量取回开始/批量取消）+⑩旧添加页 dead code（从电脑添加/开手机添加区/收手机添加区/收电脑添加区/手机模式切换/手机目录上级/刷手机列表/添加页确认上传/手机本地上传/MediaStore 扫描/文本纯函数们）全删；⑦APP_VERSION 1.82→1.83）
@@ -77,7 +78,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.86";   // v1.86：统一双岔路渲染核心（图标/纯文字两模式可切换）+ fm设置菜单（fmSetBtn ⚙ → fmSetMask）
+var APP_VERSION = "1.87";   // v1.87：文件浏览器全量无筛选（fm筛选媒体 默认 false）+ 按入口筛选（池子添加入口置 true）+ fm设置手动开关
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -2157,6 +2158,8 @@ var fm载图工在跑 = false;
 var fm格宽px = 320;
 var fm图扩展 = /\.(jpe?g|png|webp|gif|bmp)$/i;
 var fm视扩展 = /\.(mp4|avi|mov|mkv|flv|webm|wmv|3gp)$/i;
+// —— v1.87 文件筛选模式（老板令：文件管理器本身=全功能无筛选，什么文件都能看；只有从主界面为池子添加跳过来时才筛成图片/视频）——
+var fm筛选媒体 = false;               // false=完整文件浏览器（默认，不持久化——按进入口定的临时态）；true=只列图片/视频（本地跳过其他文件、云端隐藏 others）
 // —— v1.83⑪ 成果锁定模式 + 已取回徽章账本 ——
 var fm成果模式 = false;               // true=「成果」入口定向锁定：云端岔路锁定电脑输出目录（岔路钮隐藏/fm上级不越过顶层）
 var FM输出目录 = "";                  // 电脑端输出目录（握手后静默 cfgGet 从 展示电脑配置 抓取；storages 缓存）
@@ -2222,14 +2225,15 @@ function fm防覆盖(目标, 名) {   // 照抄 防覆盖 口径：同名加 (1)
     for (var i = 1; i < 999; i++) { var 试 = String(目标).replace(/\/+$/, "") + "/" + 基 + " (" + i + ")" + 缀; if (!files.exists(试)) return 试; }
     return dst;
 }
-function fm数媒体(夹, 递归) {   // 照抄 数图 口径：图+视频都算
+function fm数媒体(夹, 递归, 只媒体) {   // 照抄 数图 口径；v1.87 加 只媒体 参：false=数全部文件（文件浏览器语义），缺省/true=只数图+视频（封面口径）
+    只媒体 = (只媒体 === false) ? false : true;
     var n = 0, list = [];
     try { list = files.listDir(夹); } catch (e) { return 0; }
     for (var i = 0; i < list.length; i++) {
         var p = fm拼路径(夹, list[i]), isD = false;
         try { isD = files.isDir(p); } catch (e) {}
-        if (isD) { if (递归) n += fm数媒体(p, true); }
-        else if (fm是图(p) || fm是视(p)) n++;
+        if (isD) { if (递归) n += fm数媒体(p, true, 只媒体); }
+        else if (!只媒体 || fm是图(p) || fm是视(p)) n++;
     }
     return n;
 }
@@ -3118,12 +3122,12 @@ function fm铺展开体(体, 夹路, 缩进dp) {   // 照抄 铺展开体内容�
             try { isD = files.isDir(p); } catch (e) {}
             if (isD) 子夹.push(p);
             else if (fm是图(p) || fm是视(p)) 媒.push(p);
-            else 其他.push(p);
+            else if (!fm筛选媒体) 其他.push(p);   // v1.87：筛选模式（池子添加入口）展开体也跳过其他文件
         }
         fm夹当前组 = [];
         for (var a = 0; a < 子夹.length; a++) {
             fm夹当前组.push(子夹[a]);
-            fm造夹卡(子夹[a], fm数媒体(子夹[a], false), 体, 缩进dp);
+            fm造夹卡(子夹[a], fm数媒体(子夹[a], false, !fm筛选媒体), 体, 缩进dp);   // v1.87：项数随筛选态
         }
         if (媒.length || 其他.length) {
             var 网容器 = new android.widget.LinearLayout(context);
@@ -3215,6 +3219,7 @@ function fm铺网格(容器, 图, 来源) {
                     格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
                         onClick: function (v) {
                             if (fm选择模式) return;   // 多选态点本体不动（勾选只认圈，照抄下载器约定）
+                            if (!视 && !fm是图(pth)) { 顶条闪("此类型暂不支持预览"); return; }   // v1.87：非媒体文件可看可勾但点击不进查看器
                             if (来源 === "cloud") { try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); } return; }
                             try { app.viewFile(pth); } catch (eV2) { 顶条闪("打不开：" + eV2); }
                         }
@@ -3298,6 +3303,7 @@ function fm铺文字列表(容器, 图, 来源) {
                     格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
                         onClick: function (v) {
                             if (fm选择模式) return;
+                            if (!fm是视(pth) && !fm是图(pth)) { 顶条闪("此类型暂不支持预览"); return; }   // v1.87：非媒体文件点击不进查看器
                             if (来源 === "cloud") { try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); } return; }
                             try { app.viewFile(pth); } catch (eV2) { 顶条闪("打不开：" + eV2); }
                         }
@@ -3336,7 +3342,7 @@ function fm刷本地() {   // v1.86 统一渲染：夹卡走 fm造夹卡（内�
     fm清列表();
     try {
         var 根 = fm本地目录;
-        ui.fmPath.setText("本地：" + 根);
+        ui.fmPath.setText("本地：" + 根 + (fm筛选媒体 ? "（媒体筛选中）" : ""));   // v1.87：筛选态轻提示
         var 名 = files.listDir(根) || [];
         var 夹表 = [], 媒 = [], 其他 = [];
         for (var i = 0; i < 名.length; i++) {
@@ -3345,7 +3351,7 @@ function fm刷本地() {   // v1.86 统一渲染：夹卡走 fm造夹卡（内�
             try { isD = files.isDir(p); } catch (e) {}
             if (isD) 夹表.push(p);
             else if (fm是图(p) || fm是视(p)) 媒.push(p);
-            else 其他.push(p);
+            else if (!fm筛选媒体) 其他.push(p);   // v1.87 老板令：完整文件浏览器什么文件都能看；只有池子添加入口（fm筛选媒体=true）才跳过其他文件
         }
         夹表.sort(); 媒.sort(); 其他.sort();
         fm夹当前组 = [];
@@ -3354,7 +3360,7 @@ function fm刷本地() {   // v1.86 统一渲染：夹卡走 fm造夹卡（内�
         缓冲.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
         for (var a = 0; a < 夹表.length; a++) {
             fm夹当前组.push(夹表[a]);
-            fm造夹卡(夹表[a], fm数媒体(夹表[a], false), 缓冲, 0);
+            fm造夹卡(夹表[a], fm数媒体(夹表[a], false, !fm筛选媒体), 缓冲, 0);   // v1.87：项数=全量模式数全部文件 / 筛选模式只数媒体
         }
         if (媒.length || 其他.length) {
             var 网容器 = new android.widget.LinearLayout(context);
@@ -3386,11 +3392,13 @@ function fm刷云端() {   // 云端岔路：向电脑要目录（dir 指令）�
 function fm刷云端数据() {   // 用已收到的 目录数据 画云端视图（dir 回包到 → 画目录 会调这里）
     fm清列表();
     try {
-        ui.fmPath.setText("云端：" + (fm云端目录 || "/（根目录：盘符列表）"));
+        ui.fmPath.setText("云端：" + (fm云端目录 || "/（根目录：盘符列表）") + (fm筛选媒体 ? "（媒体筛选中）" : ""));   // v1.87：筛选态轻提示
         var folders = (目录数据 && Array.isArray(目录数据.folders)) ? 目录数据.folders : [];
         var 图 = [];
         if (目录数据 && Array.isArray(目录数据.imgs)) for (var i = 0; i < 目录数据.imgs.length; i++) 图.push(fm拼路径(当前目录, 目录数据.imgs[i]));
         if (目录数据 && Array.isArray(目录数据.vids)) for (var j = 0; j < 目录数据.vids.length; j++) 图.push(fm拼路径(当前目录, 目录数据.vids[j]));
+        // v1.87 老板令：云端其他文件（服务端 v1.8 dir 回包新增 others）——全量模式铺进同一组；筛选模式（池子添加入口）隐藏
+        if (!fm筛选媒体 && 目录数据 && Array.isArray(目录数据.others)) for (var o = 0; o < 目录数据.others.length; o++) 图.push(fm拼路径(当前目录, 目录数据.others[o]));
         var 缓冲 = new android.widget.LinearLayout(context);
         缓冲.setOrientation(android.widget.LinearLayout.VERTICAL);
         缓冲.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
@@ -3417,7 +3425,7 @@ function fm刷云端数据() {   // 用已收到的 目录数据 画云端视图
         }
         if (!folders.length && !图.length) {
             var tv = new android.widget.TextView(context);
-            tv.setText("（这个文件夹里没有子文件夹、图片或视频）");
+            tv.setText("（这个文件夹是空的）");   // v1.87：全量文件浏览器口径（不再只提图片视频）
             tv.setTextSize(13);
             tv.setTextColor(android.graphics.Color.parseColor("#FF8A8F98"));
             tv.setPadding(30, 60, 30, 30);
@@ -3448,6 +3456,7 @@ function fm上级() {   // ↑上级：本地=pop 目录（到根为止）；云
 function fm成果进页() {
     if (成品批中) { 顶条闪("批量取回进行中，稍等"); return; }
     fm成果模式 = true;
+    fm筛选媒体 = false;   // v1.87：成果页=完整文件浏览器口径（取回成品不筛）
     fm退出选择();
     切页("add");   // 先落到文件管理器页（本地岔路兜底视图），拿到输出目录后 fm成果锁 切云端锁定
     if (!握手完成) { 顶条闪("还没跟电脑端握手，稍候再点成果"); return; }
@@ -4124,6 +4133,8 @@ var 布局 =
     '    </horizontal>' +
     '    <TextView text="—— 当前状态（只读）——" textSize="11" textColor="#FF9CDC9C" marginTop="10"/>' +
     '    <vertical id="fmSetInfo" layout_width="match_parent" layout_height="wrap_content"/>' +
+    // v1.87 老板令：文件筛选手动开关（默认=完整文件浏览器；池子添加入口会自动开筛选，这里可手动切回）
+    '    <TextView id="fmFltMedia" text="文件筛选：全部文件" textSize="13" textColor="#FFFFFFFF" layout_height="42" gravity="center" bg="#FF2A2D33" marginTop="10"/>' +
     '    <TextView id="btnFmSetClose" text="关闭" textSize="13" textColor="#FFFFFFFF" layout_height="42" gravity="center" bg="#FF2A2D33" marginTop="10"/>' +
     '   </vertical>' +
     '  </scroll>' +
@@ -4393,7 +4404,7 @@ var 当前页 = "in";              // "in"=输入（默认首页）/ "add"=文�
 function 切页(m, 保目录) {
     当前页 = (m === "add") ? m : "in";
     // v1.83⑪：切离文件管理器页时退出成果锁定（回自由浏览态）
-    if (当前页 !== "add") fm成果解();
+    if (当前页 !== "add") { fm成果解(); fm筛选媒体 = false; }   // v1.87：离页同时解除媒体筛选（按入口定的临时态）
     画tab();
     var 看图占 = 看图开;
     try {
@@ -4486,6 +4497,9 @@ function fm刷fm设置钮() {   // 当前模式高亮绿，另一模式灰（照
     try {
         圆角(ui.fmViewIcon, fm视图模式 === "icon" ? 0xFF2E7D32 : 0xFF2A2D33, 8);
         圆角(ui.fmViewText, fm视图模式 === "text" ? 0xFF2E7D32 : 0xFF2A2D33, 8);
+        // v1.87：文件筛选手动开关钮（筛选态高亮绿提个醒）
+        try { ui.fmFltMedia.setText(fm筛选媒体 ? "文件筛选：仅图片/视频（点我关掉）" : "文件筛选：全部文件"); } catch (eF) {}
+        圆角(ui.fmFltMedia, fm筛选媒体 ? 0xFF2E7D32 : 0xFF2A2D33, 8);
     } catch (e) {}
 }
 function fm刷fm设置信息() {   // 只读信息：只挑对老板有用的（岔路/根目录/当前目录/展示方式/缩略缓存/已取回账本）
@@ -4495,6 +4509,7 @@ function fm刷fm设置信息() {   // 只读信息：只挑对老板有用的（
         var 行们 = [
             "当前岔路：" + (fm成果模式 ? "云端电脑（成果锁定，输出目录定向）" : fm岔路钮文本(fm岔路)),
             "展示方式：" + fm视图切文本(fm视图模式),
+            "文件筛选：" + (fm筛选媒体 ? "仅图片/视频（池子添加入口带入，可在上面按钮关掉）" : "全部文件（完整文件浏览器）"),   // v1.87
             "本地根目录：" + fm本地根,
             "本地当前：" + fm本地目录,
             "云端当前：" + (fm云端目录 || "根目录（盘符列表）"),
@@ -4522,6 +4537,15 @@ function fm切视图模式(m) {   // v1.86 核心切换：持久化+双岔路一
     顶条闪("展示方式已切：" + fm视图切文本(m) + "（两个查看器一起变）");
     记日志("fm视图模式切换 → " + m);
 }
+// v1.87：文件筛选手动开关（老板在 fm 设置里自己切；切完当前岔路立即重刷）
+function fm切筛选媒体() {
+    fm筛选媒体 = !fm筛选媒体;
+    fm刷fm设置钮();
+    fm刷fm设置信息();
+    fm刷当前();
+    顶条闪(fm筛选媒体 ? "已切到媒体筛选：只显示图片/视频" : "已切回完整文件浏览器：全部文件可见");
+    记日志("fm筛选媒体手动切换 → " + fm筛选媒体);
+}
 // ═══════ 【公共底座·控件绑定+守卫+启动】开始 ═══════（绑定 A/B 控件接线混排；清旧实例/回前台自愈/启动=两软件各自入口照抄）
 function 绑定() {
     ui.tabIn.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
@@ -4533,17 +4557,18 @@ function 绑定() {
     }));
     // v1.76：第三页签「添加」＋两池「＋添加」小钮（都跳添加页）；⑪点自由入口=解除成果锁定
     ui.tabAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { fm成果解(); 切页("add"); }
+        onClick: function () { fm成果解(); fm筛选媒体 = false; 切页("add"); }   // v1.87：自由入口=完整文件浏览器（不筛）
     }));
     // v1.81⑨ FaceFusion 大页签：回 FF 界面组默认进输入子页（已在本大页则不动，子页由 tabIn/tabOut 自己切）
     ui.tabFF.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { if (大页算() !== "ff") 切页("in"); }
     }));
+    // v1.87 老板令：从主界面为池子添加文件跳过来=唯一筛选口子（只列图片/视频）；老板自己进去=完整浏览器
     ui.btnRefAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { fm成果解(); 切页("add"); }
+        onClick: function () { fm成果解(); fm筛选媒体 = true; 切页("add"); }
     }));
     ui.btnTgtAdd.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { fm成果解(); 切页("add"); }
+        onClick: function () { fm成果解(); fm筛选媒体 = true; 切页("add"); }
     }));
     // v1.82⑩：文件浏览器（照抄下载器相册管理）——双岔路钮+路径行+底部三条+夹条+剪贴板条全套绑定
     ui.fmModeLocal.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
@@ -4647,6 +4672,9 @@ function 绑定() {
     }));
     ui.fmViewText.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { fm切视图模式("text"); }
+    }));
+    ui.fmFltMedia.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm切筛选媒体(); }   // v1.87：文件筛选手动开关
     }));
     ui.setWs4.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 优先线 = "ws4"; 存.put("优先线", 优先线); 画设置(); 顶条闪("发送优先 WS4 主线"); }
@@ -4878,6 +4906,7 @@ if (typeof module !== "undefined" && module.exports) {
         读已取回账本: 读已取回账本, 记已取回: 记已取回,   // v1.83⑪：成果锁定模式+徽章账本
         fm底条文本: fm底条文本, fm岔路钮文本: fm岔路钮文本,
         fm视图模式合法: fm视图模式合法, fm视图切文本: fm视图切文本, fm文件类型标: fm文件类型标,   // v1.86：视图模式纯函数
+        fm切筛选媒体: fm切筛选媒体,   // v1.87：文件筛选手动开关
         fm铺文件区: fm铺文件区, fm铺文字列表: fm铺文字列表   // v1.86：统一渲染核心
     };
 }
