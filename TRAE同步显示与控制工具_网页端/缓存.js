@@ -2,7 +2,19 @@
 const LS_SKEL = 'trae_webm_skel';        /* 骨架缓存（会话列表） */
 let cacheKey = null, reqSeq = 0, skelLastSave = 0;
 const S_reqs = {};                       /* id → {conv, ts}（防过期回包） */
-function cacheKeyNow(){ return VER + '|' + (S.srvVer || '0'); }
+function cacheKeyNow(){ return VER + '|' + (srvInstNow() || 'NA') + '|' + (S.srvVer || '0'); }
+/* 2026-12-18（老板铁律·服务器一律锚定实例号）：当前服务器实例号唯一入口。
+   取不到就返回空串（调用方各自决定「不写/不回填」），绝不拿服务器名、
+   窗口名、端口兜底——两台机这些值常常一模一样，是串台的根源。 */
+function srvInstNow(){
+  try {
+    if (S.curSid) return String(S.curSid);                 /* 帧里的 srv_sid＝实例号 */
+    const s = (S.servers && S.cur) ? S.servers[S.cur] : null;
+    if (s && s.inst) return String(s.inst);                /* hello 下发的实例号 */
+    if (s && s.sid) return String(s.sid);
+  } catch(e){}
+  return '';
+}
 /* 2.174（固态化失效根因修复·老板 23:1x 实测打脸）：cacheKeyNow 含 S.srvVer——
    在线时 hello 带真实服务端版本（如 '2.173|3.66'）落盘；断网冷开 hello 不来
    ⇒ S.srvVer 保持 '0' ⇒ key='2.173|0' 与落盘必不匹配 ⇒ skel/solid/hist
@@ -77,12 +89,10 @@ function _lsPurgeSnapKeys(){
 const LS_SRV_PACK = 'trae_webm_srvpack';
 let srvPackLastSave = 0;
 function srvPackKey(box, port){
-  const b = (box != null) ? box : S.box;
-  const p = (port != null) ? port : S.port;
-  /* 2.242（老板 2026-11-21 02:20 切服列表不跟随）：键里加服务器名。
-     两台电脑的 TRAE 窗口名/调试端口常常一模一样（同为 9599），旧键 box|port
-     会撞车——切到 B 却还原出 A 的列表。 */
-  return String(S.cur || '') + '|' + String(b || '') + '|' + String(p || '');
+  /* 2026-12-18（老板铁律）：服务器分区键**只认实例号**。原来拼「服务器名|窗口|端口」，
+     两台机窗口名/端口常同（原版TRAE/9599），会把 A 的列表铺到 B 上。
+     取不到实例号返回空串 —— 调用方据此不写包、不还原包（宁可空，绝不串）。 */
+  return srvInstNow();
 }
 function _srvPacksRead(){
   try {
@@ -98,6 +108,7 @@ function srvPackSave(){
     const s = S.snap || {};
     if (!Array.isArray(s.convs) || !s.convs.length) return;   /* 没列表不写，防空白毒化 */
     const k = srvPackKey();
+    if (!k) return;                                           /* 无实例号不写，绝不按名落包 */
     const all = _srvPacksRead();
     all[k] = {ts: now,
               convs: s.convs, conv_unread: s.conv_unread || [],
@@ -123,7 +134,9 @@ function srvPackRestore(box, port){
     /* 2026-12-18（老板报「切到家里却显示宿舍一堆会话」）：不再回退旧的
        box|port 键——两台电脑的窗口名/调试端口常常一模一样，回退会把另一台
        服务器的会话列表铺到这台服务器上。只认「服务器名|box|port」精确包。 */
-    const p = _all[srvPackKey(box, port)];
+    const _kk = srvPackKey(box, port);
+    if (!_kk) return false;                       /* 无实例号：不还原，宁空不串 */
+    const p = _all[_kk];
     if (!p) return false;
     if (!S.snap || typeof S.snap !== 'object') S.snap = {};
     if (Array.isArray(p.convs) && p.convs.length){
