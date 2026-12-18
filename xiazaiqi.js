@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.65";  // v6.65 家里 HT 交接两件（老板 12-19 令「安卓版归宿舍安卓开发负责」）：①猜图扩展() 补 ISO-BMFF 品牌表（ftyp 主品牌 avif/avis→.avif、heic族→.heic、mif1/msf1→.heif、qt→.mov、isom族→.mp4），认不出返回 ""（两处解密落盘 6456/13472 兜底 || ".fox" 保持 .fox 不动），废除「认不出默认 .jpg」的瞎猜（家里实测 377 个认不出 .fox 全是 avif；Py 版 v2.46 同款规则）；单图MIME() 补 image/avif|heic|heif 映射（Chromium 内核可解 avif）；②0 字节事故三闸：核_上传文件() 原文 0 字节拒传（空内容 SHA e3b0c442… 自洽会骗过 PUT+HEAD 校验）+ HEAD 回读加 云长>0、核_下载对象() 代号字节数<=0 拒收标异常；云端账本那条 0 字节行删除待老板点头
+var APP_VERSION = "v6.66";  // v6.66 横屏切换钮方向纠错（老板 12-19 令「横屏在你左手边，给我放右手边，物理位置与竖屏一模一样；剪切钮垂直方向跟它对齐」）：①摆横图钮() 横屏分支撤 v6.63 左缘误摆，恢复 v5.88 老板令 16:26 口径＝RIGHT|CENTER_VERTICAL＋rightMargin 8dp+下巴厚()（横屏画面右缘＝物理底部居中，与竖屏同一物理位）；②剪切钮 sbCrop 同步垂直对齐参数一致——横屏 rightMargin 同扣下巴站切换钮同一列，竖屏还原 8dp（只动 rightMargin 不碰刘海顶偏移）；③手机 AutoX 路径旧脚本 v6.41 同步升版（老板 12-19 查「两个版本」：热更只喂加壳版，AutoX 路径 /脚本/网页图片批量下载器.js 还躺 12-17 的 v6.41，本次狐狸装同步）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -14331,7 +14331,7 @@ function 切换钮归位() {   // v6.44：自由模式——切换钮退出主�
         ui.sbRot.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-2, -2));
     } catch (e) { try { 记日志("切换钮归位失败：" + e); } catch (e2) {} }
 }
-function 摆横图钮() {   // v5.81：横图按钮独立浮置（老板令 16:07）——竖屏贴屏幕底部居中，横屏贴画面左缘居中＝物理底部居中
+function 摆横图钮() {   // v5.81：横图按钮独立浮置（老板令 16:07）——竖屏贴屏幕底部居中，横屏贴画面右缘居中＝物理底部居中（v6.66 更正）
     try {
         if (设置.单图按钮 !== "竖版" && ui.sbRot.getParent() === ui.sgBar) {   // v6.44：固定模式切换钮已并入主排，不再单独浮置，只随屏向改文案
             try { ui.sbRot.setText(单图横图 ? "竖屏" : "横屏"); } catch (eT4) {}
@@ -14339,10 +14339,10 @@ function 摆横图钮() {   // v5.81：横图按钮独立浮置（老板令 16:0
         }
         var lp = ui.sbRot.getLayoutParams();
         if (!(lp instanceof android.widget.FrameLayout.LayoutParams)) return;
-        if (单图横图) {   // v6.63：横屏切换钮贴画面左缘居中（老板 12-18 定案：横屏时在左侧；v5.88 右缘方案是假转身时代的旧口径，真转屏下右缘=老板看的右侧，作废）
-            lp.gravity = android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL;
-            lp.leftMargin = Math.round(8 * 密度());
-            lp.rightMargin = 0;
+        if (单图横图) {   // v6.66：横屏切换钮回右缘居中（老板 12-19 令：横屏在右手边，物理位置与竖屏底部居中一模一样＝横屏画面右缘；v6.63 曾误摆左缘，作废）——贴边 8dp 与剪切钮一致（v5.88 老板令 16:26：垂直对齐、参数一致）
+            lp.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
+            lp.rightMargin = Math.round(8 * 密度()) + 下巴厚();   // v6.19：扣下巴（老板报横屏重叠严重）
+            lp.leftMargin = 0;
             lp.bottomMargin = 0;
         } else {
             lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
@@ -14353,6 +14353,13 @@ function 摆横图钮() {   // v5.81：横图按钮独立浮置（老板令 16:0
         ui.sbRot.setLayoutParams(lp);
         ui.sbRot.setVisibility(0);
         try { ui.sbRot.setText(单图横图 ? "竖屏" : "横屏"); } catch (eT1) {}   // v6.00：文案随屏向（转屏必经之路，兜住点击外的所有入口）
+        try {   // v6.66：剪切钮与切换钮垂直对齐、参数一致（v5.88 老板令 16:26）——横屏同样扣下巴站同一列，竖屏还原 8dp；只动 rightMargin 不碰 刘海顶偏移
+            var lpC = ui.sbCrop.getLayoutParams();
+            if (lpC instanceof android.widget.FrameLayout.LayoutParams) {
+                var 右边 = 单图横图 ? (Math.round(8 * 密度()) + 下巴厚()) : Math.round(8 * 密度());
+                if (lpC.rightMargin !== 右边) { lpC.rightMargin = 右边; ui.sbCrop.setLayoutParams(lpC); }
+            }
+        } catch (eC6) {}
     } catch (e) {}
 }
 function 单图转屏重摆() {   // v6.00：转屏后重喂当前图（老板报障：横屏定格→回竖屏→再回横屏定格没了）——引擎缩放态跨屏残留/丢失且角标不刷，转屏必须按新屏向重摆：重读定格档→重新定格/复位→角标刷新，横竖从此互不串；v6.21：重摆前先重建引擎页视口（防 WebView 旧屏向布局残留＝图缩左上角黑底）
