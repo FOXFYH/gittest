@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.68";  // v6.68 自由按钮「拖不动+闪过去」根治（老板 12-19 报「长按进自由可调但拖不动，后来位置自己闪过去，不是我拖的」）：真凶＝单图按钮夹界() 读 sgBar.getWidth() 是旧布局残留（横版全宽/旧屏向的旧大值），可用空间=屏宽−旧大值 算成 ≤0 → x/y 强制夹 0 按钮死钉角上＝拖不动；布局落定 120ms 补夹量到真尺寸夹界突然放开＝按钮瞬间弹走＝"闪的一下"。修三刀：①夹界先强测（measure UNSPECIFIED）再读，永不拿旧大值夹人；②应用单图按钮布局() 移动模式中直接返回（450/500/600ms 转屏补偿不许半路抽走按钮组闪回存档位）；③120ms 补夹移动模式中跳过
+var APP_VERSION = "v6.69";  // v6.69 相册↔网页切换闪退排查+加固（老板 12-19 报「菜单底部相册/网页互切闪退；本地相册点网页没反应，多点多处就崩」）：真机复现四轮未崩但抓到两条铁证——①堆顶到 458/512MB（80% 硬档「释放 0 个位图」＝内存顶格跑，多点几下＝再分配就 OOM 硬崩）②壳的痕迹目录随私有 source 落到 APK 私有目录＝老板那次闪退查无对证。修四刀：①记日志 钉死公共路径镜像（append+每100行滚动截断，AutoX 实例同路径自动跳过）——壳的日志从此电脑端狐狸探针可读，下次崩有据可查；②关闭相册 重构＝先收面板露网页（治「点网页没反应」：旧序清场半路异常面板就不动）+开始/完成都带 堆兆() 读数+虚拟清理/退出选择单独包异常；③关闭相册+释放后台内存 都在回收位图池前先 摘图树(ui.alList)——文件夹卡封面等挂树上的图先摘掉，防残留视图画到已回收位图（Canvas recycled 崩）；④打开相册 日志带堆读数
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -129,6 +129,8 @@ try { files.ensureDir(痕迹目录 + "/"); } catch (e) {}
 var 命令文件 = 痕迹目录 + "/网页图片批量下载器_命令.txt";
 var 状态文件 = 痕迹目录 + "/网页图片批量下载器_状态.txt";
 var 日志文件 = 痕迹目录 + "/网页图片批量下载器_日志.txt";
+var 公共日志文件 = "/storage/emulated/0/脚本/痕迹/软件痕迹/网页图片批量下载器/网页图片批量下载器_日志.txt";   // v6.69：公共镜像落点（壳的痕迹在私有目录读不到，记日志 统一追加镜像；AutoX 实例两路径相同自动跳过）
+var 公共日志计数 = 0;
 function 痕迹清尘() {   // v6.14：一次性凭证/诊断件定清理（老板令：痕迹要有保留时限，不无限累计）
     threads.start(function () {
         try {
@@ -316,6 +318,13 @@ function 记日志(s) {
     if (日志行.length > 400) 日志行 = 日志行.slice(日志行.length - 400);
     try { files.write(日志文件, 日志行.join("\n")); } catch (e) {}
     try { console.log(行); } catch (e) {}
+    try {   // v6.69：公共镜像——壳的 source 在 APK 私有目录，痕迹目录跟着落到私有，电脑端探针读不到＝壳崩了永远查无对证（12-19 老板报闪退出证教训）。钉死公共路径追加一份（append 不互踩，每 100 行滚动截断）；AutoX 实例两路径相同自动跳过不双写
+        if (日志文件 !== 公共日志文件) {
+            公共日志计数++;
+            if (公共日志计数 % 100 === 1) 滚启动日志(公共日志文件);
+            files.append(公共日志文件, 行 + "\n");
+        }
+    } catch (eP0) {}
 }
 //   下次再发生，日志里就能看到真凶是哪个函数。
 var _主线程回声 = 0, _主线程卡已记 = false;
@@ -9081,29 +9090,35 @@ function 打开相册() {
         try { 刷新剪贴板条(); } catch (eCB) {}   // v4.77：重开相册恢复剪贴板工具条
         try { 起滑块看守(); } catch (eSB) {}   // v5.04：无滚动时右侧滑块自动隐藏
         try { ui.alScroll.postDelayed(function () { try { 相册滑块刷(); } catch (e) {} }, 400); } catch (e) {}
-        记日志("打开相册（模式=" + 模式显示名(相册模式) + "）");
+        记日志("打开相册（模式=" + 模式显示名(相册模式) + "·堆 " + 堆兆() + "）");
     } catch (e) {
         try { 记日志("打开相册异常：" + e); } catch (e2) {}
         try { toast("打开相册异常：" + e); } catch (e2) {}
     }
 }
+function 堆兆() {   // v6.69：当前堆用量/上限 MB（诊断闪退——12-19 老板报「多点几下就崩」，实测堆顶到 458/512MB，先让每次开合相册都留下堆读数）
+    try { var rt = java.lang.Runtime.getRuntime(); return Math.round((rt.totalMemory() - rt.freeMemory()) / 1048576) + "/" + Math.round(rt.maxMemory() / 1048576) + "MB"; } catch (e) { return "?"; }
+}
 function 关闭相册() {
+    try { 记日志("关闭相册：开始（堆 " + 堆兆() + "）"); } catch (eL9) {}
     相册可见 = false;
     try { 设置.上次页面 = "网页"; 存设置(); } catch (e0) {}
+    try { ui.albumPanel.setVisibility(8); } catch (eH9) {}   // v6.69：第一时间收面板露网页——旧序是清完场才收，清场半路异常面板就不动＝老板报的「点网页没反应」；先收再清，异常也不挡返回
+    try { ui.rightBar.setVisibility(0); } catch (eH8) {}
     相册代++;
-    虚拟清理();
-    相册退出选择();
+    try { 虚拟清理(); } catch (eV9) { try { 记日志("关闭相册：虚拟清理异常 " + eV9); } catch (eL8) {} }
+    try { 相册退出选择(); } catch (eX9) { try { 记日志("关闭相册：退出选择异常 " + eX9); } catch (eL7) {} }
     // v3.91：关相册＝这批本地缩略图暂时不用了，立即退引用并回收，别等内存快满了才放
     try { for (var i = 0; i < 相册格.length; i++) 设图(相册格[i].img, null); } catch (eC1) {}
     try { 相册格 = []; 相册队清(); 相册当前图组 = []; } catch (eC2) {}
+    try { 摘图树(ui.alList); } catch (eT8) {}   // v6.69：文件夹卡封面/缩略条等还挂在树上的图一律先摘再回收——防下一帧画到已回收位图（Canvas recycled 崩）
     try {
         池锁.lock();
         try {
             for (var q in 相册位图) { try { 回收位图(相册位图[q]); } catch (eB) {} }
         } catch (eC3) {} finally { 相册位图 = {}; 相册位图序 = []; }
     } catch (eC4) {} finally { try { 池锁.unlock(); } catch (eC5) {} }
-    try { ui.albumPanel.setVisibility(8); } catch (e) {}
-    try { ui.rightBar.setVisibility(0); } catch (e) {}
+    try { 记日志("关闭相册：完成（堆 " + 堆兆() + "）"); } catch (eL6) {}
 }
 function 模式显示名(m) { return (m === "平铺") ? "平铺" : "折叠"; }
 function 切相册模式() {
@@ -16891,6 +16906,7 @@ function 释放后台内存() {
     try { 虚拟清理(); } catch (e1) {}
     try { for (var i = 0; i < 相册格.length; i++) 设图(相册格[i].img, null); } catch (e2) {}
     try { 相册格 = []; 相册队清(); 相册当前图组 = []; } catch (e3) {}
+    try { 摘图树(ui.alList); } catch (e9A) {}   // v6.69：文件夹卡封面等还挂在树上的图先摘掉——否则下面回收位图池后，屏上残留视图一画就崩（Canvas recycled）
     try {
         池锁.lock();
         try {
@@ -16900,7 +16916,7 @@ function 释放后台内存() {
     } catch (e5) {} finally { try { 池锁.unlock(); } catch (e6) {} }
     try { if (!单图模式) { 图缓存 = {}; 缓存顺序 = []; } } catch (e7) {}
     try { java.lang.System.gc(); } catch (e8) {}
-    try { 记日志("切后台：已释放相册/缩略图缓存并 GC"); } catch (e9) {}
+    try { 记日志("切后台：已释放相册/缩略图缓存并 GC（堆 " + 堆兆() + "）"); } catch (e9) {}
 }
 try {
     ui.emitter.on("pause", function () {
