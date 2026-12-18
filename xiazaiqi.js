@@ -30,6 +30,12 @@ function 记(s) {
     var 行 = "[" + new Date().toLocaleString() + "] " + s + "\n";
     try { 滚启动日志(日志路径); files.append(日志路径, 行); } catch (e) {}
     try { if (公共日志) { 滚启动日志(公共日志 + "启动日志.txt"); files.append(公共日志 + "启动日志.txt", 行); } } catch (e2) {}
+    try {   // v6.70：底座层记录钉死公共镜像——壳的痕迹目录在 APK 私有目录（电脑端读不到），判坏/热更失败/检查更新全查无对证（12-19 壳退回 v5.12 事故教训）。写死公共痕迹目录，AutoX 实例日志路径本就是公共路径、文件相同无妨重复落
+        var _pub = "/storage/emulated/0/脚本/痕迹/软件痕迹/网页图片批量下载器/启动日志.txt";
+        files.ensureDir(_pub.substring(0, _pub.lastIndexOf("/")) + "/");
+        滚启动日志(_pub);
+        files.append(_pub, 行);
+    } catch (e3) {}
 }
 function 读健康() { try { return JSON.parse(files.read(健康文件)); } catch (e) { return null; } }
 function 写健康(o) { try { files.write(健康文件, JSON.stringify(o)); } catch (e) {} }
@@ -66,18 +72,26 @@ function 跑热更() {
         if (!是打包壳) { return false; }
         if (!files.exists(缓存文件)) { 记("无热更缓存 → 用本体"); return false; }
         var s = files.read(缓存文件);
-        var m = String(s).match(/APP_VERSION\s*=\s*"v?([\d.]+)"/);
-        if (!m) { 记("热更缓存没有版本号 → 删掉，用本体"); try { files.remove(缓存文件); } catch (e1) {} return false; }
-        var 新 = m[1], 旧 = 底座版本.replace(/^v/, "");
-        // 外壳自愈：上一轮跑这个版本没把界面建起来（健康.成功≠true）＝白屏病版，弃用回本体
+        // v6.70：缓存完整性校验——12-19 事故真凶：下载线程正在写缓存（800KB 大文件非原子）时老板开壳，底座读到"半截但有版本号"的文件 → eval 语法炸 → 缓存被 rename 坏版 → 从此无缓存跑内置本体（老板看到 v5.12）。校验两道：版本行+文件尾入口行，缺一即视为半截，删缓存回本体（下次开壳重下完整版）
+        var _m0 = String(s).match(/APP_VERSION\s*=\s*"v?([\d.]+)"/);
+        var _尾OK = String(s).indexOf("底座收手") >= 0;
+        if (!_m0 || !_尾OK) { 记("热更缓存不完整（版本行=" + !!_m0 + " 尾入口=" + _尾OK + " " + s.length + "字）→ 删掉重下，用本体"); try { files.remove(缓存文件); } catch (e1x) {} return false; }
+        var 新 = _m0[1], 旧 = 底座版本.replace(/^v/, "");
+        // 外壳自愈：上一轮跑这个版本没把界面建起来（健康.成功≠true）＝白屏病版。v6.70 加宽限：同一版本给两次机会（健康.尝试<2 先再试一轮）——防偶发（堆紧张/瞬间异常）被单次判死永久回退；试满 2 次仍失败才弃用
         var h = 读健康();
         if (h && String(h.版本) === 新 && h.成功 !== true) {
-            记("★ 上一轮跑 v" + 新 + " 未成功（阶段=" + (h.阶段 || "?") + "）→ 判坏版，弃用");
-            记坏版(新);
-            try { files.rename(缓存文件, 私有根 + "/坏版_" + 新 + ".js"); }
-            catch (eR) { try { files.remove(缓存文件); } catch (eR2) {} }
-            写健康({ 版本: 新, 成功: false, 阶段: "已判坏版弃用", 时间: Date.now() });
-            return false;
+            var _已试 = parseInt(h.尝试, 10) || 1;
+            if (_已试 < 2) {
+                记("上一轮跑 v" + 新 + " 未成功（阶段=" + (h.阶段 || "?") + "，第 " + _已试 + " 次）→ v6.70 宽限：再给一次机会");
+                写健康({ 版本: 新, 成功: false, 阶段: h.阶段 || "", 尝试: _已试 + 1, 时间: Date.now() });
+            } else {
+                记("★ 上一轮跑 v" + 新 + " 连续 " + _已试 + " 次未成功（阶段=" + (h.阶段 || "?") + "）→ 判坏版，弃用");
+                记坏版(新);
+                try { files.rename(缓存文件, 私有根 + "/坏版_" + 新 + ".js"); }
+                catch (eR) { try { files.remove(缓存文件); } catch (eR2) {} }
+                写健康({ 版本: 新, 成功: false, 阶段: "已判坏版弃用", 尝试: _已试, 时间: Date.now() });
+                return false;
+            }
         }
         var a = 新.split("."), b = 旧.split(".");
         var 更大 = false;
@@ -112,7 +126,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.69";  // v6.69 相册↔网页切换闪退排查+加固（老板 12-19 报「菜单底部相册/网页互切闪退；本地相册点网页没反应，多点多处就崩」）：真机复现四轮未崩但抓到两条铁证——①堆顶到 458/512MB（80% 硬档「释放 0 个位图」＝内存顶格跑，多点几下＝再分配就 OOM 硬崩）②壳的痕迹目录随私有 source 落到 APK 私有目录＝老板那次闪退查无对证。修四刀：①记日志 钉死公共路径镜像（append+每100行滚动截断，AutoX 实例同路径自动跳过）——壳的日志从此电脑端狐狸探针可读，下次崩有据可查；②关闭相册 重构＝先收面板露网页（治「点网页没反应」：旧序清场半路异常面板就不动）+开始/完成都带 堆兆() 读数+虚拟清理/退出选择单独包异常；③关闭相册+释放后台内存 都在回收位图池前先 摘图树(ui.alList)——文件夹卡封面等挂树上的图先摘掉，防残留视图画到已回收位图（Canvas recycled 崩）；④打开相册 日志带堆读数
+var APP_VERSION = "v6.70";  // v6.70 壳热更"退回 v5.12"事故根治（老板 12-19 报「加壳版怎么退回 5.51 了」＝内置本体 v5.12，数字口误）：真凶=下载写缓存(800KB非原子)与开壳代跑并发——底座读到"半截但有版本号"的缓存 → eval 语法炸 → 缓存 rename 坏版_异常.js → 无缓存可跑=内置本体；判坏机制单次失败即永久弃用+底座记录全落私有日志查无对证。修五刀：①检查更新() 原子写缓存——先写 .tmp→回读校验(版本行+尾入口)→rename 转正→再校验；②跑热更() 读缓存前完整性校验（版本行+含"底座收手"尾入口，缺一删缓存重下回本体，不 eval 半截件）；③判坏宽限=同版本给 2 次机会（健康.尝试<2 再试一轮，连 2 次失败才弃用，防偶发误杀）；④底座 记() 钉死公共镜像（/storage/emulated/0/脚本/痕迹/…/启动日志.txt）——壳的判坏/热更失败/检查更新记录电脑端探针从此可读；⑤底座层异常 catch 的 rename 改为不吞证据（保留坏版_异常.js 供取证）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -193,9 +207,17 @@ function 检查更新(手动) {
             if (是坏版(v)) { 说 = "跳过 v" + v + "（这个版本被判过坏版）"; 好 = true; }
             else if (!版本更大(v, APP_VERSION)) { 说 = "已是最新 " + APP_VERSION; 好 = true; }
             else {
-                files.write(缓存文件, src);
+                // v6.70：原子写缓存——先写 .tmp，回读校验（版本行+尾入口齐全）再 rename 转正。旧法直接写正式缓存，开壳与下载并发时底座会读到半截文件 → eval 语法炸 → 判坏回内置本体（12-19 v6.69 事故真凶）
+                var _tmp = 缓存文件 + ".tmp";
+                files.write(_tmp, src);
+                var _chk = files.read(_tmp) || "";
+                var _c1 = String(_chk).indexOf("APP_VERSION") >= 0;
+                var _c2 = String(_chk).indexOf("底座收手") >= 0;
+                if (String(_chk).length < 3000 || !_c1 || !_c2) throw new Error("写入校验失败（" + _chk.length + "字 版本行=" + _c1 + " 尾入口=" + _c2 + "）");
+                try { files.remove(缓存文件); } catch (eW0) {}
+                if (!files.rename(_tmp, 缓存文件)) throw new Error("缓存转正失败");
                 var 回 = files.read(缓存文件) || "";
-                if (String(回).length < 3000) throw new Error("写入校验失败");
+                if (String(回).length !== String(_chk).length) throw new Error("转正后校验失败");
                 说 = "新版 v" + v + " 已下载，下次打开自动生效";
                 好 = true;
                 try { toast(说); } catch (e) {}
