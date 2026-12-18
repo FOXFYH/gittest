@@ -458,9 +458,9 @@ function pendReconcile(_msgs){
       p.state = 'stale';
       changed = true;
     }
-    /* 本专项 C3/R7：卡所属对话已不存在 → 卡片不消失，只弹一次提醒
-       （复用 📋 复制善后），文本仍可留存。 */
-    if (pendOrphanWarn(p)) changed = true;
+    /* 2026-12-18（老板令）：占位卡按会话挂——真孤儿（本服务器、列表已知、
+       找不到该会话）随会话静默撤卡，不再弹任何提醒；跨服务器的卡不参与判定。 */
+    if (pendOrphan(p)) { changed = true; return; }
     keep.push(p);
   });
   if (changed) S.pending = keep;
@@ -695,6 +695,7 @@ function pendSwitchSet(title, sid, ref, opt){
     S.snap.pend = [];
     S.snap.pend_sid = '';
     try { S.qopen = {}; } catch(e){}
+    try { if (typeof renderAll === 'function') renderAll(); } catch(e){}
   }
   /* 2.89（老板 2026-10-20）：网页端自己点会话切换时带 opt——
        lockTarget=true：切换过渡期锁死目标（正文一律以目标帧为准，见 缓存.js
@@ -827,6 +828,9 @@ function pendIdbSync(){
   const rows = (S.pending || []).filter(p => p.did).map(p => ({
     did: String(p.did), convSid: p.convSid || '', conv: p.conv || '',
     uid: p.uid || '',
+    /* 2026-12-18：跨刷新必须带上服务器标识——否则重载后卡没有 srv，
+       切到别的服务器时会被当成「本服务器的孤儿卡」误判误弹。 */
+    srv: p.srv || '', box: p.box || '', port: p.port || '',
     text: p.text || '', state: p.state || 'sending', ts: p.ts || Date.now()
   }));
   _idbReq('snap_pend', 'readwrite', st => {
@@ -851,17 +855,18 @@ function pendIdbLoad(){
     if (S.pending.length) renderAll();
   }).catch(() => {});
 }
-/* 本专项 C3/R7：卡所属对话已不存在 → 卡片不消失，只弹一次提醒 */
-function pendOrphanWarn(p){
-  if (p.orphan_warned) return false;
+/* 2026-12-18（老板令）：占位卡按会话挂——会话没了，卡就跟着会话一起消失，
+   **不再单独弹「所属对话已不存在」提醒**。判定只看本服务器：
+   · 卡没有服务器标识（旧卡）→ 不判、不撤，等它按原寿命自然销；
+   · 卡属于别的服务器（切到宿舍时家里 HT 的卡）→ 一律不参与，绝不误报；
+   · 本服务器且会话列表已知、确实找不到该 sid → 静默撤卡。 */
+function pendOrphan(p){
+  if (!p.convSid) return false;
+  if (!p.srv || p.srv !== _srvTagNow()) return false;
   const cv = (S.snap && S.snap.convs) || [];
-  if (!p.convSid || !cv.length) return false;          /* 列表未知：不判，免误报 */
+  if (!cv.length) return false;                 /* 列表未知：不判，免误报 */
   if (cv.some(r => r && r[0] === 'c' && (r[4] || '') === p.convSid)) return false;
-  p.orphan_warned = true;
-  confirmFulls('占位卡所属对话「' + (p.conv || '（未知）')
-    + '」已不存在。卡片文本仍然保留，可复制留存。',
-    () => copyText(copyPlain(pendBody(p), true)), '复制文本');
-  return false;                                        /* 卡片不消失 */
+  return true;                                  /* 真孤儿 → 静默撤 */
 }
 /* 本文件早于 缓存.js 加载，_idbReq 尚未就绪 → 延后一拍再恢复存卡 */
 setTimeout(pendIdbLoad, 1500);
