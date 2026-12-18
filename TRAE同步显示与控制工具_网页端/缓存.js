@@ -120,8 +120,10 @@ function srvPackRestore(box, port){
     /* 2.242：新键（带服务器名）没有时回退读旧键（box|port），只为减少切换瞬间
        的空白；新服首帧一到即整份覆盖（见 通用工具.js _convsSolidGuard 2.242），
        不会像旧版那样把旧服列表永久钉在屏幕上。 */
-    const p = _all[srvPackKey(box, port)]
-           || _all[String(box || '') + '|' + String(port || '')];
+    /* 2026-12-18（老板报「切到家里却显示宿舍一堆会话」）：不再回退旧的
+       box|port 键——两台电脑的窗口名/调试端口常常一模一样，回退会把另一台
+       服务器的会话列表铺到这台服务器上。只认「服务器名|box|port」精确包。 */
+    const p = _all[srvPackKey(box, port)];
     if (!p) return false;
     if (!S.snap || typeof S.snap !== 'object') S.snap = {};
     if (Array.isArray(p.convs) && p.convs.length){
@@ -172,7 +174,7 @@ function skelCacheSave(snap){
   if (now - skelLastSave < 2000) return;      /* 节流：2 秒内只写一次 */
   skelLastSave = now;
   try {
-    const o = {key: cacheKeyNow(), ts: now,
+    const o = {key: cacheKeyNow(), srvKey: (typeof srvPackKey === 'function' ? srvPackKey() : ''), ts: now,
                convs: snap.convs, conv_unread: snap.conv_unread || [],
                conv_unread_ids: snap.conv_unread_ids || []};
     localStorage.setItem(LS_SKEL, JSON.stringify(o));
