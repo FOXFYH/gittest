@@ -1025,23 +1025,18 @@ function lbVerSave(){
     localStorage.setItem(LS_LBVER, JSON.stringify(o));
   } catch(e){}
 }
-function lbSrvKey(){ return String(S.cur || '默认'); }
+/* 2026-12-18（老板铁律）：小账本服务器键**只认实例号**，不再按服务器名分桶。 */
+function lbSrvKey(){ return (typeof srvInstNow === 'function') ? srvInstNow() : ''; }
 function lbSrvTag(){
-  var nm = '', fox = '';
-  try { nm = String((typeof S !== 'undefined' && S && S.cur) || '').trim(); } catch(e){}
-  try { fox = String((typeof S !== 'undefined' && S && S.curSid) || '').trim(); } catch(e){}
+  /* 2026-12-18（老板铁律）：服务器标签只认实例号；拿不到就用上次记住的实例号，
+     绝不退回服务器名（两台机名字可能相同，按名分桶会串台）。 */
   try {
-    if (fox && nm) localStorage.setItem('trae_webm_srvfox|' + nm, fox);
-    if (fox){ localStorage.setItem('trae_webm_srvfox_last', fox); return fox; }
-    if (nm){
-      var v = localStorage.getItem('trae_webm_srvfox|' + nm);
-      if (v) return String(v);
-      return nm;
-    }
-    var last = localStorage.getItem('trae_webm_srvfox_last');
+    const inst = (typeof srvInstNow === 'function') ? String(srvInstNow() || '') : '';
+    if (inst){ try { localStorage.setItem('trae_webm_srvfox_last', inst); } catch(e){} return inst; }
+    const last = localStorage.getItem('trae_webm_srvfox_last');
     if (last) return String(last);
   } catch(e){}
-  return '默认';
+  return '';
 }
 function lbSrvFox(){ return String(S.curSid || '').trim(); }
 function lbSrvName(){ return String(S.cur || '').trim(); }
