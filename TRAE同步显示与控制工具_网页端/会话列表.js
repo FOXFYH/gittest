@@ -243,7 +243,8 @@ function _convItemSwitch(d){
 function renderConvs(rows, conv_unread, conv_unread_ids){
   const _cf0 = (S.snap && Array.isArray(S.snap.convs_full)) ? S.snap.convs_full : null;
   const _hasUnread = Array.isArray(conv_unread) || Array.isArray(conv_unread_ids);
-  const _mk = String(S.cur || '') + '|' + String(S.port || '');
+  /* 2026-12-18（老板铁律）：服务器维度只认实例号，不再拼服务器名/端口。 */
+  const _mk = (typeof srvInstNow === 'function') ? srvInstNow() : '';
   if (!_cf0 && !_hasUnread && _cvUnreadMemo && _cvUnreadMemo.k === _mk){
     conv_unread = _cvUnreadMemo.titles;
     conv_unread_ids = _cvUnreadMemo.ids || undefined;
@@ -271,8 +272,9 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
   if (key === S.convs_key) return;
   S.convs_key = key;
   renameScanRows(rows);
-  /* 换服务器才清旧节点（同一服务器重连/切会话一律不动旧列表，绝不白屏） */
-  const _sk = String(S.cur || '') + '|' + String(S.port || '');
+  /* 换服务器才清旧节点（同一服务器重连/切会话一律不动旧列表，绝不白屏）；
+     2026-12-18：服务器键只认实例号。 */
+  const _sk = (typeof srvInstNow === 'function') ? srvInstNow() : '';
   if (_cvServerKey !== _sk){
     _cvServerKey = _sk;
     _cvFold = {};                  /* 换服务器＝另一套文件夹/意图，整份清空 */
