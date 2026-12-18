@@ -55,7 +55,8 @@ function _titleOfSid(sid){
 }
 function _srvTagNow(){
   try{ if (typeof lbSrvTag === 'function') return String(lbSrvTag() || ''); }catch(e){}
-  return String(S.cur || '') + '|' + String(S.box || '') + '|' + String(S.port || '');
+  /* 2026-12-18（老板铁律）：服务器标签只认实例号，不拼名字/窗口/端口。 */
+  return (typeof srvInstNow === 'function') ? String(srvInstNow() || '') : '';
 }
 
 function pendAdd(kind, text, sid){
