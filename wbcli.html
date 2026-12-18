@@ -3557,6 +3557,56 @@ function reconSeqs(sid){
     push(S.snap.msgs);
   return Array.from(new Set(out)).sort((a, b) => a - b);
 }
+/* ===== 3.27（老板报「重新进站小账本显旧账」根治）=====
+   病根（CDP 实测帧级复现）：账本重排/深补账后 seq 体系整体漂移，本地旧账的
+   have 仍「合法地」盖住服务端末尾 → 服务端纯比序号判「全对上」回 msgs=[]
+   → reconApply 零动作；而直播帧省流不带正文（_hasMsgs 恒假），recon 是
+   唯一纠错通道 → 旧内容永久占位，只能切会话强刷。
+   修法（与 host.py 4.33 配套）：
+   ① recon 请求带 tseq/tsig（本地账尾行的绝对下标 + 行内容指纹 FNV-1a），
+     服务端发现「自称握着末行、指纹对不上」就忽略 have 重做种（回包带 reset）；
+   ② reconApply 收到 reset → 本地整账作废按做种重铺（不再逐条并补）；
+   ③ 同 seq 且内容不同的旧行覆盖更新（防旧占位）。 */
+function _fnvUnits(s){
+  /* FNV-1a 32 位，按 UTF-16 码元迭代（与 Python utf-16-le 同源，见 host._row_sig） */
+  try{
+    let h = 0x811c9dc5;
+    const n = Math.min(s.length, 300);
+    for (let i = 0; i < n; i++){
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }catch(e){ return ''; }
+}
+function _rowSig(m){
+  /* 行内容指纹：前 5 元以 \x1f 相接（与服务端 _row_sig 逐位同源） */
+  try{
+    const a = Array.isArray(m) ? m : [];
+    return _fnvUnits([0, 1, 2, 3, 4].map(i =>
+      (a[i] === undefined || a[i] === null) ? '' : String(a[i])).join('\x1f'));
+  }catch(e){ return ''; }
+}
+function _reconTail(sid){
+  /* 本地账尾行（绝对下标最大者）：recon 请求带它的 seq 与内容指纹 */
+  try{
+    let best = null, bestq = -1;
+    const scan = arr => {
+      if (!Array.isArray(arr)) return;
+      for (let i = arr.length - 1; i >= 0; i--){
+        const m = arr[i], q = m && m[5];
+        if (m && typeof q === 'number' && q > bestq){ bestq = q; best = m; }
+      }
+    };
+    const rec = snapCacheGet(sid);
+    if (rec) scan(rec.msgs);
+    if (S.prepMsgs && String(S.prepSid || '') === String(sid)) scan(S.prepMsgs);
+    if (S.snap && S.snap._hasMsgs && String(S.snap.title || '') === String(sid))
+      scan(S.snap.msgs);
+    if (best) return {seq: bestq, tsig: _rowSig(best)};
+  }catch(e){}
+  return null;
+}
 function reconAsk(why, force, sid){
   try{
     if (!S.onLine || !S.cur) return;
@@ -3574,7 +3624,10 @@ function reconAsk(why, force, sid){
     _reconTs[sidX] = now; _reconIn[sidX] = 1;
     const id = ++reqSeq;
     S_reqs[id] = {conv: sidX, ts: now, sk: 'recon'};
-    sendJson({t: 'req', id: id, c: 'recon', conv: sidX, have: have});
+    /* 3.27：带账尾行指纹——服务端据此判「序号体系漂移」并强制重做种 */
+    const tl = _reconTail(sidX);
+    sendJson({t: 'req', id: id, c: 'recon', conv: sidX, have: have,
+              tseq: tl ? tl.seq : -1, tsig: tl ? tl.tsig : ''});
     setTimeout(() => { delete _reconIn[sidX]; }, 8000);  /* 回包丢了也别永远堵着 */
   }catch(e){}
 }
@@ -3583,6 +3636,28 @@ function reconApply(sid, v){
   delete _reconIn[sid];
   const add = v.msgs || [];
   if (!add.length) return;                 /* 序号全对上了：屏幕零动作 */
+  if (v.reset){
+    /* 3.27：服务端判「序号体系漂移」——本地旧账整账作废，按做种重铺。
+       逐条并补救不了这种账：同 seq 的旧行内容全错、幻影行（seq≥total）还会
+       一直混在账里顶在屏上（CDP 实测：进站后 prep 挂着【旧账】内容永不刷新）。 */
+    const rec0 = snapCacheGet(sid);
+    const keep = _snapSlice(add);
+    const rec2 = {msgs: keep, idle: rec0 ? (rec0.idle !== false) : true,
+                  finish: rec0 ? (rec0.finish || null) : null, ts: Date.now(),
+                  srv: rec0 ? (rec0.srv || '') : '', nick: rec0 ? (rec0.nick || '') : ''};
+    if (!S.snapCache) S.snapCache = {};
+    S.snapCache[idbKey(sid)] = rec2;
+    idbSaveSnap(sid, rec2);
+    /* 直播真帧在屏且不旧于重铺账 → 不抢屏；否则立即铺当前会话（进站场景必中） */
+    if (sid === reconSid()
+        && (!(S.snap && S.snap._hasMsgs) || _ledLastSeq(rec2) > _snapLastSeq())){
+      S.prepMsgs = keep; S.prepSid = sid;
+      S.prepFinish = rec2.finish;
+      renderAll();
+    }
+    diagLog('账本对账：序号漂移，整账重做种 ' + keep.length + ' 条', 'ok');
+    return;
+  }
   const rec = snapCacheGet(sid);   /* 3.13：含旧前缀兜底（键漂移不再丢账） */
   const map = {};
   ((rec && rec.msgs) || []).forEach(m => {
@@ -3593,6 +3668,9 @@ function reconApply(sid, v){
     const q = (m && typeof m[5] === 'number') ? m[5] : null;
     if (q === null) return;
     if (!map[q]){ map[q] = m; got++; }     /* 只补缺的，已有的不覆盖 */
+    else if (_rowSig(map[q]) !== _rowSig(m)){
+      map[q] = m; got++;                   /* 3.27：同号不同内容＝旧占位，覆盖修正 */
+    }
   });
   if (!got) return;
   const all = Object.keys(map).map(k => map[k]).sort((a, b) => (a[5] | 0) - (b[5] | 0));
@@ -7188,7 +7266,12 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.26';   /* 3.26（2026-12-17 老板令「终身号强制绑定，谁漏了谁补」）：小账本 lnOf 优先采信快照会话行第6元（host.py v1.66 发出端盖的终身号章），权威值原样采信不做位数校验——sid=111 这类纯数字号不再显「待补号」。上一版 4.36 跨服串台五处根治：①switchSrv 补 resetPaging——换会话都清翻页窗，唯独换服务器漏了，上一台翻出的老历史被 curMsgs() 连上这台的屏；②snapCacheGet 后缀兜底加服务器闸（normSrv 只放行 local↔实例号漂移，别台实例号键跳过）；③idbGetSnapAny 盘上后缀扫库同闸——堵死 turnsSwitchTo「顺手归到当前前缀」移植别台账；④idbLoadLatestSnap 换台预铺对 local 共池记录做 srv 复核（记录级 srv 与当前台不符不认，空 srv 旧账向后兼容）；⑤锚定落盘带 srv、anchorGet 校验——别台的锚在本台不认，sendConvId 旧 sid 发送目标／prepaint 旧锚铺账／anchorFollow 旧锚补切三路全堵。4.35（2026-12-17 老板令「网页版发出去的消息不许丢·永远挂卡」）：①wsRetry 60 次上限废除——离线没发出去的无限重试，联网即自动发出；②销卡判据⑤「超时信任池子」豁免 wsretry（真凶：没出门的消息挂满 5 分钟被当成已送达撤卡写墓碑＝静默丢件）；③2 小时 TTL 自动撤豁免 wsretry；④pendRestore 恢复 wsretry 卡并重启自动补发定时器（此前刷新即 timeout 哑火）；⑤wsretry 卡给改写/丢弃/重发三键（永远挂卡也要甩得掉）。4.34（2026-12-16 14:02）：老板令「切换的时候服务器清单要留着，除非手动点刷新才变更实际存在」——pickCur 不再删选中记忆、不再替用户改选「先广播到的那台」；记忆那台不在名册时按离线条目补回并保持选中；自动接管第一台只留给从未选过的全新环境。名册仍只增（7 天未出现才清），切会话链路完全不碰名册。3.22 死锚定（老板 2026-12-15 23:00 令「我在这边选中谁，那就是定下来了，接下来永远就是它了。我所有的操作发出去，要操作的就是它了，不用等待服务器告诉我有没有切换成功」）：发送目标以网页本机选中为权威——sendConvId() 重写为「在途切换目标（sw_tgt/switch_pend）> 锚定（本机最后点选，失败/断网/刷新不撤）> 服务端快照当前」权威链，锚定不在本服务器会话名册（换电脑）退回当前防必败；cmd() 四处 curConvId() 兜底误用全部改 sendConvId()（离线占位卡/离线 outbox/在线占位卡/S.verify.conv）——修「明明选中了某会话、消息却送错对象」（切换在途时 curConvId()=旧会话）。3.21（ST 落·已部署）：切会话即显目标会话本地账——S.sw_tgt 目标备忘（目标快照到位或 90 秒才撤），在途只画目标账、无账空白，修切换后来回拉扯。3.20 双条目：①锚定终身号补焊（本会话落）——switched 认领兜底收紧只认 sid、resolveTimes 时间缓存键改「端口|会话sid|指纹」。②销卡判据⑤「超时信任池子」（ST 落）——S.pend_trust 5 分钟无回执即采信待发箱撤卡写墓碑。3.19 排队条即时亮＋去占位卡＋按钮发送中。3.18 切会话即时亮占位卡。3.17 销卡整改。 */
+const VER = '3.27';   /* 3.27（2026-12-18 老板报「重新进站小账本显旧账，非得不停切会话」根治）：
+   recon 对账带账尾指纹（tseq/tsig，FNV-1a 与 host.py 4.33 _row_sig 同源）、
+   服务端判漂移整账重做种（reset）、同 seq 内容不同覆盖旧占位。
+   上一版 3.26（2026-12-17 老板令「终身号强制绑定，谁漏了谁补」）：小账本 lnOf 优先采信快照会话行第6元
+   （host.py v1.66 发出端盖的终身号章），权威值原样采信不做位数校验——sid=111 这类纯数字号不再显「待补号」。
+   再上一版 4.36 跨服串台五处根治：①switchSrv 补 resetPaging——换会话都清翻页窗，唯独换服务器漏了，上一台翻出的老历史被 curMsgs() 连上这台的屏；②snapCacheGet 后缀兜底加服务器闸（normSrv 只放行 local↔实例号漂移，别台实例号键跳过）；③idbGetSnapAny 盘上后缀扫库同闸——堵死 turnsSwitchTo「顺手归到当前前缀」移植别台账；④idbLoadLatestSnap 换台预铺对 local 共池记录做 srv 复核（记录级 srv 与当前台不符不认，空 srv 旧账向后兼容）；⑤锚定落盘带 srv、anchorGet 校验——别台的锚在本台不认，sendConvId 旧 sid 发送目标／prepaint 旧锚铺账／anchorFollow 旧锚补切三路全堵。4.35（2026-12-17 老板令「网页版发出去的消息不许丢·永远挂卡」）：①wsRetry 60 次上限废除——离线没发出去的无限重试，联网即自动发出；②销卡判据⑤「超时信任池子」豁免 wsretry（真凶：没出门的消息挂满 5 分钟被当成已送达撤卡写墓碑＝静默丢件）；③2 小时 TTL 自动撤豁免 wsretry；④pendRestore 恢复 wsretry 卡并重启自动补发定时器（此前刷新即 timeout 哑火）；⑤wsretry 卡给改写/丢弃/重发三键（永远挂卡也要甩得掉）。4.34（2026-12-16 14:02）：老板令「切换的时候服务器清单要留着，除非手动点刷新才变更实际存在」——pickCur 不再删选中记忆、不再替用户改选「先广播到的那台」；记忆那台不在名册时按离线条目补回并保持选中；自动接管第一台只留给从未选过的全新环境。名册仍只增（7 天未出现才清），切会话链路完全不碰名册。3.22 死锚定（老板 2026-12-15 23:00 令「我在这边选中谁，那就是定下来了，接下来永远就是它了。我所有的操作发出去，要操作的就是它了，不用等待服务器告诉我有没有切换成功」）：发送目标以网页本机选中为权威——sendConvId() 重写为「在途切换目标（sw_tgt/switch_pend）> 锚定（本机最后点选，失败/断网/刷新不撤）> 服务端快照当前」权威链，锚定不在本服务器会话名册（换电脑）退回当前防必败；cmd() 四处 curConvId() 兜底误用全部改 sendConvId()（离线占位卡/离线 outbox/在线占位卡/S.verify.conv）——修「明明选中了某会话、消息却送错对象」（切换在途时 curConvId()=旧会话）。3.21（ST 落·已部署）：切会话即显目标会话本地账——S.sw_tgt 目标备忘（目标快照到位或 90 秒才撤），在途只画目标账、无账空白，修切换后来回拉扯。3.20 双条目：①锚定终身号补焊（本会话落）——switched 认领兜底收紧只认 sid、resolveTimes 时间缓存键改「端口|会话sid|指纹」。②销卡判据⑤「超时信任池子」（ST 落）——S.pend_trust 5 分钟无回执即采信待发箱撤卡写墓碑。3.19 排队条即时亮＋去占位卡＋按钮发送中。3.18 切会话即时亮占位卡。3.17 销卡整改。 */
                       /* 2.65（2026-11-17 老板原话：「只要我在会话列表实行切换，就直接去读
                          这些缓存的对应的会话列表……客户端这边要做足工作，只要这边一切换，
                          聊天记录立刻有的就显示出来。服务器那边最后网络有没有通、有没有完成
