@@ -55,7 +55,7 @@
  *   A调C 37处、B调C 74处（C区两边各带一份的依据）
  * 【拆分姿势】按上面行号区间「直接连续剪切」：A区整体+其调用的C区函数 → FF文件浏览器；B区整体+其调用的C区函数 → FaceFusion遥控；布局XML与绑定按各软件界面裁剪；处理消息里对方区的帧处理分支删除。
  * ═══════ 两部分切割说明结束 ═══════
- * 版本：1.94（2026-12-18 fm 去折叠改单层钻取+面包屑（老板令：学 fileview 项目——「一次只进一个层级，折叠与展开的概念不需要」。参照 临时文件\_fileview_index.html v1.18：openDir 整层替换列表/renderCrumbs 可点面包屑——①本地单层钻取：新 fm进本地夹(p)=剪贴板换目标保留（fm剪贴板待命时点夹=换粘贴目标交互不破）+夹选模式保留+fm本地目录=p+fm刷当前()+scrollTo 0；点夹行为 fm造夹卡/fm造夹行文字/fmOp打开项 三处 fm展开夹→fm进本地夹（fm刷本地 本就只铺当层，断环只在就地展开）；夹卡固定📁图标，▶/▼箭头与树形缩进退役；②折叠态机制整套退役：fm展开集/fm夹是否展开/fm收起枝/夹收起/fm铺展开体/fm展开夹 五函数一状态全删（fm展开夹 位置由 fm进本地夹 顶替，换目标交互保留进新函数）；rename delete fm展开集 片段两处、建夹 fm展开集[新夹]=true 三处改「建夹即进入」（fm本地目录=新夹+fm刷当前，施工令特殊入口口径）；粘贴完成/批量删除 夹收起() 调用三处删；fm执行夹移动 展开集搬移段删；③fmPath 升级可点面包屑（照 renderCrumbs 口径）：XML fmPath 单 TextView→fmCrumbScroll(horizontalScrollView)+fmCrumbs(horizontal)；纯函数 面包屑段(路径)→[{名,路径}]（正斜杠归一/逐级累积/首段盘符）挂 exports 可 node 断言；fm刷面包屑() 三模式：本地=[本机(粗)]+根下相对段、云端根=「电脑：根目录（盘符列表）」提示段不可点、云端非根=全段可点首段粗、成果模式=[输出目录（定向）(粗)]+输出目录下相对段（fm目录归一 守卫不越界）；段间 ›，点段=直达该层（本地 fm刷当前/云端 要目录 走 v1.92 dir 守卫照旧）；筛选态尾缀「（媒体筛选中）」黄字保留；fm刷本地/fm刷云端数据/fm刷岔路钮 三处 fmPath.setText 统一改 fm刷面包屑()（云端同源口径 v1.92 保留：由 当前目录 驱动）；fmUp 上级钮保留；④exports +面包屑段；⑤APP_VERSION 1.93→1.94）
+ * 版本：1.95（2026-12-18 统一文件浏览器彻底重写（老板三令原话：「我一直反对你搞双轨制……你把全部的 UI 先删了，然后再重建。手机文件和电脑文件都共用一套 UI 一套逻辑……电脑版的是直接就进入文件夹，手机文件却仍然在给我搞那种折叠与不折叠，分明就是双轨制的。我说了 3 遍以上，你都没有给我解决，现在要求彻底，先删除再重写」「手机和电脑的文件夹、文件展示是共用一套的，它们只有获取文件信息，一个是本地获取，一个是到电脑去获取，这两个来源不同，但是剩下的一切都是一样的，你全部重写吧」「先写出共同部分，再写出分支的，分别去本地拿信息和去电脑拿信息，这个差异」——①基线回滚 v1.93（commit 10a509b3，v1.94 未注册标签 horizontalScrollView 启动 InflateException 崩版作废，老板原话「报错进不去」，教训=AutoX XML 标签注册表没有 horizontalScrollView，滚动标签只有纵向 <scroll>）【第0层·数据源适配区】（全文件唯一允许 fm岔路 判断/赋值处）：fm取目录(p) 统一返回 {folders/files/others 条目={名,路径,类型},截断}（本地 files.listDir 同步组装/云端 要目录 发 dir 异步 回包画目录 填充，v1.92 回包守卫保留）+fm执行操作(op,p,目标,新名,回调)（rename/del/delbatch/paste：本地 files API/云端 造fop；云端批量删=逐条 fop）+fm打开文件（本地 app.viewFile/云端 要原图 orig→og 全屏看图器——v1.93 云端点格 看远端图(p,f) 实为 no-op 静默无响应，本版改真预览）+fm挂缩略（本地直读载图队/云端格表注册等 thb 回填）+fm入库池（本地 R2直传+pull/云端 addfiles）+能力查询 fm源/fm设源/fm源名/fm根目录/fm上级路径/fm子项数/fm取封面/fm已取回/fm建夹可用/fm可取回【第1层共同逻辑一套】fm当前目录 统一状态（fm本地目录/fm云端目录 双轨目录状态删除）+fm进夹 钻取（点夹=整层替换，剪贴板换目标/夹选切换保留）+fm上级/fm面包屑（fmPath 升级可点：XML horizontal 占位+绑定() Java HorizontalScrollView 装配（参照 :1903 ScrollView 用法，instanceof 防重），纯函数 面包屑段 挂 exports node 可断言，段间 › 可点直达，本地「本机」/云端根提示段/成果「输出目录（定向）」，筛选尾缀黄字）+成果锁/解/返回键统一+批量 移动/复制/删除 两源都可用（云端走 fop，v1.93 云端隐藏）+建夹即进入【第2层共同渲染一套】fm铺当前数据() 只吃 fm目录数据 统一结构：fm造夹卡/fm造夹行文字 统一卡（📁封面=四宫格图或占位+项数 fm子项数（云端=-1 显示「文件夹」）+⋮+点夹=fm进夹）+fm铺网格/fm铺文字列表 零 来源 参（缩略/预览/徽章全走第0层）+fm铺文件区 按视图模式分派【删除清单（grep 0 命中证据随报告）】fm展开集/fm夹是否展开/fm收起枝/夹收起/fm展开夹/fm铺展开体 树形折叠全套；fm刷本地/fm刷云端/fm刷云端数据 双套喂数；fm改名弹框（零调用）；建目录页/造格/钮造/清空网格（旧云端目录页双轨渲染）；渲染/交互/绑定层 fm岔路=== 分支全数（fm刷选择条/fm刷岔路钮/绑定 fmAsSend/空白长按/返回键/记已取回 等改能力查询）；fm铺网格/fm铺文字列表 来源 参退役【保留】v1.92 dir 守卫/fop 链/R2 直传/thb 回填/成果定向锁/多选勾圈/⋮菜单/剪贴板/视图切换/筛选媒体 全照旧；exports +面包屑段/fm取目录/fm刷面包屑；APP_VERSION 1.93→1.95（1.94 崩版占用，版本只进不退））
  *       1.93（2026-12-18 池子上限放开（老板 v1.92 实测「新增一张图手机上看不到」——定性：入库链路全通（服务端 addfiles 目标 8→9 成功+手机镜像对账 缺号 tgt 1→镜像已更新 参72/目9→缩略补齐），真凶=展示上限：镜像池上限() v1.66 按当时库存（目 8）定的死上限 72/8 把目标池第 9 个新成员永久排除在渲染外（镜像截取 只显前 8+余数提示）。修=镜像池上限() 两池统一 200（池内已是 ScrollView 滚动 v1.69 起，可视高固定 3 行超出即滚，不撑爆界面；余数提示保留兜底）——同源隐患一并处理：参考图池现 72 张，第 73 张也会被 72 上限挡住。exports 镜像池上限/镜像截取 不变；APP_VERSION 1.92→1.93）
  *       1.92（2026-12-18 收藏跳转地址对内容错修复+入库改收藏夹协议（两令并交——【bug⑥ 收藏跳转】老板原话：「你帮我跳转到收藏目录的时候，地址栏是对的，但内容是错的。内容还停在最根目录。」定位真凶=嫌疑②定案：①dir 回包无按请求目录守卫——画目录() 无条件覆盖 当前目录+目录数据，PieSocket 乱序/慢回包（旧根目录的回包后到）把内容刷回根目录；②fmPath 双源错位——地址栏由 fm云端目录（新值）驱动而内容由 目录数据（旧回包）驱动。嫌疑①③排除：云端岔路所有目录跳转入口（点夹/上级/成果锁/fm进页）全走 要目录() 发 dir，无一漏发，云端不走本地树形展开。修法=「回包按请求目录守卫」：要目录() 发起时记 fm云端请求=发起请求时的目录快照，画目录() 入口 fm目录归一(m.p)≠快照→记日志丢弃不渲染（最后一次请求为准，连跳不串台）；fm刷云端数据() 地址栏改由渲染同源驱动（当前目录=最近一次被渲染回包的 p），地址栏显示的目录恒=内容区列出的目录；顺手补 画目录() 目录数据 漏收 others（v1.87 云端其他文件靠它渲染，原漏收致其永不显示）【bug⑦ 入库无声失败】老板定性铁证：往目标池加图零效果=旧 pick{kind,p,f,on} 帧被服务端拒收（服务端 v1.7 只认树结构新协议，回 st{ok:0} 且手机端回执分类不认=无声失败，服务端日志全天 0 条入库）。修法全部以服务端现成协议为准：①fm入池 改 addfiles{池:'参考图'|'目标',路径:[全路径数组]}（服务端 回加文件 验存在→入账本→st{ok:1,池,加:N}+广播 mirror；批量一次一帧；参考图跳视频保留客户端侧）；②切勾选 加入改 addfiles 单元素数组、移出走 del{池,id}（服务端 回删节点 只删收藏不删实体；id 来源=镜像树 file 节点带 id+路径——镜像项规整/镜像勾选库 补收 id，库条目id() 按路径归一比对取 id，拿不到=顶条提示等镜像刷新不硬造）；③st 回执通用错误显性化：ok:0 且带 err 统一顶条「电脑拒绝：err」覆盖所有指令不许无声失败；④回执分类适配 st{ok:1,池,加:N}/{ok:1,池,id}（旧 pick 回执分支退役；del 与 mkdir/addfolder/pick 回执按 名/on 字段区分）；造pick 定义保留存档调用点=0；⑤exports +fm目录归一/造addfiles/造delNode/库条目id；⑥APP_VERSION 1.91→1.92）
  *       1.91（2026-12-18 创建任务四步交互链（老板补令四点模型原话：「首先创建任务，你得选择了池子里的参考图和目标图，至少都得有选吧？然后弹窗的时候至少得显示当前选择会构成哪些任务量，最后再决定要不要发送任务到电脑，然后告诉我电脑有没有开始运行了等等。」——第②步任务量显示 v1.90 已做，本版补齐其余三步——①入口校验：创建任务大钮点下先验选区（点创建任务()：勾选快照 两边都非空才开参数弹层，任一为空顶条红字报当前数拦在门外，弹层内 v1.90 空选区红字保留兜底）；③发送确认卡：参数层新增「▶ 发起任务」钮 btnParamGo 走 发起遥控任务() 现成链路（校验+画发起确认→rcGoMask），确认卡新增 rcGoSend 大字行「将发送 K 个任务到电脑，确认后电脑才开始执行」（K=M×N 用现成 任务计划算），「开始执行」才发 run，取消关卡回参数层（两遮罩叠层天然回退）；④电脑状态反馈：发起任务执行 发 run 后挂 15 秒回执看门狗（超时顶条「电脑没回应（可能不在线）」照 v1.68 口径），st run 回执→顶条长闪+进度栏「电脑已开始：共 K 个任务（批次 …）」（服务端回包不带任务数，本地算 refs×tgts=run发起量；若回包带 任务数 优先用），st ok:0 且 20 秒 run 语境→顶条长闪「电脑没开始：err」；stop 回执显示 v1.73 现状已有顶条文本满足。run/stop 原三段式按钮反馈保留；⑤APP_VERSION 1.90→1.91）
@@ -85,7 +85,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.94";   // v1.94：fm 去折叠改单层钻取+面包屑（老板令学 fileview：一次只进一个层级，折叠与展开的概念不需要）
+var APP_VERSION = "1.95";   // v1.95：统一文件浏览器彻底重写——删双轨（本地树形折叠+双套喂数+双套渲染全退役），一套 UI 一套逻辑，唯一差异=数据源（第0层适配区）
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -906,7 +906,7 @@ function 标记握手(名) {
         发指令(造mirrorSlim());       // v1.67：握手成功先发 slim 对证（省流两步走），缺号由收镜像自动补拉
         发指令(造cfgGet());           // v1.83⑪：静默拉一次电脑端配置——抓输出目录供成果锁定模式（展示电脑配置 落 FM输出目录）
         if (当前页 === "in") 发指令(造paramsGet());   // 启动时就在输入页：握手一成补拉参数（进页那次发早了还没连上）
-        要目录(当前目录);
+        if (当前页 === "add") fm刷当前();   // v1.95：握手一成，添加页按当前源统一重刷
         if (同步排队) {               // v1.85：握手前积压的本地选区变更只挂着，不自动冲——攒到下次 run/stop 前冲
             记日志("握手完成，本地有攒着的选区变更（" + 勾选路径s(镜像.参考图).length + "/" + 勾选路径s(镜像.目标).length + "），待发起/停止时对账");
         }
@@ -2193,19 +2193,18 @@ function 批量收尾() {
         } else {
             顶条长闪("已取回 " + 成品批完 + " 项到 Download/FF成品/，已盖「已下载到本地」徽章", 6000);
         }
-        if (fm岔路 === "cloud") fm刷当前();     // 重刷云端视图：新取回的格立刻显徽章
+        if (fm可取回()) fm刷当前();     // 重刷电脑文件视图：新取回的格立刻显徽章（能力查询走第0层，v1.95）
     });
 }
 // ============================================================
 // v1.82⑩ 文件管理器浏览器（照抄 网页图片批量下载器 相册模块，拆解报告 _相册模块拆解报告_261217.md）
-//   双岔路共用一套界面：fm岔路="local"(files.listDir 直读手机文件系统，全功能管理) | "cloud"(服务端 dir/thumb 指令喂数，只读+取回+参/目入库)
+//   v1.95 统一架构（老板三令：删双轨，先删除再重写）：一套 UI 一套逻辑；唯一差异=数据来源，全收进第0层适配区（fm取目录/fm执行操作/fm打开文件/fm挂缩略/fm入库池），渲染/交互/绑定层零岔路判断
 //   照抄清单：多选核心/徽圈/底部两条XML/剪贴板/建夹/夹卡渲染/文件原语；剥离：.fox加密/云同步钩子/排序位/回收站60秒撤回
 // ============================================================
 // ═══════ 【文件浏览器部分·⑩新浏览器】开始 ═══════
-var fm岔路 = "local";                 // "local"=手机本地文件系统直读 | "cloud"=云端电脑（dir 指令）
+var fm岔路 = "local";                 // 数据源："local"=手机本地 files API | "cloud"=电脑（dir/fop 指令）——判断只许出现在第0层适配区
 var fm本地根 = "/storage/emulated/0"; // 本地岔路起点
-var fm本地目录 = fm本地根;            // 本地岔路当前目录
-var fm云端目录 = "";                  // 云端岔路当前目录（""=根=盘符列表）
+var fm当前目录 = fm本地根;            // v1.95 统一当前目录（local=手机路径；cloud=电脑路径 ""=盘符列表）——双轨目录状态删除
 var fm云端请求 = null;                // v1.92：最后一次 dir 请求的目录快照（回包按此守卫，慢回包不覆盖新目录渲染）
 // 纯函数：目录守卫归一（v1.92，node 可断言）——反斜杠→正斜杠+去尾斜杠+根空串归一；请求与回包 p 同形可比
 function fm目录归一(s) {
@@ -2253,14 +2252,154 @@ function 记已取回(远端路径) {          // 批量收键/单件下载成�
             files.write(已取回账本文件, JSON.stringify(FM已取回));
         }
     } catch (e) { 记日志("写已取回账本失败：" + e); }
-    if (fm岔路 === "cloud") { 界面跑(function () { try { fm刷当前(); } catch (e2) {} }); }
+    if (fm可取回()) { 界面跑(function () { try { fm刷当前(); } catch (e2) {} }); }
 }
 function FM输出目录归一() { return String(FM输出目录 || "").replace(/\/+$/, ""); }
-function fm在输出顶层() {             // 锁定模式下当前云端目录是否已是输出目录顶层（fm上级/返回键拦）
+function fm在输出顶层() {             // 锁定模式下当前目录是否已是输出目录顶层（fm上级/返回键拦）
     var 目标 = FM输出目录归一();
     if (!目标) return false;
-    return String(fm云端目录 || "").replace(/\/+$/, "") === 目标;
+    return fm目录归一(fm当前目录) === 目标;
 }
+// ═══════ v1.95 第0层·数据源适配区开始（全文件唯一允许 fm岔路 判断/赋值处；老板三令：手机/电脑文件共用一套 UI 一套逻辑，只有取文件信息的来源不同——先写共同部分，差异全收进本区）═══════
+var fm目录数据 = { folders: [], files: [], others: [], 截断: 0 };   // 统一目录结构（本地同步组装 / 云端 dir 回包 画目录 填充）：folders/files/others 条目={名,路径,类型}
+function fm源() { return fm岔路; }                                   // 源查询（渲染/交互/绑定层只许查这里，禁直接读 fm岔路）
+function fm设源(m) { fm岔路 = (m === "cloud") ? "cloud" : "local"; }
+function fm源名() { return fm岔路 === "cloud" ? "电脑文件" : "手机文件"; }
+function fm根目录() { return fm岔路 === "cloud" ? "" : fm本地根; }   // 各源根目录（cloud ""=盘符列表）
+function fm上级路径(p) {   // 上级路径（到根为止）；已在根返回 null
+    var n = fm目录归一(p);
+    if (fm岔路 === "cloud") return n ? n.replace(/\/+$/, "").replace(/\/[^\/]*$/, "") : null;
+    if (n === fm目录归一(fm本地根)) return null;
+    return n.replace(/\/+$/, "").replace(/\/[^\/]*$/, "") || fm本地根;
+}
+function fm子项数(p) { return fm岔路 === "cloud" ? -1 : fm数媒体(p, false, !fm筛选媒体); }   // 夹子项数（云端 dir 单层协议不知道=-1，渲染层显示「文件夹」）
+function fm取封面(p) { return fm岔路 === "cloud" ? [] : (function () { try { return fm夹封面格(p, 4); } catch (e) { return []; } })(); }   // 夹封面图路径数组（云端=[]→渲染层📁占位，同一套卡）
+function fm已取回(p) { return fm岔路 === "cloud" && !!FM已取回[p]; }   // 云端账本徽章查询（渲染层查此处不分支）
+function fm建夹可用() { return fm岔路 !== "cloud"; }   // 能力差异：云端无手机端建夹（fop 无 mkdir）
+function fm可取回() { return fm岔路 === "cloud"; }     // 能力差异：取回（电脑文件下载到手机）仅云端有意义
+function fm取目录(p) {   // 【入口①】统一取目录：本地同步返回统一结构；云端发 dir 异步（回包→画目录→填 fm目录数据→fm铺当前数据），返回 null
+    p = fm目录归一(p);
+    if (fm岔路 === "cloud") {
+        if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再看电脑文件"); return null; }
+        if (!要目录(p)) return null;
+        顶条闪("正在读电脑目录…");
+        return null;
+    }
+    return fm本地目录数据(p || fm本地根);
+}
+function fm本地目录数据(根) {   // 本地源组装（与云端 dir 回包同一结构）
+    var folders = [], 文 = [], others = [];
+    var 名 = files.listDir(根) || [];
+    for (var i = 0; i < 名.length; i++) {
+        var p = fm拼路径(根, 名[i]);
+        var isD = false;
+        try { isD = files.isDir(p); } catch (e) {}
+        if (isD) folders.push({ 名: 名[i], 路径: p });
+        else if (fm是图(p) || fm是视(p)) 文.push({ 名: 名[i], 路径: p, 类型: fm是视(p) ? "视频" : "图片" });
+        else if (!fm筛选媒体) others.push({ 名: 名[i], 路径: p, 类型: "其他" });
+    }
+    folders.sort(function (a, b) { return a.名 < b.名 ? -1 : (a.名 > b.名 ? 1 : 0); });
+    文.sort(function (a, b) { return a.名 < b.名 ? -1 : (a.名 > b.名 ? 1 : 0); });
+    others.sort(function (a, b) { return a.名 < b.名 ? -1 : (a.名 > b.名 ? 1 : 0); });
+    return { folders: folders, files: 文, others: others, 截断: 0 };
+}
+function fm执行操作(op, p, 目标, 新名, 回调) {   // 【入口②】统一文件操作：本地=files API；云端=造fop 发服务端（回调一律已在 界面跑 内）
+    if (op === "rename") {
+        if (fm岔路 === "cloud") {
+            if (!握手完成) { 顶条闪("还没跟电脑端握手"); return false; }
+            发指令(造fop("rename", p, "", 新名));
+            顶条闪("重命名命令已发电脑…");
+            return true;
+        }
+        var dst = fm夹改名(p, 新名);
+        界面跑(function () { if (回调) 回调(!!dst); });
+        return !!dst;
+    }
+    if (op === "del") {
+        if (fm岔路 === "cloud") {
+            if (!握手完成) { 顶条闪("还没跟电脑端握手"); return false; }
+            发指令(造fop("del", p, "", ""));
+            顶条闪("删除命令已发电脑…");
+            return true;
+        }
+        new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+            run: function () {
+                var ok = false;
+                try { ok = files.remove(p); } catch (e) { ok = false; }
+                记日志("fm删除：" + p + (ok ? " 成" : " 败"));
+                界面跑(function () { try { fm退出选择(); } catch (e2) {} if (回调) 回调(ok); });
+            }
+        })).start();
+        return true;
+    }
+    if (op === "delbatch") {   // 批量删（多选）：本地线程逐个；云端逐条 fop
+        if (fm岔路 === "cloud") {
+            if (!握手完成) { 顶条闪("还没跟电脑端握手"); return false; }
+            for (var ib = 0; ib < p.length; ib++) 发指令(造fop("del", p[ib], "", ""));
+            顶条闪("批量删除命令已发电脑（" + p.length + " 项），等 fop_r 回执");
+            记日志("fop 批量删：" + p.length + " 项");
+            界面跑(function () { if (回调) 回调(true); });
+            return true;
+        }
+        new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
+            run: function () {
+                var 成 = 0, 败 = 0;
+                for (var i = 0; i < p.length; i++) {
+                    try { if (files.remove(p[i])) 成++; else 败++; } catch (e) { 败++; }
+                }
+                记日志("fm删除：" + 成 + " 成 / " + 败 + " 败");
+                界面跑(function () { try { fm退出选择(); } catch (e2) {} if (回调) 回调(true, 成, 败); });
+            }
+        })).start();
+        return true;
+    }
+    if (op === "paste") {   // 粘贴（剪贴板→目标目录）：剪贴板来源与当前源必须同侧
+        var C = fm剪贴板;
+        if (!C) { 顶条闪("剪贴板为空"); return false; }
+        var 云源 = fm岔路 === "cloud";
+        var 源云端 = C.来源 === "云端";
+        if (源云端 !== 云源) { 顶条闪(源云端 ? "电脑文件只能粘贴回电脑目录（切到「电脑文件」）" : "手机文件只能粘贴到手机目录"); return false; }
+        if (源云端) {
+            if (!握手完成) { 顶条闪("还没跟电脑端握手"); return false; }
+            var 目标2 = String(目标 || fm当前目录 || "").replace(/\/+$/, "");
+            if (!目标2) { 顶条闪("先钻进一个电脑目录再粘贴"); return false; }
+            for (var j = 0; j < C.表.length; j++) 发指令(造fop(C.动作 === "移动" ? "move" : "copy", C.表[j], 目标2, ""));
+            fm剪贴板 = null;
+            try { fm退出选择(); } catch (e1) {}
+            fm刷剪贴板条();
+            顶条闪("粘贴命令已发电脑（" + C.表.length + " 项 → " + 路名(目标2) + "），等 fop_r 回执刷新");
+            记日志("fop 批量粘贴：" + C.动作 + " " + C.表.length + " 项 → " + 目标2);
+            return true;
+        }
+        fm粘贴剪贴板到(String(目标 || fm当前目录 || fm本地根).replace(/\/+$/, ""));
+        return true;
+    }
+    return false;
+}
+function fm打开文件(p, 是视) {   // 【入口③】预览：本地=app.viewFile；云端=要原图（orig→og 全屏看图器——v1.93 点格静默无响应改为真预览，同一套「点开就看」体验）
+    if (fm岔路 === "cloud") {
+        if (!是视 && !fm是图(p)) { 顶条闪("此类型暂不支持预览"); return; }
+        if (是视) { 顶条闪("电脑端视频暂不支持预览（可勾选入库/多选取回）"); return; }
+        var k = String(p).replace(/\/+$/, "").lastIndexOf("/");
+        要原图(p.substring(0, k), p.substring(k + 1));
+        return;
+    }
+    if (!是视 && !fm是图(p)) { 顶条闪("此类型暂不支持预览"); return; }
+    try { app.viewFile(p); } catch (e2) { 顶条闪("打不开：" + e2); }
+}
+function fm挂缩略(img, p, 是视) {   // 【入口④】缩略挂载：本地=直读载图队；云端=注册格表等 thb 回填（应用缩略项 按 键回填）
+    if (fm岔路 === "cloud") {
+        var f名 = 路名(p);
+        try { 格表[fullPath(fm当前目录, f名)] = { iv: img, f: f名, vid: 是视 ? 1 : 0 }; } catch (eG) {}
+        return;
+    }
+    if (img && !是视 && fm是图(p)) fm入载图队({ img: img, path: p });
+}
+function fm入库池(类) {   // 【入口⑤】FF动作：选中入池（本地=R2直传+pull；云端=addfiles 收藏）
+    if (fm岔路 === "cloud") { fm入池(类); return; }
+    fm传电脑(类);
+}
+// ═══════ v1.95 第0层·数据源适配区结束 ═══════
 // 纯函数：多选底条计数文本（node 可断言，照抄 已选 x / y 口径）
 function fm底条文本(勾数, 总数) {
     勾数 = parseInt(勾数, 10) || 0; 总数 = parseInt(总数, 10) || 0;
@@ -2278,9 +2417,9 @@ function fm文件类型标(p) {            // 纯函数（node 可断言）：�
     if (fm是图(p)) return "📷";
     return "📄";
 }
-function fm铺文件区(容器, 列表) {     // v1.86 统一渲染核心入口：文件区按视图模式分派（本地/云端都走这里；差异只剩数据与缩略来源）
-    if (fm视图模式 === "text") fm铺文字列表(容器, 列表, fm岔路);
-    else fm铺网格(容器, 列表, fm岔路);
+function fm铺文件区(容器, 列表) {     // v1.95 统一渲染核心入口：按视图模式分派（零岔路——数据与缩略差异全在第0层 fm取目录/fm挂缩略/fm打开文件）
+    if (fm视图模式 === "text") fm铺文字列表(容器, 列表);
+    else fm铺网格(容器, 列表);
 }
 function fm拼路径(根, 项) {   // 照抄 拼路径
     var s = String(项);
@@ -2530,19 +2669,15 @@ function fm刷新圈外观() {
 }
 function fm刷新选择显示() { fm刷新圈外观(); fm刷选择条(); fm刷夹卡外观(); }
 // —— 底部两条 + 剪贴板条 刷新（照抄 刷新相册选择条/刷新剪贴板条）——
-function fm刷选择条() {
+function fm刷选择条() {   // v1.95 统一动作条（零岔路）：能力差异经第0层 fm可取回()/fm建夹可用()；批量 移动/复制/删除 两源都可用（云端走 fop）
     try {
         ui.fmSelBar.setVisibility(fm选择模式 ? 0 : 8);
         if (fm选择模式) {
             ui.fmAsInfo.setText(fm底条文本(fm选中数(), fm当前图组.length));
-            var 云 = fm岔路 === "cloud";
-            ui.fmAsSend.setText(云 ? "取回" : "传电脑");
-            ui.fmAsRef.setVisibility(云 ? 0 : 8);
-            ui.fmAsTgt.setVisibility(云 ? 0 : 8);
-            ui.fmAsMk.setVisibility(云 ? 8 : 0);
-            ui.fmAsMove.setVisibility(云 ? 8 : 0);
-            ui.fmAsCopy.setVisibility(云 ? 8 : 0);
-            ui.fmAsDel.setVisibility(云 ? 8 : 0);
+            ui.fmAsSend.setText(fm可取回() ? "取回" : "传电脑");
+            ui.fmAsRef.setVisibility(fm可取回() ? 0 : 8);
+            ui.fmAsTgt.setVisibility(fm可取回() ? 0 : 8);
+            ui.fmAsMk.setVisibility(fm建夹可用() ? 0 : 8);
         }
     } catch (e) {}
     try {
@@ -2550,9 +2685,9 @@ function fm刷选择条() {
         if (fm夹选模式) ui.fmFsInfo.setText(fm底条文本(fm夹选中数(), fm夹当前组.length));
     } catch (e2) {}
 }
-function fm刷岔路钮() {
+function fm刷岔路钮() {   // v1.95 统一（源选择 UI）：高亮/能力经 fm源()/fm建夹可用()；路径行=可点面包屑
     try {
-        if (fm成果模式) {   // ⑪成果锁定：岔路钮整行隐藏（只能浏览输出目录这个文件夹），路径行显示「输出目录」
+        if (fm成果模式) {   // ⑪成果锁定：岔路钮整行隐藏（只能浏览输出目录这个文件夹），路径=面包屑「输出目录（定向）」
             ui.fmModeLocal.setVisibility(8);
             ui.fmModeCloud.setVisibility(8);
             try { fm刷面包屑(); } catch (eP) {}
@@ -2561,9 +2696,9 @@ function fm刷岔路钮() {
         }
         ui.fmModeLocal.setVisibility(0);
         ui.fmModeCloud.setVisibility(0);
-        圆角(ui.fmModeLocal, fm岔路 === "local" ? 0xFF24516B : 0xFF2A2D33, 9);   // v1.89：半径与页签一致
-        圆角(ui.fmModeCloud, fm岔路 === "cloud" ? 0xFF24516B : 0xFF2A2D33, 9);
-        ui.fmNewDir.setVisibility(fm岔路 === "local" ? 0 : 8);
+        圆角(ui.fmModeLocal, fm源() === "local" ? 0xFF24516B : 0xFF2A2D33, 9);
+        圆角(ui.fmModeCloud, fm源() === "cloud" ? 0xFF24516B : 0xFF2A2D33, 9);
+        ui.fmNewDir.setVisibility(fm建夹可用() ? 0 : 8);
     } catch (e) {}
 }
 function fm刷剪贴板条() {   // 绑定统一在绑定区（fmClipPaste/fmClipDrop），这里只管显隐+文本
@@ -2670,7 +2805,7 @@ function fm夹移动(p, dst) {   // 照抄 夹移动：同卷改名；跨卷整�
     }
     return ok;
 }
-function fm执行夹移动(p, 目标) {   // 照抄 执行夹移动（剥收藏/云同步；v1.94 展开集搬移随折叠退役）
+function fm执行夹移动(p, 目标) {   // 照抄 执行夹移动（剥收藏/云同步；展开集搬移保留）
     try {
         var sP = String(p).replace(/\/+$/, ""), dP = String(目标 || "").replace(/\/+$/, "");
         if (!dP || dP === sP || dP.indexOf(sP + "/") === 0) return "";
@@ -2697,17 +2832,13 @@ function fm放弃剪贴板() {
     fm刷剪贴板条();
     顶条闪("已放弃");
 }
-function fm粘贴剪贴板() {   // 底部条「粘贴」：目标=fm剪贴目标（现行为不变）
-    var C = fm剪贴板;
-    if (!C) { 顶条闪("剪贴板是空的，请重新点「移动/复制」"); return; }
-    if (C.来源 === "云端") { fmOp粘贴到(String(C.表[0] || "").replace(/\/+$/, "").replace(/\/[^\/]*$/, ""), true); return; }   // v1.89：云端来源剪贴板走 fop 链
-    fm粘贴剪贴板到(String(fm剪贴目标 || fm本地根).replace(/\/+$/, ""));
+function fm粘贴剪贴板() {   // 底部条「粘贴」：统一走 fm执行操作("paste")（v1.95：来源校验/本地线程/云端 fop 全在第0层）
+    fm执行操作("paste", null, fm剪贴目标);
 }
 function fm粘贴剪贴板到(目标) {   // 照抄 粘贴剪贴板（线程；夹防套娃；剥云同步/防交叉）；v1.89 加 目标参（菜单「粘贴到此处」/空白长按）
     var C = fm剪贴板;
     if (fm粘贴中) { 顶条闪("正在粘贴，请稍等…"); return; }
     if (!C) { 顶条闪("剪贴板是空的，请重新点「移动/复制」"); return; }
-    if (C.来源 === "云端") { fmOp粘贴到(目标, true); return; }   // v1.89：云端来源剪贴板走 fop 链
     try {
         if (!目标 || !files.exists(目标) || !files.isDir(目标)) { 顶条闪("目标文件夹不在了"); return; }
     } catch (eX) { 顶条闪("目标文件夹不在了"); return; }
@@ -2754,20 +2885,10 @@ function fm删一批(表, 是夹) {
             .setMessage("确定删除选中的 " + 表.length + (是夹 ? " 个文件夹（含全部内容）" : " 个文件") + "？此操作不可撤回。")
             .setPositiveButton("删除", new JavaAdapter(android.content.DialogInterface.OnClickListener, {
                 onClick: function (d, w) {
-                    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
-                        run: function () {
-                            var 成 = 0, 败 = 0;
-                            for (var i = 0; i < 表.length; i++) {
-                                try { if (files.remove(表[i])) 成++; else 败++; } catch (e) { 败++; }
-                            }
-                            记日志("fm删除：" + 成 + " 成 / " + 败 + " 败");
-                            界面跑(function () {
-                                try { fm退出选择(); } catch (e2) {}
-                                fm刷当前();
-                                顶条闪("已删除 " + 成 + " 项" + (败 ? ("（失败 " + 败 + "）") : ""));
-                            });
-                        }
-                    })).start();
+                    fm执行操作("delbatch", 表, null, null, function (ok, 成, 败) {
+                        fm刷当前();
+                        顶条闪(成 != null ? ("已删除 " + 成 + " 项" + (败 ? ("（失败 " + 败 + "）") : "")) : "删除命令已发电脑");
+                    });
                 }
             }))
             .setNegativeButton("取消", null)
@@ -2783,35 +2904,12 @@ function fm夹改名(p, 新名) {   // 照抄 夹改名（剥缩略跟搬）
     if (!ok) { try { ok = !!files.rename(s, 新名); } catch (e2) { ok = false; } }
     return ok ? dst : "";
 }
-function fm改名弹框(p) {
-    var act = (typeof activity !== "undefined" && activity) ? activity : context;
-    try {
-        android.widget.EditText;   // 引用防剥离
-        var 框 = new android.widget.EditText(act);
-        框.setText(路名(p));
-        框.setTextSize(15);
-        框.setSingleLine(true);
-        new android.app.AlertDialog.Builder(act)
-            .setTitle("重命名")
-            .setView(框)
-            .setPositiveButton("确定", new JavaAdapter(android.content.DialogInterface.OnClickListener, {
-                onClick: function (d, w) {
-                    var 新名 = String(框.getText().toString() || "").trim();
-                    if (!新名 || /[\\\/:*?"<>|]/.test(新名)) { 顶条闪("名字为空或含非法字符"); return; }
-                    var dst = fm夹改名(p, 新名);
-                    if (dst) { fm刷当前(); 顶条闪("已重命名"); }
-                    else 顶条闪("重命名失败");
-                }
-            }))
-            .setNegativeButton("取消", null)
-            .show();
-    } catch (e) { 顶条闪("改名框异常：" + e); }
-}
+
 // —— 建夹（照抄 建夹框 简版：所在夹内/夹外/自定位置；新建空夹）——
 function fm建夹落位(目, 名, 表) {
     var 新夹 = String(目).replace(/\/+$/, "") + "/" + 名;
     try { files.ensureDir(新夹 + "/"); } catch (e) {}
-    if (!表 || !表.length) { fm本地目录 = 新夹; fm刷当前(); 顶条闪("已建 " + 名); return; }
+    if (!表 || !表.length) { fm当前目录 = 新夹; fm刷当前(); 顶条闪("已建 " + 名); return; }   // v1.95 建夹即进入
     new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
         run: function () {
             var 成 = 0, 败 = 0;
@@ -2821,7 +2919,7 @@ function fm建夹落位(目, 名, 表) {
             }
             界面跑(function () {
                 try { fm退出选择(); } catch (e2) {}
-                fm本地目录 = 新夹;
+                fm当前目录 = 新夹;   // v1.95 建夹即进入
                 fm刷当前();
                 顶条闪("已建夹并归入 " + 成 + " 项" + (败 ? ("（失败 " + 败 + "）") : ""));
             });
@@ -2877,24 +2975,21 @@ function fm多选建夹() {   // 照抄 相册建夹：选中项移进新建文�
     if (首父 !== fm本地根 && 首父.indexOf(fm本地根 + "/") !== 0) { 顶条闪("只能整理本地目录内的文件"); return; }
     fm建夹框(路名(首父) || "新文件夹", 首父, 表);
 }
-function fm新建空夹() {   // 照抄 新建空夹框（＋夹按钮：当前层建空夹）
-    var 目 = fm岔路 === "local" ? fm本地目录 : "";
-    if (fm岔路 !== "local") { 顶条闪("云端岔路不支持手机端建夹"); return; }
+function fm新建空夹() {   // ＋夹（当前层建空夹）——能力差异经第0层 fm建夹可用()；v1.95 建夹即进入
+    if (!fm建夹可用()) { 顶条闪(fm源名() + "不支持手机端建夹"); return; }
+    var 目 = fm当前目录;
     try {
         dialogs.rawInput("在【" + (目 === fm本地根 ? "根目录" : 路名(目)) + "】里新建文件夹", "", function (名) {
             名 = String(名 || "").trim();
             if (!名) return;
             if (/[\\\/:*?"<>|]/.test(名)) { 顶条闪("名字里有非法字符"); return; }
             var 全 = 目.replace(/\/+$/, "") + "/" + 名;
-            try { files.ensureDir(全 + "/"); fm本地目录 = 全; fm刷当前(); 顶条闪("已建 " + 名); } catch (e) { 顶条闪("建夹失败：" + e); }
+            try { files.ensureDir(全 + "/"); fm当前目录 = 全; fm刷当前(); 顶条闪("已建 " + 名); } catch (e) { 顶条闪("建夹失败：" + e); }
         });
     } catch (e) { 顶条闪("建夹框异常：" + e); }
 }
 // —— 夹卡（照抄 造夹卡 11005-11175，剥加密态/排序位；封面四宫格+勾圈+⋮）——
-// v1.94：折叠态机制整套退役（fm夹是否展开/fm收起枝/夹收起/fm展开集/fm铺展开体/fm展开夹）——单层钻取下不存在展开态
-function fm造夹卡(p, 总数, 容器, 缩进dp, opts) {   // v1.94 单层模型：夹卡=📁+名+项数+⋮，点夹=进入该层（折叠/展开箭头/树形缩进退役）；opts={云端:true,点夹:fn}
-    opts = opts || {};
-    if (fm视图模式 === "text") { fm造夹行文字(p, 总数, 容器, 缩进dp, opts); return; }
+function fm造夹卡(p, 容器) {   // v1.95 统一夹卡（第2层渲染，零岔路零折叠）：封面=四宫格图（无封面图→📁占位，本地空夹/云端同一套）+名+项数+⋮；点夹=fm进夹 单层钻取（老板三令：一次只进一个层级，折叠/展开概念退役）
     var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM) {}
     var wrap = new android.widget.LinearLayout(context);
     wrap.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -2909,12 +3004,6 @@ function fm造夹卡(p, 总数, 容器, 缩进dp, opts) {   // v1.94 单层模�
     头.setPadding(Math.round(14 * 密), Math.round(1 * 密), Math.round(14 * 密), Math.round(1 * 密));
     头.setBackgroundColor(android.graphics.Color.parseColor("#FF1C1C1C"));
     头.setClickable(true);
-    var 图标 = new android.widget.TextView(context);
-    图标.setText("📁");
-    图标.setTextSize(16); 图标.setTextColor(android.graphics.Color.parseColor("#FFD54F"));
-    图标.setGravity(android.view.Gravity.CENTER);
-    图标.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-2, -2));
-    头.addView(图标);
     var 边 = Math.round(56 * 密);
     var 封 = new android.widget.FrameLayout(context);
     var flp = new android.widget.LinearLayout.LayoutParams(边, 边);
@@ -2939,7 +3028,7 @@ function fm造夹卡(p, 总数, 容器, 缩进dp, opts) {   // v1.94 单层模�
     fm夹格表.push({ 徽: 徽, p: p, 封: 封 });
     (function (盒, 路径, 边长) {
         var 子 = [];
-        if (!opts.云端) { try { 子 = fm夹封面格(路径, 4); } catch (e) {} }
+        try { 子 = fm取封面(路径); } catch (e) {}
         var 半 = Math.round(边长 / 2);
         var 位 = [
             android.view.Gravity.TOP | android.view.Gravity.LEFT,
@@ -2954,10 +3043,10 @@ function fm造夹卡(p, 总数, 容器, 缩进dp, opts) {   // v1.94 单层模�
             iv.setBackgroundColor(0xFF22262C | 0);
             try { iv.setLayoutParams(子.length ? new android.widget.FrameLayout.LayoutParams(半, 半, 位[k]) : new android.widget.FrameLayout.LayoutParams(边长, 边长, 位[0])); } catch (eL) {}
             try { 盒.addView(iv, 0); } catch (eA) {}
-            var 图路 = (!opts.云端 && 子.length) ? 子[k] : (opts.云端 ? null : fm夹首图(路径));   // v1.86：云端无子图数据，封面=📁占位（同一套卡构造）
+            var 图路 = 子.length ? 子[k] : null;
             if (图路 && fm是图(图路)) fm入载图队({ img: iv, path: 图路 });
         }
-        if (opts.云端) {   // 云端封面占位 📁（dir 协议单层无子图；同一套卡视觉）
+        if (!子.length) {   // 无封面图=📁占位（云端 dir 单层无子图数据；本地空夹同款，一套卡视觉）
             var 占 = new android.widget.TextView(context);
             占.setText("📁");
             占.setTextSize(22);
@@ -2967,7 +3056,8 @@ function fm造夹卡(p, 总数, 容器, 缩进dp, opts) {   // v1.94 单层模�
             try { 占.bringToFront(); } catch (eP2) {}
         }
     })(封, p, 边);
-    if (总数 <= 0) {
+    var n2 = fm子项数(p);
+    if (n2 === 0) {
         var 空字 = new android.widget.TextView(context);
         空字.setText("空");
         空字.setTextSize(15);
@@ -3000,9 +3090,9 @@ function fm造夹卡(p, 总数, 容器, 缩进dp, opts) {   // v1.94 单层模�
     行1.setGravity(android.view.Gravity.CENTER_VERTICAL);
     行1.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-2, -2));
     var tv2 = new android.widget.TextView(context);
-    tv2.setText(opts.云端 ? "文件夹" : (总数 > 0 ? (总数 + " 项") : "空"));   // v1.86：云端 dir 协议不带子夹项数，显示固定标
+    tv2.setText(n2 < 0 ? "文件夹" : (n2 > 0 ? (n2 + " 项") : "空"));   // 云端 dir 单层协议不知道子项数=-1 → 显示「文件夹」
     tv2.setTextSize(10);
-    tv2.setTextColor(android.graphics.Color.parseColor(总数 > 0 ? "#FFA5D6A7" : "#FF90A4AE"));
+    tv2.setTextColor(android.graphics.Color.parseColor(n2 > 0 ? "#FFA5D6A7" : "#FF90A4AE"));
     行1.addView(tv2);
     var 更多 = new android.widget.TextView(context);
     更多.setText("⋮");
@@ -3010,41 +3100,30 @@ function fm造夹卡(p, 总数, 容器, 缩进dp, opts) {   // v1.94 单层模�
     更多.setTextColor(android.graphics.Color.parseColor("#FFB0BEC5"));
     更多.setPadding(Math.round(6 * 密), 0, Math.round(2 * 密), 0);
     更多.setClickable(true);
-    // v1.89 追加令：⋮ 统一弹文件操作底部菜单（云端/本地同一套，云端项走 fop）——原「云端隐藏」退役
-    (function (mp, mc, mi) {
+    (function (mp, mi) {
         mp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-            onClick: function (v) { try { fm弹操作菜单(mi, true, mc); } catch (e) { 顶条闪("菜单异常：" + e); } }
+            onClick: function (v) { try { fm弹操作菜单(mi, true); } catch (e) { 顶条闪("菜单异常：" + e); } }
         }));
-    })(更多, !!opts.云端, p);
+    })(更多, p);
     行1.addView(更多);
     面.addView(行1);
     头.addView(面);
     wrap.addView(头);
-    fm夹卡表.push({ p: p, 头: 头 });
     (function (路径) {
         头.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-            onClick: function (v) {
-                if (fm夹选模式) { fm夹切换选中(路径); return; }
-                if (opts.云端) {   // v1.86：云端点夹=钻取下层（dir 单层协议）；v1.89 剪贴板支持云端来源，拦截退役
-                    try { opts.点夹(); } catch (eC2) { 顶条闪("进夹异常：" + eC2); }
-                    return;
-                }
-                fm进本地夹(路径);   // v1.94：本地单层钻取（折叠/展开退役）
-            }
+            onClick: function (v) { try { fm进夹(路径); } catch (eC) { 顶条闪("进夹异常：" + eC); } }
         }));
         头.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
             onLongClick: function (v) {
-                // v1.89 追加令：夹卡长按=弹操作菜单；夹多选入口在菜单「多选」项
-                try { fm弹操作菜单(路径, true, !!opts.云端); } catch (eL2) { if (!fm夹选模式) fm夹进入选择(路径); else fm夹切换选中(路径); }
+                try { fm弹操作菜单(路径, true); } catch (eL2) { if (!fm夹选模式) fm夹进入选择(路径); else fm夹切换选中(路径); }
                 return true;
             }
         }));
     })(p);
     try { 容器.addView(wrap); } catch (e) {}
 }
-// v1.94 文字夹行（视图模式 text 用；本地/云端同一套构造）：📁+名+项数+⋮；点夹=进入该层（单层钻取，树形缩进/展开箭头退役）；勾选徽照常挂
-function fm造夹行文字(p, 总数, 容器, 缩进dp, opts) {
-    opts = opts || {};
+// v1.86 文字夹行（视图模式 text 用；本地/云端同一套构造）：▶/▼+📁名+项数；本地点击=树展开/云端点击=钻取；勾选徽照常挂
+function fm造夹行文字(p, 容器) {   // v1.95 统一文字夹行（第2层）：📁+名+项数+⋮；点行=fm进夹 单层钻取（▶/▼/树形缩进退役）
     var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM0) {}
     var 行框 = new android.widget.FrameLayout(context);   // 外层 FrameLayout（勾圈挂点）
     var 行lp = new android.widget.LinearLayout.LayoutParams(-1, -2);
@@ -3067,7 +3146,7 @@ function fm造夹行文字(p, 总数, 容器, 缩进dp, opts) {
     try { 徽.bringToFront(); } catch (eB11) {}
     fm夹格表.push({ 徽: 徽, p: p, 封: 行框 });
     var 箭 = new android.widget.TextView(context);
-    箭.setText("📁");   // v1.94：单层模型固定 📁（展开箭头/树形缩进退役）
+    箭.setText("📁");
     箭.setTextSize(12); 箭.setTextColor(0xFFFFD54F | 0);
     行.addView(箭);
     var 名 = new android.widget.TextView(context);
@@ -3079,39 +3158,31 @@ function fm造夹行文字(p, 总数, 容器, 缩进dp, opts) {
     nlp.leftMargin = Math.round(8 * 密);
     名.setLayoutParams(nlp);
     行.addView(名);
+    var n2 = fm子项数(p);
     var 数 = new android.widget.TextView(context);
-    数.setText(opts.云端 ? "" : (总数 > 0 ? (总数 + " 项") : "空"));
+    数.setText(n2 < 0 ? "" : (n2 > 0 ? (n2 + " 项") : "空"));
     数.setTextSize(10); 数.setTextColor(0xFF90A4AE | 0);
     行.addView(数);
-    // v1.89 追加令：夹行最右 ⋮——点击弹文件操作底部菜单（云端/本地同一套）
     var 更多 = new android.widget.TextView(context);
     更多.setText("⋮");
     更多.setTextSize(16);
     更多.setTextColor(0xFFB0BEC5 | 0);
     更多.setPadding(Math.round(6 * 密), 0, Math.round(2 * 密), 0);
     更多.setClickable(true);
-    (function (mp, mc, mi) {
+    (function (mp, mi) {
         mp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-            onClick: function (v) { try { fm弹操作菜单(mi, true, mc); } catch (eMo5) { 顶条闪("菜单异常：" + eMo5); } }
+            onClick: function (v) { try { fm弹操作菜单(mi, true); } catch (eMo5) { 顶条闪("菜单异常：" + eMo5); } }
         }));
-    })(更多, !!opts.云端, p);
+    })(更多, p);
     行.addView(更多);
     行框.setClickable(true);
     (function (路径) {
         行框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-            onClick: function (v) {
-                if (fm夹选模式) { fm夹切换选中(路径); return; }
-                if (opts.云端) {   // v1.89 剪贴板支持云端来源，拦截退役
-                    try { opts.点夹(); } catch (eC3) { 顶条闪("进夹异常：" + eC3); }
-                    return;
-                }
-                fm进本地夹(路径);   // v1.94：本地单层钻取
-            }
+            onClick: function (v) { try { fm进夹(路径); } catch (eC3) { 顶条闪("进夹异常：" + eC3); } }
         }));
         行框.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
             onLongClick: function (v) {
-                // v1.89 追加令：夹行长按=弹操作菜单；夹多选入口在菜单「多选」项
-                try { fm弹操作菜单(路径, true, !!opts.云端); } catch (eL3) { if (!fm夹选模式) fm夹进入选择(路径); else fm夹切换选中(路径); }
+                try { fm弹操作菜单(路径, true); } catch (eL3) { if (!fm夹选模式) fm夹进入选择(路径); else fm夹切换选中(路径); }
                 return true;
             }
         }));
@@ -3121,15 +3192,15 @@ function fm造夹行文字(p, 总数, 容器, 缩进dp, opts) {
 // —— v1.89 追加令：文件操作底部菜单（下巴，照 fmSetMask 路子：遮罩+底部滑出面板）——
 // ⋮ 钮与整项长按都弹这里（学 网页图片批量下载器 精华）；菜单项按目标类型与岔路给全；
 // 旧 fm夹菜单（AlertDialog 版）退役并入这里统一
-var fmOp当前目标 = null;   // {路径, 是夹, 云端}
+var fmOp当前目标 = null;   // {路径, 是夹}
 function fm弹操作关() {
     try { ui.fmOpMask.setVisibility(8); } catch (e) {}
 }
-function fm弹操作菜单(路径, 是夹, 云端) {
-    fmOp当前目标 = { 路径: String(路径 || ""), 是夹: !!是夹, 云端: !!云端 };
+function fm弹操作菜单(路径, 是夹) {   // v1.95 统一操作菜单（零岔路）：执行全走第0层 fm执行操作/fm打开文件
+    fmOp当前目标 = { 路径: String(路径 || ""), 是夹: !!是夹 };
     var 目 = fmOp当前目标;
     try {
-        try { ui.fmOpTitle.setText((目.是夹 ? "📁 " : "📄 ") + 路名(目.路径) + (目.云端 ? "（电脑文件）" : "")); } catch (eT) {}
+        try { ui.fmOpTitle.setText((目.是夹 ? "📁 " : "📄 ") + 路名(目.路径) + (fm源名() === "电脑文件" ? "（电脑文件）" : "")); } catch (eT) {}
         var 容 = ui.fmOpList;
         容.removeAllViews();
         var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM) {}
@@ -3138,7 +3209,7 @@ function fm弹操作菜单(路径, 是夹, 云端) {
         else 项们.push(["打开/预览", function () { fm弹操作关(); fmOp打开项(目); }]);
         项们.push(["复制", function () { fm弹操作关(); fmOp进剪贴板("复制", 目); }]);
         项们.push(["剪切", function () { fm弹操作关(); fmOp进剪贴板("剪切", 目); }]);
-        if (目.是夹) 项们.push(["粘贴到此处", function () { fm弹操作关(); fmOp粘贴到(目.路径, 目.云端); }]);
+        if (目.是夹) 项们.push(["粘贴到此处", function () { fm弹操作关(); fmOp粘贴到(目.路径); }]);
         项们.push(["重命名", function () { fm弹操作关(); fmOp重命名(目); }]);
         项们.push(["删除", function () { fm弹操作关(); fmOp删除(目); }]);
         项们.push(["多选（勾选批量操作）", function () { fm弹操作关(); if (目.是夹) fm夹进入选择(目.路径); else fm进入选择(目.路径); }]);
@@ -3160,31 +3231,25 @@ function fm弹操作菜单(路径, 是夹, 云端) {
             })(项们[i], i === 项们.length - 1);
         }
         ui.fmOpMask.setVisibility(0);
-        记日志("fm操作菜单：" + (云端 ? "云端 " : "本地 ") + (是夹 ? "夹 " : "文件 ") + 路名(路径));
+        记日志("fm操作菜单：" + fm源名() + " " + (是夹 ? "夹 " : "文件 ") + 路名(路径));
     } catch (e) { 记日志("fm弹操作菜单异常：" + e); 顶条闪("菜单异常：" + e); }
 }
-function fmOp打开项(目) {   // 菜单「打开」：夹=进入该层（v1.94 单层钻取）；文件=媒体进查看器，非媒体 toast
+function fmOp打开项(目) {   // 菜单「打开」：夹=fm进夹 单层钻取；文件=fm打开文件（本地查看器/云端要原图）
     var p = 目.路径;
-    if (目.是夹) {
-        if (目.云端) { fm云端目录 = p; 要目录(fm云端目录); return; }
-        fm进本地夹(p);
-        return;
-    }
-    if (目.云端) { try { 看远端图(p, 路名(p)); } catch (e) { 顶条闪("打不开：" + e); } return; }
-    if (!fm是视(p) && !fm是图(p)) { 顶条闪("此类型暂不支持预览"); return; }
-    try { app.viewFile(p); } catch (e2) { 顶条闪("打不开：" + e2); }
+    if (目.是夹) { fm进夹(p); return; }
+    fm打开文件(p, fm是视(p));
 }
-function fmOp进剪贴板(动作, 目) {   // 菜单「复制/剪切」：只写剪贴板状态不立即传输（v1.89 含云端来源）
+function fmOp进剪贴板(动作, 目) {   // 菜单「复制/剪切」：只写剪贴板状态不立即传输（来源标签经 fm源名()；粘贴统一 fm执行操作("paste")）
     if (fm粘贴中) { 顶条闪("上一次粘贴还没完成，请等结果出来再操作"); return; }
-    var 云端 = 目.云端;
+    var 云端 = fm源名() === "电脑文件";
     fm剪贴板 = { 动作: 动作, 表: [目.路径], 夹: 目.是夹, 来源: 云端 ? "云端" : "本地" };
-    fm剪贴目标 = String(目.路径).replace(/\/+$/, "").replace(/\/[^\/]*$/, "") || (云端 ? "" : fm本地根);
+    fm剪贴目标 = String(目.路径).replace(/\/+$/, "").replace(/\/[^\/]*$/, "") || fm根目录();
     try { fm退出选择(); } catch (e1) {}
     fm刷剪贴板条();
     顶条闪("已" + 动作 + "「" + 路名(目.路径) + "」：点目标夹粘贴，或空白处长按粘贴到当前目录");
     记日志("fm剪贴板(" + (云端 ? "云端" : "本地") + ")：" + 动作 + " " + 路名(目.路径));
 }
-function fmOp重命名(目) {   // 重命名：本地=现成改名框；云端=弹框拿新名→fop rename（服务端执行）
+function fmOp重命名(目) {   // 重命名：弹框拿新名→fm执行操作("rename")（本地 files API / 云端 fop，v1.95 统一）
     var p = 目.路径;
     var act = (typeof activity !== "undefined" && activity) ? activity : context;
     try {
@@ -3199,22 +3264,17 @@ function fmOp重命名(目) {   // 重命名：本地=现成改名框；云端=�
                 onClick: function (d, w) {
                     var 新名 = String(框.getText().toString() || "").trim();
                     if (!新名 || /[\\\/:*?"<>|]/.test(新名)) { 顶条闪("名字为空或含非法字符"); return; }
-                    if (目.云端) {
-                        if (!握手完成) { 顶条闪("还没跟电脑端握手"); return; }
-                        发指令(造fop("rename", p, "", 新名));
-                        顶条闪("重命名命令已发电脑…");
-                        return;
-                    }
-                    var dst = fm夹改名(p, 新名);
-                    if (dst) { fm刷当前(); 顶条闪("已重命名"); }
-                    else 顶条闪("重命名失败");
+                    fm执行操作("rename", p, "", 新名, function (ok) {
+                        fm刷当前();
+                        顶条闪(ok ? "已重命名" : "重命名失败");
+                    });
                 }
             }))
             .setNegativeButton("取消", null)
             .show();
     } catch (e) { 顶条闪("改名框异常：" + e); }
 }
-function fmOp删除(目) {   // 删除：一律先确认；本地=files.remove；云端=fop del（服务端执行）
+function fmOp删除(目) {   // 删除：一律先确认→fm执行操作("del")（本地 files.remove / 云端 fop，v1.95 统一）
     var p = 目.路径;
     var act = (typeof activity !== "undefined" && activity) ? activity : context;
     try {
@@ -3223,53 +3283,18 @@ function fmOp删除(目) {   // 删除：一律先确认；本地=files.remove�
             .setMessage("确定删除「" + 路名(p) + "」" + (目.是夹 ? "（文件夹，含全部内容）" : "") + "？此操作不可撤回。")
             .setPositiveButton("删除", new JavaAdapter(android.content.DialogInterface.OnClickListener, {
                 onClick: function (d, w) {
-                    if (目.云端) {
-                        if (!握手完成) { 顶条闪("还没跟电脑端握手"); return; }
-                        发指令(造fop("del", p, "", ""));
-                        顶条闪("删除命令已发电脑…");
-                        return;
-                    }
-                    new java.lang.Thread(new JavaAdapter(java.lang.Runnable, {
-                        run: function () {
-                            var ok = false;
-                            try { ok = files.remove(p); } catch (e) { ok = false; }
-                            记日志("fm删除：" + p + (ok ? " 成" : " 败"));
-                            界面跑(function () {
-                                try { fm退出选择(); } catch (e2) {}
-                                fm刷当前();
-                                顶条闪(ok ? "已删除" : "删除失败");
-                            });
-                        }
-                    })).start();
+                    fm执行操作("del", p, null, null, function (ok) {
+                        fm刷当前();
+                        顶条闪(ok ? "已删除" : "删除失败");
+                    });
                 }
             }))
             .setNegativeButton("取消", null)
             .show();
     } catch (e) { 顶条闪("删除框异常：" + e); }
 }
-function fmOp粘贴到(目标目录, 目标是云端) {   // 「粘贴到此处」（夹菜单）/空白长按（当前目录）
-    var C = fm剪贴板;
-    if (!C) { 顶条闪("剪贴板为空"); return; }
-    if (fm粘贴中) { 顶条闪("正在粘贴，请稍等…"); return; }
-    var 源云端 = C.来源 === "云端";
-    if (源云端 !== 目标是云端) { 顶条闪(源云端 ? "电脑文件只能粘贴回电脑目录（切到「电脑文件」岔路）" : "手机文件只能粘贴到手机目录"); return; }
-    if (源云端) {   // 云端→云端：逐项发 fop（copy/move，服务端执行）
-        if (!握手完成) { 顶条闪("还没跟电脑端握手"); return; }
-        var 目标 = String(目标目录 || fm云端目录 || "").replace(/\/+$/, "");
-        if (!目标) { 顶条闪("先钻进一个电脑目录再粘贴"); return; }
-        for (var i = 0; i < C.表.length; i++) {
-            发指令(造fop(C.动作 === "移动" ? "move" : "copy", C.表[i], 目标, ""));
-        }
-        fm剪贴板 = null;
-        try { fm退出选择(); } catch (e1) {}
-        fm刷剪贴板条();
-        顶条闪("粘贴命令已发电脑（" + C.表.length + " 项 → " + 路名(目标) + "），等 fop_r 回执刷新");
-        记日志("fop 批量粘贴：" + C.动作 + " " + C.表.length + " 项 → " + 目标);
-        return;
-    }
-    // 本地→本地：目标目录=参数（菜单「粘贴到此处」/空白长按传当前目录），复用现成粘贴链
-    if (目标是云端) { 顶条闪("手机文件只能粘贴到手机目录"); return; }
-    fm粘贴剪贴板到(String(目标目录 || fm剪贴目标 || fm本地根).replace(/\/+$/, ""));
+function fmOp粘贴到(目标目录) {   // 「粘贴到此处」（夹菜单）/空白长按（当前目录）——统一走 fm执行操作("paste")
+    fm执行操作("paste", null, 目标目录);
 }
 function fm刷夹卡外观() {   // 照抄 刷新夹卡外观：夹勾选徽随态刷
     for (var i = 0; i < fm夹格表.length; i++) {
@@ -3284,22 +3309,17 @@ function fm刷夹卡外观() {   // 照抄 刷新夹卡外观：夹勾选徽随�
         } catch (e) {}
     }
 }
-// —— v1.94 单层钻取（老板令学 fileview：一次只进一个层级，折叠/展开概念整套退役）——
-// 点夹=整层替换进入；剪贴板待命时点夹=换粘贴目标（原 fm展开夹 的换目标交互保留）
-function fm进本地夹(p) {
-    if (fm剪贴板) {
-        fm剪贴目标 = p;
-        fm刷剪贴板条();
-        顶条闪("粘贴目标＝「" + 路名(p) + "」");
-        return;
-    }
+// —— 树展开（照抄 展开相册夹 简版：就地展开/收起，剪贴板待命时点夹=换目标）——
+// —— v1.95 统一钻取（老板三令：一次只进一个层级，折叠/展开概念整套退役；剪贴板待命时点夹=换粘贴目标）——
+function fm进夹(p) {   // 第1层共同逻辑：点夹=整层替换进入（本地/云端同一套；云端异步回包→画目录→fm铺当前数据）
+    if (fm剪贴板) { fm剪贴目标 = p; fm刷剪贴板条(); 顶条闪("粘贴目标＝「" + 路名(p) + "」"); return; }
     if (fm夹选模式) { fm夹切换选中(p); return; }
-    fm本地目录 = String(p);
+    fm当前目录 = String(p);
     fm刷当前();
     try { ui.fmScroll.scrollTo(0, 0); } catch (e0) {}
 }
-// 纯函数：路径→面包屑段数组（v1.94 照 fileview renderCrumbs 口径；node 可断言）
-// 输出 [{名,路径}]：首段=盘符（"C:"，路径="C:/" 带尾斜杠），后续逐级累积；正斜杠归一，空/根返回 []
+// 纯函数：路径→面包屑段数组（v1.95 照 fileview renderCrumbs 口径；node 可断言）
+// 输出 [{名,路径}]：首段=盘符（"D:"，路径="D:/" 带尾斜杠），后续逐级累积；正斜杠归一，空/根返回 []
 function 面包屑段(路径) {
     var 出 = [];
     var 部 = String(路径 == null ? "" : 路径).replace(/\\/g, "/").split("/").filter(function (x) { return x !== ""; });
@@ -3312,40 +3332,43 @@ function 面包屑段(路径) {
     }
     return 出;
 }
-// 面包屑渲染（fmPath 升级）：本地/云端两岔路统一；段=可点直达该层，段间 ›；
-// 本地根段固定「本机」；云端根=「电脑：根目录（盘符列表）」提示；成果模式首段=「输出目录（定向）」只带输出目录下相对段
+// 面包屑渲染（fmPath 升级可点，照 fileview renderCrumbs）：段=可点直达该层，段间 ›；
+// 本地根段=「本机」；云端根=「电脑：根目录（盘符列表）」提示段不可点；成果模式首段=「输出目录（定向）」只带输出目录下相对段
 function fm刷面包屑() {
     try {
         var 容 = ui.fmCrumbs;
         容.removeAllViews();
         var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (e0) {}
         var 段们 = [];
-        if (fm岔路 === "local") {
+        if (fm源() === "local") {
             段们.push({ 名: "本机", 路径: fm本地根, 粗: true });
-            var 根n = String(fm本地根 || "").replace(/\/+$/, "");
-            var rel = (根n && String(fm本地目录 || "").indexOf(根n) === 0) ? fm本地目录.substring(根n.length) : String(fm本地目录 || "");
-            var 段L = 面包屑段(rel);
-            for (var i = 0; i < 段L.length; i++) 段们.push({ 名: 段L[i].名, 路径: fm本地目录 === 段L[i].路径 ? fm本地目录 : (根n + 段L[i].路径) });
+            var 根n = fm目录归一(fm本地根);
+            var n = fm目录归一(fm当前目录);
+            if (n && n !== 根n && n.indexOf(根n) === 0) {
+                var 段L = 面包屑段(n.substring(根n.length));
+                for (var i = 0; i < 段L.length; i++) 段们.push({ 名: 段L[i].名, 路径: 根n + 段L[i].路径 });
+            }
         } else if (fm成果模式) {
             var 输出 = FM输出目录归一();
             段们.push({ 名: "输出目录（定向）", 路径: 输出, 粗: true });
             var 输n = fm目录归一(输出);
-            var 段O = 面包屑段(fm云端目录 || "");
+            var 段O = 面包屑段(fm当前目录 || "");
             for (var o = 0; o < 段O.length; o++) {
-                if (fm目录归一(段O[o].路径) === 输n || fm目录归一(段O[o].路径).indexOf(输n + "/") === 0)
-                    段们.push({ 名: 段O[o].名, 路径: 段O[o].路径, 粗: fm目录归一(段O[o].路径) === 输n });
+                var opn = fm目录归一(段O[o].路径);
+                if (opn === 输n || opn.indexOf(输n + "/") === 0)
+                    段们.push({ 名: 段O[o].名, 路径: 段O[o].路径, 粗: opn === 输n });
             }
         } else {
-            if (!fm云端目录) {
+            if (!fm当前目录) {
                 段们.push({ 名: "电脑：根目录（盘符列表）", 路径: "", 粗: false, 提示: true });
             } else {
-                var 段C = 面包屑段(fm云端目录);
+                var 段C = 面包屑段(fm当前目录);
                 for (var c = 0; c < 段C.length; c++) 段们.push({ 名: 段C[c].名, 路径: 段C[c].路径, 粗: c === 0 });
             }
         }
-        for (var s = 0; s < 段们.length; s++) {
-            (function (段, 末) {
-                if (s > 0) {
+        for (var sx = 0; sx < 段们.length; sx++) {
+            (function (段, 序) {
+                if (序 > 0) {
                     var 隔 = new android.widget.TextView(context);
                     隔.setText(" › ");
                     隔.setTextSize(11); 隔.setTextColor(0xFF8A8F98 | 0);
@@ -3363,21 +3386,15 @@ function fm刷面包屑() {
                 if (!段.提示) {
                     tv.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
                         onClick: function (v) {
-                            if (fm岔路 === "local") {
-                                if (fm本地目录 === 段.路径) return;
-                                fm本地目录 = 段.路径;
-                                fm刷当前();
-                            } else {
-                                if (fm云端目录 === 段.路径) return;
-                                fm云端目录 = 段.路径;
-                                要目录(fm云端目录);
-                            }
+                            if (fm当前目录 === 段.路径) return;
+                            fm当前目录 = 段.路径;
+                            fm刷当前();
                             try { ui.fmScroll.scrollTo(0, 0); } catch (eS) {}
                         }
                     }));
                 }
                 容.addView(tv);
-            })(段们[s], s === 段们.length - 1);
+            })(段们[sx], sx);
         }
         if (fm筛选媒体) {
             var 提 = new android.widget.TextView(context);
@@ -3386,13 +3403,18 @@ function fm刷面包屑() {
             try { 提.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-2, -2)); } catch (eT) {}
             容.addView(提);
         }
+        // 横向滚动（HorizontalScrollView Java 装配于 绑定()——AutoX XML 无此标签，v1.94 教训）刷完滚到最右=当前层可见
+        try {
+            var 面包屑卷 = ui.fmCrumbs.getParent();
+            if (面包屑卷 && 面包屑卷.fullScroll) 面包屑卷.fullScroll(android.widget.HorizontalScrollView.FOCUS_RIGHT);
+        } catch (eR) {}
     } catch (e) { 记日志("fm刷面包屑异常：" + e); }
 }
+
 // —— 4列网格（照抄 铺相册网格 12087-12163 分批版；cell=FrameLayout+图+▶徽+勾圈；长按进多选）——
 // v1.86 统一渲染：本地/云端共用一套网格构造（原 fm铺云端网格 退役并入）；两岔路差异只剩三处：
 //   ①点击行为（本地 app.viewFile / 云端 看远端图）②缩略来源（本地直读入载图队 / 云端 thb 回填+格表注册）③已取回徽章（仅云端）
-function fm铺网格(容器, 图, 来源) {
-    来源 = (来源 === "cloud") ? "cloud" : "local";
+function fm铺网格(容器, 图) {   // v1.95 统一网格（零岔路）：缩略=fm挂缩略/预览=fm打开文件/徽章=fm已取回 全走第0层
     var dm = context.getResources().getDisplayMetrics();
     var 密 = dm.density || 1;
     var 边 = Math.max(1, Math.round(密));
@@ -3435,8 +3457,8 @@ function fm铺网格(容器, 图, 来源) {
                 占.setTextSize(20);
                 占.setTextColor(0xFFEEEEEE | 0);
                 try { 框.addView(占); } catch (eV) {}
-                // v1.83⑪ 已取回徽章（v1.86 起统一网格内做，仅云端岔路）：账本里有此远端路径＝已成功取回到本地
-                if (来源 === "cloud" && FM已取回[路径]) {
+                // 已取回徽章（云端账本）：查询走第0层 fm已取回()
+                if (fm已取回(路径)) {
                     var 徽 = new android.widget.TextView(context);
                     var lp徽 = new android.widget.FrameLayout.LayoutParams(-1, -2);
                     lp徽.gravity = android.view.Gravity.BOTTOM;
@@ -3458,30 +3480,26 @@ function fm铺网格(容器, 图, 来源) {
                 更多.setClickable(true);
                 try { 框.addView(更多); } catch (eMo2) {}
                 try { 更多.bringToFront(); } catch (eMo3) {}
-                (function (mp, mc, mi) {
+                (function (mp, mi) {
                     mp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-                        onClick: function (v) { try { fm弹操作菜单(mi, false, mc); } catch (eMo4) { 顶条闪("菜单异常：" + eMo4); } }
+                        onClick: function (v) { try { fm弹操作菜单(mi, false); } catch (eMo4) { 顶条闪("菜单异常：" + eMo4); } }
                     }));
-                })(更多, 来源 === "cloud", 路径);
+                })(更多, 路径);
                 }
                 框.setClickable(true);
-                if (来源 === "cloud") {   // 云端：thb 回包按 格表[fullPath(当前目录,f名)] 回填缩略
-                    var f名 = 路名(路径);
-                    try { 格表[fullPath(当前目录, f名)] = { iv: img, f: f名, vid: 是视 ? 1 : 0 }; } catch (eG) {}
-                }
+                fm挂缩略(img, 路径, 是视);   // v1.95：缩略挂载统一走第0层（本地直读载图队/云端格表注册）
                 (function (格框, pth, 视) {
                     格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
                         onClick: function (v) {
                             if (fm选择模式) return;   // 多选态点本体不动（勾选只认圈，照抄下载器约定）
                             if (!视 && !fm是图(pth)) { 顶条闪("此类型暂不支持预览"); return; }   // v1.87：非媒体文件可看可勾但点击不进查看器
-                            if (来源 === "cloud") { try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); } return; }
-                            try { app.viewFile(pth); } catch (eV2) { 顶条闪("打不开：" + eV2); }
+                            fm打开文件(pth, 视);   // v1.95：预览统一走第0层
                         }
                     }));
                     格框.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
                         onLongClick: function (v) {
                             // v1.89 追加令：长按整项=弹操作菜单（学下载器精华）；多选入口在菜单「多选」项
-                            try { fm弹操作菜单(pth, false, 来源 === "cloud"); } catch (eL0) { if (!fm选择模式) fm进入选择(pth); else fm切换选中(pth); }
+                            try { fm弹操作菜单(pth, false); } catch (eL0) { if (!fm选择模式) fm进入选择(pth); else fm切换选中(pth); }
                             return true;
                         }
                     }));
@@ -3489,7 +3507,7 @@ function fm铺网格(容器, 图, 来源) {
                 try { cur.addView(框); } catch (e) {}
                 var g = { img: img, path: 路径, 框: 框, 圈: null, 视: 是视 };
                 fm相册格.push(g);
-                if (来源 === "local" && !是视 && fm是图(路径)) fm入载图队({ img: img, path: 路径 });
+                // v1.95：本地缩略已由 fm挂缩略 统一挂载
             }
             if (i < 图.length) {
                 try { 容器.postDelayed(铺一批, 16); } catch (e) { 铺一批(); }
@@ -3502,8 +3520,7 @@ function fm铺网格(容器, 图, 来源) {
 }
 // —— v1.86 文字列表（老板令第二展示方式：单行文字条目=类型标+名；同一套点击/长按/勾圈挂法）——
 // 行=FrameLayout（兼容 fm建圈 的 FrameLayout.LayoutParams）内套 LinearLayout；多选勾圈/连选/夹卡徽 全共用
-function fm铺文字列表(容器, 图, 来源) {
-    来源 = (来源 === "cloud") ? "cloud" : "local";
+function fm铺文字列表(容器, 图) {   // v1.95 统一文字列表（零岔路）
     var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM) {}
     var i = 0;
     var 每批 = 30;
@@ -3539,7 +3556,7 @@ function fm铺文字列表(容器, 图, 来源) {
                 nlp.leftMargin = Math.round(8 * 密);
                 名.setLayoutParams(nlp);
                 行.addView(名);
-                if (来源 === "cloud" && FM已取回[路径]) {   // 已取回徽章（云端）：行尾小绿标
+                if (fm已取回(路径)) {   // 已取回徽章（云端账本）：行尾小绿标
                     var 徽 = new android.widget.TextView(context);
                     徽.setText("已下载到本地");
                     徽.setTextSize(9);
@@ -3557,29 +3574,25 @@ function fm铺文字列表(容器, 图, 来源) {
                 更多.setPadding(Math.round(6 * 密), 0, Math.round(2 * 密), 0);
                 更多.setClickable(true);
                 行.addView(更多);
-                (function (mp, mc, mi) {
+                (function (mp, mi) {
                     mp.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-                        onClick: function (v) { try { fm弹操作菜单(mi, false, mc); } catch (eMo) { 顶条闪("菜单异常：" + eMo); } }
+                        onClick: function (v) { try { fm弹操作菜单(mi, false); } catch (eMo) { 顶条闪("菜单异常：" + eMo); } }
                     }));
-                })(更多, 来源 === "cloud", 路径);
-                if (来源 === "cloud") {   // 云端：thb 回填按 格表 键回填（文字行无 ImageView，只记 vid 防回包炸）
-                    var f名 = 路名(路径);
-                    try { 格表[fullPath(当前目录, f名)] = { iv: null, f: f名, vid: 是视 ? 1 : 0 }; } catch (eG) {}
-                }
+                })(更多, 路径);
+                fm挂缩略(null, 路径, 是视);   // v1.95：缩略挂载统一走第0层（云端文字行也注册键防 thb 回包炸）
                 行框.setClickable(true);
                 (function (格框, pth) {
                     格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
                         onClick: function (v) {
                             if (fm选择模式) return;
                             if (!fm是视(pth) && !fm是图(pth)) { 顶条闪("此类型暂不支持预览"); return; }   // v1.87：非媒体文件点击不进查看器
-                            if (来源 === "cloud") { try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); } return; }
-                            try { app.viewFile(pth); } catch (eV2) { 顶条闪("打不开：" + eV2); }
+                            fm打开文件(pth, fm是视(pth));   // v1.95：预览统一走第0层
                         }
                     }));
                     格框.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
                         onLongClick: function (v) {
                             // v1.89 追加令：长按整项=弹操作菜单；多选入口在菜单「多选」项
-                            try { fm弹操作菜单(pth, false, 来源 === "cloud"); } catch (eL1) { if (!fm选择模式) fm进入选择(pth); else fm切换选中(pth); }
+                            try { fm弹操作菜单(pth, false); } catch (eL1) { if (!fm选择模式) fm进入选择(pth); else fm切换选中(pth); }
                             return true;
                         }
                     }));
@@ -3603,122 +3616,67 @@ function fm清列表() {
     fm当前图组 = []; fm夹当前组 = [];
     try { ui.fmScroll.scrollTo(0, 0); } catch (e2) {}
 }
-function fm刷当前() {   // 总入口（照抄 刷新相册 8990）
-    if (fm岔路 === "local") fm刷本地();
-    else fm刷云端数据();
+function fm刷当前() {   // v1.95 总入口（统一）：第0层 fm取目录 统一喂数——本地同步返回结构；云端发 dir（回包→画目录→填 fm目录数据→fm铺当前数据）
+    var d = fm取目录(fm当前目录);
+    if (d) { fm目录数据 = d; fm铺当前数据(); }
 }
-function fm刷本地() {   // v1.86 统一渲染：夹卡走 fm造夹卡（内部按视图模式分支），文件区走 fm铺文件区（本地/云端同一套构造）
+function fm铺当前数据() {   // v1.95 统一渲染（第2层，零岔路零折叠）：只吃 fm目录数据 统一结构——手机/电脑同一套 UI 一套逻辑（老板三令）
     fm清列表();
     try {
-        var 根 = fm本地目录;
-        fm刷面包屑();   // v1.94：fmPath 升级可点面包屑（旧 setText「本地：根」退役）
-        var 名 = files.listDir(根) || [];
-        var 夹表 = [], 媒 = [], 其他 = [];
-        for (var i = 0; i < 名.length; i++) {
-            var p = fm拼路径(根, 名[i]);
-            var isD = false;
-            try { isD = files.isDir(p); } catch (e) {}
-            if (isD) 夹表.push(p);
-            else if (fm是图(p) || fm是视(p)) 媒.push(p);
-            else if (!fm筛选媒体) 其他.push(p);   // v1.87 老板令：完整文件浏览器什么文件都能看；只有池子添加入口（fm筛选媒体=true）才跳过其他文件
-        }
-        夹表.sort(); 媒.sort(); 其他.sort();
+        fm刷面包屑();
+        var 缓冲 = new android.widget.LinearLayout(context);
+        缓冲.setOrientation(android.widget.LinearLayout.VERTICAL);
+        缓冲.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+        var folders = (fm目录数据 && fm目录数据.folders) ? fm目录数据.folders : [];
         fm夹当前组 = [];
-        var 缓冲 = new android.widget.LinearLayout(context);
-        缓冲.setOrientation(android.widget.LinearLayout.VERTICAL);
-        缓冲.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
-        for (var a = 0; a < 夹表.length; a++) {
-            fm夹当前组.push(夹表[a]);
-            fm造夹卡(夹表[a], fm数媒体(夹表[a], false, !fm筛选媒体), 缓冲, 0);   // v1.87：项数=全量模式数全部文件 / 筛选模式只数媒体
-        }
-        if (媒.length || 其他.length) {
-            var 网容器 = new android.widget.LinearLayout(context);
-            网容器.setOrientation(android.widget.LinearLayout.VERTICAL);
-            网容器.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
-            缓冲.addView(网容器);
-            var 本组 = [];
-            for (var b = 0; b < 媒.length; b++) { 本组.push(媒[b]); fm当前图组.push(媒[b]); }
-            for (var c = 0; c < 其他.length; c++) { 本组.push(其他[c]); fm当前图组.push(其他[c]); }
-            fm铺文件区(网容器, 本组);   // v1.86：统一渲染核心入口（图标/文字两模式）
-        }
-        if (!夹表.length && !媒.length && !其他.length) {
-            var tv = new android.widget.TextView(context);
-            tv.setText("这里没有文件");
-            tv.setTextSize(14);
-            tv.setTextColor(android.graphics.Color.parseColor("#FF9E9E9E"));
-            tv.setPadding(30, 60, 30, 30);
-            缓冲.addView(tv);
-        }
-        ui.fmList.addView(缓冲);
-        fm刷夹卡外观();
-    } catch (e) { 记日志("fm刷本地异常：" + e); 顶条闪("浏览本地异常：" + e); }
-}
-function fm刷云端() {   // 云端岔路：向电脑要目录（dir 指令），回包走 画目录→fm渲染云端
-    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再看云端"); return; }
-    if (!要目录(fm云端目录)) return;
-    顶条闪("正在读电脑目录…");
-}
-function fm刷云端数据() {   // 用已收到的 目录数据 画云端视图（dir 回包到 → 画目录 会调这里）
-    fm清列表();
-    try {
-        fm刷面包屑();   // v1.94：fmPath 升级可点面包屑（v1.92 同源口径保留：面包屑由 当前目录 驱动）
-        var folders = (目录数据 && Array.isArray(目录数据.folders)) ? 目录数据.folders : [];
-        var 图 = [];
-        if (目录数据 && Array.isArray(目录数据.imgs)) for (var i = 0; i < 目录数据.imgs.length; i++) 图.push(fm拼路径(当前目录, 目录数据.imgs[i]));
-        if (目录数据 && Array.isArray(目录数据.vids)) for (var j = 0; j < 目录数据.vids.length; j++) 图.push(fm拼路径(当前目录, 目录数据.vids[j]));
-        // v1.87 老板令：云端其他文件（服务端 v1.8 dir 回包新增 others）——全量模式铺进同一组；筛选模式（池子添加入口）隐藏
-        if (!fm筛选媒体 && 目录数据 && Array.isArray(目录数据.others)) for (var o = 0; o < 目录数据.others.length; o++) 图.push(fm拼路径(当前目录, 目录数据.others[o]));
-        var 缓冲 = new android.widget.LinearLayout(context);
-        缓冲.setOrientation(android.widget.LinearLayout.VERTICAL);
-        缓冲.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
         for (var a = 0; a < folders.length; a++) {
-            var fp = joinPath(fm云端目录, String(folders[a]));
-            fm夹当前组.push(fp);
-            // v1.86 统一渲染：云端夹卡走 fm造夹卡（同一套构造，自动获得勾选徽/夹多选），差异注入=点夹钻取/无菜单/无树展开
-            fm造夹卡(fp, -1, 缓冲, 0, { 云端: true, 点夹: (function (路径) { return function () { fm云端目录 = 路径; 要目录(fm云端目录); }; })(fp) });
+            fm夹当前组.push(folders[a].路径);
+            fm造夹卡(folders[a].路径, 缓冲);
         }
-        if (图.length) {
+        var 文 = (fm目录数据 && fm目录数据.files) ? fm目录数据.files.slice() : [];
+        if (!fm筛选媒体 && fm目录数据 && fm目录数据.others) 文 = 文.concat(fm目录数据.others);
+        if (文.length) {
             var 网容器 = new android.widget.LinearLayout(context);
             网容器.setOrientation(android.widget.LinearLayout.VERTICAL);
             网容器.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
             缓冲.addView(网容器);
-            for (var b = 0; b < 图.length; b++) fm当前图组.push(图[b]);
-            fm铺文件区(网容器, 图);   // v1.86：统一渲染核心入口（图标=网格缩略 thb 回填 / 文字=单行条目）
+            var 图们 = [];
+            for (var b = 0; b < 文.length; b++) { 图们.push(文[b].路径); fm当前图组.push(文[b].路径); }
+            fm铺文件区(网容器, 图们);
         }
-        if (目录数据 && 目录数据.trunc) {
+        if (fm目录数据 && fm目录数据.截断) {
             var tvT = new android.widget.TextView(context);
             tvT.setText("（目录已截断，内容不全）");
             tvT.setTextSize(11); tvT.setTextColor(0xFFFFB300 | 0);
             tvT.setPadding(dp(14), dp(4), dp(14), dp(4));
             缓冲.addView(tvT);
         }
-        if (!folders.length && !图.length) {
+        if (!folders.length && !文.length) {
             var tv = new android.widget.TextView(context);
-            tv.setText("（这个文件夹是空的）");   // v1.87：全量文件浏览器口径（不再只提图片视频）
+            tv.setText("这个文件夹是空的");
             tv.setTextSize(13);
             tv.setTextColor(android.graphics.Color.parseColor("#FF8A8F98"));
             tv.setPadding(30, 60, 30, 30);
             缓冲.addView(tv);
         }
         ui.fmList.addView(缓冲);
-    } catch (e) { 记日志("fm刷云端数据异常：" + e); }
+        fm刷夹卡外观();
+    } catch (e) { 记日志("fm铺当前数据异常：" + e); 顶条闪("浏览异常：" + e); }
 }
+
+
+
 // v1.86：fm铺云端网格 已退役并入 fm铺网格(容器,图,"cloud")——同一套网格构造（老板令：同一款软件同一套方案，不重复造轮子）
-function fm上级() {   // ↑上级：本地=pop 目录（到根为止）；云端=pop 云端目录（""=盘符列表）；⑪成果锁定=不越过输出目录顶层
+function fm上级() {   // ↑上级（统一）：fm上级路径 到根为止；成果锁定不越过输出目录顶层
     if (fm选择模式 || fm夹选模式) { fm退出选择(); return; }
-    if (fm岔路 === "local") {
-        if (fm本地目录.replace(/\/+$/, "") === fm本地根) { 顶条闪("已经在本地根目录"); return; }
-        fm本地目录 = fm本地目录.replace(/\/+$/, "").replace(/\/[^\/]*$/, "") || fm本地根;
-        fm刷本地();
-    } else {
-        if (fm成果模式 && fm在输出顶层()) { 顶条闪("已经在输出目录顶层"); return; }
-        if (!fm云端目录) { 顶条闪("已经在云端根目录"); return; }
-        fm云端目录 = fm云端目录.replace(/\/+$/, "").replace(/\/[^\/]*$/, "");
-        if (fm成果模式 && FM输出目录归一() && String(fm云端目录).replace(/\/+$/, "").indexOf(FM输出目录归一()) < 0) {
-            fm云端目录 = FM输出目录归一();   // 兜底：万一 pop 越过输出目录，弹回顶层
-        }
-        要目录(fm云端目录);
+    if (fm成果模式 && fm在输出顶层()) { 顶条闪("已经在输出目录顶层"); return; }
+    var 上 = fm上级路径(fm当前目录);
+    if (上 === null) { 顶条闪("已经在" + fm源名() + "根目录"); return; }
+    if (fm成果模式 && FM输出目录归一() && fm目录归一(上).indexOf(FM输出目录归一()) < 0) {
+        上 = FM输出目录归一();   // 兜底：万一 pop 越过输出目录，弹回顶层
     }
+    fm当前目录 = 上;
+    fm刷当前();
 }
 // v1.83⑪ 「成果」入口：定向锁定模式——云端岔路锁定电脑输出目录，只能浏览这个文件夹（老板令）
 // 输出目录没拿到（还没 cfg 回包）时先静默 cfgGet 拉一次，展示电脑配置 抓到后自动补锁进页
@@ -3738,8 +3696,8 @@ function fm成果进页() {
 }
 function fm成果锁() {   // 真正锁定：云端岔路+目录=输出顶层+进页刷（fm成果进页/展示电脑配置 两处调）
     fm成果模式 = true;
-    fm岔路 = "cloud";
-    fm云端目录 = FM输出目录归一();
+    fm设源("cloud");
+    fm当前目录 = FM输出目录归一();
     fm剪贴板 = null; fm剪贴目标 = "";
     fm刷新圈外观();
     fm进页();
@@ -3747,21 +3705,20 @@ function fm成果锁() {   // 真正锁定：云端岔路+目录=输出顶层+�
 }
 function fm成果解() {   // 回自由浏览：点岔路钮/tabAdd 时解除锁定
     fm成果模式 = false;
-    fm云端目录 = "";   // v1.84 修：解锁即复位云端目录到根（""=盘符列表）——否则自由浏览「电脑」岔路会落在输出目录残留位，老板实测复现
+    if (fm源() === "cloud") fm当前目录 = fm根目录();   // v1.84 修保留：解锁复位电脑岔路目录到根，防输出目录残留
 }
-function fm进页() {   // 切页 add 分支入口：按岔路刷
+function fm进页() {   // 切页 add 分支入口（统一）
     fm刷岔路钮();
     fm刷剪贴板条();
-    if (fm岔路 === "local") fm刷本地();
-    else { if (握手完成) 要目录(fm云端目录); else fm刷云端数据(); }
+    fm刷当前();
 }
 function fm切岔路(m) {
     fm成果解();   // ⑪：手动切岔路=退出成果锁定，回自由浏览
     var 新 = (m === "cloud") ? "cloud" : "local";
-    if (新 === fm岔路) return;
+    if (新 === fm源()) return;
     fm退出选择();
     fm剪贴板 = null; fm剪贴目标 = "";
-    fm岔路 = 新;
+    fm设源(新);
     fm进页();
 }
 // —— FF 动作：本地[传电脑入池]（复用 R2直传重试+造pull，照 添加页确认上传 批量口径）/云端[取回+参/目] ——
@@ -3837,9 +3794,7 @@ function fm入池(类) {   // 云端多选→addfiles 入池（v1.92 bug⑦：�
 // —— 云端格缩略：thb 回包经 应用缩略项 按 格表[fullPath(p, f)] 回填（fm铺云端网格 已注册），零新协议 ——
 // —— 岔路口径纯函数自检（node 断言用）——
 
-// ═══════ 【文件浏览器部分·续】电脑目录浏览+看图器 ═══════（要目录/画目录/建目录页/造格/看原图手势缩放；调B区切勾选入库）
-var 当前目录 = "";               // "" = 根 = 盘符列表
-var 目录数据 = { folders: [], imgs: [], vids: [], trunc: 0 };
+// ═══════ 【文件浏览器部分·续】电脑目录回包+缩略回填+原图预览 ═══════（要目录/画目录/应用缩略/看原图手势缩放；v1.95 建目录页/造格 双轨渲染已删）
 var 格表 = {};                  // 键(p|f) -> {框, iv, 参, 目, p, f, vid}
 function 要目录(p) {
     // v1.68：目录读取走统一反馈（dir 回包清等待）；不传钮（导航钮多且瞬态）
@@ -3847,10 +3802,10 @@ function 要目录(p) {
     // v1.68：目录读取走统一反馈（dir 回包清等待）；不传钮（导航钮多且瞬态）
     return 带反馈发送(造dir(p), null, "正在读电脑目录…", "", 15);
 }
-function 画目录(m) {
+function 画目录(m) {   // dir 回包→填 fm目录数据 统一结构→fm铺当前数据（v1.95 统一喂数；v1.92 回包守卫保留）
     if (!Array.isArray(m.folders)) return;
     // v1.92 修「跳转后地址对内容错」：dir 回包按请求目录守卫——PieSocket 乱序/慢回包（旧目录的回包后到）
-    // 会把内容刷回旧目录，而 fmPath 已显示新目录；守卫键=发起请求时的目录快照（fm云端请求）
+    // 会把内容刷回旧目录；守卫键=发起请求时的目录快照（fm云端请求）
     if (fm云端请求 != null) {
         var 回p = fm目录归一(m.p);
         if (回p !== fm云端请求) {
@@ -3858,17 +3813,22 @@ function 画目录(m) {
             return;
         }
     }
-    当前目录 = String(m.p || "");
-    目录数据 = { folders: m.folders, imgs: m.imgs || [], vids: m.vids || [], others: m.others || [], trunc: m.trunc ? 1 : 0 };   // v1.92 顺手补 others（v1.87 云端其他文件靠它渲染，此处原漏收）
-    // v1.82⑩：文件管理器大页云端岔路=新浏览器渲染（旧 建目录页/造格 已随 pcAddArea 退役，dir 回包统一走 fm 云端视图）
-    fm刷云端数据();
-    if (当前目录 && 目录数据.imgs.length) 发指令(造thb(当前目录));   // 进目录后批量要缩略图（thb 回包按 格表[f] 回填 fm 云端格）
+    fm当前目录 = String(m.p || "");
+    var fs = [], 文 = [], ot = [];
+    for (var i = 0; i < m.folders.length; i++) {
+        var 名f = String(m.folders[i]);
+        fs.push({ 名: 名f, 路径: joinPath(fm当前目录, 名f) });
+    }
+    var imgs = m.imgs || [], vids = m.vids || [];
+    for (var a = 0; a < imgs.length; a++) 文.push({ 名: String(imgs[a]), 路径: joinPath(fm当前目录, String(imgs[a])), 类型: "图片" });
+    for (var b = 0; b < vids.length; b++) 文.push({ 名: String(vids[b]), 路径: joinPath(fm当前目录, String(vids[b])), 类型: "视频" });
+    var others = m.others || [];
+    for (var c = 0; c < others.length; c++) ot.push({ 名: String(others[c]), 路径: joinPath(fm当前目录, String(others[c])), 类型: "其他" });
+    fm目录数据 = { folders: fs, files: 文, others: ot, 截断: m.trunc ? 1 : 0 };
+    fm铺当前数据();
+    if (fm当前目录 && imgs.length) 发指令(造thb(fm当前目录));   // 进目录后批量要缩略图（thb 回包按 格表 键回填 fm 云端格）
 }
-function 清空网格() {
-    try { ui.gridList.removeAllViews(); } catch (e) {}
-    格表 = {};
-    try { ui.dirScroll.scrollTo(0, 0); } catch (e2) {}   // v1.73：目录区固定框内滚，回到框顶
-}
+
 function 弹窗行(容器, 文本, 点击, 色字) {
     try {
         var 行 = new android.widget.TextView(context);
@@ -3886,126 +3846,9 @@ function 弹窗行(容器, 文本, 点击, 色字) {
     } catch (e) { 记日志("弹窗行构建异常：" + e); }
 }
 var 格边 = 0, 列数 = 3;
-function 建目录页() {
-    清空网格();
-    try { ui.pathText.setText(当前目录 || "/（根目录：盘符列表）"); } catch (e) {}
-    // 文件夹：列表行（📁）
-    for (var i = 0; i < 目录数据.folders.length; i++) {
-        (function (名) {
-            弹窗行(ui.gridList, "📁 " + 名, function () { 要目录(joinPath(当前目录, 名)); });
-        })(String(目录数据.folders[i]));
-    }
-    if (!目录数据.folders.length && !目录数据.imgs.length && !目录数据.vids.length)
-        弹窗行(ui.gridList, "（这个文件夹里没有子文件夹、图片或视频）", function () {}, "#FF8A8F98");
-    // 图片/视频：缩略图墙
-    var 项s = [];
-    for (var a = 0; a < 目录数据.imgs.length; a++) 项s.push({ f: String(目录数据.imgs[a]), vid: false });
-    for (var b = 0; b < 目录数据.vids.length; b++) 项s.push({ f: String(目录数据.vids[b]), vid: true });
-    格边 = Math.floor((屏宽() - dp(16)) / 列数);
-    var 行 = null;
-    for (var c = 0; c < 项s.length; c++) {
-        var 在行 = c % 列数;
-        if (在行 === 0) {
-            行 = new android.widget.LinearLayout(context);
-            行.setOrientation(0);
-            行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
-            ui.gridList.addView(行);
-        }
-        var g = null;
-        try { g = 造格(项s[c]); }
-        catch (eG) { try { 记日志("造格异常[" + c + "]：" + eG); } catch (e2) {} continue; }
-        if (!g) continue;
-        行.addView(g.框);
-        if (在行 === 列数 - 1 || c === 项s.length - 1) {
-            var 缺 = 列数 - (在行 + 1);
-            for (var q = 0; q < 缺; q++) {
-                var 空 = new android.view.View(context);
-                var lp空 = new android.widget.LinearLayout.LayoutParams(格边, 格边);
-                lp空.setMargins(dp(2), dp(2), dp(2), dp(2));
-                空.setLayoutParams(lp空);
-                行.addView(空);
-            }
-        }
-    }
-    if (目录数据.trunc) 顶条闪("目录条目太多，电脑端只回了前 800 条");
-    更新状态栏();
-}
-function 造格(项) {
-    var 键 = fullPath(当前目录, 项.f);
-    var 框 = new android.widget.LinearLayout(context);   // 竖向：方图 + 底部两个勾选钮
-    框.setOrientation(1);
-    var lp = new android.widget.LinearLayout.LayoutParams(格边, -2);
-    lp.setMargins(dp(2), dp(2), dp(2), dp(2));
-    框.setLayoutParams(lp);
-    var 面 = new android.widget.FrameLayout(context);
-    面.setLayoutParams(new android.widget.LinearLayout.LayoutParams(格边, 格边));
-    框.addView(面);
-    var iv = new android.widget.ImageView(context);
-    iv.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
-    iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-    iv.setBackgroundColor(0xFF1A1C20 | 0);   // ★ 8位色值必须 |0（Rhino 转 Java 整型）
-    if (项.vid) {
-        iv.setVisibility(8);
-        var 播 = new android.widget.TextView(context);
-        播.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
-        播.setGravity(android.view.Gravity.CENTER);
-        播.setText("▶");
-        播.setTextSize(30);
-        播.setTextColor(0xFFEEEEEE | 0);
-        播.setBackgroundColor(0xFF22262C | 0);
-        面.addView(播);
-    }
-    面.addView(iv);
-    var 名标 = new android.widget.TextView(context);
-    var lp名 = new android.widget.FrameLayout.LayoutParams(-2, -2);
-    lp名.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.LEFT;
-    名标.setLayoutParams(lp名);
-    名标.setText(项.f);
-    名标.setTextSize(9);
-    名标.setTextColor(0xFFCCCCCC | 0);
-    名标.setSingleLine(true);
-    try { 名标.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE); } catch (e) {}
-    名标.setBackgroundColor(0x99000000 | 0);
-    名标.setPadding(dp(3), 0, dp(3), 0);
-    面.addView(名标);
-    // 底部两个勾选钮：参 / 目（竖排在方图下面）
-    var 钮行 = new android.widget.LinearLayout(context);
-    var lp钮 = new android.widget.LinearLayout.LayoutParams(格边, dp(30));
-    钮行.setOrientation(0);
-    钮行.setLayoutParams(lp钮);
-    var 参 = 钮造("参", "ref", 当前目录, 项.f, 键, 项.vid);
-    var 目 = 钮造("目", "tgt", 当前目录, 项.f, 键, 项.vid);
-    钮行.addView(参.钮);
-    钮行.addView(目.钮);
-    框.addView(钮行);
-    // 点图面：图片看原图（视频只提示）
-    var 点听 = new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function (v) {
-            if (项.vid) { 顶条闪("视频不支持预览，可用下方按钮勾选入库"); return; }
-            要原图(当前目录, 项.f);
-        }
-    });
-    iv.setOnClickListener(点听);
-    var g = { 框: 框, iv: iv, 参: 参, 目: 目, p: 当前目录, f: 项.f, vid: 项.vid };
-    格表[键] = g;
-    刷徽(g);
-    return g;
-}
-function 钮造(字, kind, p, f, 键, vid) {
-    var 钮 = new android.widget.TextView(context);
-    var lp = new android.widget.LinearLayout.LayoutParams(0, -1, 1);
-    lp.setMargins(dp(1), 0, dp(1), 0);
-    钮.setLayoutParams(lp);
-    钮.setGravity(android.view.Gravity.CENTER);
-    钮.setTextSize(12);
-    钮.setTextColor(0xFFFFFFFF | 0);
-    钮.setText(字);
-    var g = { 钮: 钮, kind: kind, p: p, f: f, 键: 键 };
-    钮.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function (v) { 切勾选(kind, p, f); }
-    }));
-    return g;
-}
+
+
+
 function 刷徽(g) {
     try {
         var 在参 = 在库("ref", g.p, g.f), 在目 = 在库("tgt", g.p, g.f);
@@ -4059,13 +3902,13 @@ function 切勾选(kind, p, f) {
     记日志("勾选 " + kind + " " + (on ? "加入(addfiles)" : "移除(del " + 节点id + ")") + " " + 全路径);
 }
 function 应用批量缩略(m) {
-    if (!m || m.p !== 当前目录 || !Array.isArray(m.items)) return;
-    for (var i = 0; i < m.items.length; i++) 应用缩略项(当前目录, m.items[i]);
+    if (!m || m.p !== fm当前目录 || !Array.isArray(m.items)) return;
+    for (var i = 0; i < m.items.length; i++) 应用缩略项(fm当前目录, m.items[i]);
 }
 function 应用单缩略(m) {
     if (!m || !m.img) return;
     var p = String(m.p || "");
-    if (p !== 当前目录) return;
+    if (p !== fm当前目录) return;
     应用缩略项(p, m);
 }
 function 应用缩略项(p, it) {
@@ -4383,9 +4226,9 @@ var 布局 =
     '   </horizontal>' +
     '   <horizontal layout_width="match_parent" layout_height="wrap_content" gravity="center_vertical" paddingTop="4" paddingBottom="2" paddingLeft="10" paddingRight="6">' +
     '    <TextView id="fmUp" text="↑上级" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
-    '    <horizontalScrollView id="fmCrumbScroll" layout_width="0" layout_weight="1" layout_height="34" scrollbars="none">' +
- '     <horizontal id="fmCrumbs" gravity="center_vertical" paddingLeft="8"></horizontal>' +
- '    </horizontalScrollView>' +
+    '    <horizontal id="fmCrumbScroll" layout_width="0" layout_weight="1" layout_height="34">' +
+    '     <horizontal id="fmCrumbs" gravity="center_vertical" paddingLeft="8"></horizontal>' +
+    '    </horizontal>' +
     '    <TextView id="fmNewDir" text="＋夹" textSize="12" textColor="#FF7CFC00" layout_height="34" gravity="center" paddingLeft="8" paddingRight="8"/>' +
     '    <TextView id="fmRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
     // v1.86 老板令：文件管理器自己的设置钮（信息行最右；风格同右上角 btnSet ⚙）
@@ -4701,9 +4544,11 @@ function 更新状态栏() {
         设置状态("输入 · 参 " + 计数参 + " · 目 " + 计数目 + " · " + ws);
         return;
     }
-    var 块 = fm成果模式 ? ("输出目录 " + (fm云端目录 ? 路名(fm云端目录) : "")) : (当前目录 || "根目录（盘符列表）");
-    设置状态(块 + (目录数据.trunc ? "（已截断）" : "") + " · 图 " + 目录数据.imgs.length +
-        " · 视频 " + 目录数据.vids.length + " · " + ws);
+    var 图n = 0, 视n = 0;
+    var 文s = (fm目录数据 && fm目录数据.files) ? fm目录数据.files : [];
+    for (var k = 0; k < 文s.length; k++) { if (文s[k].类型 === "视频") 视n++; else 图n++; }
+    var 块 = fm成果模式 ? ("输出目录 " + (fm当前目录 ? 路名(fm当前目录) : "")) : (fm当前目录 ? (fm源名() + " · " + 路名(fm当前目录)) : (fm源名() + " · 根目录"));
+    设置状态(块 + (fm目录数据 && fm目录数据.截断 ? "（已截断）" : "") + " · 图 " + 图n + " · 视频 " + 视n + " · " + ws);
 }
 function 设置状态(s) { try { ui.statusText.setText(String(s)); } catch (e) {} }
 function 更新计数() {
@@ -4857,12 +4702,11 @@ function fm刷fm设置信息() {   // 只读信息：只挑对老板有用的（
         var 容 = ui.fmSetInfo;
         容.removeAllViews();
         var 行们 = [
-            "当前岔路：" + (fm成果模式 ? "云端电脑（成果锁定，输出目录定向）" : fm岔路钮文本(fm岔路)),
+            "数据源：" + (fm成果模式 ? "电脑文件（成果锁定，输出目录定向）" : fm源名()),
             "展示方式：" + fm视图切文本(fm视图模式),
             "文件筛选：" + (fm筛选媒体 ? "仅图片/视频（池子添加入口带入，可在上面按钮关掉）" : "全部文件（完整文件浏览器）"),   // v1.87
-            "本地根目录：" + fm本地根,
-            "本地当前：" + fm本地目录,
-            "云端当前：" + (fm云端目录 || "根目录（盘符列表）"),
+            "手机本地根：" + fm本地根,
+            "当前目录：" + (fm当前目录 || "根目录（盘符列表）"),
             "缩略缓存（内存）：" + (function () { try { return Object.keys(缩略内存).length; } catch (e0) { return "?"; } })() + " 张",
             "已取回账本：" + (function () { var n = 0; for (var k in FM已取回) if (FM已取回[k]) n++; return n; })() + " 项"
         ];
@@ -4898,6 +4742,20 @@ function fm切筛选媒体() {
 }
 // ═══════ 【公共底座·控件绑定+守卫+启动】开始 ═══════（绑定 A/B 控件接线混排；清旧实例/回前台自愈/启动=两软件各自入口照抄）
 function 绑定() {
+    // v1.95：面包屑横向滚动装配——AutoX XML 标签注册表没有 horizontalScrollView（滚动标签只有纵向 <scroll>，v1.94 未注册标签启动即崩教训），
+    // XML 留 horizontal 占位，此处 Java 补真滚动：HorizontalScrollView 包住 ui.fmCrumbs 塞回 fmCrumbScroll（只装一次，instanceof 防重）
+    try {
+        if (ui.fmCrumbs && ui.fmCrumbs.getParent() && !(ui.fmCrumbs.getParent() instanceof android.widget.HorizontalScrollView)) {
+            var 面包屑卷 = new android.widget.HorizontalScrollView(context);
+            面包屑卷.setHorizontalScrollBarEnabled(false);
+            面包屑卷.setFillViewport(true);
+            面包屑卷.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -1));
+            ui.fmCrumbs.getParent().removeView(ui.fmCrumbs);
+            面包屑卷.addView(ui.fmCrumbs, new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER_VERTICAL));
+            ui.fmCrumbScroll.addView(面包屑卷);
+            记日志("v1.95 面包屑横向滚动装配完成");
+        }
+    } catch (eC) { 记日志("面包屑滚动装配异常：" + eC); }
     ui.tabIn.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 切页("in"); }
     }));
@@ -4941,8 +4799,7 @@ function 绑定() {
         onLongClick: function (v) {
             if (fm选择模式 || fm夹选模式) { fm退出选择(); return true; }
             if (!fm剪贴板) { 顶条闪("剪贴板为空"); return true; }
-            if (fm剪贴板.来源 === "云端") fmOp粘贴到(fm云端目录, true);
-            else fmOp粘贴到(fm本地目录, false);
+            fm执行操作("paste", null, fm当前目录);   // v1.95：粘贴统一走第0层（来源校验内置）
             return true;
         }
     }));
@@ -4952,17 +4809,17 @@ function 绑定() {
     }));
     ui.fmAsSend.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () {
-            if (fm岔路 === "cloud") { fm取回选中(); return; }   // 云端：取回手机（复用 v1.80 成品批量链路）
+            if (fm可取回()) { fm取回选中(); return; }   // 电脑文件：取回手机（复用 v1.80 成品批量链路）
             dialogs.select("传电脑：入哪个池子？", ["参考图池（ref）", "目标池（tgt）"], function (i) {
-                fm传电脑(i === 0 ? "ref" : "tgt");
-            });   // 本地：选池后照 添加页确认上传 批量口径直传
+                fm入库池(i === 0 ? "ref" : "tgt");
+            });   // 手机文件：选池后统一入池口（第0层路由 R2 直传）
         }
     }));
     ui.fmAsRef.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { fm入池("ref"); }
+        onClick: function () { fm入库池("ref"); }
     }));
     ui.fmAsTgt.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-        onClick: function () { fm入池("tgt"); }
+        onClick: function () { fm入库池("tgt"); }
     }));
     ui.fmAsMk.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { fm多选建夹(); }
@@ -5158,13 +5015,9 @@ function 绑定() {
         // v1.82⑩：文件管理器大页返回键——多选态先退多选，再逐级上级，最后退回 FaceFusion 大页（不直接退应用）
         if (当前页 === "add") {
             if (fm选择模式 || fm夹选模式) { fm退出选择(); return; }
-            if (fm岔路 === "local") {
-                if (fm本地目录.replace(/\/+$/, "") !== fm本地根) { fm上级(); return; }
-            } else {
-                // v1.83⑪：成果锁定模式在输出目录顶层=直接退回输入页（锁定不许越过顶层）
-                if (fm成果模式 && fm在输出顶层()) { 切页("in"); return; }
-                if (fm云端目录) { fm上级(); return; }
-            }
+            // v1.83⑪ 保留：成果锁定模式在输出目录顶层=直接退回输入页（锁定不许越过顶层）
+            if (fm成果模式 && fm在输出顶层()) { 切页("in"); return; }
+            if (fm上级路径(fm当前目录) !== null) { fm上级(); return; }
             切页("in"); return;
         }
         // v1.79：输入页不再常驻电脑目录浏览（迁添加页），返回键在输入页不再触发隐形目录加载
@@ -5269,11 +5122,11 @@ if (typeof module !== "undefined" && module.exports) {
         fm成果进页: fm成果进页, fm成果锁: fm成果锁, fm成果解: fm成果解, fm在输出顶层: fm在输出顶层, FM输出目录归一: FM输出目录归一,
         读已取回账本: 读已取回账本, 记已取回: 记已取回,   // v1.83⑪：成果锁定模式+徽章账本
         fm底条文本: fm底条文本, fm岔路钮文本: fm岔路钮文本,
+        面包屑段: 面包屑段, fm取目录: fm取目录, fm刷面包屑: fm刷面包屑,   // v1.95：统一浏览器面包屑/喂数（node 可断言存在性）
         fm视图模式合法: fm视图模式合法, fm视图切文本: fm视图切文本, fm文件类型标: fm文件类型标,   // v1.86：视图模式纯函数
         fm切筛选媒体: fm切筛选媒体,   // v1.87：文件筛选手动开关
         造fop: 造fop, fm弹操作菜单: fm弹操作菜单, fm弹操作关: fm弹操作关, fmOp粘贴到: fmOp粘贴到,   // v1.89 追加令：电脑文件操作底部菜单+fop 帧
         任务量摘要: 任务量摘要,   // v1.90：创建任务先显任务量（照电脑 任务简述 口径）
-        面包屑段: 面包屑段,   // v1.94：fmPath 升级可点面包屑（纯函数 node 可断言）
         fm目录归一: fm目录归一, 造addfiles: 造addfiles, 造delNode: 造delNode, 库条目id: 库条目id,   // v1.92：收藏跳转守卫归一+入库/移出新协议帧
         fm铺文件区: fm铺文件区, fm铺文字列表: fm铺文字列表   // v1.86：统一渲染核心
     };
