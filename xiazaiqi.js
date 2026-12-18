@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.61";  // v6.61 相册顶部两行贴紧（老板 12-18 令「顶部更紧凑、两行之间不用有间隔」）：⚙★🗑折叠按钮行 paddingTop 6→2/paddingBottom 6→0（按钮上移贴顶），下面「↑上级/全部/查重/＋夹」行 paddingTop 4→0（查重行上贴按钮行，两行零间隔），横向 padding 不动；仅 albumPanel 顶两行，网页地址栏/单图/收藏视图一律不牵连
+var APP_VERSION = "v6.62";  // v6.62 剪切比例条抬离下巴区（老板 12-18 令）：窗口 v6.19 起铺进下巴区后，裁剪底部比例条（比例：自由+弹簧位）Gravity.BOTTOM 零边距贴屏底=压在手势条上点不了；修=底条 bottomMargin=下巴厚()+4dp（与 v6.20 浮球同一口径，下巴厚() 读 navigation_bar_height 横竖通用）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -14705,7 +14705,9 @@ function 造裁剪层() {
             弹2.setText("");
             底.addView(弹2, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
         } catch (eSp2) {}
-        框.addView(底, new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM));
+        var 底lp = new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM);
+        底lp.bottomMargin = 下巴厚() + Math.round(4 * 密度());   // v6.62：抬离下巴区（老板 12-18 令：现在窗口用到下巴区了，比例条贴屏底压在手势条上点不了——下巴厚+4dp 小缝，与 v6.20 浮球同一口经济）
+        框.addView(底, 底lp);
         ui.cropRatioBar = 底; ui.cropRatio = 比例;
         ui.cropLayer = 框;
         try { ui.imgA.getParent().addView(框); } catch (e) {}
