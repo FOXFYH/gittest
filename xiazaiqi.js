@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.67";  // v6.67 转屏回竖屏格子缩不回根治（老板 12-19 报「横屏回竖屏预览停大图 2 个一行，竖屏应 4 个一行，来不及缩回小图」）：真凶＝虚拟刷板() 窗口内已挂行直接跳过复用、行池旧行直接 pop 复用，虚板重算(v5.84)只更新 B.格px 数字从没重建过行＝转屏后格子永远旧尺寸。修三刀：①新增 虚板全拆(B)——格宽变化时已挂行+行池行全拆作废（拆法照抄退役段：先摘图再释放防 recycled 崩溃；Rhino for-in 先收集键再删），虚拟刷板 末尾自然按新格宽重建；②虚拟定尺寸() 加 旧格px 跟踪（虚拟铺 初始化 -1，变化>2px 才拆，防重复全拆闪动）；③新增 相册格宽校对() 兜底——退出单图回相册后 800ms/1600ms 两波校对，格宽与当前板宽对不上（转屏未落定时量到旧屏宽）就重算
+var APP_VERSION = "v6.68";  // v6.68 自由按钮「拖不动+闪过去」根治（老板 12-19 报「长按进自由可调但拖不动，后来位置自己闪过去，不是我拖的」）：真凶＝单图按钮夹界() 读 sgBar.getWidth() 是旧布局残留（横版全宽/旧屏向的旧大值），可用空间=屏宽−旧大值 算成 ≤0 → x/y 强制夹 0 按钮死钉角上＝拖不动；布局落定 120ms 补夹量到真尺寸夹界突然放开＝按钮瞬间弹走＝"闪的一下"。修三刀：①夹界先强测（measure UNSPECIFIED）再读，永不拿旧大值夹人；②应用单图按钮布局() 移动模式中直接返回（450/500/600ms 转屏补偿不许半路抽走按钮组闪回存档位）；③120ms 补夹移动模式中跳过
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -7726,7 +7726,13 @@ function 单图按钮夹界(x, y) {
     if (横屏dm !== !!单图横图) return [Math.round(x), Math.round(y)];   // v6.39：转屏动画期 dm 还是旧屏向，此刻夹界会用错屏尺寸把位置挤歪（老板报障：竖屏调好→进横屏→切回位置变了）——屏向没落定就不夹，等重摆时再夹
     var w = dm.widthPixels, h = dm.heightPixels;
     var 自宽 = 0, 自高 = 0;
-    try { 自宽 = ui.sgBar.getWidth() || ui.sgBar.getMeasuredWidth() || 0; 自高 = ui.sgBar.getHeight() || ui.sgBar.getMeasuredHeight() || 0; } catch (e) {}
+    try {   // v6.68：先强测一次再读——getWidth 可能是旧布局残留（横版全宽/旧屏向量的旧大值），拿旧大值夹界会把可用空间算成 0、按钮死钉在角上＝拖不动；120ms 补夹量到真尺寸才放开＝松手闪一下弹走（老板 12-19 报障）
+        ui.sgBar.measure(android.view.View.MeasureSpec.UNSPECIFIED, android.view.View.MeasureSpec.UNSPECIFIED);
+        自宽 = ui.sgBar.getMeasuredWidth() || ui.sgBar.getWidth() || 0;
+        自高 = ui.sgBar.getMeasuredHeight() || ui.sgBar.getHeight() || 0;
+    } catch (eM0) {
+        try { 自宽 = ui.sgBar.getWidth() || ui.sgBar.getMeasuredWidth() || 0; 自高 = ui.sgBar.getHeight() || ui.sgBar.getMeasuredHeight() || 0; } catch (eM1) {}
+    }
     if (!(自宽 > 0)) { 自宽 = Math.round(64 * 密度()); 自高 = Math.round(300 * 密度()); }   // 兜底估算
     var 下巴 = 下巴厚();   // v6.19：横屏物理底部＝画面右缘（v5.83 实测），竖屏底部＝画面底——扣下巴防压进下巴区
     x = Math.min(Math.max(0, x), Math.max(0, w - 自宽 - (单图横图 ? 下巴 : 0)));   // 整组必须全在屏内
@@ -7851,6 +7857,10 @@ function 应用单图按钮布局() {
         try { if (本地看图) ui.sbCrop.setVisibility(0); } catch (eC1) {}
         try { ui.sgBar.setBaselineAligned(false); } catch (e) {}
         应用单图按钮尺寸();
+        if (单图按钮移动中 === true) {   // v6.68：移动模式里任何延迟重摆（450/500/600ms 转屏补偿等）都不许抽走按钮组闪回存档位，只刷尺寸和实体度
+            应用单图按钮尺寸();
+            return;
+        }
         if (设置.单图按钮 === "竖版") {
             ui.sgBar.setOrientation(1);                       // 纵向
             切换钮归位();   // v6.44：自由模式切换钮回根 frame 原位，继续走独立浮置
@@ -7869,6 +7879,7 @@ function 应用单图按钮布局() {
             放单图浮层(x, y, false);
             ui.post(function () {   // v6.03：布局落定后按真实尺寸补夹一次（布局前量的自宽/自高可能是旧屏向的，防按钮溢出屏幕）
                 try {
+                    if (单图按钮移动中 === true) return;   // v6.68：移动模式中不补夹（夹界强测后已不需要，拖动半路不许闪）
                     var lp2 = ui.sgBar.getLayoutParams();
                     if (lp2) { var 界2 = 单图按钮夹界(lp2.leftMargin, lp2.topMargin); if (界2[0] !== lp2.leftMargin || 界2[1] !== lp2.topMargin) { lp2.leftMargin = 界2[0]; lp2.topMargin = 界2[1]; ui.sgBar.setLayoutParams(lp2); } }
                 } catch (eP1) {}
