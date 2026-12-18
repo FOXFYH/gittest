@@ -55,7 +55,8 @@
  *   A调C 37处、B调C 74处（C区两边各带一份的依据）
  * 【拆分姿势】按上面行号区间「直接连续剪切」：A区整体+其调用的C区函数 → FF文件浏览器；B区整体+其调用的C区函数 → FaceFusion遥控；布局XML与绑定按各软件界面裁剪；处理消息里对方区的帧处理分支删除。
  * ═══════ 两部分切割说明结束 ═══════
- * 版本：1.85（2026-12-18 选区纯本地化（老板原话：输入界面，你帮我把电脑上的池子给展示出来就行啊。这些方块我在本地点选，不需要经过电脑跟我同不同意。它就是让我来形成一条最终指令的，指令打包到电脑去就行。我现在怎么感觉我每选一个格子，你都在跟电脑对账。是我生成了任务指令以后发过去，那时候才跟电脑对账）——①病根=排同步 挂 1.5 秒定时器到期自动发帧+握手完成 :886 挂 300ms 自动冲：点选/全选/移出后手机自动跟电脑对账；②修=排同步 只标脏（同步排队=true）+清残留定时器，删定时器调度；发同步 保留改实际发送器（返回 true=已发出，挂 20 秒超时看门狗），只被 强发前冲同步/超时重试/err重排 三处调；③握手完成不再自动冲，只记日志；④与电脑唯一对账时机=老板点「创建任务/发起任务」（run :1520）或「停止」（stop :1530）那一刻 强发前冲同步 一口气打包，机制原样保留；⑤超时/err 重试改补发收尾一帧（同步排队=true;发同步()），对已发生对账的收尾非新对账，按令只一次；⑥顶条/弹窗文案改「发起任务时一并同步」；⑦广播合并 叠本地勾选 与排队长期挂兼容（排队=true→勾选以本地为准，电脑广播不冲老板点选）；⑧APP_VERSION 1.84→1.85）
+ * 版本：1.86（2026-12-18 统一双岔路渲染+fm设置菜单（老板两令：①「手机版显示的文件夹列表和电脑版的不一致…我要求的是同一款软件…同一套方案查看手机和电脑…不要重复，各造轮子。」②「文件管理器按钮下方信息行最右新增设置按钮…专门管文件管理器自己的菜单。其中就一个切换按钮，切换文件夹的展示方式。现有的两种文件夹展示方式做成可切换的，一种叫图标列表，一种叫纯文字列表。手机和电脑查看器要求一致，切换以后一起变风格。」）——①施工一 统一渲染：fm铺网格 加 来源 参（本地/云端同一套网格构造，fm铺云端网格 退役并入）；fm铺文件区=统一渲染核心入口（按 fm视图模式 分派 fm铺网格/fm铺文字列表）；fm刷本地/fm刷云端数据/fm铺展开体 文件区全走 fm铺文件区；fm造夹卡 加 opts 参（云端:true,点夹:fn）——云端夹卡走同一套卡构造（四宫格封面=📁占位/⋮菜单隐藏/点击=钻取/长按夹多选照常+自动获得勾选徽）；fm铺文字列表=纯文字单行条目（类型标 📷/🎬/📄+名+云端已下载徽），行=FrameLayout 兼容 fm建圈 勾圈挂法；两岔路差异只剩：数据来源（files 直读 vs dir 单层钻取）与缩略来源（直读 vs thb 回填）②施工二 设置菜单：fmPath 行最右 fmSetBtn ⚙（34dp 照 btnSet 样式）→ fmSetMask 弹层（照 setMask 姿势）：核心切换项「文件夹展示方式」图标列表⇄纯文字列表（当前模式高亮绿，点切即生效+storages 键 fm视图模式 持久化+fm刷当前 双岔路一起变）+只读状态信息（岔路/展示方式/本地根/本地当前/云端当前/缩略缓存/已取回账本）+关闭钮+返回键关闭③视图模式纯函数 fm视图模式合法/fm视图切文本/fm文件类型标 node 可断言④未来拆分口径：渲染核心全落 fm 区，零反向依赖 FaceFusion 区⑤APP_VERSION 1.85→1.86）
+ *       1.85（2026-12-18 选区纯本地化（老板原话：输入界面，你帮我把电脑上的池子给展示出来就行啊。这些方块我在本地点选，不需要经过电脑跟我同不同意。它就是让我来形成一条最终指令的，指令打包到电脑去就行。我现在怎么感觉我每选一个格子，你都在跟电脑对账。是我生成了任务指令以后发过去，那时候才跟电脑对账）——①病根=排同步 挂 1.5 秒定时器到期自动发帧+握手完成 :886 挂 300ms 自动冲：点选/全选/移出后手机自动跟电脑对账；②修=排同步 只标脏（同步排队=true）+清残留定时器，删定时器调度；发同步 保留改实际发送器（返回 true=已发出，挂 20 秒超时看门狗），只被 强发前冲同步/超时重试/err重排 三处调；③握手完成不再自动冲，只记日志；④与电脑唯一对账时机=老板点「创建任务/发起任务」（run :1520）或「停止」（stop :1530）那一刻 强发前冲同步 一口气打包，机制原样保留；⑤超时/err 重试改补发收尾一帧（同步排队=true;发同步()），对已发生对账的收尾非新对账，按令只一次；⑥顶条/弹窗文案改「发起任务时一并同步」；⑦广播合并 叠本地勾选 与排队长期挂兼容（排队=true→勾选以本地为准，电脑广播不冲老板点选）；⑧APP_VERSION 1.84→1.85）
  *       1.84（2026-12-18 修成果解锁目录残留（老板原话：来到文件管理器这个大分页，再来到电脑这个分页。为什么这里锚定了一个文件夹？来到电脑这个分页，不应该来到电脑的整个根目录吗？相当于是 C盘、D盘的根目录，这样才能全局访问整个电脑。是 FaceFusion 这边的下载成果，这边你才锚定输出根目录）——①fm成果解() 补一行 fm云端目录=""：解锁即把云端目录复位到根（""=盘符列表），自由浏览的「电脑」岔路永远从 C/D 盘根起步全局访问；②锚定输出根目录只在 fm成果模式=true 期间生效（fm成果锁/fm刷岔路钮/fm上级兜底 三处判据不动）；③复现链=进成果页→点文件管理器大页签解锁→点电脑岔路→fm进页() 拿残留 fm云端目录 落输出目录；④APP_VERSION 1.83→1.84）
  *       1.83（2026-12-17 ⑪成果页并入统一文件浏览器（老板原话：结果页面你现在设计的这些可以直接拆除，一样是复用我们的本地文件浏览器。把云端的结果文件夹做成定向访问的，只能浏览这个文件夹。多选、勾选、取回本地。取回本地以后也不用专门的显示区，就在它的文件图像上新增『已下载到本地』的徽章。查看远端和查看本地可以重叠成一个功能一个页面）——①outPage 专门成果页整块拆除（成品网格/最近产出/selBar 底条 XML+渲染函数+tasks 拉取链全退役）；②成果场景走⑩统一浏览器 fm 云端岔路「定向锁定模式」：FF大页「成果」子页签=进 addPage 锁定云端输出目录（fm成果模式：岔路钮隐藏、fm上级不越过输出目录顶层、返回键在顶层退回输入页）；输出目录路径=握手后静默 cfgGet 从电脑端配置回包取（c["输出目录"]），storages 缓存；③多选勾选→「传电脑钮」在锁定模式下=「取回」（fm取回选中 复用 v1.80 成品批链路 20秒看门狗落地 Download/FF成品 不变）；④徽章：批量收键下载成功记 已取回账本.json（远端路径→1，痕迹目录），fm铺云端网格 对已取回路径盖「已下载到本地」绿徽，取回完成自动重刷可见；⑤查看远端/查看本地重叠=⑩双岔路本就一页两面，锁定模式只是预选了云端方向+指定了起点目录；⑥减法：v1.78 成果缩略对账整链（收成品清单/成品展平/成品对账/成品缓存/缺号补拉/thb kind=out 分支/画成品清单/成品格视图/取回成品/成品多选组/批量取回开始/批量取消）+⑩旧添加页 dead code（从电脑添加/开手机添加区/收手机添加区/收电脑添加区/手机模式切换/手机目录上级/刷手机列表/添加页确认上传/手机本地上传/MediaStore 扫描/文本纯函数们）全删；⑦APP_VERSION 1.82→1.83）
  *       1.82（2026-12-17 ⑩文件浏览器照抄重做（老板原话：手机版文件浏览器，请你照抄网页图片批量下载器的相册管理…几乎照抄，代码连改都别改，完整集成以后做减法。分成两个功能，一个是浏览本地文件，一个是浏览云端电脑文件，共同部分共同，不用各自造轮子）——①文件管理器大页内部整体按下载器相册方案重做：树形夹列表+可展开夹卡（四宫格封面+勾圈+⋮）+4列网格+长按进多选+底部两条（图片条alSelBar/夹条fdSelBar，常驻View visibility切换非弹层）+剪贴板（移动/复制→点目标夹→粘贴）+建夹（所在夹内/夹外/自定位置）+夹改名/夹删除/批量删除；②双岔路共用一套界面：本地岔路=files.listDir 直读手机文件系统（全功能管理）；云端岔路=服务端 dir/thumb/thb_need 指令喂数（只读浏览+勾选取回手机=走现有 get/R2 链路+参/目入库=pick）；岔路开关钮切模式，共同件（多选/徽圈/底部条/剪贴板/建夹/夹卡渲染）只写一份；③剥离：.fox加密态文案/云同步钩子/排序位机制/回收站60秒撤回（删除=files.remove 直接删）；④多选核心（相册选中{}字典+选序[]保序+连选起徽）与 徽圈（圈背景/设格徽/起徽）照抄下载器 15120-15514；⑤APP_VERSION 1.81→1.82；⑧切割标注注释与分区行号表同步更新）
@@ -76,7 +77,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.85";   // v1.85：选区纯本地只标脏不自动发帧——对账唯一时机=run/stop 前冲（老板实测嫌每点一格都在对账）
+var APP_VERSION = "1.86";   // v1.86：统一双岔路渲染核心（图标/纯文字两模式可切换）+ fm设置菜单（fmSetBtn ⚙ → fmSetMask）
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -2194,6 +2195,19 @@ function fm底条文本(勾数, 总数) {
 }
 // 纯函数：岔路钮显示名（node 可断言；非本岔路值钳回 local）
 function fm岔路钮文本(岔路) { return 岔路 === "cloud" ? "云端电脑" : "本地文件"; }
+// —— v1.86 视图模式（老板令：图标列表/纯文字列表两模式可切换，手机/电脑查看器一致一起变风格）——
+var fm视图模式 = "icon";              // "icon"=网格缩略（现款） | "text"=纯文字单行；storages("ff_sel_helper") 键 "fm视图模式" 持久化
+function fm视图模式合法(m) { return m === "icon" || m === "text"; }   // 纯函数（node 可断言）：非法值一律判非法（钳回 icon 由读回处负责）
+function fm视图切文本(m) { return m === "text" ? "纯文字列表" : "图标列表"; }   // 纯函数（node 可断言）：模式→菜单钮显示名
+function fm文件类型标(p) {            // 纯函数（node 可断言）：文字列表行首类型标（图片/视频/其他）
+    if (fm是视(p)) return "🎬";
+    if (fm是图(p)) return "📷";
+    return "📄";
+}
+function fm铺文件区(容器, 列表) {     // v1.86 统一渲染核心入口：文件区按视图模式分派（本地/云端都走这里；差异只剩数据与缩略来源）
+    if (fm视图模式 === "text") fm铺文字列表(容器, 列表, fm岔路);
+    else fm铺网格(容器, 列表, fm岔路);
+}
 function fm拼路径(根, 项) {   // 照抄 拼路径
     var s = String(项);
     if (s.indexOf("/") >= 0) return s;
@@ -2813,7 +2827,9 @@ function fm收起枝(p) {   // 收起 p 及其所有后代枝
     fm展开集 = 新集;
 }
 function 夹收起() { fm展开集 = {}; }
-function fm造夹卡(p, 总数, 容器, 缩进dp) {   // 照抄 造夹卡
+function fm造夹卡(p, 总数, 容器, 缩进dp, opts) {   // v1.86 统一夹卡构造：本地/云端同一套；opts={云端:true,点夹:fn}；视图模式 icon=树形夹卡 / text=纯文字行
+    opts = opts || {};
+    if (fm视图模式 === "text") { fm造夹行文字(p, 总数, 容器, 缩进dp, opts); return; }
     var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM) {}
     var 展开 = fm夹是否展开(p);
     var wrap = new android.widget.LinearLayout(context);
@@ -2860,7 +2876,7 @@ function fm造夹卡(p, 总数, 容器, 缩进dp) {   // 照抄 造夹卡
     fm夹格表.push({ 徽: 徽, p: p, 封: 封 });
     (function (盒, 路径, 边长) {
         var 子 = [];
-        try { 子 = fm夹封面格(路径, 4); } catch (e) {}
+        if (!opts.云端) { try { 子 = fm夹封面格(路径, 4); } catch (e) {} }
         var 半 = Math.round(边长 / 2);
         var 位 = [
             android.view.Gravity.TOP | android.view.Gravity.LEFT,
@@ -2875,8 +2891,17 @@ function fm造夹卡(p, 总数, 容器, 缩进dp) {   // 照抄 造夹卡
             iv.setBackgroundColor(0xFF22262C | 0);
             try { iv.setLayoutParams(子.length ? new android.widget.FrameLayout.LayoutParams(半, 半, 位[k]) : new android.widget.FrameLayout.LayoutParams(边长, 边长, 位[0])); } catch (eL) {}
             try { 盒.addView(iv, 0); } catch (eA) {}
-            var 图路 = 子.length ? 子[k] : fm夹首图(路径);
+            var 图路 = (!opts.云端 && 子.length) ? 子[k] : (opts.云端 ? null : fm夹首图(路径));   // v1.86：云端无子图数据，封面=📁占位（同一套卡构造）
             if (图路 && fm是图(图路)) fm入载图队({ img: iv, path: 图路 });
+        }
+        if (opts.云端) {   // 云端封面占位 📁（dir 协议单层无子图；同一套卡视觉）
+            var 占 = new android.widget.TextView(context);
+            占.setText("📁");
+            占.setTextSize(22);
+            占.setGravity(android.view.Gravity.CENTER);
+            try { 占.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1)); } catch (eP0) {}
+            try { 盒.addView(占); } catch (eP1) {}
+            try { 占.bringToFront(); } catch (eP2) {}
         }
     })(封, p, 边);
     if (总数 <= 0) {
@@ -2912,7 +2937,7 @@ function fm造夹卡(p, 总数, 容器, 缩进dp) {   // 照抄 造夹卡
     行1.setGravity(android.view.Gravity.CENTER_VERTICAL);
     行1.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-2, -2));
     var tv2 = new android.widget.TextView(context);
-    tv2.setText(总数 > 0 ? (总数 + " 项") : "空");
+    tv2.setText(opts.云端 ? "文件夹" : (总数 > 0 ? (总数 + " 项") : "空"));   // v1.86：云端 dir 协议不带子夹项数，显示固定标
     tv2.setTextSize(10);
     tv2.setTextColor(android.graphics.Color.parseColor(总数 > 0 ? "#FFA5D6A7" : "#FF90A4AE"));
     行1.addView(tv2);
@@ -2922,15 +2947,18 @@ function fm造夹卡(p, 总数, 容器, 缩进dp) {   // 照抄 造夹卡
     更多.setTextColor(android.graphics.Color.parseColor("#FFB0BEC5"));
     更多.setPadding(Math.round(6 * 密), 0, Math.round(2 * 密), 0);
     更多.setClickable(true);
+    if (opts.云端) 更多.setVisibility(8);   // v1.86：云端无改名/删除/建子夹（dir 只读协议），⋮ 菜单隐藏
     行1.addView(更多);
     面.addView(行1);
     头.addView(面);
     wrap.addView(头);
-    (function (路径, 锚) {
-        锚.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-            onClick: function (v) { try { fm夹菜单(路径); } catch (e) { 顶条闪("菜单异常：" + e); } }
-        }));
-    })(p, 更多);
+    if (!opts.云端) {
+        (function (路径, 锚) {
+            锚.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+                onClick: function (v) { try { fm夹菜单(路径); } catch (e) { 顶条闪("菜单异常：" + e); } }
+            }));
+        })(p, 更多);
+    }
     var 体 = new android.widget.LinearLayout(context);
     体.setOrientation(android.widget.LinearLayout.VERTICAL);
     体.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
@@ -2942,6 +2970,11 @@ function fm造夹卡(p, 总数, 容器, 缩进dp) {   // 照抄 造夹卡
         头.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
             onClick: function (v) {
                 if (fm夹选模式) { fm夹切换选中(路径); return; }
+                if (opts.云端) {   // v1.86：云端点夹=钻取下层（dir 单层协议）；本地=树形展开
+                    if (fm剪贴板) { 顶条闪("云端岔路不用剪贴板，点「放弃」先"); return; }
+                    try { opts.点夹(); } catch (eC2) { 顶条闪("进夹异常：" + eC2); }
+                    return;
+                }
                 fm展开夹(路径);
             }
         }));
@@ -2953,7 +2986,73 @@ function fm造夹卡(p, 总数, 容器, 缩进dp) {   // 照抄 造夹卡
         }));
     })(p);
     try { 容器.addView(wrap); } catch (e) {}
-    if (展开) fm铺展开体(体, p, (缩进dp || 0) + 10);
+    if (展开 && !opts.云端) fm铺展开体(体, p, (缩进dp || 0) + 10);
+}
+// v1.86 纯文字夹行（视图模式 text 用；本地/云端同一套构造）：▶/▼+📁名+项数；本地点击=树展开/云端点击=钻取；勾选徽照常挂
+function fm造夹行文字(p, 总数, 容器, 缩进dp, opts) {
+    opts = opts || {};
+    var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM0) {}
+    var 级 = Math.round((缩进dp || 0) / 10);
+    var 前缀 = (级 > 0 && !opts.云端) ? new Array(级 + 1).join("－") : "";
+    var 展开 = opts.云端 ? false : !!fm夹是否展开(p);
+    var 行框 = new android.widget.FrameLayout(context);   // 外层 FrameLayout（勾圈挂点）
+    var 行lp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+    行lp.setMargins(Math.round(8 * 密), 0, Math.round(8 * 密), Math.round(2 * 密));
+    行框.setLayoutParams(行lp);
+    var 行 = new android.widget.LinearLayout(context);
+    行.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+    行.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    行.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, Math.round(40 * 密)));
+    行.setPadding(Math.round(10 * 密), 0, Math.round(10 * 密), 0);
+    行.setBackgroundColor(0xFF1C1C1C | 0);
+    行框.addView(行);
+    var 徽 = new android.widget.TextView(context);   // 夹多选勾选徽（fm刷夹卡外观 通用）
+    徽.setTextSize(11); 徽.setTextColor(android.graphics.Color.WHITE);
+    徽.setGravity(android.view.Gravity.CENTER);
+    徽.setVisibility(fm夹选模式 ? 0 : 8);
+    徽.setBackground(fm圈背景(false));
+    try { 徽.setLayoutParams(new android.widget.FrameLayout.LayoutParams(Math.round(20 * 密), Math.round(20 * 密), android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.LEFT)); } catch (eB10) {}
+    行框.addView(徽);
+    try { 徽.bringToFront(); } catch (eB11) {}
+    fm夹格表.push({ 徽: 徽, p: p, 封: 行框 });
+    var 箭 = new android.widget.TextView(context);
+    箭.setText(前缀 + (opts.云端 ? "▶" : (展开 ? "▼" : "▶")) + " 📁");
+    箭.setTextSize(12); 箭.setTextColor(0xFFFFD54F | 0);
+    行.addView(箭);
+    var 名 = new android.widget.TextView(context);
+    名.setText(路名(p));
+    名.setTextSize(13); 名.setTextColor(0xFFEEEEEE | 0);
+    名.setMaxLines(1);
+    try { 名.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE); } catch (eN0) {}
+    var nlp = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+    nlp.leftMargin = Math.round(8 * 密);
+    名.setLayoutParams(nlp);
+    行.addView(名);
+    var 数 = new android.widget.TextView(context);
+    数.setText(opts.云端 ? "" : (总数 > 0 ? (总数 + " 项") : "空"));
+    数.setTextSize(10); 数.setTextColor(0xFF90A4AE | 0);
+    行.addView(数);
+    行框.setClickable(true);
+    (function (路径) {
+        行框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+            onClick: function (v) {
+                if (fm夹选模式) { fm夹切换选中(路径); return; }
+                if (opts.云端) {
+                    if (fm剪贴板) { 顶条闪("云端岔路不用剪贴板，点「放弃」先"); return; }
+                    try { opts.点夹(); } catch (eC3) { 顶条闪("进夹异常：" + eC3); }
+                    return;
+                }
+                fm展开夹(路径);
+            }
+        }));
+        行框.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+            onLongClick: function (v) {
+                if (!fm夹选模式) fm夹进入选择(路径); else fm夹切换选中(路径);
+                return true;
+            }
+        }));
+    })(p);
+    try { 容器.addView(行框); } catch (e) {}
 }
 function fm夹菜单(p) {   // 照抄 夹更多菜单 简版：重命名/删除/新建子夹
     var act = (typeof activity !== "undefined" && activity) ? activity : context;
@@ -3034,7 +3133,7 @@ function fm铺展开体(体, 夹路, 缩进dp) {   // 照抄 铺展开体内容�
             var 本组 = [];
             for (var b = 0; b < 媒.length; b++) { 本组.push(媒[b]); fm当前图组.push(媒[b]); }
             for (var c = 0; c < 其他.length; c++) { 本组.push(其他[c]); fm当前图组.push(其他[c]); }
-            fm铺网格(网容器, 本组);
+            fm铺文件区(网容器, 本组);   // v1.86：统一渲染核心入口（树展开体同走图标/文字两模式）
         }
         if (!子夹.length && !媒.length && !其他.length) {
             var tv = new android.widget.TextView(context);
@@ -3047,7 +3146,10 @@ function fm铺展开体(体, 夹路, 缩进dp) {   // 照抄 铺展开体内容�
     } catch (e) { 记日志("fm铺展开体异常：" + e); }
 }
 // —— 4列网格（照抄 铺相册网格 12087-12163 分批版；cell=FrameLayout+图+▶徽+勾圈；长按进多选）——
-function fm铺网格(容器, 图) {
+// v1.86 统一渲染：本地/云端共用一套网格构造（原 fm铺云端网格 退役并入）；两岔路差异只剩三处：
+//   ①点击行为（本地 app.viewFile / 云端 看远端图）②缩略来源（本地直读入载图队 / 云端 thb 回填+格表注册）③已取回徽章（仅云端）
+function fm铺网格(容器, 图, 来源) {
+    来源 = (来源 === "cloud") ? "cloud" : "local";
     var dm = context.getResources().getDisplayMetrics();
     var 密 = dm.density || 1;
     var 边 = Math.max(1, Math.round(密));
@@ -3090,12 +3192,30 @@ function fm铺网格(容器, 图) {
                 占.setTextSize(20);
                 占.setTextColor(0xFFEEEEEE | 0);
                 try { 框.addView(占); } catch (eV) {}
+                // v1.83⑪ 已取回徽章（v1.86 起统一网格内做，仅云端岔路）：账本里有此远端路径＝已成功取回到本地
+                if (来源 === "cloud" && FM已取回[路径]) {
+                    var 徽 = new android.widget.TextView(context);
+                    var lp徽 = new android.widget.FrameLayout.LayoutParams(-1, -2);
+                    lp徽.gravity = android.view.Gravity.BOTTOM;
+                    徽.setLayoutParams(lp徽);
+                    徽.setText("已下载到本地");
+                    徽.setTextSize(9);
+                    徽.setTextColor(0xFFFFFFFF | 0);
+                    徽.setBackgroundColor(0xCC2E7D32 | 0);
+                    徽.setGravity(android.view.Gravity.CENTER);
+                    徽.setPadding(0, Math.round(1 * 密), 0, Math.round(1 * 密));
+                    try { 框.addView(徽); } catch (eB) {}
+                }
                 框.setClickable(true);
+                if (来源 === "cloud") {   // 云端：thb 回包按 格表[fullPath(当前目录,f名)] 回填缩略
+                    var f名 = 路名(路径);
+                    try { 格表[fullPath(当前目录, f名)] = { iv: img, f: f名, vid: 是视 ? 1 : 0 }; } catch (eG) {}
+                }
                 (function (格框, pth, 视) {
                     格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
                         onClick: function (v) {
                             if (fm选择模式) return;   // 多选态点本体不动（勾选只认圈，照抄下载器约定）
-                            if (fm岔路 === "cloud") { try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); } return; }
+                            if (来源 === "cloud") { try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); } return; }
                             try { app.viewFile(pth); } catch (eV2) { 顶条闪("打不开：" + eV2); }
                         }
                     }));
@@ -3109,7 +3229,7 @@ function fm铺网格(容器, 图) {
                 try { cur.addView(框); } catch (e) {}
                 var g = { img: img, path: 路径, 框: 框, 圈: null, 视: 是视 };
                 fm相册格.push(g);
-                if (!是视 && fm岔路 === "local" && fm是图(路径)) fm入载图队({ img: img, path: 路径 });
+                if (来源 === "local" && !是视 && fm是图(路径)) fm入载图队({ img: img, path: 路径 });
             }
             if (i < 图.length) {
                 try { 容器.postDelayed(铺一批, 16); } catch (e) { 铺一批(); }
@@ -3117,6 +3237,87 @@ function fm铺网格(容器, 图) {
                 fm刷新圈外观();
             }
         } catch (e) { 记日志("fm铺网格异常：" + e); }
+    }
+    铺一批();
+}
+// —— v1.86 纯文字列表（老板令第二展示方式：单行文字条目=类型标+名；同一套点击/长按/勾圈挂法）——
+// 行=FrameLayout（兼容 fm建圈 的 FrameLayout.LayoutParams）内套 LinearLayout；多选勾圈/连选/夹卡徽 全共用
+function fm铺文字列表(容器, 图, 来源) {
+    来源 = (来源 === "cloud") ? "cloud" : "local";
+    var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM) {}
+    var i = 0;
+    var 每批 = 30;
+    function 铺一批() {
+        try {
+            var 结束 = Math.min(i + 每批, 图.length);
+            for (; i < 结束; i++) {
+                var 路径 = 图[i];
+                var 是视 = fm是视(路径);
+                var 行框 = new android.widget.FrameLayout(context);   // 外层 FrameLayout：fm建圈 挂勾圈用
+                var 行lp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+                行lp.setMargins(Math.round(8 * 密), 0, Math.round(8 * 密), Math.round(2 * 密));
+                行框.setLayoutParams(行lp);
+                var 行 = new android.widget.LinearLayout(context);
+                行.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                行.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                行.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, Math.round(40 * 密)));
+                行.setPadding(Math.round(10 * 密), 0, Math.round(10 * 密), 0);
+                行.setBackgroundColor(0xFF1C1C1C | 0);
+                行框.addView(行);
+                var 标 = new android.widget.TextView(context);
+                标.setText(fm文件类型标(路径));
+                标.setTextSize(14);
+                标.setTextColor(0xFFEEEEEE | 0);
+                行.addView(标);
+                var 名 = new android.widget.TextView(context);
+                名.setText(路名(路径));
+                名.setTextSize(13);
+                名.setTextColor(0xFFEEEEEE | 0);
+                名.setMaxLines(1);
+                try { 名.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE); } catch (eN) {}
+                var nlp = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+                nlp.leftMargin = Math.round(8 * 密);
+                名.setLayoutParams(nlp);
+                行.addView(名);
+                if (来源 === "cloud" && FM已取回[路径]) {   // 已取回徽章（云端）：行尾小绿标
+                    var 徽 = new android.widget.TextView(context);
+                    徽.setText("已下载到本地");
+                    徽.setTextSize(9);
+                    徽.setTextColor(0xFFFFFFFF | 0);
+                    徽.setBackgroundColor(0xCC2E7D32 | 0);
+                    徽.setPadding(Math.round(4 * 密), Math.round(1 * 密), Math.round(4 * 密), Math.round(1 * 密));
+                    徽.setGravity(android.view.Gravity.CENTER);
+                    行.addView(徽);
+                }
+                if (来源 === "cloud") {   // 云端：thb 回填按 格表 键回填（文字行无 ImageView，只记 vid 防回包炸）
+                    var f名 = 路名(路径);
+                    try { 格表[fullPath(当前目录, f名)] = { iv: null, f: f名, vid: 是视 ? 1 : 0 }; } catch (eG) {}
+                }
+                行框.setClickable(true);
+                (function (格框, pth) {
+                    格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+                        onClick: function (v) {
+                            if (fm选择模式) return;
+                            if (来源 === "cloud") { try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); } return; }
+                            try { app.viewFile(pth); } catch (eV2) { 顶条闪("打不开：" + eV2); }
+                        }
+                    }));
+                    格框.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
+                        onLongClick: function (v) {
+                            if (!fm选择模式) fm进入选择(pth); else fm切换选中(pth);
+                            return true;
+                        }
+                    }));
+                })(行框, 路径);
+                try { 容器.addView(行框); } catch (e) {}
+                fm相册格.push({ img: null, path: 路径, 框: 行框, 圈: null, 视: 是视 });
+            }
+            if (i < 图.length) {
+                try { 容器.postDelayed(铺一批, 16); } catch (e) { 铺一批(); }
+            } else {
+                fm刷新圈外观();
+            }
+        } catch (e) { 记日志("fm铺文字列表异常：" + e); }
     }
     铺一批();
 }
@@ -3131,7 +3332,7 @@ function fm刷当前() {   // 总入口（照抄 刷新相册 8990）
     if (fm岔路 === "local") fm刷本地();
     else fm刷云端数据();
 }
-function fm刷本地() {   // 照抄 渲染相册文件夹：根层夹卡树 + 根层散文件网格
+function fm刷本地() {   // v1.86 统一渲染：夹卡走 fm造夹卡（内部按视图模式分支），文件区走 fm铺文件区（本地/云端同一套构造）
     fm清列表();
     try {
         var 根 = fm本地目录;
@@ -3163,7 +3364,7 @@ function fm刷本地() {   // 照抄 渲染相册文件夹：根层夹卡树 + �
             var 本组 = [];
             for (var b = 0; b < 媒.length; b++) { 本组.push(媒[b]); fm当前图组.push(媒[b]); }
             for (var c = 0; c < 其他.length; c++) { 本组.push(其他[c]); fm当前图组.push(其他[c]); }
-            fm铺网格(网容器, 本组);
+            fm铺文件区(网容器, 本组);   // v1.86：统一渲染核心入口（图标/文字两模式）
         }
         if (!夹表.length && !媒.length && !其他.length) {
             var tv = new android.widget.TextView(context);
@@ -3196,38 +3397,8 @@ function fm刷云端数据() {   // 用已收到的 目录数据 画云端视图
         for (var a = 0; a < folders.length; a++) {
             var fp = joinPath(fm云端目录, String(folders[a]));
             fm夹当前组.push(fp);
-            var 卡 = new android.widget.LinearLayout(context);
-            卡.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            卡.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            卡.setClickable(true);
-            卡.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
-            卡.setPadding(dp(14), dp(8), dp(14), dp(8));
-            卡.setBackgroundColor(0xFF1C1C1C | 0);
-            var ar = new android.widget.TextView(context);
-            ar.setText("▶"); ar.setTextSize(11); ar.setTextColor(0xFFFFD54F | 0);
-            ar.setPadding(dp(6), 0, dp(6), 0);
-            卡.addView(ar);
-            var tv = new android.widget.TextView(context);
-            tv.setText("📁 " + String(folders[a]));
-            tv.setTextSize(13); tv.setTextColor(0xFFFFFFFF | 0);
-            var tlp = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
-            tlp.leftMargin = dp(6);
-            tv.setLayoutParams(tlp);
-            卡.addView(tv);
-            (function (路径, 头, 箭) {
-                头.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-                    onClick: function (v) {
-                        if (fm夹选模式) { fm夹切换选中(路径); return; }
-                        if (fm剪贴板) { 顶条闪("云端岔路不用剪贴板，点「放弃」先"); return; }
-                        fm云端目录 = 路径;
-                        要目录(fm云端目录);
-                    }
-                }));
-                头.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
-                    onLongClick: function (v) { if (!fm夹选模式) fm夹进入选择(路径); else fm夹切换选中(路径); return true; }
-                }));
-            })(fp, 卡, ar);
-            缓冲.addView(卡);
+            // v1.86 统一渲染：云端夹卡走 fm造夹卡（同一套构造，自动获得勾选徽/夹多选），差异注入=点夹钻取/无菜单/无树展开
+            fm造夹卡(fp, -1, 缓冲, 0, { 云端: true, 点夹: (function (路径) { return function () { fm云端目录 = 路径; 要目录(fm云端目录); }; })(fp) });
         }
         if (图.length) {
             var 网容器 = new android.widget.LinearLayout(context);
@@ -3235,7 +3406,7 @@ function fm刷云端数据() {   // 用已收到的 目录数据 画云端视图
             网容器.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
             缓冲.addView(网容器);
             for (var b = 0; b < 图.length; b++) fm当前图组.push(图[b]);
-            fm铺云端网格(网容器, 图);
+            fm铺文件区(网容器, 图);   // v1.86：统一渲染核心入口（图标=网格缩略 thb 回填 / 文字=单行条目）
         }
         if (目录数据 && 目录数据.trunc) {
             var tvT = new android.widget.TextView(context);
@@ -3255,89 +3426,7 @@ function fm刷云端数据() {   // 用已收到的 目录数据 画云端视图
         ui.fmList.addView(缓冲);
     } catch (e) { 记日志("fm刷云端数据异常：" + e); }
 }
-function fm铺云端网格(容器, 图) {   // 云端格：占位徽+▶；缩略经 thb 回包按 格表[f] 回填（应用缩略项 同键口径）
-    var dm = context.getResources().getDisplayMetrics();
-    var 密 = dm.density || 1;
-    var 边 = Math.max(1, Math.round(密));
-    var 列 = 4;
-    var 左pad = Math.round(8 * 密);
-    var W = 0;
-    try { W = 容器.getWidth(); } catch (e) {}
-    if (W <= 0) { try { W = dm.widthPixels; } catch (e) {} }
-    var 格 = Math.floor((W - 2 * 左pad - (列 + 1) * 边) / 列);
-    if (格 < 1) 格 = 1;
-    var i = 0, cur = null;
-    var 每批 = 列 * 10;
-    function 铺一批() {
-        try {
-            var 结束 = Math.min(i + 每批, 图.length);
-            for (; i < 结束; i++) {
-                if (i % 列 === 0) {
-                    cur = new android.widget.LinearLayout(context);
-                    cur.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    cur.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
-                    cur.setPadding(左pad, 0, 左pad, 0);
-                    try { 容器.addView(cur); } catch (e) {}
-                }
-                var 框 = new android.widget.FrameLayout(context);
-                var lp2 = new android.widget.LinearLayout.LayoutParams(格, 格);
-                lp2.setMargins(边, 0, 0, 边);
-                框.setLayoutParams(lp2);
-                var img = new android.widget.ImageView(context);
-                img.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
-                img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                img.setBackgroundColor(0xFF22262C | 0);
-                try { 框.addView(img); } catch (e) {}
-                var 路径 = 图[i];
-                var f名 = 路名(路径);
-                var 是视 = fm是视(f名);
-                var 占 = new android.widget.TextView(context);
-                占.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
-                占.setGravity(android.view.Gravity.CENTER);
-                占.setText(是视 ? "▶" : f名.charAt(0));
-                占.setTextSize(18);
-                占.setTextColor(0xFFEEEEEE | 0);
-                占.setBackgroundColor(0xFF22262C | 0);
-                try { 框.addView(占); } catch (eV) {}
-                // v1.83⑪ 已取回徽章：账本里有此远端路径＝已成功取回到本地，盖「已下载到本地」绿徽（底部整条）
-                if (FM已取回[路径]) {
-                    var 徽 = new android.widget.TextView(context);
-                    var lp徽 = new android.widget.FrameLayout.LayoutParams(-1, -2);
-                    lp徽.gravity = android.view.Gravity.BOTTOM;
-                    徽.setLayoutParams(lp徽);
-                    徽.setText("已下载到本地");
-                    徽.setTextSize(9);
-                    徽.setTextColor(0xFFFFFFFF | 0);
-                    徽.setBackgroundColor(0xCC2E7D32 | 0);
-                    徽.setGravity(android.view.Gravity.CENTER);
-                    徽.setPadding(0, Math.round(1 * 密), 0, Math.round(1 * 密));
-                    try { 框.addView(徽); } catch (eB) {}
-                }
-                框.setClickable(true);
-                try { 格表[fullPath(当前目录, f名)] = { iv: img, f: f名, vid: 是视 ? 1 : 0 }; } catch (eG) {}
-                (function (格框, pth) {
-                    格框.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
-                        onClick: function (v) {
-                            if (fm选择模式) return;
-                            try { 看远端图(pth, 路名(pth)); } catch (eO) { 顶条闪("打不开：" + eO); }
-                        }
-                    }));
-                    格框.setOnLongClickListener(new JavaAdapter(android.view.View.OnLongClickListener, {
-                        onLongClick: function (v) {
-                            if (!fm选择模式) fm进入选择(pth); else fm切换选中(pth);
-                            return true;
-                        }
-                    }));
-                })(框, 路径);
-                try { cur.addView(框); } catch (e) {}
-                fm相册格.push({ img: img, path: 路径, 框: 框, 圈: null, 视: 是视 });
-            }
-            if (i < 图.length) { try { 容器.postDelayed(铺一批, 16); } catch (e) { 铺一批(); } }
-            else fm刷新圈外观();
-        } catch (e) { 记日志("fm铺云端网格异常：" + e); }
-    }
-    铺一批();
-}
+// v1.86：fm铺云端网格 已退役并入 fm铺网格(容器,图,"cloud")——同一套网格构造（老板令：同一款软件同一套方案，不重复造轮子）
 function fm上级() {   // ↑上级：本地=pop 目录（到根为止）；云端=pop 云端目录（""=盘符列表）；⑪成果锁定=不越过输出目录顶层
     if (fm选择模式 || fm夹选模式) { fm退出选择(); return; }
     if (fm岔路 === "local") {
@@ -3987,6 +4076,8 @@ var 布局 =
     '    <TextView id="fmPath" text="本地根目录" textSize="11" textColor="#FF8A8F98" layout_weight="1" singleLine="true" paddingLeft="8"/>' +
     '    <TextView id="fmNewDir" text="＋夹" textSize="12" textColor="#FF7CFC00" layout_height="34" gravity="center" paddingLeft="8" paddingRight="8"/>' +
     '    <TextView id="fmRf" text="刷新" textSize="12" textColor="#FFFFFFFF" layout_height="34" gravity="center" bg="#FF2A2D33" paddingLeft="10" paddingRight="10"/>' +
+    // v1.86 老板令：文件管理器自己的设置钮（信息行最右；风格同右上角 btnSet ⚙）
+    '    <TextView id="fmSetBtn" text="⚙" textSize="18" textColor="#FFFFFFFF" layout_width="34" layout_height="34" gravity="center" bg="#FF2A2D33" marginLeft="6"/>' +
     '   </horizontal>' +
     '   <frame layout_width="match_parent" layout_height="0" layout_weight="1" bg="#FF0C0D10" marginTop="2" marginBottom="2">' +
     '    <scroll id="fmScroll" layout_width="match_parent" layout_height="match_parent">' +
@@ -4020,6 +4111,23 @@ var 布局 =
     '   </frame>' +
     '  </vertical>' +
     ' </vertical>' +
+
+    // —— v1.86 文件管理器设置弹层（老板令：fmSetBtn ⚙ 弹出；核心=文件夹展示方式切换 图标列表⇄纯文字列表）——
+    ' <frame id="fmSetMask" layout_width="match_parent" layout_height="match_parent" bg="#CC000000" visibility="gone" paddingBottom="30">' +
+    '  <scroll layout_width="match_parent" layout_height="match_parent">' +
+    '   <vertical layout_width="match_parent" layout_height="wrap_content" bg="#FF1A1C20" padding="14" margin="14">' +
+    '    <TextView text="文件管理器设置" textSize="16" textColor="#FFFFFFFF" gravity="center" paddingBottom="8"/>' +
+    '    <TextView text="—— 文件夹展示方式 ——（手机/电脑查看器一致，切换一起变风格）" textSize="11" textColor="#FF9CDC9C"/>' +
+    '    <horizontal layout_width="match_parent" marginTop="4">' +
+    '     <TextView id="fmViewIcon" text="图标列表" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="42" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '     <TextView id="fmViewText" text="纯文字列表" textSize="13" textColor="#FFFFFFFF" layout_width="0" layout_weight="1" layout_height="42" gravity="center" bg="#FF2A2D33" margin="2"/>' +
+    '    </horizontal>' +
+    '    <TextView text="—— 当前状态（只读）——" textSize="11" textColor="#FF9CDC9C" marginTop="10"/>' +
+    '    <vertical id="fmSetInfo" layout_width="match_parent" layout_height="wrap_content"/>' +
+    '    <TextView id="btnFmSetClose" text="关闭" textSize="13" textColor="#FFFFFFFF" layout_height="42" gravity="center" bg="#FF2A2D33" marginTop="10"/>' +
+    '   </vertical>' +
+    '  </scroll>' +
+    ' </frame>' +
 
     ' <frame id="viewerPanel" layout_width="match_parent" layout_height="match_parent" bg="#FF000000" visibility="gone" paddingBottom="30">' +
     '  <ImageView id="viewImg" layout_width="match_parent" layout_height="match_parent" scaleType="fitCenter"/>' +
@@ -4362,6 +4470,58 @@ function 弹设置开() {
 function 弹设置关() {
     try { ui.setMask.setVisibility(8); 记日志("弹设置：已关闭"); } catch (e) { 记日志("弹设置关异常：" + e); }
 }
+// —— v1.86 文件管理器设置弹层（fmSetMask）：展示方式切换+只读状态信息 ——
+function 弹fm设置开() {
+    try {
+        fm刷fm设置钮();
+        fm刷fm设置信息();
+        ui.fmSetMask.setVisibility(0);
+        记日志("弹fm设置：已显示（视图模式=" + fm视图模式 + "）");
+    } catch (e) { 记日志("弹fm设置异常：" + e); 顶条闪("fm设置弹层异常：" + e); }
+}
+function 弹fm设置关() {
+    try { ui.fmSetMask.setVisibility(8); } catch (e) { 记日志("弹fm设置关异常：" + e); }
+}
+function fm刷fm设置钮() {   // 当前模式高亮绿，另一模式灰（照 设置页 WS4/WS5 优先钮同款姿势）
+    try {
+        圆角(ui.fmViewIcon, fm视图模式 === "icon" ? 0xFF2E7D32 : 0xFF2A2D33, 8);
+        圆角(ui.fmViewText, fm视图模式 === "text" ? 0xFF2E7D32 : 0xFF2A2D33, 8);
+    } catch (e) {}
+}
+function fm刷fm设置信息() {   // 只读信息：只挑对老板有用的（岔路/根目录/当前目录/展示方式/缩略缓存/已取回账本）
+    try {
+        var 容 = ui.fmSetInfo;
+        容.removeAllViews();
+        var 行们 = [
+            "当前岔路：" + (fm成果模式 ? "云端电脑（成果锁定，输出目录定向）" : fm岔路钮文本(fm岔路)),
+            "展示方式：" + fm视图切文本(fm视图模式),
+            "本地根目录：" + fm本地根,
+            "本地当前：" + fm本地目录,
+            "云端当前：" + (fm云端目录 || "根目录（盘符列表）"),
+            "缩略缓存（内存）：" + (function () { try { return Object.keys(缩略内存).length; } catch (e0) { return "?"; } })() + " 张",
+            "已取回账本：" + (function () { var n = 0; for (var k in FM已取回) if (FM已取回[k]) n++; return n; })() + " 项"
+        ];
+        for (var i = 0; i < 行们.length; i++) {
+            var tv = new android.widget.TextView(context);
+            tv.setText(行们[i]);
+            tv.setTextSize(11);
+            tv.setTextColor(0xFF8A8F98 | 0);
+            tv.setPadding(0, Math.round(3 * (context.getResources().getDisplayMetrics().density || 1)), 0, 0);
+            容.addView(tv);
+        }
+    } catch (e) { 记日志("fm刷fm设置信息异常：" + e); }
+}
+function fm切视图模式(m) {   // v1.86 核心切换：持久化+双岔路一起变（当前看的立即重刷；另一岔路下次进页按新模式画）
+    m = fm视图模式合法(String(m)) ? String(m) : "icon";
+    if (m === fm视图模式) { 顶条闪("已经是" + fm视图切文本(m)); return; }
+    fm视图模式 = m;
+    try { 存.put("fm视图模式", m); } catch (eS) {}
+    fm刷fm设置钮();
+    fm刷fm设置信息();
+    fm刷当前();   // 正在看的那条岔路立即重刷；另一岔路下次 fm进页/fm刷当前 自动新模式
+    顶条闪("展示方式已切：" + fm视图切文本(m) + "（两个查看器一起变）");
+    记日志("fm视图模式切换 → " + m);
+}
 // ═══════ 【公共底座·控件绑定+守卫+启动】开始 ═══════（绑定 A/B 控件接线混排；清旧实例/回前台自愈/启动=两软件各自入口照抄）
 function 绑定() {
     ui.tabIn.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
@@ -4475,6 +4635,19 @@ function 绑定() {
     ui.btnSetClose.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 弹设置关(); }
     }));
+    // —— v1.86 文件管理器设置（fmSetBtn ⚙ → fmSetMask；核心=文件夹展示方式切换，双岔路一起变风格）——
+    ui.fmSetBtn.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 弹fm设置开(); }
+    }));
+    ui.btnFmSetClose.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { 弹fm设置关(); }
+    }));
+    ui.fmViewIcon.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm切视图模式("icon"); }
+    }));
+    ui.fmViewText.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm切视图模式("text"); }
+    }));
     ui.setWs4.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { 优先线 = "ws4"; 存.put("优先线", 优先线); 画设置(); 顶条闪("发送优先 WS4 主线"); }
     }));
@@ -4587,6 +4760,7 @@ function 绑定() {
         上次返回 = now;
         if (看图开) { 关闭看图(); return; }
         try { if (ui.setMask.getVisibility() === 0) { 弹设置关(); return; } } catch (eS) {}
+        try { if (ui.fmSetMask.getVisibility() === 0) { 弹fm设置关(); return; } } catch (eS86) {}   // v1.86：fm 设置弹层返回键关闭
         try { if (ui.paramMask.getVisibility() === 0) { ui.paramMask.setVisibility(8); return; } } catch (eP) {}
         try { if (ui.rcGoMask.getVisibility() === 0) { ui.rcGoMask.setVisibility(8); 顶条闪("已取消发起"); return; } } catch (eG) {}
         // v1.82⑩：文件管理器大页返回键——多选态先退多选，再逐级上级，最后退回 FaceFusion 大页（不直接退应用）
@@ -4647,6 +4821,7 @@ function 启动() {
     读镜像缓存渲染();   // v1.67：启动即重现上次池子（本地缓存+缩略缓存，不等服务器）
     读已取回账本();     // v1.83⑪：已取回徽章账本（远端路径→1）
     try { FM输出目录 = String(存.get("FM输出目录") || ""); } catch (eS) {}   // ⑪：输出目录 storages 缓存，握手后 cfgGet 会刷新
+    try { var _vm = String(存.get("fm视图模式") || ""); if (fm视图模式合法(_vm)) fm视图模式 = _vm; } catch (eV) {}   // v1.86：视图模式读回（非法值钳回 icon）
     切页("in");   // v1.72：默认首页＝输入页（发 lib/params 此刻还没连上，静默失败；握手完成后补拉）
     绑定();
     挂看手势();
@@ -4701,6 +4876,8 @@ if (typeof module !== "undefined" && module.exports) {
         规整库: 规整库, 存库: 存库, 在库: 在库,   // v1.83⑪：B区误删已恢复，照 v1.82 面挂回
         fm成果进页: fm成果进页, fm成果锁: fm成果锁, fm成果解: fm成果解, fm在输出顶层: fm在输出顶层, FM输出目录归一: FM输出目录归一,
         读已取回账本: 读已取回账本, 记已取回: 记已取回,   // v1.83⑪：成果锁定模式+徽章账本
-        fm底条文本: fm底条文本, fm岔路钮文本: fm岔路钮文本
+        fm底条文本: fm底条文本, fm岔路钮文本: fm岔路钮文本,
+        fm视图模式合法: fm视图模式合法, fm视图切文本: fm视图切文本, fm文件类型标: fm文件类型标,   // v1.86：视图模式纯函数
+        fm铺文件区: fm铺文件区, fm铺文字列表: fm铺文字列表   // v1.86：统一渲染核心
     };
 }
