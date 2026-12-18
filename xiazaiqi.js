@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.66";  // v6.66 横屏切换钮方向纠错（老板 12-19 令「横屏在你左手边，给我放右手边，物理位置与竖屏一模一样；剪切钮垂直方向跟它对齐」）：①摆横图钮() 横屏分支撤 v6.63 左缘误摆，恢复 v5.88 老板令 16:26 口径＝RIGHT|CENTER_VERTICAL＋rightMargin 8dp+下巴厚()（横屏画面右缘＝物理底部居中，与竖屏同一物理位）；②剪切钮 sbCrop 同步垂直对齐参数一致——横屏 rightMargin 同扣下巴站切换钮同一列，竖屏还原 8dp（只动 rightMargin 不碰刘海顶偏移）；③手机 AutoX 路径旧脚本 v6.41 同步升版（老板 12-19 查「两个版本」：热更只喂加壳版，AutoX 路径 /脚本/网页图片批量下载器.js 还躺 12-17 的 v6.41，本次狐狸装同步）
+var APP_VERSION = "v6.67";  // v6.67 转屏回竖屏格子缩不回根治（老板 12-19 报「横屏回竖屏预览停大图 2 个一行，竖屏应 4 个一行，来不及缩回小图」）：真凶＝虚拟刷板() 窗口内已挂行直接跳过复用、行池旧行直接 pop 复用，虚板重算(v5.84)只更新 B.格px 数字从没重建过行＝转屏后格子永远旧尺寸。修三刀：①新增 虚板全拆(B)——格宽变化时已挂行+行池行全拆作废（拆法照抄退役段：先摘图再释放防 recycled 崩溃；Rhino for-in 先收集键再删），虚拟刷板 末尾自然按新格宽重建；②虚拟定尺寸() 加 旧格px 跟踪（虚拟铺 初始化 -1，变化>2px 才拆，防重复全拆闪动）；③新增 相册格宽校对() 兜底——退出单图回相册后 800ms/1600ms 两波校对，格宽与当前板宽对不上（转屏未落定时量到旧屏宽）就重算
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -8014,6 +8014,10 @@ function 退出单图() {
         try { ui.rightBar.setVisibility(0); } catch (e) {}
         if (相册可见) {
             try { ui.albumPanel.setVisibility(0); } catch (e) {}
+            try {   // v6.67：回竖屏后相册格子兜底校对两波（转屏动画+布局落定后才量得到真宽；v5.84 虚板重算若在落定前跑量到旧屏宽，这两波纠回来）
+                threads.start(function () { try { sleep(800); } catch (e0) {} ui.run(function () { try { 相册格宽校对(); } catch (e1) {} }); });
+                threads.start(function () { try { sleep(1600); } catch (e0) {} ui.run(function () { try { 相册格宽校对(); } catch (e1) {} }); });
+            } catch (eV6) {}
             if (看图有改动) 刷新相册();
             else { try { 相册滚动触发(); } catch (e) {} }
         }
@@ -12493,7 +12497,7 @@ function 虚拟铺(容器, 图) {
     var B = {
         板: null, 容器: 容器, 图: 图 || [], 代: 相册代,
         密: dm.density || 1, 边: 1, 左pad: 0, 列: 4,
-        格px: 0, 行高: 0, 行数: 0, 试: 0,
+        格px: 0, 旧格px: -1, 行高: 0, 行数: 0, 试: 0,
         行池: [], 挂: {}, 待: {}, 激活: false, 顶: null   // v4.08：板顶缓存，滚动时不再走父链
     };
     B.边 = Math.max(1, Math.round(B.密));
@@ -12520,6 +12524,11 @@ function 虚拟定尺寸(B) {
     B.行高 = B.格px + B.边;
     B.行数 = Math.ceil(B.图.length / B.列);
     相册格宽px = B.格px;                 // 解码目标尺寸跟着走（各板同一档）
+    try {   // v6.67：格宽变了（转屏/分屏）→ 已挂行和行池里的行全是旧格宽造的，必须全拆重建——虚拟刷板 只补窗口行、行池直接复用旧行＝转屏后格子缩不回去（横屏大图回竖屏 2 个一行）的真凶（老板 12-19 报，v5.84 虚板重算只算不拆没治到根）
+        var 旧格 = (B.旧格px === undefined || B.旧格px === null) ? -1 : B.旧格px;
+        if (旧格 >= 0 && Math.abs(旧格 - B.格px) > 2) { try { 虚板全拆(B); } catch (eT6) {} }
+        B.旧格px = B.格px;
+    } catch (eT5) {}
     try { B.板.getLayoutParams().height = B.行数 * B.行高 + B.边; B.板.requestLayout(); } catch (e) {}
     B.激活 = true;
     try { 记日志("虚拟铺就绪：宽" + W + "·行高" + B.行高 + "·共" + B.行数 + " 行"); } catch (e) {}
@@ -12579,6 +12588,26 @@ function 虚建行(B) {
         行.addView(框);
     }
     return { v: 行, cells: cells };
+}
+function 虚板全拆(B) {   // v6.67：格宽变了→已挂行+行池行全是旧尺寸，全拆作废，重建交给 虚拟刷板/虚建行（拆法照抄 虚拟刷板 的退役段：先摘图再释放，防 recycled 崩溃）
+    try {
+        var 拆键 = [];                              // v3.31：Rhino for-in 中 delete 会弄坏内部属性表，先收集再删
+        for (var r in B.挂) 拆键.push(r);
+        for (var dk = 0; dk < 拆键.length; dk++) {
+            var 挂 = B.挂[拆键[dk]];
+            try { B.板.removeView(挂.v); } catch (e) {}
+            for (var i2 = 0; i2 < 挂.cells.length; i2++) {
+                var cc2 = 挂.cells[i2];
+                if (cc2.g) { try { cc2.g.需 = false; } catch (e) {} cc2.g = null; }
+                try { 设图(cc2.img, null); } catch (eN) {}
+                if (cc2.p) { try { 释放相册位图(cc2.p); } catch (eR) {} cc2.p = ""; }
+            }
+            delete B.挂[拆键[dk]];
+        }
+        B.行池.length = 0;   // 行池里的行全是旧格宽造的，一格不留
+        try { B.板.removeAllViews(); } catch (eA) {}
+        try { B.顶 = null; } catch (eT) {}
+    } catch (e) {}
 }
 function 虚拟刷板(B) {
     if (!B.激活 || !B.板) return;
@@ -14286,10 +14315,23 @@ function 撤销剪切() {   // v5.61：把备份的原图字节写回去＝撤�
         } catch (e) { toast("恢复失败：" + e); try { 记日志("剪切撤销失败：" + e); } catch (e2) {} }
     });
 }
-function 虚板重算() {   // v5.84：转屏回竖屏后所有相册虚板按新屏宽重算（修"两图一行"格宽残留，老板令 16:20）
+function 虚板重算() {   // v5.84：转屏回竖屏后所有相册虚板按新屏宽重算（修"两图一行"格宽残留，老板令 16:20）；v6.67 配合 虚板全拆 才真正缩回
     try {
         for (var i = 0; i < 虚板表.length; i++) { try { 虚拟定尺寸(虚板表[i]); } catch (eV) {} }
         try { 记日志("虚板重算：" + 虚板表.length + " 板按竖屏宽重排"); } catch (eV2) {}
+    } catch (e) {}
+}
+function 相册格宽校对() {   // v6.67：转屏落定兜底——虚板格宽和当前板宽对不上（转屏未落定时量到旧屏宽）就重算；两波延迟从 退出单图 调
+    try {
+        for (var i = 0; i < 虚板表.length; i++) {
+            var B = 虚板表[i];
+            if (!B || B.代 !== 相册代 || !B.板) continue;
+            var W = 0; try { W = B.板.getWidth(); } catch (e) {}
+            if (W <= 0) { try { W = B.容器.getWidth(); } catch (e) {} }
+            if (W <= 0) continue;   // 量不到等下一波
+            var 期望 = Math.max(1, Math.floor((W - 2 * B.左pad - (B.列 + 1) * B.边) / B.列));
+            if (Math.abs((B.格px || 0) - 期望) > 2) { try { 虚拟定尺寸(B); } catch (e2) {} }
+        }
     } catch (e) {}
 }
 var _sbRot原父 = null, _sbRot原下标 = -1;   // v6.44：记录切换钮在根 frame 里的原位，自由模式归位用
