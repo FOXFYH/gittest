@@ -3378,7 +3378,7 @@ function fm刷面包屑() {
                 var tv = new android.widget.TextView(context);
                 tv.setText(段.名);
                 tv.setTextSize(11);
-                tv.setTextColor(段.提示 ? 0xFF8A8F98 : 0xFFEEEEEE);
+                tv.setTextColor((段.提示 ? 0xFF8A8F98 : 0xFFEEEEEE) | 0);
                 if (段.粗) try { tv.getPaint().setFakeBoldText(true); } catch (eB) {}
                 tv.setClickable(!段.提示);
                 tv.setPadding(Math.round(2 * 密), Math.round(4 * 密), Math.round(2 * 密), Math.round(4 * 密));
@@ -4745,13 +4745,16 @@ function 绑定() {
     // v1.95：面包屑横向滚动装配——AutoX XML 标签注册表没有 horizontalScrollView（滚动标签只有纵向 <scroll>，v1.94 未注册标签启动即崩教训），
     // XML 留 horizontal 占位，此处 Java 补真滚动：HorizontalScrollView 包住 ui.fmCrumbs 塞回 fmCrumbScroll（只装一次，instanceof 防重）
     try {
-        if (ui.fmCrumbs && ui.fmCrumbs.getParent() && !(ui.fmCrumbs.getParent() instanceof android.widget.HorizontalScrollView)) {
+        var crumbView = ui.fmCrumbs;
+        if (crumbView && crumbView.getParent() && !(crumbView.getParent() instanceof android.widget.HorizontalScrollView)) {
             var 面包屑卷 = new android.widget.HorizontalScrollView(context);
             面包屑卷.setHorizontalScrollBarEnabled(false);
             面包屑卷.setFillViewport(true);
             面包屑卷.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -1));
-            ui.fmCrumbs.getParent().removeView(ui.fmCrumbs);
-            面包屑卷.addView(ui.fmCrumbs, new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER_VERTICAL));
+            var crumbParent = crumbView.getParent();
+            crumbParent.removeView(crumbView);
+            面包屑卷.addView(crumbView);
+            crumbView.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER_VERTICAL));
             ui.fmCrumbScroll.addView(面包屑卷);
             记日志("v1.95 面包屑横向滚动装配完成");
         }
