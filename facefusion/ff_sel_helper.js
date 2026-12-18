@@ -55,7 +55,8 @@
  *   A调C 37处、B调C 74处（C区两边各带一份的依据）
  * 【拆分姿势】按上面行号区间「直接连续剪切」：A区整体+其调用的C区函数 → FF文件浏览器；B区整体+其调用的C区函数 → FaceFusion遥控；布局XML与绑定按各软件界面裁剪；处理消息里对方区的帧处理分支删除。
  * ═══════ 两部分切割说明结束 ═══════
- * 版本：1.97（2026-12-18 电脑文件取回手机+手机落盘完全复刻电脑路径+面包屑准确全路径（老板四令原话：「然后你帮我跳转到输出文件夹的时候也一样，地址栏显示的是输出文件夹，但实际上并没有。另外地址栏的输出文件夹，你用的是短路径是吧？我要求给的是准确路径，这样我才知道电脑上是哪一个。然后如果是属于电脑文件的话，每一个的菜单操作都有这么一个功能叫做取回手机，都是通过挂快传取回的。如果已经取回手机的，都需要在它的图标上面打一个徽章，表示这个文件已经从电脑上取回手机。手机上保存的话，就完全复刻电脑，为电脑新建一各种文件夹，进去以后分各种盘，反正就是完全复刻电脑路径。按照这种方式来取回。所以是这个文件管理器自身就有取回能力，刚好可以帮我们 FaceFusion 项目协助取回文件。」）——【令①成果锁跳转自查】链路序 fm成果锁=fm设源("cloud")（v1.96 换源回根）→fm当前目录=FM输出目录归一()→fm清屏加载→fm进页→fm刷当前→要目录(输出目录) 快照守卫对目录即渲染+丢弃自愈补发兜底，代码序断言固化（老板复验仍错位则属服务端 dir 回包问题转服务端线）；【令②面包屑准确路径】fm刷面包屑 行尾追加 9sp 灰字完整路径 TextView（本地「本机：<全路径>」/云端全路径/空根「电脑：根目录（盘符列表）」/成果「输出目录：<全路径>」/加载态），可点段保留短名不动；【令③⋮菜单取回手机】fm弹操作菜单 文件分支加「取回手机」（仅 fm可取回()==true 电脑文件，文件夹暂不支持=get 协议单件），新 fm取回一批(单s) 抽出批量入口（fm取回选中/单件共用：get→R2→下载→记已取回 盖徽→R2DEL 清中转件，链原样复用）；【令④落盘复刻电脑路径】新 电脑镜像根="/storage/emulated/0/FF电脑镜像/"+电脑镜像落盘(远端路径)（C:/Users/x/a.jpg→FF电脑镜像/C/Users/x/a.jpg），批量收键 落盘改镜像路径+files.ensureDir 逐级建父目录，徽章账本 FM已取回[远端路径] 键口径不变；【WS5 备线排查】v1.96 未动连接序列（连线/排重连 零改动）——病根=早期失败退避翻倍 5000→300000 封顶，启动期一次抖动后每 5 分钟才试一次像「一直没连上」；修=WS4 连通成功且 ws5 未就绪未在连未排程时归位退避 5000 并立即 补连一刀；【基线说明】v1.96 装机热修（fmLoadTip 移外层 frame，InflateException「ScrollView can host only one direct child」——XML scroll 容器只容一个直接子）已含在本基线；APP_VERSION 1.96→1.97）
+ * 版本：1.98（2026-12-18 素材库吃池树+树渲染+文件夹入池（池层级化实测临近；服务端 手机服务.pyw v1.8 已上线：lib 回包改树结构——参考图/目标 节点树，file={id,类型:'file',名,路径,视频,勾选,编号[,缩略b64|mtime]}，folder={id,类型:'folder',名,勾选,子}，旧 ref/tgt 平铺字段废止=手机素材库页显示空的病根）——【令①存库吃树】新 解析池树(节点们) 递归产 树ref/树tgt（层级原样）+平铺缓存（file 节点补 f/p/path/键 供画库条/切勾选/在库/徽章旧口径直用），计数参/计数目=file 数，缩略对账沿用现有 thb_need 链（编号字段原样保留）；存库 分支：带 参考图/目标 树字段走树解析，否则旧 规整库 兜底；【令②树渲染】画素材库页 改 画库树行 递归：folder 行=▸/▾+📁名+子树文件数（数树文件 纯函数）+勾选 ✓，点行展开/折叠（库树展开 内存态不持久化）；file 行=画库条（加 层 缩进+勾选徽 ✓+第二行改显完整路径），libList 容器内动态加行不动布局骨架不新增 scroll 直子；【令③文件夹入池】新 造addfolder(kind,路径)={t:'addfolder',池,路径}（服务端 addfolder 现成）：⋮菜单夹分支「入池（整夹登记）」（fm源()==="cloud" 门）→fm夹入池 选池后发一帧；夹选底条新增 fmFsPool「入池」→fm夹选入池 多选逐夹一帧（带反馈发送 批量口径照 fm入池，400ms 间隔）；手机本地岔路不动；【保住 v1.97 四令】面包屑全路径/⋮取回手机/镜像落盘/WS5 退避归位全保留；解析池树/数树文件/造addfolder/fm夹入池/fm夹选入池 挂 exports node 可断言；APP_VERSION 1.97→1.98）
+ *       1.97（2026-12-18 电脑文件取回手机+手机落盘完全复刻电脑路径+面包屑准确全路径（老板四令原话：「然后你帮我跳转到输出文件夹的时候也一样，地址栏显示的是输出文件夹，但实际上并没有。另外地址栏的输出文件夹，你用的是短路径是吧？我要求给的是准确路径，这样我才知道电脑上是哪一个。然后如果是属于电脑文件的话，每一个的菜单操作都有这么一个功能叫做取回手机，都是通过挂快传取回的。如果已经取回手机的，都需要在它的图标上面打一个徽章，表示这个文件已经从电脑上取回手机。手机上保存的话，就完全复刻电脑，为电脑新建一各种文件夹，进去以后分各种盘，反正就是完全复刻电脑路径。按照这种方式来取回。所以是这个文件管理器自身就有取回能力，刚好可以帮我们 FaceFusion 项目协助取回文件。」）——【令①成果锁跳转自查】链路序 fm成果锁=fm设源("cloud")（v1.96 换源回根）→fm当前目录=FM输出目录归一()→fm清屏加载→fm进页→fm刷当前→要目录(输出目录) 快照守卫对目录即渲染+丢弃自愈补发兜底，代码序断言固化（老板复验仍错位则属服务端 dir 回包问题转服务端线）；【令②面包屑准确路径】fm刷面包屑 行尾追加 9sp 灰字完整路径 TextView（本地「本机：<全路径>」/云端全路径/空根「电脑：根目录（盘符列表）」/成果「输出目录：<全路径>」/加载态），可点段保留短名不动；【令③⋮菜单取回手机】fm弹操作菜单 文件分支加「取回手机」（仅 fm可取回()==true 电脑文件，文件夹暂不支持=get 协议单件），新 fm取回一批(单s) 抽出批量入口（fm取回选中/单件共用：get→R2→下载→记已取回 盖徽→R2DEL 清中转件，链原样复用）；【令④落盘复刻电脑路径】新 电脑镜像根="/storage/emulated/0/FF电脑镜像/"+电脑镜像落盘(远端路径)（C:/Users/x/a.jpg→FF电脑镜像/C/Users/x/a.jpg），批量收键 落盘改镜像路径+files.ensureDir 逐级建父目录，徽章账本 FM已取回[远端路径] 键口径不变；【WS5 备线排查】v1.96 未动连接序列（连线/排重连 零改动）——病根=早期失败退避翻倍 5000→300000 封顶，启动期一次抖动后每 5 分钟才试一次像「一直没连上」；修=WS4 连通成功且 ws5 未就绪未在连未排程时归位退避 5000 并立即 补连一刀；【基线说明】v1.96 装机热修（fmLoadTip 移外层 frame，InflateException「ScrollView can host only one direct child」——XML scroll 容器只容一个直接子）已含在本基线；APP_VERSION 1.96→1.97）
  *       1.96（2026-12-18 上级失效根因修+换源清屏加载态（老板两令原话：「查看电脑文件的时候，返回上级怎么经常失效？」「从手机切换到电脑的时候，如果电脑的东西还没加载出来，那也不要暂时显示手机的，而应该立刻熄灭跟手机有关的那些文件内容或者文件夹内容，就是显示区的话显示正在加载，这样才不会造成一种错乱。」）——【病①上级失效·两条根因都实锤】①fm上级路径 云端盘符根自环：老板在 C 盘根按上级，"C:" 无斜杠可去，原式原样返回 "C:" 自己=重刷同层一次，看着就是按了没反应（修=盘符根→"" 回盘符列表）；②v1.92 守卫丢弃无自愈：手机日志 15:32:02 实证「dir 回包过期丢弃：回包=根 请求=C:/Users/86157/Desktop/FaceFusion输出」后整包丢、无任何动作，显示卡死旧层（守卫防乱序「最后一次请求为准」目的原样保留，修=丢弃即 fm云端自愈() 补发 要目录(fm当前目录)：600ms 防抖+守卫通过渲染即清零+上限 2 次补发防服务端异常回包死循环，超限顶条「目录读取异常」）；【病②换源清屏加载态】fm设源 实际换源瞬间/fm成果锁/fm成果解（有变时）→ fm清屏加载()：fm加载中=true+fm清列表+XML 新增 fmLoadTip 占位「正在加载…」（<text> 注册标签，gone 默认）+面包屑 fm加载中 提示段（不可点）；本地源清屏后立即 fm取目录 刷数据（占位闪现），云端源清屏+占位后等 dir 回包渲染时撤占位（fm铺当前数据 顶部撤），15 秒超时走 带反馈发送 现成「电脑没回应（可能不在线）」顶条且占位保留不恢复旧内容；【病③顺手修（同根因）】fm设源 换源即 fm当前目录=fm根目录()——原单一 fm当前目录 跨源残留会拿手机路径问电脑（服务端回根→守卫丢弃→卡死，与 15:32:02 日志同型）；另 画目录 顶部补 源守卫（已切离电脑岔路的 dir 回包一律丢弃，防切源瞬间旧回包渲染错乱）；自愈/加载态新函数挂 exports node 可断言；APP_VERSION 1.95→1.96）
  *       1.95（2026-12-18 统一文件浏览器彻底重写（老板三令原话：「我一直反对你搞双轨制……你把全部的 UI 先删了，然后再重建。手机文件和电脑文件都共用一套 UI 一套逻辑……电脑版的是直接就进入文件夹，手机文件却仍然在给我搞那种折叠与不折叠，分明就是双轨制的。我说了 3 遍以上，你都没有给我解决，现在要求彻底，先删除再重写」「手机和电脑的文件夹、文件展示是共用一套的，它们只有获取文件信息，一个是本地获取，一个是到电脑去获取，这两个来源不同，但是剩下的一切都是一样的，你全部重写吧」「先写出共同部分，再写出分支的，分别去本地拿信息和去电脑拿信息，这个差异」——①基线回滚 v1.93（commit 10a509b3，v1.94 未注册标签 horizontalScrollView 启动 InflateException 崩版作废，老板原话「报错进不去」，教训=AutoX XML 标签注册表没有 horizontalScrollView，滚动标签只有纵向 <scroll>）【第0层·数据源适配区】（全文件唯一允许 fm岔路 判断/赋值处）：fm取目录(p) 统一返回 {folders/files/others 条目={名,路径,类型},截断}（本地 files.listDir 同步组装/云端 要目录 发 dir 异步 回包画目录 填充，v1.92 回包守卫保留）+fm执行操作(op,p,目标,新名,回调)（rename/del/delbatch/paste：本地 files API/云端 造fop；云端批量删=逐条 fop）+fm打开文件（本地 app.viewFile/云端 要原图 orig→og 全屏看图器——v1.93 云端点格 看远端图(p,f) 实为 no-op 静默无响应，本版改真预览）+fm挂缩略（本地直读载图队/云端格表注册等 thb 回填）+fm入库池（本地 R2直传+pull/云端 addfiles）+能力查询 fm源/fm设源/fm源名/fm根目录/fm上级路径/fm子项数/fm取封面/fm已取回/fm建夹可用/fm可取回【第1层共同逻辑一套】fm当前目录 统一状态（fm本地目录/fm云端目录 双轨目录状态删除）+fm进夹 钻取（点夹=整层替换，剪贴板换目标/夹选切换保留）+fm上级/fm面包屑（fmPath 升级可点：XML horizontal 占位+绑定() Java HorizontalScrollView 装配（参照 :1903 ScrollView 用法，instanceof 防重），纯函数 面包屑段 挂 exports node 可断言，段间 › 可点直达，本地「本机」/云端根提示段/成果「输出目录（定向）」，筛选尾缀黄字）+成果锁/解/返回键统一+批量 移动/复制/删除 两源都可用（云端走 fop，v1.93 云端隐藏）+建夹即进入【第2层共同渲染一套】fm铺当前数据() 只吃 fm目录数据 统一结构：fm造夹卡/fm造夹行文字 统一卡（📁封面=四宫格图或占位+项数 fm子项数（云端=-1 显示「文件夹」）+⋮+点夹=fm进夹）+fm铺网格/fm铺文字列表 零 来源 参（缩略/预览/徽章全走第0层）+fm铺文件区 按视图模式分派【删除清单（grep 0 命中证据随报告）】fm展开集/fm夹是否展开/fm收起枝/夹收起/fm展开夹/fm铺展开体 树形折叠全套；fm刷本地/fm刷云端/fm刷云端数据 双套喂数；fm改名弹框（零调用）；建目录页/造格/钮造/清空网格（旧云端目录页双轨渲染）；渲染/交互/绑定层 fm岔路=== 分支全数（fm刷选择条/fm刷岔路钮/绑定 fmAsSend/空白长按/返回键/记已取回 等改能力查询）；fm铺网格/fm铺文字列表 来源 参退役【保留】v1.92 dir 守卫/fop 链/R2 直传/thb 回填/成果定向锁/多选勾圈/⋮菜单/剪贴板/视图切换/筛选媒体 全照旧；exports +面包屑段/fm取目录/fm刷面包屑；APP_VERSION 1.93→1.95（1.94 崩版占用，版本只进不退））
  *       1.93（2026-12-18 池子上限放开（老板 v1.92 实测「新增一张图手机上看不到」——定性：入库链路全通（服务端 addfiles 目标 8→9 成功+手机镜像对账 缺号 tgt 1→镜像已更新 参72/目9→缩略补齐），真凶=展示上限：镜像池上限() v1.66 按当时库存（目 8）定的死上限 72/8 把目标池第 9 个新成员永久排除在渲染外（镜像截取 只显前 8+余数提示）。修=镜像池上限() 两池统一 200（池内已是 ScrollView 滚动 v1.69 起，可视高固定 3 行超出即滚，不撑爆界面；余数提示保留兜底）——同源隐患一并处理：参考图池现 72 张，第 73 张也会被 72 上限挡住。exports 镜像池上限/镜像截取 不变；APP_VERSION 1.92→1.93）
@@ -87,7 +88,7 @@
  * ============================================================
  */
 
-var APP_VERSION = "1.97";   // v1.97：电脑文件⋮取回手机+手机落盘完全复刻电脑路径（FF电脑镜像/<盘符>/…）+面包屑行尾准确全路径+WS5 备线退避归位快试（含 v1.96 装机热修：fmLoadTip 移外层 frame——scroll 只容一个直接子）
+var APP_VERSION = "1.98";   // v1.98：存库 吃服务端池树（树ref/树tgt+平铺兼容旧口径）+素材库页树渲染（folder 可点展开折叠）+文件夹入池（⋮单夹 addfolder+夹选底条逐夹发帧）
 // v1.74：底部整体抬高 paddingBottom=30dp——老板报「底部按钮被系统导航栏遮住」；根容器mainCol+全屏遮罩层(viewer/param/rcGo)同步加底部留白
 // v1.72：分页精简重构（老板两大重点：输入页/成果页·取回手机）——页签 4→2（输入in/成果out），设置降级顶栏⚙弹层；素材库并进输入页；成品页升级类型徽标+「取回手机」按钮+最近产出独立容器；修 v1.71 遮挡占位缺 |0；纯函数 成品类型徽标 node 可断言
 // v1.71：手机版小眼睛（参考电脑端 eye_on）——遥控页「👁遮挡/👁明图」开关；遮挡态两池缩略图渲染层换眼睛占位（不动镜像数据不动缩略缓存）；启动一律遮挡（电脑 :1056 语义，不持久化）；纯函数 眼睛占位文本/眼睛按钮文本/眼睛按钮色 node 可断言
@@ -351,6 +352,37 @@ function 造orig(p, f) { return { t: "orig", p: String(p || ""), f: String(f || 
 function 造pick(kind, p, f, on) { return { t: "pick", kind: kind, p: String(p || ""), f: String(f || ""), on: !!on }; }
 function 造addfiles(kind, 路径s) {   // v1.92 bug⑦：入库新协议（服务端 回加文件:2258）——{t:"addfiles",池,路径:[…]}→st{ok:1,池,加:N}+广播 mirror
     return { t: "addfiles", 池: kind === "ref" ? "参考图" : "目标", 路径: (路径s || []).map(function (x) { return String(x); }) };
+}
+function 造addfolder(kind, 路径) {   // v1.98 令③：实体夹整棵登记（服务端 addfolder 现成，手机端首接）——{t:"addfolder",池,路径}
+    return { t: "addfolder", 池: kind === "ref" ? "参考图" : "目标", 路径: String(路径 || "") };
+}
+function fm夹入池(路径) {   // v1.98 令③：⋮菜单单夹「入池」——选池后发 addfolder 一帧
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再入库"); return; }
+    dialogs.select("入哪个池子？", ["参考图池（ref）", "目标池（tgt）"], function (i) {
+        var 类 = (i === 0) ? "ref" : "tgt";
+        if (!带反馈发送(造addfolder(类, 路径), null, "正在跟电脑登记文件夹…", "文件夹登记已发出")) return;
+        顶条长闪("已发文件夹登记：" + 路名(路径) + " → " + (类 === "ref" ? "参考图池" : "目标池"), 5000);
+        记日志("fm夹入池：addfolder " + (类 === "ref" ? "参考图" : "目标") + " " + 路径);
+    });
+}
+function fm夹选入池() {   // v1.98 令③：夹选底条「入池」——多选逐夹一帧 addfolder（带反馈发送批量口径照 fm入池）
+    if (!握手完成) { 顶条闪("还没跟电脑端握手，稍后再入库"); return; }
+    var 表 = [];
+    for (var i = 0; i < fm夹选序.length; i++) { var p = fm夹选序[i]; if (fm夹选中[p]) 表.push(p); }
+    if (!表.length) { 顶条闪("先长按选中要入库的文件夹"); return; }
+    dialogs.select("入哪个池子？", ["参考图池（ref）", "目标池（tgt）"], function (i) {
+        var 类 = (i === 0) ? "ref" : "tgt";
+        var 夹们 = 表.slice();
+        var 总 = 表.length;
+        fm退出选择();
+        (function 发一夹() {
+            if (!夹们.length) { 顶条长闪("文件夹登记全部发出（共 " + 总 + " 夹）", 5000); return; }
+            var p2 = 夹们.shift();
+            if (!带反馈发送(造addfolder(类, p2), null, "正在跟电脑登记文件夹（剩 " + (夹们.length + 1) + " 夹）…")) return;
+            setTimeout(发一夹, 400);
+        })();
+        记日志("fm夹选入池：addfolder " + (类 === "ref" ? "参考图" : "目标") + " x" + 总);
+    });
 }
 function 造delNode(kind, id) {   // v1.92 bug⑦：移出新协议（服务端 回删节点:2236）——{t:"del",池,id}→st{ok:1,池,id}（只删收藏不删实体）
     return { t: "del", 池: kind === "ref" ? "参考图" : "目标", id: String(id || "") };
@@ -3233,8 +3265,10 @@ function fm弹操作菜单(路径, 是夹) {   // v1.95 统一操作菜单（零
         容.removeAllViews();
         var 密 = 1; try { 密 = context.getResources().getDisplayMetrics().density || 1; } catch (eM) {}
         var 项们 = [];
-        if (目.是夹) 项们.push(["打开", function () { fm弹操作关(); fmOp打开项(目); }]);
-        else {
+        if (目.是夹) {
+            项们.push(["打开", function () { fm弹操作关(); fmOp打开项(目); }]);
+            if (fm源() === "cloud") 项们.push(["入池（整夹登记）", function () { fm弹操作关(); fm夹入池(目.路径); }]);   // v1.98 令③：电脑文件夹整棵入池（addfolder）
+        } else {
             项们.push(["打开/预览", function () { fm弹操作关(); fmOp打开项(目); }]);
             if (fm可取回()) 项们.push(["取回手机", function () { fm弹操作关(); fm取回一批([{ 名: 路名(目.路径), 路径: 目.路径 }]); }]);   // v1.97 令③：电脑文件单件取回（复用 get→R2 链+复刻电脑路径落盘）
         }
@@ -4119,8 +4153,34 @@ function 挂看手势() {
 // 七、素材库页
 // ============================================================
 // ═══════ 【FaceFusion部分·续】素材库账本 ═══════（库ref/存库/在库，池子持久化）
-var 库ref = [], 库tgt = [];       // [{p,f,path,键}]
+var 库ref = [], 库tgt = [];       // [{p,f,path,键}]（v1.98 起由池树平铺而来）
 var 计数参 = 0, 计数目 = 0;
+var 树ref = [], 树tgt = [];       // v1.98 令①：服务端池树原样层级（folder={id,类型:'folder',名,勾选,子}）
+var 库树展开 = { ref: {}, tgt: {} };   // v1.98 令②：树展开/折叠内存态（节点 id→true），不持久化
+function 解析池树(节点们) {   // v1.98 令①：递归遍历服务端池树（file={id,类型:'file',名,路径,视频,勾选,编号[,缩略b64|mtime]}；folder={id,类型:'folder',名,勾选,子}）——产 树（层级原样）+平铺（file 节点补 f/p/path/键 供画库条/切勾选/在库/徽章旧口径直用）；缩略编号字段原样保留走现有 thb_need 链
+    var 树 = [], 平铺 = [];
+    var 列 = (节点们 && 节点们.length) ? 节点们 : [];
+    for (var i = 0; i < 列.length; i++) {
+        var it = 列[i];
+        if (it == null) continue;
+        if (it.类型 === "folder") {
+            var 子r = 解析池树(it.子);
+            树.push(it);
+            for (var a = 0; a < 子r.平铺.length; a++) 平铺.push(子r.平铺[a]);
+        } else {
+            var 全路径 = String(it.路径 || "");
+            var sp = split路径(全路径);
+            it.f = String(it.名 || sp.f || "");
+            it.p = sp.p || "";
+            it.path = 全路径 || joinPath(it.p, it.f);
+            it.键 = fullPath(it.p, it.f);
+            it.勾选 = !!it.勾选;
+            树.push(it);
+            平铺.push(it);
+        }
+    }
+    return { 树: 树, 平铺: 平铺 };
+}
 function 规整库(arr) {
     var 出 = [];
     var 列 = (arr && arr.length) ? arr : [];
@@ -4138,11 +4198,18 @@ function 规整库(arr) {
     }
     return 出;
 }
-function 存库(m) {
-    库ref = 规整库(m.ref);
-    库tgt = 规整库(m.tgt);
-    计数参 = 库ref.length;
-    计数目 = 库tgt.length;
+function 存库(m) {   // v1.98 令①：吃服务端池树（参考图/目标 节点树；旧 ref/tgt 平铺字段服务端已废止，留兜底分支）
+    if (m.参考图 != null || m.目标 != null) {
+        var r = 解析池树(m.参考图), t = 解析池树(m.目标);
+        树ref = r.树; 库ref = r.平铺;
+        树tgt = t.树; 库tgt = t.平铺;
+        计数参 = 库ref.length; 计数目 = 库tgt.length;   // 计数=file 节点数
+    } else {
+        库ref = 规整库(m.ref);
+        库tgt = 规整库(m.tgt);
+        计数参 = 库ref.length;
+        计数目 = 库tgt.length;
+    }
     更新计数();
     画素材库页();
     刷新所有徽();
@@ -4155,24 +4222,62 @@ function 在库(kind, p, f) {
     return false;
 }
 // ═══════ 【FaceFusion部分·续】素材库页+小眼睛 ═══════
-function 画素材库页() {
+function 画素材库页() {   // v1.98 令②：树渲染（folder 行可点展开折叠=库树展开 内存态；file 行照旧画库条）
     try { ui.libList.removeAllViews(); } catch (e) {}
     弹窗行(ui.libList, "—— 参考图（" + 计数参 + "）——", function () {}, "#FF9CDC9C");
     if (!库ref.length) 弹窗行(ui.libList, "（还没有参考图，去「选图」页点「参」加入）", function () {}, "#FF8A8F98");
-    for (var i = 0; i < 库ref.length; i++) 画库条(库ref[i], "ref");
+    for (var i = 0; i < 树ref.length; i++) 画库树行(树ref[i], "ref", 0);
     弹窗行(ui.libList, "—— 目标（" + 计数目 + "）——", function () {}, "#FF9CDC9C");
     if (!库tgt.length) 弹窗行(ui.libList, "（还没有目标，去「选图」页点「目」加入）", function () {}, "#FF8A8F98");
-    for (var j = 0; j < 库tgt.length; j++) 画库条(库tgt[j], "tgt");
+    for (var j = 0; j < 树tgt.length; j++) 画库树行(树tgt[j], "tgt", 0);
 }
-function 画库条(条, kind) {
+function 画库树行(节点, kind, 层) {   // v1.98：树节点行——folder=▸/▾+📁名+子树文件数（勾选显 ✓）可点展开折叠；file=画库条（层缩进）
+    if (!节点) return;
+    if (节点.类型 === "folder") {
+        var 子 = (节点.子 && 节点.子.length) ? 节点.子 : [];
+        var 开 = !!库树展开[kind][节点.id];
+        var 行 = new android.widget.LinearLayout(context);
+        行.setOrientation(0);
+        行.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
+        行.setPadding(dp(8 + 层 * 14), dp(2), dp(8), dp(2));
+        var 文 = new android.widget.TextView(context);
+        文.setText((开 ? "▾ " : "▸ ") + "📁 " + 节点.名 + "（" + 数树文件(节点) + " 个文件）" + (节点.勾选 ? " ✓" : ""));
+        文.setTextSize(12);
+        文.setTextColor(0xFF9CDC9C | 0);
+        文.setLayoutParams(new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+        行.addView(文);
+        行.setClickable(true);
+        行.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+            onClick: function (v) {
+                库树展开[kind][节点.id] = !开;
+                画素材库页();
+            }
+        }));
+        ui.libList.addView(行);
+        if (开) for (var i = 0; i < 子.length; i++) 画库树行(子[i], kind, 层 + 1);
+        return;
+    }
+    画库条(节点, kind, 层);
+}
+function 数树文件(节点) {   // v1.98：folder 子树文件计数（纯函数，node 可断言）
+    var 子 = (节点 && 节点.子) ? 节点.子 : [];
+    var n = 0;
+    for (var i = 0; i < 子.length; i++) {
+        if (子[i] && 子[i].类型 === "folder") n += 数树文件(子[i]);
+        else n++;
+    }
+    return n;
+}
+function 画库条(条, kind, 层) {   // v1.98：加 层 缩进+勾选徽 ✓（树 file 节点直传，f/p/path 由 解析池树 补齐）；第二行显完整路径
     try {
         var 行 = new android.widget.LinearLayout(context);
         行.setOrientation(0);
         行.setGravity(android.view.Gravity.CENTER_VERTICAL);
         行.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
-        行.setPadding(dp(8), dp(2), dp(8), dp(2));
+        行.setPadding(dp(8 + (层 || 0) * 14), dp(2), dp(8), dp(2));
         var 文 = new android.widget.TextView(context);
-        文.setText(条.f + "\n" + 路名(条.p));
+        文.setText((条.勾选 ? "✓ " : "") + 条.f + "\n" + (条.path || 路名(条.p)));
         文.setTextSize(12);
         文.setTextColor(0xFFDDDDDD | 0);
         var lp文 = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
@@ -4330,6 +4435,7 @@ var 布局 =
     '     <TextView id="fmFsMove" text="移动" textSize="13" textColor="#FFFFFFFF" padding="8"/>' +
     '     <TextView id="fmFsCopy" text="复制" textSize="13" textColor="#FFFFFFFF" padding="8"/>' +
     '     <TextView id="fmFsDel" text="删除" textSize="13" textColor="#FFFF8A80" padding="8"/>' +
+    '     <TextView id="fmFsPool" text="入池" textSize="13" textColor="#FF9CDC9C" padding="8"/>' +
     '     <TextView id="fmFsInfo" layout_width="0" layout_weight="1" text="" textSize="11" textColor="#FFBDBDBD" gravity="right" paddingRight="6"/>' +
     '     <TextView id="fmFsCancel" text="取消" textSize="13" textColor="#FFFFD54F" padding="8"/>' +
     '    </horizontal>' +
@@ -4927,6 +5033,9 @@ function 绑定() {
     ui.fmFsCopy.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { fm进剪贴板("复制", fm夹选中路径们(), true); }
     }));
+    ui.fmFsPool.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
+        onClick: function () { fm夹选入池(); }
+    }));
     ui.fmFsDel.setOnClickListener(new JavaAdapter(android.view.View.OnClickListener, {
         onClick: function () { fm删一批(fm夹选中路径们(), true); }
     }));
@@ -5206,6 +5315,7 @@ if (typeof module !== "undefined" && module.exports) {
         造fop: 造fop, fm弹操作菜单: fm弹操作菜单, fm弹操作关: fm弹操作关, fmOp粘贴到: fmOp粘贴到,   // v1.89 追加令：电脑文件操作底部菜单+fop 帧
         fm清屏加载: fm清屏加载, fm云端自愈: fm云端自愈,   // v1.96：换源清屏加载态/守卫丢弃自愈补发（node 可断言）
         电脑镜像落盘: 电脑镜像落盘, fm取回一批: fm取回一批,   // v1.97：复刻电脑路径落盘/批量取回入口（node 可断言）
+        解析池树: 解析池树, 数树文件: 数树文件, 造addfolder: 造addfolder, fm夹入池: fm夹入池, fm夹选入池: fm夹选入池,   // v1.98：池树解析/树计数/文件夹入池（node 可断言）
         任务量摘要: 任务量摘要,   // v1.90：创建任务先显任务量（照电脑 任务简述 口径）
         fm目录归一: fm目录归一, 造addfiles: 造addfiles, 造delNode: 造delNode, 库条目id: 库条目id,   // v1.92：收藏跳转守卫归一+入库/移出新协议帧
         fm铺文件区: fm铺文件区, fm铺文字列表: fm铺文字列表   // v1.86：统一渲染核心
