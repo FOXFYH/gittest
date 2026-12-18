@@ -3267,6 +3267,36 @@ function normSrv(sv){
   var v = String(sv || '');
   return /^\d{6,}$/.test(v) ? v : srvKey();
 }
+/* 3.28：取一份账的行级来源机实例号——11 元行 m[9]=落账写入机 srv（host.py
+   逐行焊死），记录级 srv 空的旧账也能从行上认出是哪台写的。 */
+function _rowSrvOf(rec){
+  try{
+    var ms = (rec && rec.msgs) || [];
+    for (var i = 0; i < ms.length; i++){
+      var s = ms[i] && ms[i][9];
+      if (s) return String(s);
+    }
+  }catch(e){}
+  return '';
+}
+/* 3.28：判一个实例号是否「确定是别台」——当前台有号直接比；当前台还没号
+   （冷启动 srvKey='local'）就看名册其他条目有没有记过这个号。认不出
+   （真·无主老账）返回 false 放行，保住冷启动第一屏（3.13 兼容口径不破）。 */
+function _srvIsForeign(fid){
+  var v = String(fid || '');
+  if (!/^\d{6,}$/.test(v)) return false;
+  var sk = srvKey();
+  if (/^\d{6,}$/.test(sk)) return v !== sk;
+  try{
+    for (var nm in S.servers){
+      if (nm === S.cur) continue;
+      var s = S.servers[nm];
+      var o = String((s && (s.srid || s.sid || s.isid)) || '');
+      if (/^\d{6,}$/.test(o) && o === v) return true;
+    }
+  }catch(e){}
+  return false;
+}
 function idbKey(sid){ return srvKey() + '|' + sid; }
 /* 3.13（老板 2026-12-07）：「明明有小账本却显示加载中/正在从服务器下载」。
    根因：账本键带服务器前缀（实例号|sid），但前缀会漂——早期落盘时实例号还没
@@ -3278,7 +3308,10 @@ function snapCacheGet(sid){
   sid = String(sid || '');
   if (!sid || !S.snapCache) return null;
   const exact = S.snapCache[idbKey(sid)];
-  if (exact && Array.isArray(exact.msgs) && exact.msgs.length) return exact;
+  /* 3.28：内存精确键同样过行级来源判（warmSnapCache 会把盘上 local 共池
+     整批预热进内存，别台的 'local|sid' 桶精确命中即回＝混账入口）。 */
+  if (exact && Array.isArray(exact.msgs) && exact.msgs.length
+      && !_srvIsForeign(_rowSrvOf(exact))) return exact;
   const suf = '|' + sid;
   let best = null;
   for (const k in S.snapCache){
@@ -3286,23 +3319,37 @@ function snapCacheGet(sid){
     /* 4.36（2026-12-17 老板报「换服务器聊天记录串台」）：后缀兜底只认本服务器的
        账——normSrv 放行 local↔实例号漂移（同一台），别的服务器实例号的键一律跳过，
        绝不把上一台的同 sid 账捞进这台。 */
-    if (k.indexOf('|') >= 0 && normSrv(String(k).split('|')[0]) !== srvKey()) continue;
+    if (k.indexOf('|') >= 0){
+      const _ks = String(k).split('|')[0];
+      if (normSrv(_ks) !== srvKey()) continue;
+      /* 3.28（S4 CDP 实锤）：local 是各台共池，键认不出机，行级 m[9] 能——
+         行级来源号确定是别台的账，绝不捞进当前台（老规矩：'local' 前缀
+         normSrv 恒放行，这条口子就是家里机的行铺进宿舍屏的入口）。 */
+      if (_ks === 'local' && _srvIsForeign(_rowSrvOf(r))) continue;
+    }
     const r = S.snapCache[k];
     if (!r || !Array.isArray(r.msgs) || !r.msgs.length) continue;
     if (!best || (r.ts || 0) > (best.ts || 0)) best = r;
   }
   if (!best){
     const bk = S.snapCache[sid];
-    if (bk && Array.isArray(bk.msgs) && bk.msgs.length) best = bk;
+    /* 3.28：裸 sid 旧格式键同样过行级来源判——别台的账不兜底 */
+    if (bk && Array.isArray(bk.msgs) && bk.msgs.length
+        && !_srvIsForeign(_rowSrvOf(bk))) best = bk;
   }
   return best || null;
 }
 async function idbGetSnapAny(sid){
   sid = String(sid || '');
   const exact = await idbLoadSnap(sid);
-  if (exact && Array.isArray(exact.msgs) && exact.msgs.length) return exact;
+  /* 3.28：精确键同样过行级来源判——'local|sid' 精确命中也可能是别台写的账
+     （CDP S4 实锤的真正入口：SSWB 无号时 idbKey 恰为 local|sid），别台账不回、
+     落到后缀扫库（那里另有闸）。被拒的 exact 绝不许再从尾部兜底回漏。 */
+  const _exOk = !!exact && Array.isArray(exact.msgs) && exact.msgs.length
+                && !_srvIsForeign(_rowSrvOf(exact));
+  if (_exOk) return exact;
   const db = await idbOpen();
-  if (!db) return exact || null;
+  if (!db) return _exOk ? exact : null;
   return new Promise(res => {
     try{
       const rq = db.transaction('snaps').objectStore('snaps').openCursor();
@@ -3310,20 +3357,23 @@ async function idbGetSnapAny(sid){
       let best = null;
       rq.onsuccess = () => {
         const c = rq.result;
-        if (!c){ res(best || exact || null); return; }
+        if (!c){ res(best || null); return; }
         const k = String(c.key), v = c.value || {};
         /* 4.36：后缀扫库只认本服务器的键（normSrv 放行 local↔实例号漂移）——
            别台的账不进候选；turnsSwitchTo 的「顺手归到当前前缀」也就再无别台账可移植。 */
+        /* 3.28（S4 CDP 实锤）：'local' 前缀各台共池，行级来源号确定是别台的账
+           同样不进候选——prepaint 冷启动第一屏绝不铺别台机的行。 */
         if ((k === sid || (k.slice(-suf.length) === suf
              && (!(k.indexOf('|') >= 0) || normSrv(String(k).split('|')[0]) === srvKey())))
+            && !(String(k).split('|')[0] === 'local' && _srvIsForeign(_rowSrvOf(v)))
             && Array.isArray(v.msgs) && v.msgs.length
             && (!best || (v.ts || 0) > (best.ts || 0))){
           best = v;
         }
         c.continue();
       };
-      rq.onerror = () => res(best || exact || null);
-    }catch(e){ res(exact || null); }
+      rq.onerror = () => res(best || null);
+    }catch(e){ res(null); }
   });
 }
 /* 把盘上所有小账本预热进内存（切会话时同步命中，不再先闪「读取中」）。
@@ -3341,6 +3391,9 @@ async function warmSnapCache(){
         if (!c){ res(n); return; }
         const k = String(c.key), v = c.value || {};
         if (Array.isArray(v.msgs) && v.msgs.length){
+          /* 3.28：行级来源号确定是别台的桶不预热——local 共池的老账从这里
+             就拦住，别等消费端（snapCacheGet/idbGetSnapAny）逐处挡。 */
+          if (_srvIsForeign(_rowSrvOf(v))) { c.continue(); return; }
           const cur = S.snapCache[k];
           if (!cur || (v.ts || 0) > (cur.ts || 0)){ S.snapCache[k] = v; n++; }
         }
@@ -3493,7 +3546,8 @@ async function idbLoadLatestSnap(){
            srv 为空的旧账照旧认（向后兼容，冷启动第一屏不破）。 */
         const _ksOk = (_keySrv === _sk)
                    || (_keySrv === 'local'
-                       && (!v.srv || normSrv(String(v.srv || '')) === normSrv(_sk)));
+                       && (!v.srv || normSrv(String(v.srv || '')) === normSrv(_sk))
+                       && !_srvIsForeign(_rowSrvOf(v)));   /* 3.28：行级来源是别台的账不认 */
         if (_ksOk
             && Array.isArray(v.msgs) && v.msgs.length
             && (!best || (v.ts || 0) > (best.ts || 0))){
@@ -7266,7 +7320,17 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.27';   /* 3.27（2026-12-18 老板报「重新进站小账本显旧账，非得不停切会话」根治）：
+const VER = '3.28';   /* 3.28（2026-12-18 老板报「SW 还和 HM 的都混杂在一起了」根治）：
+   ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
+   两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
+   两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
+   锚 S.curFid 由 setCur 从名册带出、锚空由首个过闸帧补设；同名异号帧只算挑战、
+   连续两拍且名册号已随它走才换锚（服务端真重装自愈），双机轮拍挑战被真身帧打断
+   清零 → 锚不动、别台帧全拒。② 本地兜底行级来源判——'local' 共池旧账用行级 m[9]
+   （落账写入机实例号，host.py 逐行焊死）认主：确定是别台的账一律不捞，snapCacheGet
+   后缀/裸 sid 兜底、idbGetSnapAny 扫库、idbLoadLatestSnap local 分支四处同口径
+   （CDP S4 实锤：srv 空旧账被后缀兜底捞出、家里机的行铺进宿舍操控的屏）。
+   3.27（2026-12-18 老板报「重新进站小账本显旧账，非得不停切会话」根治）：
    recon 对账带账尾指纹（tseq/tsig，FNV-1a 与 host.py 4.33 _row_sig 同源）、
    服务端判漂移整账重做种（reset）、同 seq 内容不同覆盖旧占位。
    上一版 3.26（2026-12-17 老板令「终身号强制绑定，谁漏了谁补」）：小账本 lnOf 优先采信快照会话行第6元
@@ -8072,9 +8136,30 @@ function handleBody(body){
       }catch(e){ return ''; }
     })(d);
     const _cs = S.cur && S.servers && S.servers[S.cur];
-    const _cid = String((_cs && (_cs.srid || _cs.sid || _cs.isid)) || '');
+    /* 3.28（老板报「SW 还和 HM 的都混杂在一起了」，CDP 合成帧 S3b 实锤）：
+       闸门锚独立化——号源不再实时取名册条目。regSrv 先于闸门按帧名覆盖条目号，
+       两台机以同一名义广播（改名跟随/同名）时条目号被 20s 心跳轮拍覆盖，
+       操控名恒定不变、实际放行帧却随心跳在两台间轮换＝账号 07/08 轮闪、
+       消息流混铺家里机的行。修法：锚 S.curFid 由 setCur 从名册带出、锚空时
+       由首个过闸帧补设；同名异号帧只算「挑战」，连续 ≥2 拍（服务端真重装/
+       实例号变更）才换锚自愈；双机轮拍时挑战被真身帧打断清零 → 锚不动、
+       别台帧全拒 → 混染根治。 */
+    const _csFid = String(S.curFid || '');
+    const _csNo = String((_cs && (_cs.srid || _cs.sid || _cs.isid)) || '');
+    const _cid = /^\d{6,}$/.test(_csFid) ? _csFid : _csNo;
     if (_fid && /^\d{6,}$/.test(_cid)){
-      if (_fid !== _cid) return;          /* 别台业务帧：丢（与名字是否相同无关） */
+      if (_fid !== _cid){
+        /* 同名异号：挑战计数（regSrv 已把名册号刷成该帧号，故 _csNo===_fid 恒真）；
+           连续两拍同号挑战才认「实例号真的换了」，单拍即被真身帧打断清零。 */
+        if (_csNo === _fid){
+          S._fidChalN = (S._fidChal === _fid) ? (S._fidChalN || 0) + 1 : 1;
+          S._fidChal = _fid;
+          if (S._fidChalN >= 2){ S.curFid = _fid; S._fidChal = ''; S._fidChalN = 0; }
+        } else { S._fidChal = ''; S._fidChalN = 0; }
+        return;                           /* 别台业务帧：丢（与名字是否相同无关） */
+      }
+      S._fidChal = ''; S._fidChalN = 0;
+      if (!/^\d{6,}$/.test(_csFid)) S.curFid = _fid;   /* 锚空：首个过闸帧补设 */
     } else if (nm !== S.cur){
       return;                             /* 号不全：退回名字判（旧服务端兼容） */
     }
@@ -8236,6 +8321,15 @@ function enterCur(){
 }
 function setCur(nm){
   S.cur = nm;
+  /* 3.28：换操控对象同步换闸门锚（S.curFid）——名册条目已有实例号就带上，
+     没号留空由首个过闸帧补设；挑战计数一并清零。锚独立于名册条目号，
+     名册号被同名帧轮拍覆盖不影响本台锚（见 handleBody 闸门 3.28 注）。 */
+  S.curFid = ''; S._fidChal = ''; S._fidChalN = 0;
+  if (nm){
+    const _s = S.servers && S.servers[nm];
+    const _v = String((_s && (_s.srid || _s.sid || _s.isid)) || '');
+    if (/^\d{6,}$/.test(_v)) S.curFid = _v;
+  }
   try {
     if (nm) localStorage.setItem(LS_SRV, nm);
     else localStorage.removeItem(LS_SRV);
