@@ -745,12 +745,20 @@ function _convsSolidGuard(v){
     if (_sidNow !== String(S.convs_srv_id || '')){
       S.convs_srv_id = _sidNow;
       S.convs_shrink_n = 0; S.convs_empty_n = 0; S.convs_stale_hint = 0;
+      /* 2026-12-18（老板报「切到家里却显示宿舍一堆会话」）：新服第一帧若没给
+         会话数组，直接按空列表处理——绝不把上一台服务器的列表留在这台上。 */
+      if (v && !Array.isArray(v.convs)) v.convs = [];
       return;
     }
     const old = (S.snap && Array.isArray(S.snap.convs) && S.snap.convs.length)
       ? S.snap.convs : null;
     const _fillSkel = () => {
       const sk = (typeof skelCacheLoad === 'function') ? skelCacheLoad() : null;
+      /* 2026-12-18：骨架缓存是全站共用旧键，必须核服务器；对不上宁可空，
+         也不把别的服务器的会话铺过来。 */
+      let _skSrv = '';
+      try { _skSrv = (typeof srvPackKey === 'function') ? srvPackKey() : ''; } catch(e){}
+      if (sk && sk.srvKey && _skSrv && sk.srvKey !== _skSrv) return false;
       if (sk && Array.isArray(sk.convs) && sk.convs.length){
         v.convs = sk.convs;
         if (!Array.isArray(v.conv_unread)) v.conv_unread = sk.conv_unread || [];
@@ -775,6 +783,19 @@ function _convsSolidGuard(v){
     if (empty || shrink){
       if (shrink) S.convs_shrink_n = (S.convs_shrink_n || 0) + 1;
       else S.convs_empty_n = (S.convs_empty_n || 0) + 1;
+      /* 2026-12-18：连续 3 拍**明确空列表**＝这台服务器真的没有会话（如家里
+         换了新登录账号）→ 采用空列表，并把该服务器的旧固态包删掉，防止下次
+         切回来又把老会话铺上屏。 */
+      if (empty && S.convs_empty_n >= CONV_EMPTY_HINT_N){
+        S.convs_empty_n = 0; S.convs_stale_hint = 0;
+        v.convs = []; v.conv_unread = []; v.conv_unread_ids = [];
+        try {
+          const _all = (typeof _srvPacksRead === 'function') ? _srvPacksRead() : {};
+          const _kk = (typeof srvPackKey === 'function') ? srvPackKey() : '';
+          if (_kk && _all[_kk]) { delete _all[_kk]; localStorage.setItem(LS_SRV_PACK, JSON.stringify(_all)); }
+        } catch(e){}
+        return;
+      }
       if (S.convs_empty_n >= CONV_EMPTY_HINT_N) S.convs_stale_hint = 1;
       /* ④ 连续多拍骤减：认作真实删减，放行本拍 */
       if (shrink && S.convs_shrink_n >= CONV_SHRINK_ACCEPT_N){
