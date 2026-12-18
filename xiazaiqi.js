@@ -112,7 +112,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.63";  // v6.63 收藏横屏自动转屏三修（老板 12-18 报：横屏收藏自动进横屏，切换钮落在底部中央、点一下才跳左侧、自由按钮漂移——「是不是有自己的一套方案」）：①真凶=进入看图() 自动转屏直接调 裁剪横屏(true) 没翻 单图横图 状态位（点击路径是先翻位再转屏）→摆横图钮按竖屏口径摆底部中央+主按钮组站竖屏槽=残留错位；修=自动入口先置 单图横图=true+文案/颜色同步再转屏；②摆横图钮() 横屏分支 RIGHT|CENTER_VERTICAL→LEFT|CENTER_VERTICAL+leftMargin 8dp（老板定案横屏切换钮在左侧；v5.88 右缘=假转身时代旧口径作废）；③裁剪横屏() 删落屏前的立即摆横图钮，横/回竖两条延迟线程统一改为 落定后 应用单图按钮布局()+单图转屏重摆()（v6.39 教训同款：dm 未落定摆位必歪，应用单图按钮布局() 末尾自带摆横图钮）
+var APP_VERSION = "v6.64";  // v6.64 相册设置→网页设置跳转修复（老板 12-18 报「相册这边的设置菜单跳不到网页设置，网页这边正常」）：真凶=根 frame z 层级——XML 里 setPanel(3771) 排在 albumPanel(3906) 之前，相册模式下 albumPanel 全屏盖在 setPanel 上，alSetWeb 点了 关闭相册设置+打开网页设置 都执行了但 setPanel 被压在 albumPanel 底下看不见（网页→相册方向正常是因为 alSetPanel(3993) 天然在 albumPanel 之上）；修=打开网页设置() 显示后 removeView+addView 把 setPanel 挪到根 frame 最上层，其余逻辑零改动
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -8613,7 +8613,7 @@ try { ui.alSetExit.on("click", function () { 关闭相册设置(); 问彻底退�
 try { ui.synOpen.on("click", function () { ui.setPanel.setVisibility(8); 开同步面板(); }); } catch (e) {}
 try { ui.setAlb.on("click", function () { 关闭网页设置(); 打开相册设置(); }); } catch (e) {}   // v6.51：网页设置 ⇄ 相册设置 互跳
 try { ui.synOpen2.on("click", function () { 关闭相册设置(); 开同步面板(); }); } catch (e) {}
-try { ui.alSetWeb.on("click", function () { 关闭相册设置(); 打开网页设置(); }); } catch (e) {}
+try { ui.alSetWeb.on("click", function () { 关闭相册设置(); try { if (相册可见) 关闭相册(); } catch (eAW) {} 打开网页设置(); }); } catch (e) {}   // v6.64：跳网页设置前先收起相册全屏层——setPanel 在 XML 里排在 albumPanel 之前（z 序在相册之下），不收相册＝setPanel 置显了也被全屏盖住看不见
 try { ui.btnView.on("click", function () { 切换主视图(); }); } catch (e) {}
 
 try { ui.sbPrev.on("click", function () { 单图上一张(); }); } catch (e) {}
@@ -16543,7 +16543,7 @@ function 打开相册设置() {
     try { ui.alSetPanel.setVisibility(0); } catch (e) {}
 }
 function 关闭相册设置() { try { ui.alSetPanel.setVisibility(8); } catch (e) {} }
-function 打开网页设置() { try { 刷新设置显示(); ui.setPanel.setVisibility(0); } catch (e) {} }   // v6.51：与网页底排「相册」钮配套的回跳
+function 打开网页设置() { try { 刷新设置显示(); ui.setPanel.setVisibility(0); var _p = ui.setPanel.getParent(); if (_p && _p.getChildAt(_p.getChildCount() - 1) !== ui.setPanel) { _p.removeView(ui.setPanel); _p.addView(ui.setPanel); } } catch (e) {} }   // v6.64：置顶修复——XML 里 setPanel(3771) 排在 albumPanel(3906) 之前，相册模式下 albumPanel 全屏盖在 setPanel 上面，从相册设置跳「网页」时 setPanel 显示了也被压在底下看不见＝老板报「跳不到」；显示后把它 removeView+addView 挪到根 frame 最上层，网页→相册方向本来就正常（alSetPanel 天然在 albumPanel 之上）不动
 function 关闭网页设置() { try { ui.setPanel.setVisibility(8); } catch (e) {} }
 function 刷新相册设置显示() {
     var 高 = android.graphics.Color.parseColor("#7CFC00"), 常 = android.graphics.Color.parseColor("#FFFFFF");
