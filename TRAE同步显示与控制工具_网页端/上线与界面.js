@@ -458,6 +458,13 @@ setInterval(() => {
 el.ent.addEventListener('input', () => { _draftSave(el.ent.value);
   refreshSendBtn(); entFit();
   entPin(); });
+/* 2026-12-19（老板令）：一键清空输入框——清字、清本会话草稿，并记一笔已发送
+   时刻（旧草稿不会再被还原）。 */
+if (el.clr) el.clr.onclick = () => {
+  try { el.ent.value = ''; _draftSave(''); _draftMarkSent(); } catch(e){}
+  try { refreshSendBtn(); entFit(); el.ent.focus(); } catch(e){}
+  try { flash('已清空输入框', 'var(--blue)', 1500); } catch(e){}
+};
 const _softKb = window.matchMedia
   ? window.matchMedia('(pointer: coarse)').matches
   : ('ontouchstart' in window);
