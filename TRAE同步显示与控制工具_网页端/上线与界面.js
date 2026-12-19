@@ -459,12 +459,29 @@ el.ent.addEventListener('input', () => { _draftSave(el.ent.value);
   refreshSendBtn(); entFit();
   entPin(); });
 /* 2026-12-19（老板令）：一键清空输入框——清字、清本会话草稿，并记一笔已发送
-   时刻（旧草稿不会再被还原）。 */
-if (el.clr) el.clr.onclick = () => {
-  try { el.ent.value = ''; _draftSave(''); _draftMarkSent(); } catch(e){}
-  try { refreshSendBtn(); entFit(); el.ent.focus(); } catch(e){}
-  try { flash('已清空输入框', 'var(--blue)', 1500); } catch(e){}
-};
+   时刻（旧草稿不会再被还原）。必须先 pointerdown 并 preventDefault 保住焦点：
+   否则一按下输入框失焦 → grow 摘掉 → 按钮当场隐藏，click 永远到不了（同 📋 的坑）；
+   点击后弹确认框，确认才真清。 */
+if (el.clr) {
+  let _clrLast = 0;
+  const _clrRun = () => {
+    const now = Date.now();
+    if (now - _clrLast < 400) return;        /* pointerdown 与 click 去重 */
+    _clrLast = now;
+    const _doClear = () => {
+      try { el.ent.value = ''; _draftSave(''); _draftMarkSent(); } catch(e){}
+      try { refreshSendBtn(); entFit(); el.ent.focus(); } catch(e){}
+      try { flash('已清空输入框', 'var(--blue)', 1500); } catch(e){}
+    };
+    try { confirmFulls('确定清空输入框吗？本会话的未发送草稿也会一起清掉。',
+                       _doClear, '确定清空'); }
+    catch(e){ _doClear(); }
+  };
+  if (window.PointerEvent){
+    el.clr.addEventListener('pointerdown', e => { e.preventDefault(); _clrRun(); });
+  }
+  el.clr.addEventListener('click', _clrRun);
+}
 const _softKb = window.matchMedia
   ? window.matchMedia('(pointer: coarse)').matches
   : ('ontouchstart' in window);
