@@ -6,7 +6,7 @@
 //   以后升级＝把新 js 推到 GitHub Pages 的 xiazaiqi.js，手机打开 App 一次（后台下载）→划掉→再开生效，
 //   永不重打包。架构 1:1 抄自多站切换器 v2.21 实战底座（经验 #24）。
 // ================================================================
-var 底座版本 = "v5.12";   // = 打包进 APK 那份业务源码的 APP_VERSION，重打包时才更新
+var 底座版本 = "v6.80";   // = 打包进 APK 那份业务源码的 APP_VERSION，重打包时才更新（12-19 从 v5.12 升到 v6.80：回退也退到高版本）
 var 私有根 = "";
 try { 私有根 = String(context.getFilesDir().getAbsolutePath()); } catch (e) {}
 var 缓存文件 = 私有根 + "/最新.js";     // 热更脚本落点（APK 私有目录）
@@ -126,7 +126,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.74";  // v6.73 设置按钮「无法调用 undefined 的方法 setVisibility」崩退修复（12-19 09:00/09:23 老板报点菜单就报错退）：报错栈 #85(eval)#8640＝btnSet 点击回调 ui.setPanel.setVisibility(0) 时 ui.setPanel 为 undefined（同刻 ui.mainCol/albumPanel/pvPanel/btnSet 都在；v6.64 起 打开网页设置 用 removeView+addView 换层，一旦换层半路异常面板脱树/查不到就永远 undefined）。修四刀：①开局布局后实拍面板引用 _设置面板实（ui.setPanel 拿不到就按标题文字"网页图片批量下载器 设置"从根视图扫回）②统一走 取设置面板视图()/显示设置面板(0|8)：引用没了按文字再扫、脱树了显示时补挂回根③v6.64 换层改 FrameLayout.bringChildToFront（原子提层，不再 removeView+addView 两步）④点设置钮整段 try/catch 兜底并记日志。 v6.72 热更转正失败事故根治（老板 12-19 08:48 报「一搞又退到 5.11 了」）：公共启动日志铁证 08:42「检查失败：缓存转正失败」——v6.70 原子写用 files.rename(_tmp, 缓存文件全路径)，AutoX 实测 files.rename 传目标全路径静默返回 false、文件不动（老踩坑：须 java.io.File.renameTo），且 v6.70 先 remove 旧缓存再 rename → 旧缓存被删＋新缓存转不了正＝壳无缓存可跑，每次开壳都被打回内置本体 v5.12。修三刀：①转正改 new java.io.File(_tmp).renameTo(新 File(缓存文件))，失败兜底 files.write 覆盖写＋回读长度校验，两路都败才报错且旧缓存原样保留（绝不先删旧缓存，最坏继续跑老版不回退本体）②检查更新写 _tmp 前先清残留 .tmp、转正完删 .tmp ③判坏/热更异常两处坏版改名同改 java renameTo（失败才 remove 缓存）
+var APP_VERSION = "v6.81";  // v6.81 重打包身份/设置继承修复（老板 12-19 13:4x：加壳版重打包到 6.8 没继承前任 → 上传机身份丢）：①实例号凭证移公共盘 网页图片批量下载器_云相册内核/下级模块/实例.json，启动先读公共盘→私有盘（含老无斜杠路径）兜底，读到就回写公共盘；②设置双写公共盘镜像，私有设置缺失/收藏被清空时从公共盘继承。 v6.73 设置按钮「无法调用 undefined 的方法 setVisibility」崩退修复（12-19 09:00/09:23 老板报点菜单就报错退）：报错栈 #85(eval)#8640＝btnSet 点击回调 ui.setPanel.setVisibility(0) 时 ui.setPanel 为 undefined（同刻 ui.mainCol/albumPanel/pvPanel/btnSet 都在；v6.64 起 打开网页设置 用 removeView+addView 换层，一旦换层半路异常面板脱树/查不到就永远 undefined）。修四刀：①开局布局后实拍面板引用 _设置面板实（ui.setPanel 拿不到就按标题文字"网页图片批量下载器 设置"从根视图扫回）②统一走 取设置面板视图()/显示设置面板(0|8)：引用没了按文字再扫、脱树了显示时补挂回根③v6.64 换层改 FrameLayout.bringChildToFront（原子提层，不再 removeView+addView 两步）④点设置钮整段 try/catch 兜底并记日志。 v6.72 热更转正失败事故根治（老板 12-19 08:48 报「一搞又退到 5.11 了」）：公共启动日志铁证 08:42「检查失败：缓存转正失败」——v6.70 原子写用 files.rename(_tmp, 缓存文件全路径)，AutoX 实测 files.rename 传目标全路径静默返回 false、文件不动（老踩坑：须 java.io.File.renameTo），且 v6.70 先 remove 旧缓存再 rename → 旧缓存被删＋新缓存转不了正＝壳无缓存可跑，每次开壳都被打回内置本体 v5.12。修三刀：①转正改 new java.io.File(_tmp).renameTo(新 File(缓存文件))，失败兜底 files.write 覆盖写＋回读长度校验，两路都败才报错且旧缓存原样保留（绝不先删旧缓存，最坏继续跑老版不回退本体）②检查更新写 _tmp 前先清残留 .tmp、转正完删 .tmp ③判坏/热更异常两处坏版改名同改 java renameTo（失败才 remove 缓存）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -228,9 +228,9 @@ function 检查更新(手动) {
                 if (!_转正) throw new Error("缓存转正失败（renameTo+覆盖写均未成，旧缓存保留不动）");
                 var 回 = files.read(缓存文件) || "";
                 if (String(回).length !== String(_chk).length) throw new Error("转正后校验失败");
-                说 = "新版 v" + v + " 已下载，下次打开自动生效";
+                说 = "新版 v" + v + " 已就绪，重启后生效";
                 好 = true;
-                try { toast(说); } catch (e) {}
+                try { 胶囊提示(说, true); } catch (e) { try { toast(说); } catch (e2) {} }   // v6.76：常驻，除非重启否则不撤
             }
         } catch (e) { 说 = "检查失败：" + (e && e.message ? e.message : e); }
         if (手动) { try { toast(说); } catch (e2) {} }
@@ -245,6 +245,7 @@ try {   // v3.27：启动时先把上一次的日志另存一份 —— 以前�
     }
 } catch (eBK) {}
 var 设置文件 = 痕迹目录 + "/网页图片批量下载器_设置.json";
+var 设置公共镜像 = "/storage/emulated/0/脚本/痕迹/软件痕迹/网页图片批量下载器/网页图片批量下载器_设置.json";   // v6.81：加壳版重打包会清私有目录 → 设置双写公共盘，重装后从公共盘继承（收藏/历史/按钮位置不丢）
 
 // v3.29：常驻线程必须能死得掉。
 //   实测真凶：引擎停止时会 interrupt 我们的线程；若 catch 完又 continue，之后每次 sleep 都立刻再抛、
@@ -497,6 +498,7 @@ var 设置 = {
     顺序: "网页",
     倒序: false,
     目录: "/storage/emulated/0/批量下载",
+    资源条: false,   // v6.79：软件内资源悬浮条开关
     带Referer: false,
     伪装UA: false,
     预存全页: true,
@@ -532,10 +534,26 @@ var 设置 = {
     缩略显示: "截取",        // v3.71：缩略图显示策略——"截取"＝铺满正方格裁边（默认）；"全比例"＝整张塞进格子、空处填咖啡底
     本地收藏: []
 };
-function 存设置() { try { files.write(设置文件, JSON.stringify(设置, null, 2)); } catch (e) {} }
+function 存设置() {
+    var 文 = JSON.stringify(设置, null, 2);
+    try { files.write(设置文件, 文); } catch (e) {}
+    try { if (设置公共镜像 !== 设置文件) files.write(设置公共镜像, 文); } catch (e2) {}
+}
 function 读设置() {
     var o = null;
     try { o = JSON.parse(files.read(设置文件)); } catch (e) {}
+    // v6.81：加壳版重打包清私有目录 → 私有设置缺失/收藏被清空时从公共镜像继承（重装不掉收藏、历史、按钮位置）
+    try {
+        if (设置公共镜像 !== 设置文件) {
+            var 公 = null;
+            try { 公 = JSON.parse(files.read(设置公共镜像)); } catch (eG) {}
+            if (公 && typeof 公 === "object") {
+                var 私空 = !o || !((o["本地收藏"] && o["本地收藏"].length) || (o["收藏"] && o["收藏"].length));
+                var 公有 = ((公["本地收藏"] && 公["本地收藏"].length) || (公["收藏"] && 公["收藏"].length));
+                if (私空 && 公有) { o = 公; 记日志("设置继承：私有设置缺失/被清空，已从公共镜像恢复（本地收藏 " + (公["本地收藏"] ? 公["本地收藏"].length : 0) + " 条）"); }
+            }
+        }
+    } catch (eH) {}
     if (o) for (var k in 设置) if (typeof o[k] === typeof 设置[k]) 设置[k] = o[k];
     //   收藏夹确保是数组。老数据不丢。
     try {
@@ -569,22 +587,26 @@ var 同步设置文件 = 痕迹目录 + "同步设置.json";
 var 同步设置 = { 自动开: false, 间隔秒: 300, 节流秒: 30 };
 function 存同步设置() { try { files.write(同步设置文件, JSON.stringify(同步设置)); } catch (e) {} }
 
-var 实例文件 = 痕迹目录 + "实例.json";
+var 实例文件 = 痕迹目录 + "/实例.json";
+var 实例旧文件 = 痕迹目录 + "实例.json";   // 老路径（少个斜杠，历史落盘处，兼容读）
+var 实例公共凭证 = "/storage/emulated/0/脚本/网页图片批量下载器_云相册内核/下级模块/实例.json";   // v6.81：身份凭证移公共盘——加壳版重打包清私有目录不再丢上传机身份
 var 本机实例 = "";
 var 实例落盘 = false;   // v5.47：实例号必须能落盘才算"真机"，临时号不许抢上传权
 function 同_实例号载() {   // v5.95：恢复实例号初始化（v5.94 整改时整块丢失 → 本机报不出身份 → 默认上传机丢）
-    try {
-        var j = JSON.parse(files.read(实例文件));
-        if (j && j.实例号 && /^S3-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(String(j.实例号))) {
-            本机实例 = String(j.实例号);
-            实例落盘 = true;
-            记日志("实例号载入：" + 本机实例 + "（已落盘，身份有效）");
-            return;
-        }
-        记日志("实例文件内容异常，本机按临时号运行：" + JSON.stringify(j).substring(0, 80));
-    } catch (e) {
-        记日志("实例文件读不到（" + e + "），本机按临时号运行，不许申请上传权");
+    var 候选 = [实例公共凭证, 实例文件, 实例旧文件];
+    for (var i = 0; i < 候选.length; i++) {
+        try {
+            var j = JSON.parse(files.read(候选[i]));
+            if (j && j.实例号 && /^S3-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(String(j.实例号))) {
+                本机实例 = String(j.实例号);
+                实例落盘 = true;
+                记日志("实例号载入：" + 本机实例 + "（凭证 " + (i === 0 ? "公共盘" : "私有盘") + "，身份有效）");
+                try { if (候选[i] !== 实例公共凭证) files.write(实例公共凭证, JSON.stringify({ 实例号: 本机实例 })); } catch (eW) {}
+                return;
+            }
+        } catch (e) { }
     }
+    记日志("实例文件读不到（公共凭证/私有盘都没有），本机按临时号运行，不许申请上传权");
 }
 
 var 同步态 = {
@@ -745,11 +767,23 @@ function 核_取凭据() {
     核_凭据缓存 = { 访问键: c.ak, 密钥: c.sk, 端点: c.基址, 主机: c.主机, 桶: c.桶, 区域: 区域 };
     return 核_凭据缓存;
 }
+// ========================================================================
+// 【本地账排除清单】—— 命中的一律不进账本（生成本地账/实时账/全树扫描都跳过）
+//   ① _回收站        ← 回收站名：删掉的东西，不是真图
+//   ② _缩略图        ← 缩略图夹名：缓存小图，不是原图
+//   ③ _缩略图镜像    ← 缩略图的镜像缓存
+//   ④ _临时          ← 内部临时工作目录
+//   ⑤ _同步镜像      ← 云同步镜像目录
+//   ⑥ 以 "." 开头的隐藏项、空名
+// 为什么必须排除：这些是内部/临时/回收目录，一旦入账会造出成千上万条假新增
+// （12-19 事故：_缩略图/_回收站 被递归进账，一次多出 4325 条假新增）。
+// 新增任何内部目录时，必须同步加进这里，否则账本立刻被污染。
+// ========================================================================
 function 核_该跳过(名) {
     var n = String(名);
     if (!n) return true;
     if (n.charAt(0) === ".") return true;
-    if (n === 回收站名 || n === 缩略图夹名) return true;
+    if (n === 回收站名 || n === 缩略图夹名) return true;              // 回收站 / _缩略图
     if (n === "_缩略图镜像" || n === "_临时" || n === "_同步镜像") return true;
     return false;
 }
@@ -3873,6 +3907,7 @@ _根视图 = ui.layout(
       '<TextView text="网页图片批量下载器 设置" textSize="13" textColor="#FFFFFF" gravity="center"/>' +
       '<TextView id="verText" text="版本 ' + APP_VERSION + '" textSize="11" textColor="#9E9E9E" gravity="center" paddingBottom="2"/>' +
       '<TextView id="heapLine" text="堆内存：－" textSize="11" textColor="#4FC3F7" gravity="center" paddingBottom="4"/>' +
+      '<TextView id="resToggle" text="资源悬浮条：关" textSize="11" textColor="#9E9E9E" gravity="center" bg="#FF333333" padding="5" marginBottom="4"/>' +
       '<horizontal layout_width="match_parent" gravity="center_vertical">' +
         '<horizontal layout_width="0" layout_weight="1" gravity="center_vertical">' +
           '<TextView text="最小宽" layout_width="42" textSize="11" textColor="#FFFFFF"/>' +
@@ -4009,6 +4044,7 @@ _根视图 = ui.layout(
       '<horizontal layout_width="match_parent" layout_height="wrap_content"' +
       ' bg="#FF1E1E1E" gravity="center_vertical" paddingLeft="6" paddingRight="6" paddingTop="2" paddingBottom="0">' +
         '<TextView id="alClose" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="网页" textSize="15" textColor="#FFFFFF"/>' +
+        '<TextView id="alVerTop" text="' + APP_VERSION + '" textSize="11" textColor="#9E9E9E" gravity="center" paddingLeft="0" paddingRight="8"/>' +
         '<TextView id="alTitle" layout_width="0" layout_height="34dp" layout_weight="1" text="相册" textSize="15"' +
         ' textColor="#FFFFFF" gravity="center" singleLine="true"/>' +
         '<TextView id="alSet" layout_height="34dp" gravity="center" paddingLeft="8" paddingRight="8" text="⚙" textSize="15" textColor="#FFFFFF" bg="#FF444444"/>' +
@@ -4223,6 +4259,14 @@ _根视图 = ui.layout(
     ' paddingTop="3" paddingBottom="3" paddingLeft="8" paddingRight="8" gravity="center_vertical"/>' +
     // v3.43：提醒胶囊＝布局最外层最后一位（永远压在所有面板/横幅之上），
     //   叠在标题横幅正上方居中（地址栏≈40px，标题行 40~54px），半透明琥珀胶囊，到点归还。
+    // v6.79：软件内资源悬浮条（不是系统浮窗，就在软件界面里飘；四值照抄狐狸助手）
+    '<horizontal id="resChip" layout_width="420px" layout_height="26px" bg="#CC101418" visibility="gone"' +
+    ' layout_gravity="top|right" marginTop="120px" marginRight="6px">' +
+      '<TextView id="rcCpu" text="--" layout_width="0" layout_weight="1" layout_height="26px" textColor="#7ED957" textSize="8" gravity="center" singleLine="true"/>' +
+      '<TextView id="rcTmp" text="--" layout_width="0" layout_weight="1" layout_height="26px" textColor="#FFB86B" textSize="8" gravity="center" singleLine="true"/>' +
+      '<TextView id="rcMem" text="--" layout_width="0" layout_weight="1" layout_height="26px" textColor="#64C7FF" textSize="8" gravity="center" singleLine="true"/>' +
+      '<TextView id="rcJvm" text="--" layout_width="0" layout_weight="1" layout_height="26px" textColor="#FFD54F" textSize="8" gravity="center" singleLine="true"/>' +
+    '</horizontal>' +
     '<TextView id="toastCapsule" textSize="12" textColor="#FFFFFF" gravity="center"' +
     ' singleLine="true" ellipsize="end" visibility="gone"' +
     ' layout_gravity="top|center_horizontal" marginTop="38"' +
@@ -4233,6 +4277,10 @@ _根视图 = ui.layout(
     try { files.write(痕迹目录 + "/网页图片批量下载器_崩溃.txt", "ui.layout 失败：\n" + String(_布局错) + "\n" + (_布局错 && _布局错.stack ? _布局错.stack : "")); } catch (x) {}
     threads.start(function () { 让位退出(); });
 }
+
+// v6.79：资源悬浮条按钮与拖动挂载
+try { ui.resToggle.on("click", function () { 设资源条(!悬浮条开); }); } catch (e) { try { 记日志("资源条开关挂载失败：" + e); } catch (e2) {} }
+try { 挂资源条拖动(); } catch (e) {}
 
 // ===== v6.73 设置面板兜底（修「无法调用 undefined 的方法 setVisibility」崩退）=====
 // 报错根因面：点 btnSet 时 ui.setPanel 取不到（同刻 mainCol/albumPanel/pvPanel/btnSet 都在）。这里开局就把面板实体引用抓牢，
@@ -4789,7 +4837,7 @@ function 顶条闪(文字) {
     var 代 = ++闪条代;
     ui.run(function () {
         try {
-            ui.flashBar.setText(文);
+            ui.flashBar.setText("   " + 文);   // v6.77：前置三个空格，躲开顶部刘海弧边（老板令 11:03）
             try {   // v6.52：浏览/全屏两种模式窗口顶都=屏幕顶（温和铺顶），横幅贴顶+2dp 余量＝正好堆进刘海条（v6.47 的 inset 下移只对全屏成立、浏览模式反而落到网页顶部继续遮挡——已废）
                 var lpF = ui.flashBar.getLayoutParams();
                 if (lpF) { lpF.topMargin = Math.round(2 * (密度() || 2.6)); ui.flashBar.setLayoutParams(lpF); }
@@ -4798,7 +4846,7 @@ function 顶条闪(文字) {
         } catch (e) {}
     });
     threads.start(function () {
-        try { sleep(1000); } catch (e) { return; }
+        try { sleep(2000); } catch (e) { return; }   // v6.80：1 秒→2 秒（老板：一闪而过看不清）
         if (代 === 闪条代) ui.run(function () { try { ui.flashBar.setVisibility(8); } catch (e) {} });
     });
 }
@@ -5136,7 +5184,7 @@ function 弹网址列表(标题, 列, 长按删, 点菜单, 说明钮) {
 
 var 胶囊还原 = null;     // v3.42：胶囊提醒的归还定时器（非空=占用中）
 var 胶囊底就绪 = false;  // 胶囊半透明圆角底只初始化一次
-function 胶囊提示(文) {
+function 胶囊提示(文, 常驻) {
     ui.run(function () {
         try {
             // v3.42：相册面板是全屏黑底，会把网页侧标题行盖住——
@@ -5155,11 +5203,11 @@ function 胶囊提示(文) {
                 }
                 胶囊底就绪 = true;
             }
-            if (胶囊还原) { try { clearTimeout(胶囊还原); } catch (e0) {} }
+            if (胶囊还原) { try { clearTimeout(胶囊还原); } catch (e0) {} 胶囊还原 = null; }
             var 亮 = 0;
             for (var j = 0; j < 表.length; j++) {
                 try {
-                    表[j].setText(String(文));
+                    表[j].setText("   " + String(文));   // v6.77：前置三个空格，躲开顶部刘海弧边
                     try {   // v6.52：铺顶后窗口顶=屏幕顶，胶囊按 XML 38dp 会跑进状态栏条——动态补回一条系统顶 inset，保持「标题行上方」原视觉（alCapsule 随相册顶栏走、不受影响）
                         if (表[j] === ui.toastCapsule) {
                             var lpC = 表[j].getLayoutParams();
@@ -5171,10 +5219,14 @@ function 胶囊提示(文) {
                 } catch (e1) {}
             }
             try { 记日志("胶囊提示：「" + 文 + "」点亮 " + 亮 + "/" + 表.length); } catch (eL) {}
+            if (常驻) {   // v6.76：常驻提示 —— 不设自动隐藏，一直亮到重启为止
+                try { 记日志("胶囊常驻（重启前不撤）：「" + 文 + "」"); } catch (eK) {}
+                return;
+            }
             胶囊还原 = setTimeout(function () {
                 胶囊还原 = null;
                 for (var k = 0; k < 表.length; k++) { try { 表[k].setVisibility(android.view.View.GONE); } catch (e2) {} }
-            }, 1600);
+            }, 2000);   // v6.80：1.6 秒→2 秒
         } catch (e) { try { toast(文); } catch (e2) {} }
     });
 }
@@ -8484,26 +8536,19 @@ function 读文件文本(p) {
         return new java.lang.String(bos.toByteArray(), "UTF-8");
     } catch (e) { return ""; }
 }
-function 采CPU样本() {          // v5.13：差分采样，借5秒一刷天然分拍，零阻塞；首次无基线返回 null
-    var 自s = 读文件文本("/proc/self/stat"), 首 = 读文件文本("/proc/stat");
-    var now = java.lang.System.currentTimeMillis(), 本秒 = 0, 全忙 = 0, 全总 = 0;
+function 采CPU样本() {          // v6.78：只算本进程 CPU（与狐狸助手同一条路线）；整机 /proc/stat 安卓禁读、永远 0，已删
+    var 自s = 读文件文本("/proc/self/stat");
+    var now = java.lang.System.currentTimeMillis(), 本秒 = 0;
     try {
         var fld = 自s.substring(自s.lastIndexOf(")") + 2).split(" ");
         本秒 = (parseInt(fld[11], 10) + parseInt(fld[12], 10)) / 100;   // utime+stime，tick=100/s
     } catch (e1) {}
-    try {
-        var t = 首.substring(0, 首.indexOf("\n") + 1).trim().split(/\s+/);
-        for (var i = 1; i < t.length; i++) 全总 += parseInt(t[i], 10);
-        全忙 = 全总 - parseInt(t[4], 10) - parseInt(t[5], 10);   // 减 idle 与 iowait
-    } catch (e2) {}
     var r = null;
     if (CPU上次样本 && now > CPU上次样本.t) {
         var dt = (now - CPU上次样本.t) / 1000;
-        var 全d = 全总 - CPU上次样本.总;
-        r = { 本: Math.min(999, Math.round((本秒 - CPU上次样本.本) / dt * 100) / 100),
-              全: (全d > 0) ? Math.round((全忙 - CPU上次样本.忙) / 全d * 1000) / 10 : 0 };
+        r = { 本: Math.min(999, Math.round((本秒 - CPU上次样本.本) / dt * 100) / 100) };
     }
-    CPU上次样本 = { t: now, 本: 本秒, 忙: 全忙, 总: 全总 };
+    CPU上次样本 = { t: now, 本: 本秒 };
     return r;
 }
 function 读CPU温度() {          // v5.13：thermal_zone 找 cpu/soc 最热一颗，30 秒缓存
@@ -8531,13 +8576,77 @@ function 堆行文本() {
     try {   // v6.51：老板令——堆报告只写分子分母（已用/总数）；温度拿到才显示，拿不到（"--"）整个不提
         var c = 采CPU样本();
         if (c) {
-            补 = " | CPU：本" + c.本 + "% 全" + c.全 + "%";
+            补 = " | CPU " + c.本 + "%";   // v6.78：只显示一个（老板令：不要分本/全，全永远 0）
             var 温 = 读CPU温度();
             if (温 && 温 !== "--") 补 += " 温" + 温;
         }
     } catch (eC) {}
     return "堆内存：" + 用 + "M/" + 总 + "M · " + (typeof 是打包壳 !== "undefined" && 是打包壳 ? "独立APK" : "主壳") + 补;
 }
+// ===== v6.79：软件内资源悬浮条（照抄狐狸助手四个值：CPU / 温度 / 内存 / Java堆）=====
+var 悬浮条开 = false, 资源条计时 = null;
+var 资源拖 = { x0: 0, y0: 0, l0: 0, t0: 0 };
+
+function 读RSS兆() {
+    try {
+        var t = String(files.read("/proc/self/statm")).split(/\s+/);
+        return Math.round(parseInt(t[1], 10) * 4096 / 1048576);
+    } catch (e) { return 0; }
+}
+
+function 刷资源条() {
+    if (!悬浮条开) return;
+    try { var c = 采CPU样本(); if (c) { try { ui.rcCpu.setText(c.本 + "%"); } catch (e1) {} } } catch (e) {}
+    try { var 温 = 读CPU温度(); if (温 && 温 !== "--") { try { ui.rcTmp.setText(温); } catch (e2) {} } } catch (e) {}
+    try { ui.rcMem.setText(读RSS兆() + "M"); } catch (e) {}
+    try {
+        var rt = java.lang.Runtime.getRuntime();
+        ui.rcJvm.setText(Math.round((rt.totalMemory() - rt.freeMemory()) / 1048576) + "M");
+    } catch (e) {}
+}
+
+function 起资源条循环() {
+    if (资源条计时) return;
+    资源条计时 = setInterval(function () { try { 刷资源条(); } catch (e) {} }, 3000);
+}
+
+function 设资源条(开) {
+    悬浮条开 = !!开;
+    try { 设置.资源条 = 悬浮条开; 存设置(); } catch (e) {}
+    try { ui.resChip.setVisibility(悬浮条开 ? 0 : 8); } catch (e) {}
+    try { ui.resToggle.setText("资源悬浮条：" + (悬浮条开 ? "开" : "关")); } catch (e) {}
+    try { ui.resToggle.setTextColor(android.graphics.Color.parseColor(悬浮条开 ? "#7ED957" : "#9E9E9E")); } catch (e) {}
+    if (悬浮条开) { 刷资源条(); 起资源条循环(); }
+    try { 记日志("资源悬浮条 → " + (悬浮条开 ? "开" : "关")); } catch (e) {}
+}
+
+function 挂资源条拖动() {
+    try {
+        ui.resChip.setOnTouchListener(function (v, ev) {
+            var a = ev.getAction() & 255;
+            if (a === 0) {
+                资源拖.x0 = ev.getRawX(); 资源拖.y0 = ev.getRawY();
+                资源拖.l0 = v.getLeft(); 资源拖.t0 = v.getTop();
+                return true;
+            }
+            if (a === 2) {
+                var dx = Math.round(ev.getRawX() - 资源拖.x0), dy = Math.round(ev.getRawY() - 资源拖.y0);
+                try {
+                    var p = v.getLayoutParams();
+                    if (p instanceof android.widget.FrameLayout.LayoutParams) {
+                        p.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
+                        p.leftMargin = Math.max(0, 资源拖.l0 + dx);
+                        p.topMargin = Math.max(0, 资源拖.t0 + dy);
+                        v.setLayoutParams(p);
+                    }
+                } catch (e2) {}
+                return true;
+            }
+            return true;
+        });
+    } catch (e) { try { 记日志("资源条拖动挂载失败：" + e); } catch (e3) {} }
+}
+
 function 刷新设置显示() {
     try { ui.mwV.setText(设置.最小宽 === 0 ? "不限" : (设置.最小宽 + "")); } catch (e) {}
     try { ui.mhV.setText(设置.最小高 === 0 ? "不限" : (设置.最小高 + "")); } catch (e) {}
