@@ -399,12 +399,15 @@ function _draftLoad(){
     return v;
   } catch(e){ return ''; }
 }
+let _draftLockKey = '';                    /* 起笔那一刻的会话键：编辑期间不随锚点漂移 */
+el.ent.addEventListener('focus', () => { _draftLockKey = _draftKey(); });
+el.ent.addEventListener('blur', () => { _draftLockKey = ''; });
 function _draftSave(v){
   try {
     const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
-    const k = _draftKey();
+    const k = _draftLockKey || _draftKey();
     if (!k) return;                        /* 没会话不存，杜绝 default 桶串台 */
-    const cid = _convId();
+    const cid = String(k).split('|').slice(1).join('|') || _convId();
     const body = String(v == null ? '' : v);
     let ts = {};
     try { ts = JSON.parse(localStorage.getItem(LS_DRAFT_TS) || '{}'); } catch(e){ ts = {}; }
@@ -424,7 +427,8 @@ function _draftMarkSent(){
   } catch(e){}
 }
 function _draftRestore(){
-  try { if (el.ent.value.trim()) return;
+  try { if (document.activeElement === el.ent) return;   /* 编辑优先：正在输入不往框里塞字 */
+        if (el.ent.value.trim()) return;
         const d = _draftLoad();
         if (d){ el.ent.value = d;
                 if (typeof refreshSendBtn === 'function') refreshSendBtn();
@@ -437,20 +441,26 @@ function _draftWriteKey(k, v){
         else delete o[k];
         localStorage.setItem(LS_DRAFT, JSON.stringify(o)); } catch(e){}
 }
+function _userSwitchedRecently(){
+  try { return (Date.now() - Number(window.__convSwitchAt || 0)) < 6000; } catch(e){ return false; }
+}
 setInterval(() => {
   try {
     const k = _draftKey();
     if (!k) return;                 /* 没有会话ID（切换空窗）→ 什么都不搬，防落进全局桶 */
+    /* 编辑优先（老板令 2026-12-19）：正在输入框里编辑时，任何自动清空/还原一律不做 */
+    if (document.activeElement === el.ent) return;
     if (k === _draftAnchor) return;
     const prev = _draftAnchor;
     _draftAnchor = k;
-    /* 2026-12-12（防串台）：切会话/切服务器时，框里剩下的字先归还给上一会话的
-       草稿，再清空输入框，最后铺当前会话自己的草稿——绝不把 A 的话带进 B 发送。 */
+    /* 只有用户真去点了另一个会话才清框；锚点自己漂移不算，免得把正在编辑的字清掉 */
     if (prev && prev !== 'default'){
       if (String(el.ent.value || '').trim()) _draftWriteKey(prev, el.ent.value);
-      el.ent.value = '';
-      if (typeof refreshSendBtn === 'function') refreshSendBtn();
-      if (typeof entFit === 'function') entFit();
+      if (_userSwitchedRecently()){
+        el.ent.value = '';
+        if (typeof refreshSendBtn === 'function') refreshSendBtn();
+        if (typeof entFit === 'function') entFit();
+      }
     }
     _draftRestore();
   } catch(e){}
