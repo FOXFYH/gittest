@@ -310,13 +310,16 @@ body.fmsg #fexit{display:block;}
   padding:6px 8px;
   background:#fff; border-top:1px solid var(--bd); flex:none;}
 /* 1.39：输入行小按钮统一正方形 36×36 */
-#btn_fvwr,#btn_copy,#btn_ding{width:36px; min-width:36px;
+#btn_fvwr,#btn_copy,#btn_clear,#btn_ding{width:36px; min-width:36px;
   height:36px; min-height:36px; padding:0; flex:none; font-size:15px;
   display:inline-flex; align-items:center; justify-content:center;}
 /* 1.40：📋 复制 只在输入框放大态出现，小态隐藏（省地方）。
    本版不做「取回」⇩ 按钮（用户口径：CLI 版不需要那个按钮）。 */
 #btn_copy{display:none;}
 #input_row.grow #btn_copy{display:inline-flex; order:1;}
+/* 2026-12-19（老板令）：✖ 一键清空输入框——同款放大态小工具。 */
+#btn_clear{display:none;}
+#input_row.grow #btn_clear{display:inline-flex; order:1;}
 /* 2.03：新增「急」加急插入按钮（对齐 TRAE T63）——同款正方形 36×36；
    未选＝白底常态 / 选中＝红底白字（醒目、可辨）；小态隐藏、放大态才出现
    （`order:1` 跳顶行，与 📋 同排）。纯按钮切换（非原生 checkbox），
@@ -623,6 +626,7 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
 <div id="input_row" data-page-node-id="4SbcgInOVBwoSjxfG8vuPl">
   <button id="btn_fvwr" title="打开本地文件查看器，选路径插入" data-page-node-id="QRsCF9SzbHEwxBS7rqEsrK">📂</button>
   <button id="btn_copy" title="复制输入框内容到剪贴板" data-page-node-id="MzRkQwT9pLxVbNcH6yEjU3">📋</button>
+  <button id="btn_clear" title="一键清空输入框" data-page-node-id="WBClearInputBtn20261219">✖</button>
   <button id="btn_urgent" title="加急插入对话流（勾上后本次发送若进托管队列则立即插队发送、不干等队尾；默认不记忆）" data-page-node-id="WBurgentT63Btn20261019">急</button>
   <button id="btn_ding" title="钉：本条发送时末尾加一句「这条对话要到钉钉上回复」（一次性，发完自动熄灭）" data-page-node-id="DingTailBtn20261204">钉</button>
   <textarea id="ent" placeholder="输入消息…" rows="1" enterkeyhint="enter"></textarea>
@@ -1390,6 +1394,7 @@ const el = {
   edit_row: $('edit_row'),                    /* 1.53：队列取回修改横幅 */
   ent: $('ent'), send: $('btn_send'),
   copy: $('btn_copy'),                       /* 1.40：复制输入框内容（放大态） */
+  clr: $('btn_clear'),                       /* 2026-12-19：一键清空输入框（放大态） */
   urgent: $('btn_urgent'),                   /* 2.03：加急插入勾选（放大态「急」） */
   ding: $('btn_ding'),                       /* 3.03：钉——一次性尾巴开关 */
   input_row: $('input_row'),
@@ -7320,7 +7325,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.28';   /* 3.28（2026-12-18 老板报「SW 还和 HM 的都混杂在一起了」根治）：
+const VER = '3.29';   /* 3.29（2026-12-19 老板令）：输入行放大态新增 ✖ 一键清空输入框（同 📋/急/钉 同款小工具，清字并刷新发送键）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -9769,6 +9774,11 @@ bindGrowBtn(el.copy, () => {     // 1.40：一键复制输入框内容（放大�
   /* 判空必须走 trim —— 框内恒有 3 个空行，`!t` 会假报"已复制" */
   if (!t.trim()){ flash('输入框是空的，没东西可复制'); return; }
   copyText(foxStripTail(t));      // 复用 1.24 的 copyText（含非安全上下文兜底）；2.52：顺带剥尾
+});
+/* 2026-12-19（老板令）：✖ 一键清空输入框（放大态小工具）——清字并刷新发送键。 */
+bindGrowBtn(el.clr, () => {
+  try { el.ent.value = ''; refreshSendBtn(); entFit(); el.ent.focus(); } catch(e){}
+  flash('已清空输入框', 'var(--blue)', 1500);
 });
 /* 2.03：「急」加急插入勾选（放大态顶行）——对齐 TRAE T63。
    未选＝白底常态 / 选中＝红底（醒目）。点它＝取反本次发送的「加急」标志
