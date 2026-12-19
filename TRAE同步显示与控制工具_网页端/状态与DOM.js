@@ -89,6 +89,7 @@ const el = {
   input_row: $('input_row'),
   ent: $('ent'), take: $('btn_take'),
   copy: $('btn_copy'),
+  clr: $('btn_clear'),             /* 一键清空输入框（2026-12-19 老板令） */
   urgent: $('btn_urgent'),        /* T63：加急插入勾选（放大态顶行「急」） */
   ding: $('btn_ding'),            /* 2.357：钉——一次性尾巴开关（放大态顶行最右） */
   send: $('btn_send'),
