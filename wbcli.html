@@ -626,7 +626,7 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
 <div id="input_row" data-page-node-id="4SbcgInOVBwoSjxfG8vuPl">
   <button id="btn_fvwr" title="打开本地文件查看器，选路径插入" data-page-node-id="QRsCF9SzbHEwxBS7rqEsrK">📂</button>
   <button id="btn_copy" title="复制输入框内容到剪贴板" data-page-node-id="MzRkQwT9pLxVbNcH6yEjU3">📋</button>
-  <button id="btn_clear" title="一键清空输入框" data-page-node-id="WBClearInputBtn20261219">✖</button>
+  <button id="btn_clear" title="一键清空输入框（会二次确认）" data-page-node-id="WBClearInputBtn20261219">清</button>
   <button id="btn_urgent" title="加急插入对话流（勾上后本次发送若进托管队列则立即插队发送、不干等队尾；默认不记忆）" data-page-node-id="WBurgentT63Btn20261019">急</button>
   <button id="btn_ding" title="钉：本条发送时末尾加一句「这条对话要到钉钉上回复」（一次性，发完自动熄灭）" data-page-node-id="DingTailBtn20261204">钉</button>
   <textarea id="ent" placeholder="输入消息…" rows="1" enterkeyhint="enter"></textarea>
@@ -7325,7 +7325,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.29';   /* 3.29（2026-12-19 老板令）：输入行放大态新增 ✖ 一键清空输入框（同 📋/急/钉 同款小工具，清字并刷新发送键）。
+const VER = '3.30';   /* 3.30（2026-12-19 老板实测报「点了没效果」）：清空按钮改 pointerdown 先接（bindGrowBtn 已挡失焦）、点击弹确认再清；按钮字由 ✖ 改「清」。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -9775,8 +9775,10 @@ bindGrowBtn(el.copy, () => {     // 1.40：一键复制输入框内容（放大�
   if (!t.trim()){ flash('输入框是空的，没东西可复制'); return; }
   copyText(foxStripTail(t));      // 复用 1.24 的 copyText（含非安全上下文兜底）；2.52：顺带剥尾
 });
-/* 2026-12-19（老板令）：✖ 一键清空输入框（放大态小工具）——清字并刷新发送键。 */
+/* 2026-12-19（老板令）：清 一键清空输入框（放大态小工具）——先确认再清字。 */
 bindGrowBtn(el.clr, () => {
+  if (!el.ent.value.trim()){ flash('输入框已经是空的'); return; }
+  if (!confirm('确定清空输入框吗？')) return;
   try { el.ent.value = ''; refreshSendBtn(); entFit(); el.ent.focus(); } catch(e){}
   flash('已清空输入框', 'var(--blue)', 1500);
 });
