@@ -250,7 +250,7 @@ function cmd(c, a, convSid){
   if (c === 'send' || c === 'interject') actSend('send');
   if (c === 'send' || c === 'interject'){
     el.ent.value = '';
-    try { _draftSave(''); } catch(e){}   /* 点了发送才清掉落盘草稿 */
+    try { _draftSave(''); _draftMarkSent(); } catch(e){}   /* 点了发送才清掉落盘草稿，并记已发送 */
     renderAll();
   }
 }
@@ -339,49 +339,89 @@ const LS_DRAFT = 'trae_webm_draft_v1';
 /* 2026-12-12（防串台）：草稿键＝服务器tag|完整会话ID。旧版第二段用「稳定键」
    （通常就是会话名），同名不同号的两个会话会共用一份草稿；现改按 sid 分开，
    并兼容读旧键——首次读到旧键即搬到新键，用户手里的草稿不丢。 */
+/* 2026-12-19（老板令·草稿只保留到「再次本地编辑/发送」为止）：
+   旧实现的草稿键会在锚点短暂为空/切换中途变成 tag|default、tag|sid、tag|full
+   多个别名，发送时只清掉当时那一个，别的副本留在盘里，之后每次进会话又被
+   还原出来——这就是「早就不等了，旧话还老跑出来」的根。
+   现在的规矩：
+   ① 没有会话ID就不存、不读（彻底废掉 default 桶）；
+   ② 草稿键＝服务器实例号|会话ID，读写前先清掉同会话的所有别名副本；
+   ③ 发送时清草稿并记「已发送时刻」；还原时草稿比这个时刻旧 → 直接丢弃；
+   ④ 只要用户又在框里打字（本地编辑），旧草稿即被新内容覆盖并清别名。 */
+const LS_DRAFT_TS = 'trae_webm_draft_ts_v1';
+const LS_DRAFT_SENT = 'trae_webm_draft_sent_v1';
 function _draftTag(){
   try { return (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : ''; } catch(e){}
   return '';
 }
-function _draftKey(){
-  try {
-    const tag = _draftTag() || String(S.cur || '') || '默认';
-    const full = String(S.anchorFull || '');
-    const sk = String(S.anchorSid
-        || (typeof curSid === 'function' ? curSid() : '') || '');
-    return tag + '|' + (full || sk || 'default');
-  }
-  catch(e){ return 'default'; }
+function _convId(){
+  const f = String((typeof S !== 'undefined' && S && S.anchorFull) || '');
+  const s = String((typeof S !== 'undefined' && S && S.anchorSid)
+    || (typeof curSid === 'function' ? curSid() : '') || '');
+  return f || s || '';
 }
-function _draftKeyOld(){
-  try {
-    const tag = _draftTag() || String(S.cur || '') || '默认';
-    return tag + '|' + String(S.anchorSid
-        || (typeof curSid === 'function' ? curSid() : '') || 'default');
-  }
-  catch(e){ return 'default'; }
+function _draftKey(){
+  try { const cid = _convId(); if (!cid) return '';
+        return _draftTag() + '|' + cid; } catch(e){ return ''; }
+}
+function _draftKeyOld(){ return _draftKey(); }
+function _draftPurgeAlias(o, k, cid){
+  /* 清掉同一会话的其它别名副本（旧键/半锚键），只留 k。 */
+  if (!cid) return;
+  Object.keys(o).forEach(kk => {
+    if (kk === k) return;
+    const tail = String(kk).split('|').slice(1).join('|');
+    if (tail === cid || tail.endsWith('|' + cid)) delete o[kk];
+  });
 }
 function _draftLoad(){
-  try { const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
-        const k = _draftKey();
-        if (o[k] != null) return String(o[k] || '');
-        const ko = _draftKeyOld();
-        if (ko !== k && o[ko] != null){
-          const v = String(o[ko] || '');
-          if (v){ o[k] = v; delete o[ko];
-                  localStorage.setItem(LS_DRAFT, JSON.stringify(o)); }
-          return v;
-        }
-        return '';
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
+    const k = _draftKey();
+    if (!k) return '';
+    const cid = _convId();
+    let v = (o[k] != null) ? String(o[k] || '') : '';
+    if (!v) {                              /* 兼容旧键：按 sid 结尾找一次 */
+      const hit = Object.keys(o).find(kk =>
+        String(kk).split('|').slice(1).join('|') === cid
+        || String(kk).endsWith('|' + cid));
+      if (hit) v = String(o[hit] || '');
+    }
+    if (!v) return '';
+    /* 发送过之后，旧草稿一律作废（老板口径：又发了话就是不要它了）。 */
+    let sentAt = 0, ts = 0;
+    try { sentAt = Number((JSON.parse(localStorage.getItem(LS_DRAFT_SENT) || '{}')[cid]) || 0); } catch(e){}
+    try { ts = Number((JSON.parse(localStorage.getItem(LS_DRAFT_TS) || '{}')[k]) || 0); } catch(e){}
+    if (sentAt && (!ts || sentAt > ts)) {
+      delete o[k]; localStorage.setItem(LS_DRAFT, JSON.stringify(o));
+      return '';
+    }
+    return v;
   } catch(e){ return ''; }
 }
 function _draftSave(v){
-  try { const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
-        const k = _draftKey(), ko = _draftKeyOld();
-        if (String(v == null ? '' : v).trim()) o[k] = String(v);
-        else delete o[k];
-        if (ko !== k) delete o[ko];      /* 新键生效后旧键不再留，防同名会话串读 */
-        localStorage.setItem(LS_DRAFT, JSON.stringify(o)); } catch(e){}
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
+    const k = _draftKey();
+    if (!k) return;                        /* 没会话不存，杜绝 default 桶串台 */
+    const cid = _convId();
+    const body = String(v == null ? '' : v);
+    let ts = {};
+    try { ts = JSON.parse(localStorage.getItem(LS_DRAFT_TS) || '{}'); } catch(e){ ts = {}; }
+    _draftPurgeAlias(o, k, cid);
+    if (body.trim()) { o[k] = body; ts[k] = Date.now(); }
+    else { delete o[k]; delete ts[k]; }
+    localStorage.setItem(LS_DRAFT, JSON.stringify(o));
+    localStorage.setItem(LS_DRAFT_TS, JSON.stringify(ts));
+  } catch(e){}
+}
+function _draftMarkSent(){
+  try {
+    const cid = _convId(); if (!cid) return;
+    const m = JSON.parse(localStorage.getItem(LS_DRAFT_SENT) || '{}');
+    m[cid] = Date.now();
+    localStorage.setItem(LS_DRAFT_SENT, JSON.stringify(m));
+  } catch(e){}
 }
 function _draftRestore(){
   try { if (el.ent.value.trim()) return;
@@ -400,6 +440,7 @@ function _draftWriteKey(k, v){
 setInterval(() => {
   try {
     const k = _draftKey();
+    if (!k) return;                 /* 没有会话ID（切换空窗）→ 什么都不搬，防落进全局桶 */
     if (k === _draftAnchor) return;
     const prev = _draftAnchor;
     _draftAnchor = k;
