@@ -126,7 +126,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.72";  // v6.72 热更转正失败事故根治（老板 12-19 08:48 报「一搞又退到 5.11 了」）：公共启动日志铁证 08:42「检查失败：缓存转正失败」——v6.70 原子写用 files.rename(_tmp, 缓存文件全路径)，AutoX 实测 files.rename 传目标全路径静默返回 false、文件不动（老踩坑：须 java.io.File.renameTo），且 v6.70 先 remove 旧缓存再 rename → 旧缓存被删＋新缓存转不了正＝壳无缓存可跑，每次开壳都被打回内置本体 v5.12。修三刀：①转正改 new java.io.File(_tmp).renameTo(新 File(缓存文件))，失败兜底 files.write 覆盖写＋回读长度校验，两路都败才报错且旧缓存原样保留（绝不先删旧缓存，最坏继续跑老版不回退本体）②检查更新写 _tmp 前先清残留 .tmp、转正完删 .tmp ③判坏/热更异常两处坏版改名同改 java renameTo（失败才 remove 缓存）
+var APP_VERSION = "v6.73";  // v6.73 设置按钮「无法调用 undefined 的方法 setVisibility」崩退修复（12-19 09:00/09:23 老板报点菜单就报错退）：报错栈 #85(eval)#8640＝btnSet 点击回调 ui.setPanel.setVisibility(0) 时 ui.setPanel 为 undefined（同刻 ui.mainCol/albumPanel/pvPanel/btnSet 都在；v6.64 起 打开网页设置 用 removeView+addView 换层，一旦换层半路异常面板脱树/查不到就永远 undefined）。修四刀：①开局布局后实拍面板引用 _设置面板实（ui.setPanel 拿不到就按标题文字"网页图片批量下载器 设置"从根视图扫回）②统一走 取设置面板视图()/显示设置面板(0|8)：引用没了按文字再扫、脱树了显示时补挂回根③v6.64 换层改 FrameLayout.bringChildToFront（原子提层，不再 removeView+addView 两步）④点设置钮整段 try/catch 兜底并记日志。 v6.72 热更转正失败事故根治（老板 12-19 08:48 报「一搞又退到 5.11 了」）：公共启动日志铁证 08:42「检查失败：缓存转正失败」——v6.70 原子写用 files.rename(_tmp, 缓存文件全路径)，AutoX 实测 files.rename 传目标全路径静默返回 false、文件不动（老踩坑：须 java.io.File.renameTo），且 v6.70 先 remove 旧缓存再 rename → 旧缓存被删＋新缓存转不了正＝壳无缓存可跑，每次开壳都被打回内置本体 v5.12。修三刀：①转正改 new java.io.File(_tmp).renameTo(新 File(缓存文件))，失败兜底 files.write 覆盖写＋回读长度校验，两路都败才报错且旧缓存原样保留（绝不先删旧缓存，最坏继续跑老版不回退本体）②检查更新写 _tmp 前先清残留 .tmp、转正完删 .tmp ③判坏/热更异常两处坏版改名同改 java renameTo（失败才 remove 缓存）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -3763,8 +3763,9 @@ function 关同步面板() {
 
 
 // 三、界面
+var _根视图 = null;   // v6.73：接住 ui.layout 返回的根视图，供设置面板兜底查找/补挂
 try {
-ui.layout(
+_根视图 = ui.layout(
     '<frame>' +
     '<vertical id="mainCol" layout_width="match_parent" layout_height="match_parent" bg="#000000">' +
       // ---- 顶部地址栏（v3.45：留白统一减半——行 padding 四向=1、钮 margin=1、输入框 38→34、三钮 36→34，省出的高度全给网页显示区）----
@@ -4178,6 +4179,56 @@ ui.layout(
     threads.start(function () { 让位退出(); });
 }
 
+// ===== v6.73 设置面板兜底（修「无法调用 undefined 的方法 setVisibility」崩退）=====
+// 报错根因面：点 btnSet 时 ui.setPanel 取不到（同刻 mainCol/albumPanel/pvPanel/btnSet 都在）。这里开局就把面板实体引用抓牢，
+// 之后一律走 取设置面板视图()/显示设置面板()：ui.setPanel 没有就按面板标题文字从视图树扫回；脱树了显示时补挂回根。
+var _设置面板实 = null;
+function _找含字视图(v, 字) {
+    try {
+        if (!v) return null;
+        if (v.getText && String(v.getText()) === 字) return v;
+        var n = 0; try { n = v.getChildCount(); } catch (e0) { n = 0; }
+        for (var i = 0; i < n; i++) {
+            var r = _找含字视图(v.getChild(i), 字);
+            if (r) return r;
+        }
+    } catch (e) {}
+    return null;
+}
+function 取设置面板视图() {
+    if (_设置面板实) return _设置面板实;
+    try { if (ui.setPanel) { _设置面板实 = ui.setPanel; return _设置面板实; } } catch (e0) {}
+    try {
+        var 根0 = _根视图;
+        if (!根0) 根0 = activity.getWindow().getDecorView();
+        var 标 = _找含字视图(根0, "网页图片批量下载器 设置");
+        if (标 && 标.getParent()) { _设置面板实 = 标.getParent(); return _设置面板实; }
+    } catch (e1) {}
+    return null;
+}
+function 显示设置面板(v) {
+    var p = 取设置面板视图();
+    if (!p) return false;
+    try {
+        if (v === 0 && !p.getParent()) {   // 万一被摘出树（v6.64 removeView 后没挂回去），补挂回根
+            var 根1 = _根视图;
+            if (!根1) 根1 = activity.getWindow().getDecorView();
+            根1.addView(p);
+            记日志("v6.73 设置面板曾脱树，已补挂回根");
+        }
+        p.setVisibility(v);
+        return true;
+    } catch (e) { return false; }
+}
+try {
+    try { _设置面板实 = ui.setPanel || null; } catch (eS0) {}
+    if (!_设置面板实) { try { var _标S = _找含字视图(_根视图 || activity.getWindow().getDecorView(), "网页图片批量下载器 设置"); if (_标S) _设置面板实 = _标S.getParent(); } catch (eS1) {} }
+    var _需检 = ["mainCol", "btnSet", "setPanel", "setClose", "albumPanel", "alSetPanel", "pvPanel", "synPanel", "gridPanel", "singlePanel", "loadingOverlay", "flashBar", "toastCapsule", "rightBar", "verText", "heapLine", "web", "urlBox"];
+    var _缺 = [];
+    for (var _qi = 0; _qi < _需检.length; _qi++) { try { if (!ui[_需检[_qi]]) _缺.push(_需检[_qi]); } catch (eQ0) { _缺.push(_需检[_qi] + "(异常)"); } }
+    记日志("v6.73 控件自检：ui.setPanel=" + (typeof ui.setPanel) + " 实拍面板=" + (_设置面板实 ? "有" : "无") + " 根视图=" + (_根视图 ? "有" : "无") + " 缺=" + (_缺.length ? _缺.join(",") : "无"));
+} catch (eSlf) {}
+
 var 浏览铺顶开 = true;   // v6.52：浏览模式温和铺顶开关（true=mainCol 自动补状态栏 padding，地址栏视觉原位；false=全屏铺图期间，padding 清零保铺满）
 try {
     ui.run(function () {
@@ -4203,7 +4254,7 @@ try {
 var wv = ui.web;
 var 页面就绪 = false;
 
-try { ui.setPanel.setVisibility(8); } catch (e) {}
+try { 显示设置面板(8); } catch (e) {}
 try { ui.pvPanel.setVisibility(8); } catch (e) {}
 try { ui.gridPanel.setVisibility(8); } catch (e) {}
 try { ui.singlePanel.setVisibility(8); } catch (e) {}
@@ -8637,9 +8688,16 @@ try { ui.btnBack.on("click", function () {
 }); } catch (e) {}
 try { ui.btnGrab.on("click", function () { 抓图(); }); } catch (e) {}
 try { ui.btnSingle.on("click", function () { 进入单图(); }); } catch (e) {}
-try { ui.btnSet.on("click", function () { 刷新设置显示(); ui.setPanel.setVisibility(0); }); } catch (e) {}
+try { ui.btnSet.on("click", function () {
+    try {
+        var _p0 = 取设置面板视图();
+        记日志("设置按钮点击：ui.setPanel=" + (typeof ui.setPanel) + " 实拍=" + (_设置面板实 ? "有" : "无") + " 现查=" + (_p0 ? "有" : "无"));
+        刷新设置显示();
+        if (!显示设置面板(0)) { try { toast("设置面板找不到，请退出重进一次"); } catch (eT) {} }
+    } catch (eBtn) { try { 记日志("设置按钮异常：" + eBtn); } catch (eL) {} }
+}); } catch (e) {}
 // v6.36 设置面板堆行刷新并入总心跳（原独立 setInterval 5s；面板开着才真刷）
-try { ui.setClose.on("click", function () { ui.setPanel.setVisibility(8); }); } catch (e) {}
+try { ui.setClose.on("click", function () { 显示设置面板(8); }); } catch (e) {}
 try {
     ui.parTog.on("click", function () {
         设置.并列只展 = (设置.并列只展 === false);   // 开↔关
@@ -8669,7 +8727,7 @@ function 问彻底退出() {
 }
 try { ui.btnExit.on("click", function () { 问彻底退出(); }); } catch (e) {}
 try { ui.alSetExit.on("click", function () { 关闭相册设置(); 问彻底退出(); }); } catch (e) {}
-try { ui.synOpen.on("click", function () { ui.setPanel.setVisibility(8); 开同步面板(); }); } catch (e) {}
+try { ui.synOpen.on("click", function () { 显示设置面板(8); 开同步面板(); }); } catch (e) {}
 try { ui.setAlb.on("click", function () { 关闭网页设置(); 打开相册设置(); }); } catch (e) {}   // v6.51：网页设置 ⇄ 相册设置 互跳
 try { ui.synOpen2.on("click", function () { 关闭相册设置(); 开同步面板(); }); } catch (e) {}
 try { ui.alSetWeb.on("click", function () { 关闭相册设置(); 打开网页设置(); }); } catch (e) {}
@@ -16664,8 +16722,8 @@ function 打开相册设置() {
     try { ui.alSetPanel.setVisibility(0); } catch (e) {}
 }
 function 关闭相册设置() { try { ui.alSetPanel.setVisibility(8); } catch (e) {} }
-function 打开网页设置() { try { 刷新设置显示(); ui.setPanel.setVisibility(0); var _p = ui.setPanel.getParent(); if (_p && _p.getChildAt(_p.getChildCount() - 1) !== ui.setPanel) { _p.removeView(ui.setPanel); _p.addView(ui.setPanel); } } catch (e) {} }   // v6.64：置顶修复——XML 里 setPanel(3771) 排在 albumPanel(3906) 之前，相册模式下 albumPanel 全屏盖在 setPanel 上面，从相册设置跳「网页」时 setPanel 显示了也被压在底下看不见＝老板报「跳不到」；显示后把它 removeView+addView 挪到根 frame 最上层，网页→相册方向本来就正常（alSetPanel 天然在 albumPanel 之上）不动
-function 关闭网页设置() { try { ui.setPanel.setVisibility(8); } catch (e) {} }
+function 打开网页设置() { try { 刷新设置显示(); var p = 取设置面板视图(); if (!p) { 记日志("打开网页设置：设置面板找不到"); return; } if (!p.getParent()) { try { var rz = _根视图; if (!rz) rz = activity.getWindow().getDecorView(); rz.addView(p); 记日志("打开网页设置：面板曾脱树已补挂回根"); } catch (ePa) {} } p.setVisibility(0); var _p = p.getParent(); if (_p && _p.getChildAt(_p.getChildCount() - 1) !== p) { try { _p.bringChildToFront(p); } catch (eBr) { try { _p.removeView(p); _p.addView(p); } catch (eRa) {} } } } catch (e) {} }   // v6.64：置顶修复；v6.73：改 bringChildToFront 原子提层＋取设置面板视图兜底（原 removeView+addView 一旦半路异常会把面板摘出树，之后再点 ⚙ 就 ui.setPanel undefined 崩）
+function 关闭网页设置() { 显示设置面板(8); }
 function 刷新相册设置显示() {
     var 高 = android.graphics.Color.parseColor("#7CFC00"), 常 = android.graphics.Color.parseColor("#FFFFFF");
     try { ui.soSlot.setTextColor(设置.相册排序 === "排序位" ? 高 : 常); } catch (e) {}
@@ -16923,7 +16981,8 @@ function onBackKey(e) {
     if (ui.gridPanel.getVisibility() === 0) { 切换主视图(); return; }
     if (ui.pvPanel.getVisibility() === 0) { ui.pvPanel.setVisibility(8); return; }
     if (ui.synPanel.getVisibility() === 0) { ui.synPanel.setVisibility(8); return; }
-    if (ui.setPanel.getVisibility() === 0) { ui.setPanel.setVisibility(8); return; }
+    var _spBk = 取设置面板视图();
+    if (_spBk && _spBk.getVisibility() === 0) { _spBk.setVisibility(8); return; }
     if (池后退()) { }
     else if (wv.canGoBack()) { 刚点了后退 = true; wv.goBack(); }
     else if (now - 上次提示 < 2000) { 结束(); }
@@ -18605,7 +18664,7 @@ threads.start(function () {
         try { if (心跳到("落状态", 15000)) { if (!已让位) 落状态("心跳"); } } catch (eCC) {}             // 状态文件心跳（5s→15s，老板批）
         try { if (心跳到("同步外部", 2000)) 职责_同步外部(); } catch (eCD) {}               // 外部上传进度显示（1s→2s）
         try { if (心跳到("删选条", 1000)) 职责_删选条(); } catch (eCE) {}                   // 删除后选择条收尾（1s）
-        try { if (心跳到("设置堆行", 5000)) { ui.run(function () { try { if (ui.setPanel.getVisibility() === 0) ui.heapLine.setText(堆行文本()); } catch (eHv) {} }); } } catch (eCF) {}   // 设置面板堆行（5s）
+        try { if (心跳到("设置堆行", 5000)) { ui.run(function () { try { var _spHv = 取设置面板视图(); if (_spHv && _spHv.getVisibility() === 0) ui.heapLine.setText(堆行文本()); } catch (eHv) {} }); } } catch (eCF) {}   // 设置面板堆行（5s）
     }
 });
 
