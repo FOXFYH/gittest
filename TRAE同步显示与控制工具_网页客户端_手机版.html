@@ -8,7 +8,7 @@
 <title>TRAE远程 v2.447</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
-  <link rel="stylesheet" href="TRAE同步显示与控制工具_网页端/样式.css?v=2.451">
+  <link rel="stylesheet" href="TRAE同步显示与控制工具_网页端/样式.css?v=2.452">
 </head>
 <body data-page-node-id="qRiwCSFLazZMRFNCTEeA7S">
 
@@ -55,6 +55,7 @@
   <textarea id="ent" placeholder="输入消息…" rows="1" enterkeyhint="enter"></textarea>
   <button id="btn_take" title="取回 TRAE 输入框残留到此处并清空（编辑不丢）" data-page-node-id="k3pV7nZfJdQx2tRwA5cLm1">⇩</button>
   <button id="btn_copy" title="复制输入框内容到剪贴板" data-page-node-id="MzRkQwT9pLxVbNcH6yEjU3">📋</button>
+  <button id="btn_clear" title="一键清空输入框（本会话草稿一并清掉）" data-page-node-id="ClearInputBtn20261219">✖</button>
   <button id="btn_urgent" title="加急插入对话流（勾上后本次发送立即插队、不排队；默认不记忆）" data-page-node-id="T63urgentBtn20261018">急</button>
   <button id="btn_ding" title="钉：本条发送时末尾加一句「这条对话要到钉钉上回复」（一次性，发完自动熄灭）" data-page-node-id="DingTailBtn20261204">钉</button>
   <button id="btn_send" disabled data-page-node-id="gdIgB3SP1yAwwpnUE2Tfr8">发送</button>
@@ -318,34 +319,34 @@
   }
 })();
 </script>
-<script src="TRAE同步显示与控制工具_网页端/序言.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/常量配置.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/fox协议.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/状态与DOM.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/MD渲染器.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/通用工具.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/会话列表.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/会话备注.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/自我激活.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/待办卡.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/缓存.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/卡片TTS.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/TTS直连.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/消息渲染.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/输入界面.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/诊断.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/连接.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/账本核对.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/电脑名册.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/事件总线.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/上线与界面.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/任务与输入.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/设置与迁移.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/模板.js?v=2.451"></script>
-  <script src="TRAE同步显示与控制工具_网页端/WS收发格式化.js?v=2.451"></script>
-  <script src="TRAE同步显示与控制工具_网页端/提示词库.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/手机缓存查看器.js?v=2.451"></script>
-<script src="TRAE同步显示与控制工具_网页端/启动.js?v=2.451"></script>
+<script src="TRAE同步显示与控制工具_网页端/序言.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/常量配置.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/fox协议.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/状态与DOM.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/MD渲染器.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/通用工具.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/会话列表.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/会话备注.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/自我激活.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/待办卡.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/缓存.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/卡片TTS.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/TTS直连.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/消息渲染.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/输入界面.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/诊断.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/连接.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/账本核对.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/电脑名册.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/事件总线.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/上线与界面.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/任务与输入.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/设置与迁移.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/模板.js?v=2.452"></script>
+  <script src="TRAE同步显示与控制工具_网页端/WS收发格式化.js?v=2.452"></script>
+  <script src="TRAE同步显示与控制工具_网页端/提示词库.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/手机缓存查看器.js?v=2.452"></script>
+<script src="TRAE同步显示与控制工具_网页端/启动.js?v=2.452"></script>
 <!-- 2.300（老板 2026-11-25 18:31「服务器都 297 了我这边仍 293」）：版本哨兵。
      GitHub Pages 对 html 固定 Cache-Control: max-age=600，手机浏览器会吃 10 分钟
      旧缓存。本脚本用 no-store 拉同目录 20 字节的「版本.txt」，发现比本页新就带
