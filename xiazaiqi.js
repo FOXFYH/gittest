@@ -87,7 +87,7 @@ function 跑热更() {
             } else {
                 记("★ 上一轮跑 v" + 新 + " 连续 " + _已试 + " 次未成功（阶段=" + (h.阶段 || "?") + "）→ 判坏版，弃用");
                 记坏版(新);
-                try { files.rename(缓存文件, 私有根 + "/坏版_" + 新 + ".js"); }
+                try { if (!new java.io.File(缓存文件).renameTo(new java.io.File(私有根 + "/坏版_" + 新 + ".js"))) files.remove(缓存文件); }
                 catch (eR) { try { files.remove(缓存文件); } catch (eR2) {} }
                 写健康({ 版本: 新, 成功: false, 阶段: "已判坏版弃用", 尝试: _已试, 时间: Date.now() });
                 return false;
@@ -110,7 +110,7 @@ function 跑热更() {
         return true;
     } catch (e) {
         记("★热更失败：" + e + " ｜" + (e && e.stack ? String(e.stack).split("\n")[0] : ""));
-        try { files.rename(缓存文件, 私有根 + "/坏版_异常.js"); }
+        try { if (!new java.io.File(缓存文件).renameTo(new java.io.File(私有根 + "/坏版_异常.js"))) files.remove(缓存文件); }
         catch (e0) { try { files.remove(缓存文件); } catch (e2) {} }
         写健康({ 版本: "", 成功: false, 阶段: "热更异常:" + e, 时间: Date.now() });
         return false;
@@ -126,7 +126,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.71";  // v6.71 相册↔网页互切闪退定案根治（老板 12-19 报「互切会突然退出去，毛病还在」）：主日志取证定案＝02:40 崩溃复现探针拉起的 AutoX v6.68 引擎未死，与壳每 5s 互写同一公共运行锁文件（03:02:32/03:03:01 两条「锁被别人写了」铁证）→ 壳锁保活判接管时「我在前台()」用 hasWindowFocus()——点网页/相册按钮面板大切换瞬间窗口焦点短暂丢失误判非前台 → 让位退出() 静默 exit（连日志都没有＝查无对证）。修三刀：①职责_锁保活() 前台判定改「我在前台() || 有窗口()」——窗口活着(isFinishing=false+有 windowToken)就不许让位，互切焦点瞬间不再误判；②让位退出() 补记日志（引擎号+原因，静默死从此留痕）；③判接管前锁心跳() 认输逻辑不变，靠①的窗口兜底挡误判
+var APP_VERSION = "v6.72";  // v6.72 热更转正失败事故根治（老板 12-19 08:48 报「一搞又退到 5.11 了」）：公共启动日志铁证 08:42「检查失败：缓存转正失败」——v6.70 原子写用 files.rename(_tmp, 缓存文件全路径)，AutoX 实测 files.rename 传目标全路径静默返回 false、文件不动（老踩坑：须 java.io.File.renameTo），且 v6.70 先 remove 旧缓存再 rename → 旧缓存被删＋新缓存转不了正＝壳无缓存可跑，每次开壳都被打回内置本体 v5.12。修三刀：①转正改 new java.io.File(_tmp).renameTo(新 File(缓存文件))，失败兜底 files.write 覆盖写＋回读长度校验，两路都败才报错且旧缓存原样保留（绝不先删旧缓存，最坏继续跑老版不回退本体）②检查更新写 _tmp 前先清残留 .tmp、转正完删 .tmp ③判坏/热更异常两处坏版改名同改 java renameTo（失败才 remove 缓存）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -207,15 +207,24 @@ function 检查更新(手动) {
             if (是坏版(v)) { 说 = "跳过 v" + v + "（这个版本被判过坏版）"; 好 = true; }
             else if (!版本更大(v, APP_VERSION)) { 说 = "已是最新 " + APP_VERSION; 好 = true; }
             else {
-                // v6.70：原子写缓存——先写 .tmp，回读校验（版本行+尾入口齐全）再 rename 转正。旧法直接写正式缓存，开壳与下载并发时底座会读到半截文件 → eval 语法炸 → 判坏回内置本体（12-19 v6.69 事故真凶）
+                // v6.70：原子写缓存——先写 .tmp，回读校验（版本行+尾入口齐全）再转正。
+                // v6.72 修转正失败事故（12-19 08:42 启动日志「检查失败：缓存转正失败」→ 壳无缓存退回内置本体 v5.12）：AutoX 实测 files.rename(源, 目标全路径) 静默返回 false、文件不动（老踩坑见文件库.js）——v6.70 先 remove 旧缓存再 files.rename → 旧缓存被删、新缓存转不了正 = 每次检查更新都把壳打回本体。
+                // 新顺序：绝不先删旧缓存；先 java.io.File.renameTo（同目录原子覆盖，查返回值）；失败走 files.write 覆盖写兜底＋回读校验；全失败旧缓存仍在（继续跑老版，不回退本体）
                 var _tmp = 缓存文件 + ".tmp";
+                try { files.remove(_tmp); } catch (eT0) {}
                 files.write(_tmp, src);
                 var _chk = files.read(_tmp) || "";
                 var _c1 = String(_chk).indexOf("APP_VERSION") >= 0;
                 var _c2 = String(_chk).indexOf("底座收手") >= 0;
                 if (String(_chk).length < 3000 || !_c1 || !_c2) throw new Error("写入校验失败（" + _chk.length + "字 版本行=" + _c1 + " 尾入口=" + _c2 + "）");
-                try { files.remove(缓存文件); } catch (eW0) {}
-                if (!files.rename(_tmp, 缓存文件)) throw new Error("缓存转正失败");
+                var _转正 = false;
+                try { _转正 = new java.io.File(_tmp).renameTo(new java.io.File(缓存文件)); } catch (eT1) { _转正 = false; }
+                if (!_转正) {   // 兜底：直接覆盖写回正式缓存（files.write 覆盖写老法，成功可验）
+                    try { files.write(缓存文件, _chk); } catch (eT2) {}
+                    try { _转正 = (String(files.read(缓存文件) || "").length === String(_chk).length); } catch (eT3) { _转正 = false; }
+                }
+                try { files.remove(_tmp); } catch (eT4) {}
+                if (!_转正) throw new Error("缓存转正失败（renameTo+覆盖写均未成，旧缓存保留不动）");
                 var 回 = files.read(缓存文件) || "";
                 if (String(回).length !== String(_chk).length) throw new Error("转正后校验失败");
                 说 = "新版 v" + v + " 已下载，下次打开自动生效";
