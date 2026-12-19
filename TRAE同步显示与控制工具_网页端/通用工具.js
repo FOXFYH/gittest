@@ -944,10 +944,16 @@ function adoptSnap(v){
 
 /* 2.206（老板最终合并口径·投递不准覆盖）：服务端帧回填输入框（取出编辑/撤回取回）
    前先看框里有没有还没发出去的其它内容——有就追加到下一行，绝不把前一条覆盖掉。 */
-function fillEntSafe(text){
+const LS_FILL_DEFER = 'trae_webm_fill_defer_v1';
+function _fillDeferPush(t){
   try {
-    const t = String(text == null ? '' : text);
-    if (!el || !el.ent) return;
+    const q = JSON.parse(localStorage.getItem(LS_FILL_DEFER) || '[]');
+    q.push(String(t == null ? '' : t));
+    localStorage.setItem(LS_FILL_DEFER, JSON.stringify(q));
+  } catch(e){}
+}
+function _fillEntNow(t){
+  try {
     const cur = String(el.ent.value || '').replace(/\n*$/, '');
     if (cur.trim() && cur.trim() !== t){
       el.ent.value = cur + '\n' + t;
@@ -957,6 +963,34 @@ function fillEntSafe(text){
     if (typeof refreshSendBtn === 'function') refreshSendBtn();
     try { el.ent.focus(); } catch(e2){}
   } catch(e){}
+}
+function _fillDeferFlush(){
+  try {
+    if (!el || !el.ent) return;
+    if (document.activeElement === el.ent) return;
+    let q = [];
+    try { q = JSON.parse(localStorage.getItem(LS_FILL_DEFER) || '[]') || []; } catch(e){ q = []; }
+    if (!q.length) return;
+    localStorage.removeItem(LS_FILL_DEFER);
+    q.forEach(x => _fillEntNow(x));
+  } catch(e){}
+}
+/* 编辑优先（老板令 2026-12-19）：正在输入框里编辑时谁都不准改框里的字——
+   取回/回填先暂存，等离开输入框再自动放入，保证一个字不丢。 */
+function fillEntSafe(text){
+  try {
+    const t = String(text == null ? '' : text);
+    if (!el || !el.ent) return;
+    if (document.activeElement === el.ent){
+      _fillDeferPush(t);
+      try { flash('正在编辑，取回内容已暂存，离开输入框后自动放入', 'var(--orange)', 3000); } catch(e){}
+      return;
+    }
+    _fillEntNow(t);
+  } catch(e){}
+}
+if (typeof el !== 'undefined' && el && el.ent){
+  el.ent.addEventListener('blur', () => setTimeout(_fillDeferFlush, 0));
 }
 
 function renderAll(){
