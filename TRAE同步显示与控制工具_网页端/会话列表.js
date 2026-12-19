@@ -205,6 +205,7 @@ function _convItemSwitch(d){
   const title = d.dataset.title || '', sid = d.dataset.sid || '';
   const sKey = d.dataset.skey || '';
   const i = parseInt(d.dataset.idx || '0', 10) || 0;
+  try { window.__convSwitchAt = Date.now(); } catch(e){}   /* 用户真的点了换会话（草稿清框只认它） */
   exitFmsg();
   const _prevAnchor = {sid: S.anchorSid, title: S.anchorTitle,
                        full: S.anchorFull};
