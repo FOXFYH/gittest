@@ -126,7 +126,7 @@ importClass(android.webkit.ValueCallback);
 importClass(android.webkit.CookieManager);
 
 var APP_NAME    = "网页图片批量下载器";
-var APP_VERSION = "v6.73";  // v6.73 设置按钮「无法调用 undefined 的方法 setVisibility」崩退修复（12-19 09:00/09:23 老板报点菜单就报错退）：报错栈 #85(eval)#8640＝btnSet 点击回调 ui.setPanel.setVisibility(0) 时 ui.setPanel 为 undefined（同刻 ui.mainCol/albumPanel/pvPanel/btnSet 都在；v6.64 起 打开网页设置 用 removeView+addView 换层，一旦换层半路异常面板脱树/查不到就永远 undefined）。修四刀：①开局布局后实拍面板引用 _设置面板实（ui.setPanel 拿不到就按标题文字"网页图片批量下载器 设置"从根视图扫回）②统一走 取设置面板视图()/显示设置面板(0|8)：引用没了按文字再扫、脱树了显示时补挂回根③v6.64 换层改 FrameLayout.bringChildToFront（原子提层，不再 removeView+addView 两步）④点设置钮整段 try/catch 兜底并记日志。 v6.72 热更转正失败事故根治（老板 12-19 08:48 报「一搞又退到 5.11 了」）：公共启动日志铁证 08:42「检查失败：缓存转正失败」——v6.70 原子写用 files.rename(_tmp, 缓存文件全路径)，AutoX 实测 files.rename 传目标全路径静默返回 false、文件不动（老踩坑：须 java.io.File.renameTo），且 v6.70 先 remove 旧缓存再 rename → 旧缓存被删＋新缓存转不了正＝壳无缓存可跑，每次开壳都被打回内置本体 v5.12。修三刀：①转正改 new java.io.File(_tmp).renameTo(新 File(缓存文件))，失败兜底 files.write 覆盖写＋回读长度校验，两路都败才报错且旧缓存原样保留（绝不先删旧缓存，最坏继续跑老版不回退本体）②检查更新写 _tmp 前先清残留 .tmp、转正完删 .tmp ③判坏/热更异常两处坏版改名同改 java renameTo（失败才 remove 缓存）
+var APP_VERSION = "v6.74";  // v6.73 设置按钮「无法调用 undefined 的方法 setVisibility」崩退修复（12-19 09:00/09:23 老板报点菜单就报错退）：报错栈 #85(eval)#8640＝btnSet 点击回调 ui.setPanel.setVisibility(0) 时 ui.setPanel 为 undefined（同刻 ui.mainCol/albumPanel/pvPanel/btnSet 都在；v6.64 起 打开网页设置 用 removeView+addView 换层，一旦换层半路异常面板脱树/查不到就永远 undefined）。修四刀：①开局布局后实拍面板引用 _设置面板实（ui.setPanel 拿不到就按标题文字"网页图片批量下载器 设置"从根视图扫回）②统一走 取设置面板视图()/显示设置面板(0|8)：引用没了按文字再扫、脱树了显示时补挂回根③v6.64 换层改 FrameLayout.bringChildToFront（原子提层，不再 removeView+addView 两步）④点设置钮整段 try/catch 兜底并记日志。 v6.72 热更转正失败事故根治（老板 12-19 08:48 报「一搞又退到 5.11 了」）：公共启动日志铁证 08:42「检查失败：缓存转正失败」——v6.70 原子写用 files.rename(_tmp, 缓存文件全路径)，AutoX 实测 files.rename 传目标全路径静默返回 false、文件不动（老踩坑：须 java.io.File.renameTo），且 v6.70 先 remove 旧缓存再 rename → 旧缓存被删＋新缓存转不了正＝壳无缓存可跑，每次开壳都被打回内置本体 v5.12。修三刀：①转正改 new java.io.File(_tmp).renameTo(新 File(缓存文件))，失败兜底 files.write 覆盖写＋回读长度校验，两路都败才报错且旧缓存原样保留（绝不先删旧缓存，最坏继续跑老版不回退本体）②检查更新写 _tmp 前先清残留 .tmp、转正完删 .tmp ③判坏/热更异常两处坏版改名同改 java renameTo（失败才 remove 缓存）
 var 本脚本名     = "网页图片批量下载器.js";
 
 // 零、目录与本机文件
@@ -168,6 +168,7 @@ function 痕迹清尘() {   // v6.14：一次性凭证/诊断件定清理（老�
 }
 try { 痕迹清尘(); } catch (eD) {}   // v6.14 启动清一次
 try { threads.start(function () { try { sleep(30000); 核_宽高补账(); } catch (eW0) { } }); } catch (eW1) { }   // v6.28 启动 30 秒后后台补摸存量宽高（平时记账老板令：摸过一次永久入账，之后筛查零卡顿）
+try { threads.start(function () { try { sleep(31000); 核_账本清污(); } catch (eW2) { } }); } catch (eW3) { }   // v6.74：启动 31 秒后清一次实时账里误收的跳过目录行（_缩略图/_回收站 等）
 try { threads.start(function () { sleep(30000); try { if (核_本地仓) 核_清仓账本(); } catch (eC1) {} }); } catch (eC0) {}   // v6.23：启动 30 秒后清一次本地仓存量（核_留账数=1，只留当前账一本，旧本即删）
 try { threads.start(function () { sleep(35000); try { if (files.exists(夹全规范标志文件)) { 记日志("夹格式化：全库已规范（有标志），本次启动跳过巡检"); } else { 夹格式化巡检(); } } catch (eF0) {} }); } catch (eF1) {}   // v6.34：启动巡检加全规范标志——巡检过且零改动就写标志，之后每次启动不再全库扫树（老板 12-17 问：每次打开都重算？）；设置页手动按钮仍强制跑
 var 上次日志文件 = 痕迹目录 + "/网页图片批量下载器_上次日志.txt";
@@ -1256,6 +1257,7 @@ function 核_补丁落盘() {
     if (!核_补丁缓存 || !核_补丁缓存.脏) return;
     var c = 核_补丁缓存, 起刻0 = Date.now();
     c.包["定稿时间"] = 核_现在时间串();
+    if (c.包["清单"]) c.包["文件数"] = c.包["清单"].length;   // v6.74：直改落盘同步头字段（原来只改清单不回头，头文件数永远停在 10167）
     c.包["内容MD5"] = 核_账本内容MD5(c.包);
     核_写文本(c.路径, JSON.stringify(c.包, null, 1));
     c.脏 = false;
@@ -2305,6 +2307,59 @@ function 核_账本撤行(相对) {
         核_痕迹落盘("实时账撤行 " + 撤了 + " 行（" + 相 + "）");
     } finally { try { 核_锁.unlock(); } catch (eU) { } }
 }
+function 核_账本撤行夹(相对夹) {
+    // v6.74：夹删除/夹批量删除整夹移进回收站后，把该夹及子路径的实时账行全部撤掉（原来夹删除走 夹移动 不撤账，实时账留死行）
+    核_锁.lock();
+    try {
+        var 相 = 核_规范相对(相对夹).replace(/\/+$/, "");
+        if (!相) return 0;
+        if (!核_补丁缓存) {
+            var r = 核_现行账路径();
+            if (!r) return 0;
+            核_补丁缓存 = { 路径: r.路径, 包: r.包, 脏: false };
+        }
+        var c = 核_补丁缓存;
+        if (String(c.包["根目录"] || "") !== String(设置.目录 || "").replace(/\/+$/, "")) return 0;
+        var 清单 = c.包["清单"], 前 = 相 + "/", 撤了 = 0;
+        for (var i = 清单.length - 1; i >= 0; i--) {
+            var n = String(清单[i]["文件名"] || "");
+            if (n === 相 || n.indexOf(前) === 0) { 清单.splice(i, 1); 撤了++; }
+        }
+        if (!撤了) return 0;
+        c.脏 = true;
+        if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC) { } }
+        核_补丁计时 = setTimeout(function () { 核_补丁计时 = null; threads.start(function () { try { 核_补丁排空(); } catch (eD0) {} }); }, 800);
+        核_痕迹落盘("实时账撤夹行 " + 撤了 + " 行（" + 相 + "）");
+        return 撤了;
+    } finally { try { 核_锁.unlock(); } catch (eU) { } }
+}
+function 核_账本清污() {
+    // v6.74：清掉实时账里误收的跳过目录行（_缩略图/_缩略图镜像/_临时/_同步镜像/_回收站 等任一路径段命中 核_该跳过）
+    try {
+        核_锁.lock();
+        try {
+            if (!核_补丁缓存) {
+                var r = 核_现行账路径();
+                if (!r) return 0;
+                核_补丁缓存 = { 路径: r.路径, 包: r.包, 脏: false };
+            }
+            var c = 核_补丁缓存, 清单 = c.包["清单"];
+            if (!清单) return 0;
+            var 删n = 0;
+            for (var i = 清单.length - 1; i >= 0; i--) {
+                var 段s = String(清单[i]["文件名"] || "").split("/"), 污 = false;
+                for (var k = 0; k < 段s.length; k++) { if (核_该跳过(段s[k])) { 污 = true; break; } }
+                if (污) { 清单.splice(i, 1); 删n++; }
+            }
+            if (!删n) return 0;
+            c.脏 = true;
+            if (核_补丁计时) { try { clearTimeout(核_补丁计时); } catch (eC1) { } }
+            核_补丁计时 = setTimeout(function () { 核_补丁计时 = null; threads.start(function () { try { 核_补丁排空(); } catch (eD1) {} }); }, 800);
+            核_痕迹落盘("实时账清污：撤 " + 删n + " 行跳过目录行");
+            return 删n;
+        } finally { try { 核_锁.unlock(); } catch (eU1) { } }
+    } catch (eAll) { try { 核_痕迹落盘("实时账清污失败(忽略): " + eAll); } catch (eAll2) { } return 0; }
+}
 /* ---------- 活账（v5.94 老板令：小账全拔，一切直改实时账；基线只留核验） ---------- */
 function 核_账本增行(绝对, 相对, 代号, 来源) {
     // 活账增行：下载落盘/另存/新图补账 共用——直接往实时账添行（同路径已存在→原位替换），800ms 合并落盘
@@ -2432,9 +2487,9 @@ function 核_发现补账() {
         if (arr == null) return;
         for (var q = 0; q < arr.length; q++) {
             var it = arr[q];
-            if (it.isDirectory()) { 走(String(it.getAbsolutePath()), 深 + 1); continue; }
             var 名 = String(it.getName());
-            if (核_该跳过(名)) continue;
+            if (核_该跳过(名)) continue;   // v6.74：目录层也先判跳过——原只判文件名，_缩略图/_回收站 等整夹被递归进去，里面 .fox 全被当新图入账（4325 条假新增的根因）
+            if (it.isDirectory()) { 走(String(it.getAbsolutePath()), 深 + 1); continue; }
             if (it.length() > 52428800) continue;
             var 相 = String(it.getAbsolutePath()).substring(根.length + 1);
             if (!有[相]) 新件.push({ 相: 相, 绝: String(it.getAbsolutePath()) });
@@ -10996,7 +11051,9 @@ function 夹删除(p) {
         try {
             var 批 = 新建回收批();
             var dst = 防覆盖(批, 末段名(p));
+            var 旧相夹 = 相对路径(p);
             if (!夹移动(p, dst)) { toast("删除失败（挪不动这个夹）"); return; }
+            try { 核_账本撤行夹(旧相夹); } catch (eLX) {}   // v6.74：整夹进回收站同步撤实时账行
             夹计数清账();
             收起枝(p);
             刷新相册();
@@ -16233,7 +16290,8 @@ function 夹批量删除() {
                     continue;
                 }
                 var dst = 防覆盖(批, 末段名(p));
-                if (夹移动(p, dst)) { 成++; try { 收起枝(p); } catch (eC1) {} }
+                var 旧相夹 = 相对路径(p);
+                if (夹移动(p, dst)) { 成++; try { 核_账本撤行夹(旧相夹); } catch (eLX1) {} try { 收起枝(p); } catch (eC1) {} }
                 else 败++;
             }
             夹计数清账();
