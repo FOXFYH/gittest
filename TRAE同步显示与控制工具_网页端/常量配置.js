@@ -9,7 +9,7 @@ const SERVER_ID= '1000000001';
  * 首次使用弹窗输入（localStorage 持久），网络页可改。 */
 
 const WS_URL_TMPL = ('wss://free.blr2.piesocket.com/v3/%s'
-                     + '?api_key=' + 'ReDFavhh0qnOCKUUjQiLKVZ9RdxA6e4BGVKxxNug');
+                     + '?api_key=' + 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe');
 /* v1.50：副集群（WS2，新集群 s20307.nyc1）——备用兜底/翻倍流量配额。
  * 与服务端一致：副集群走独立模板，但频道名沿用主集群同名 */
 const WS_URL_TMPL2 = ('wss://s20307.nyc1.piesocket.com/v3/%s'
