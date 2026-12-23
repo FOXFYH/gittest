@@ -153,6 +153,39 @@ function _poolAllRead(){
     return (o && typeof o === 'object') ? o : {};
   } catch(e){ return {}; }
 }
+function lbPoolDelConv(uid, title){
+  /* 2.462（老板 18:07 报「残留卡没有删除按钮」）：按终身号或会话名，
+     从大池子（LS_POOL）里彻底删掉这一个会话的那份——
+     池子补出来的卡片 sk 为空，删 snap_conv 删不到它，只能从这里删。
+     顺带清 LB.rows 对应键，避免下次落盘又写回去。返回删掉的组数。 */
+  try{
+    const all = _poolAllRead();
+    const U = String(uid || '').trim(), T = String(title || '').trim();
+    if (!U && !T) return 0;
+    let n = 0;
+    Object.keys(all).forEach(function(k){
+      const g = all[k];
+      if (!g || !Array.isArray(g.convs)) return;
+      const before = g.convs.length;
+      g.convs = g.convs.filter(function(c){
+        if (!c) return false;
+        if (U && String(c.u || '') === U) return false;
+        if (!U && T && String(c.t || '') === T) return false;
+        return true;
+      });
+      n += before - g.convs.length;
+    });
+    try { localStorage.setItem(LS_POOL, JSON.stringify(all)); } catch(e){}
+    try {
+      const rows = LB.rows || {};
+      Object.keys(rows).forEach(function(k){
+        const tail = k.indexOf('|') >= 0 ? k.slice(k.indexOf('|') + 1) : k;
+        if ((U && tail === U) || (!U && T && tail === T)) delete rows[k];
+      });
+    } catch(e){}
+    return n;
+  }catch(e){ return 0; }
+}
 function lbPoolSave(force){
   try{
     const now = Date.now();
