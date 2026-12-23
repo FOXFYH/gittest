@@ -322,8 +322,10 @@ function _lbPoolPurgeDirty(){
 function _lbPoolMergeNameBuckets(){
   try{
     const rows = LB.rows || {};
+    /* 0.156（老板 11:38 报「分类对不对」·实测见 0014 与 名称 双桶并存）：
+       号桶来源不限于会话名匹配——**优先用桶内行自带终身号(index12)推断**，
+       会话表未到/改名/带备注后缀也能把名称桶并回号桶。 */
     const convs = (typeof S !== 'undefined' && Array.isArray(S.convs)) ? S.convs : [];
-    if (!convs.length) return 0;
     const byName = {};
     convs.forEach(r => {
       if (!r || !r[4]) return;
@@ -338,7 +340,21 @@ function _lbPoolMergeNameBuckets(){
       if (i < 0) return;
       const pfx = String(k).slice(0, i), uid = String(k).slice(i + 1);
       if (/^\d{4}$/.test(uid)) return;        /* 已是 4 位号桶 */
-      const num = byName[uid];
+      let num = '';
+      /* ① 桶内行 index12＝终身号（最可靠，与服务端同源） */
+      const srcRows = Array.isArray(rows[k]) ? rows[k] : [];
+      for (let a = 0; a < srcRows.length && !num; a++){
+        const rr = srcRows[a] || [];
+        for (let b = 0; b < rr.length; b++){
+          const m = rr[b];
+          if (Array.isArray(m) && m.length > 12){
+            const u = String(m[12] || '').trim();
+            if (/^\d{4}$/.test(u)){ num = u; break; }
+          }
+        }
+      }
+      /* ② 退化：按会话表 名→号 */
+      if (!num && byName[uid]) num = byName[uid];
       if (!num) return;
       const tgt = pfx + '|' + num;
       const src = Array.isArray(rows[k]) ? rows[k] : [];
