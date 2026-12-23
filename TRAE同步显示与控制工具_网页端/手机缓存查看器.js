@@ -949,13 +949,19 @@
         var del = document.createElement('button');
         del.className = 'cv_lbdel';
         del.textContent = '🗑';
-        del.title = '删除这条本地预备画面缓存';
+        del.title = '删除这条本地缓存（预备画面＋池子里的这份）';
         del.onclick = function(ev){
           try { ev.stopPropagation(); } catch(e){}
-          if (!window.confirm('删除这条本地预备画面？\n会话：' + (it.title || sid || it.sk)
-              + '\n（只删本机预备画面缓存，不影响服务器与 TRAE 会话）')) return;
+          if (!window.confirm('删除这条本地缓存？\n会话：' + (it.title || sid || it.sk || '')
+              + '\n（只删本机缓存，不影响服务器与 TRAE 会话）')) return;
           del.disabled = true;
           var sk = it.sk;
+          /* 2.462：池子补出来的卡 sk 为空，删 snap_conv 删不到——直接删池子那份 */
+          if (!sk){
+            try { if (typeof lbPoolDelConv === 'function') lbPoolDelConv(it.uid || '', it.title || ''); } catch(e){}
+            renderPreview(host);
+            return;
+          }
           openSnapDB().then(function(db){
             return new Promise(function(res, rej){
               var tx = db.transaction('snap_conv', 'readwrite');
@@ -973,7 +979,8 @@
         };
         /* 2.192：🗑 挂在第二行最右（与「条数·更新于」同排），不撑高卡片 */
         var _r2 = card.querySelectorAll('.cv_r');
-        if (it.sk) (_r2[1] || card).appendChild(del);
+        /* 2.462：无条件挂 🗑——池子卡（sk 空）也要能删，不能留删不掉的僵尸卡 */
+        (_r2[1] || card).appendChild(del);
         card.onclick = function(){
           detailItem = it; view = 'detail';
           renderPreview(host);
