@@ -147,7 +147,7 @@
   var _分享模式 = false;
   var 分享频道 = 'TASKHUBSHARE';
   var 分享主机 = 'wss://free.blr2.piesocket.com/v3/';
-  var 分享密钥 = 'ReDFavhh0qnOCKUUjQiLKVZ9RdxA6e4BGVKxxNug';   // 线路 A（基础设施凭据）
+  var 分享密钥 = 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe';   // 线路 A（基础设施凭据）
   var 默认配置 = {
     主机: 'wss://s20307.nyc1.piesocket.com/v3/',
     前缀: 'TASKHUB',                       // 固定前缀（本项目自定、非敏感）
