@@ -2502,10 +2502,16 @@ function lbRoundsFromMsgs(msgs){
       const _disp = (fin && fin !== '补记' && fin !== '提前终极'
                      && fin !== '账本定稿')
         ? fin : (m[1] || '');
-      const row = [m[0], _disp, '', 0, 0, '', m[6] || '',
-                   fin || (patch ? '补记' : ''),
-                   String(m[8] || ''),          /* 类型照抄后端 index8，不推断 */
-                   m[9] || ''];                 /* 账本行不存时间（index2 恒空） */
+      /* 0.149（一本账全字段）：原样拷贝服务端行 0..20——srv/uid/name/seq/fin/
+         intr/ver/wc/ts/ctm/did/src 全留，只归一显示位，两边账同构。 */
+      const row = m.slice();
+      row[0] = 'a';
+      row[1] = _disp;
+      row[2] = '';                              /* 展示时间不入账（时间只由 mid 现算） */
+      row[3] = 0; row[4] = 0; row[5] = '';
+      row[6] = m[6] || '';
+      row[7] = fin || (patch ? '补记' : '');
+      row[8] = String(m[8] || '');              /* 类型照抄后端 index8，不推断 */
       if (cur) cur.push(row);
       else rounds.push([row]);                      /* 无人类行的 AI 行原位保留 */
     }
