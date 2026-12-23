@@ -26,8 +26,15 @@ function 定时入快照(snap){
 }
 
 function 定时取(sid){
+  /* 0.459（老板 11:16 报「网页上看不到 8 个任务」·CDP 实测复现）：
+     定时任务的 sid/锚 存的是 4 位终身号（如 0003），而会话行给的是完整 24 位 sid
+     ——旧码只按完整 sid 比，永远 0 条。现补「sid 前 4 位」第三种匹配。 */
   if (!sid) return [];
-  return (S.定时 || []).filter(t => t && (t.sid === sid || (t['锚'] || '') === sid));
+  const s = String(sid);
+  const s4 = s.length >= 4 ? s.slice(0, 4) : '';
+  return (S.定时 || []).filter(t => t && (
+    t.sid === s || (t['锚'] || '') === s ||
+    (s4 && (t.sid === s4 || (t['锚'] || '') === s4))));
 }
 
 function 定时指纹(){
