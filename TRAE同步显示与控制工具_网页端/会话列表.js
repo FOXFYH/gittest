@@ -441,7 +441,10 @@ function convMenuOpen(title, sid, sKey){
       const act = b.dataset.act;
       if (act === 'cancel'){ ov.remove(); return; }
       if (act === 'note'){ ov.remove(); try { 备注DlgOpen(sid || sKey, title); } catch(e){} return; }
-      if (act === 'sched'){ ov.remove(); try { 自激活_面板(sid || sKey, title); } catch(e){} return; }
+      if (act === 'sched' || act === 'sched_ls'){
+        /* 0.153：查看/新建同一面板——面板本身既有列表（sched_ls）也能新建。 */
+        ov.remove(); try { 自激活_面板(sid || sKey, title); } catch(e){} return;
+      }
       if (act === 'pin'){
         ov.remove();
         srvOpSend('conv_pin', sid ? [sid, title] : title, '置顶/取消置顶');
@@ -452,8 +455,15 @@ function convMenuOpen(title, sid, sKey){
         delConfirmOpen(title, sid);
         return;
       }
+      /* 0.153（老板 10:47 实测踩中）：旧码把「任何未识别菜单项」都兜底成重命名，
+         于是新加的「查看定时任务」一点就变重命名。现改为只有明确 rename 才进，
+         未知项一律只关菜单、不动作，杜绝再误伤。 */
+      if (act === 'rename' || act === 'ren'){
+        ov.remove();
+        renameDlgOpen(title, sid);
+        return;
+      }
       ov.remove();
-      renameDlgOpen(title, sid);
     };
   });
   document.body.appendChild(ov);
