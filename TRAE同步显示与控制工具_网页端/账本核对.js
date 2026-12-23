@@ -296,9 +296,78 @@ function lbPoolListView(){
     });
   }catch(e){ return []; }
 }
+/* 0.149（老板 08:26 报「按名称桶删不掉」）：清服务端字段撞位遗留的脏桶。
+   病根：服务端 0.148 曾把 index12 塞成 seq（该位本是终身号），网页端 lbMsgUid
+   读到 6 位数字当终身号，建出「450032」这种假桶。终身号只可能是 4 位数字或
+   会话名，故「5 位以上纯数字」的桶一律判脏删除（幂等、零误伤）。 */
+function _lbPoolPurgeDirty(){
+  try{
+    const rows = LB.rows || {};
+    const del = [];
+    Object.keys(rows).forEach(k => {
+      const i = String(k).indexOf('|');
+      const uid = i >= 0 ? String(k).slice(i + 1) : String(k);
+      if (/^\d{5,}$/.test(uid)) del.push(k);
+    });
+    if (!del.length) return 0;
+    del.forEach(k => { try { delete rows[k]; } catch(e){} });
+    _poolDirty = true;
+    try { lbPoolSave(true); } catch(e){}
+    try { diagLog('清脏桶|删=' + del.length + '|例=' + del.slice(0,3).join(','), 'ok'); } catch(e){}
+    return del.length;
+  }catch(e){ return 0; }
+}
+/* 0.149：名称桶并入 4 位号桶——会话表已到时，把「srv|会话名」桶的行并进
+   「srv|4位号」桶再删旧桶（老板报 win技术员ST 应显 0008 却显按名称）。 */
+function _lbPoolMergeNameBuckets(){
+  try{
+    const rows = LB.rows || {};
+    const convs = (typeof S !== 'undefined' && Array.isArray(S.convs)) ? S.convs : [];
+    if (!convs.length) return 0;
+    const byName = {};
+    convs.forEach(r => {
+      if (!r || !r[4]) return;
+      const sid = String(r[4]);
+      const nm = String(r[1] || '');
+      if (!nm) return;
+      if (/^[0-9a-f]{24}$/i.test(sid) && /^\d{4}$/.test(sid.slice(0,4))) byName[nm] = sid.slice(0,4);
+    });
+    let n = 0;
+    Object.keys(rows).forEach(k => {
+      const i = String(k).indexOf('|');
+      if (i < 0) return;
+      const pfx = String(k).slice(0, i), uid = String(k).slice(i + 1);
+      if (/^\d{4}$/.test(uid)) return;        /* 已是 4 位号桶 */
+      const num = byName[uid];
+      if (!num) return;
+      const tgt = pfx + '|' + num;
+      const src = Array.isArray(rows[k]) ? rows[k] : [];
+      const dst = Array.isArray(rows[tgt]) ? rows[tgt] : [];
+      const seen = {};
+      dst.forEach(r => (r || []).forEach(m => { if (Array.isArray(m)) seen[String(m[6]||'')] = 1; }));
+      src.forEach(r => {
+        const add = (r || []).filter(m => Array.isArray(m) && !seen[String(m[6]||'')]);
+        if (add.length){ dst.push(add); add.forEach(m => { seen[String(m[6]||'')] = 1; }); }
+      });
+      if (dst.length){
+        rows[tgt] = (typeof _lbPoolTrimRows === 'function') ? _lbPoolTrimRows(dst) : dst;
+        delete rows[k];
+        n++;
+      }
+    });
+    if (n){
+      _poolDirty = true;
+      try { lbPoolSave(true); } catch(e){}
+      try { diagLog('名称桶并号桶|并=' + n, 'ok'); } catch(e){}
+    }
+    return n;
+  }catch(e){ return 0; }
+}
 function lbRowsPut(uid, title, rounds, full){
   try{
     lbPoolRestore();                 /* 启动/切服先还原上次落盘的大池子 */
+    try { _lbPoolPurgeDirty(); } catch(e){}      /* 0.149：清 seq 撞位脏桶 */
+    try { _lbPoolMergeNameBuckets(); } catch(e){} /* 0.149：名称桶并回 4 位号桶 */
     if (!Array.isArray(rounds) || !rounds.length) return;
     /* 2026-12-12（老板令）：思维流不进正文池——th/think/snap 行全部剔除。 */
     rounds = rounds.map(r => (Array.isArray(r) ? r : []).filter(m =>
