@@ -214,7 +214,7 @@
 //   前缀 CHANNEL_PREFIX 由本页代码自动拼接；真频道名（fyhbus+密钥）不落地于前端。
 const CHANNEL_PREFIX = "fyhbus";
 const DEFAULT_API_KEY = ""; // api_key 默认值（保持现状，可被设置覆盖）
-let API_KEY = localStorage.getItem("fyh_key") || DEFAULT_API_KEY || 'ReDFavhh0qnOCKUUjQiLKVZ9RdxA6e4BGVKxxNug';
+let API_KEY = localStorage.getItem("fyh_key") || DEFAULT_API_KEY || 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe';
 let PW = (function () {                                // 只存「密钥」部分
   var p = localStorage.getItem("fyh_pw");
   if (p === null) {                                    // 首次：尝试从 v1.13 旧键 fyh_ch 迁移
@@ -512,7 +512,7 @@ function saveCfg() {
   let v = (document.getElementById("cfgPw").value || "").trim();
   if (v.indexOf(CHANNEL_PREFIX) === 0) v = v.slice(CHANNEL_PREFIX.length);  // 容忍粘贴完整频道名
   if (!v) { log("密码不能为空"); return; }
-  const key = (document.getElementById("cfgKey").value || "").trim() || DEFAULT_API_KEY || 'ReDFavhh0qnOCKUUjQiLKVZ9RdxA6e4BGVKxxNug';
+  const key = (document.getElementById("cfgKey").value || "").trim() || DEFAULT_API_KEY || 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe';
   PW = v;
   API_KEY = key;
   localStorage.setItem("fyh_pw", PW);   // 只存密钥本体：同源页面填一份、多处共用
