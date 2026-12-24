@@ -203,10 +203,14 @@ function renderMsgs(msgs, finish, opts, ask, pend){
         if (i === undefined){ _seen[k] = _out.length; _out.push(m); continue; }
         const o = _out[i];
         const _ko = _k8(o), _kn = _k8(m);
-        const _prefer = (_kn === 'a' && _ko !== 'a')
-          || (_kn === _ko
-              && String((m && m[1]) || '').length
-                 > String((o && o[1]) || '').length);
+        /* 2.464（老板 2026-12-24 09:08 报「终极回复一瞬间出现又消失」·已实测复现）：
+           原判据「新的是终答 a 就无条件替换」——当 a 版正文为空或更短时，会把先到的
+           有正文 th 版顶掉，界面就变成「闪一下、变空/变短」。改为**正文长者优先**：
+           更长→换；等长且新的是 a→换（只升 kind 不丢内容）；更短→留长的那版。 */
+        const _oLen2 = String((o && o[1]) || '').length;
+        const _nLen2 = String((m && m[1]) || '').length;
+        const _prefer = (_nLen2 > _oLen2)
+          || (_nLen2 === _oLen2 && _kn === 'a' && _ko !== 'a');
         if (_prefer) _out[i] = m;
       }
       msgs = _out;
