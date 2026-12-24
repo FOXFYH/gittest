@@ -142,6 +142,39 @@ function _lbPoolTrimRows(rounds){
     return out;
   }catch(e){ return Array.isArray(rounds) ? rounds : []; }
 }
+/* 2026-12-24（老板令·入库就不许凭空消失）：服务器在对账帧里点名「这些 mid
+   属于别的会话桶」时，先在**本机其它桶**找同一 mid——找得到才允许从本桶删
+   （等于搬迁，行还在）；找不到就绝不删，宁可留着也不让一条已入库的行消失。 */
+function _lbMidElsewhere(mid, skipSk, skipRowsKey){
+  const m = String(mid || '');
+  if (!m) return false;
+  try{
+    const rows = LB.rows || {};
+    for (const k in rows){
+      if (k === skipRowsKey) continue;
+      const arr = rows[k] || [];
+      for (let i = 0; i < arr.length; i++){
+        const rr = arr[i] || [];
+        for (let j = 0; j < rr.length; j++){
+          const x = rr[j];
+          if (Array.isArray(x) && String(x[6] || '') === m) return true;
+        }
+      }
+    }
+  }catch(e){}
+  try{
+    for (const sk in (_frameMem || {})){
+      if (sk === skipSk) continue;
+      const f = _frameMem[sk];
+      if (!f || !Array.isArray(f.msgs)) continue;
+      for (let i = 0; i < f.msgs.length; i++){
+        const x = f.msgs[i];
+        if (Array.isArray(x) && String(x[6] || '') === m) return true;
+      }
+    }
+  }catch(e){}
+  return false;
+}
 /* ===== 2026-12-12（老板令）：大池子定期落盘 =====
    间隔＝③ 账本调控「大池子落盘间隔」（CFG.lb_pool_save，秒，默认 60）；
    只在池子有变化时写；按服务端分区、最多留 3 台；启动/切服先还原，服务器帧到了照常覆盖。 */
@@ -1999,9 +2032,16 @@ function lbSyncApply(d){
           const _N = (typeof lbRounds === 'function') ? Math.max(1, lbRounds()) : 5;
           const _keep = lbMirrorMode() ? 0 : _N * 2;   /* 0＝镜像模式全留 */
           const byMid = new Map();
+          let _dropKeep = 0;
           localMap.forEach((m, mid) => {
-            if (unfin.has(mid)) return;                /* 服务器撤销终答 ⇒ 删 */
-            if (dropSet.has(mid)) return;              /* 旧服务端：别会话行 ⇒ 删 */
+            /* 2026-12-24（老板令·能入库就不许删）：服务器点名「未定稿」不再删行，
+               等真终答同 mid 覆盖；点名「属于别桶」也必须先在本机别的桶里找到
+               同一行（搬迁有落点）才从本桶删，找不到一律保留并记一行日志。 */
+            if (dropSet.has(mid)){
+              if (_lbMidElsewhere(mid, rec.sk, _lbRowsKey(String(rec.uid || ''), rt)))
+                return;                                  /* 别桶已有 ⇒ 本桶这份才算多余 */
+              _dropKeep++;
+            }
             const _uidRow = String((m.length > 12 && m[12]) || '').trim();
             if (wantUid && _uidRow && _uidRow !== wantUid) return;  /* 串桶行 ⇒ 删 */
             const _rr = lbMirrorMode()
@@ -2009,6 +2049,10 @@ function lbSyncApply(d){
               : ((typeof _lbKeepRow === 'function') ? _lbKeepRow(m) : m);
             if (_rr) byMid.set(mid, _rr);
           });
+          if (_dropKeep){
+            try { diagLog('lbsync 保留|sid=' + String(sid || '') + '|本机别处找不到='
+              + _dropKeep + '|不删', 'warn'); } catch(e){}
+          }
           let 补 = 0;
           addMap.forEach((raw, mid) => {
             if (unfin.has(mid)) return;
@@ -2030,8 +2074,10 @@ function lbSyncApply(d){
           else kept.sort((a, b) => String((a && a[6]) || '')
             .localeCompare(String((b && b[6]) || '')));
           const 原 = kept.length;
-          /* 老板口径：只留最新 N×2 条，超出的最旧的自己删——不问服务器。 */
-          if (_keep > 0 && kept.length > _keep) kept = kept.slice(-_keep);
+          /* 2026-12-24（老板令·整轮进出）：保留轮数按「轮」裁——N 轮＝N 条人类
+             ＋各自回复，绝不按「条」slice 出半轮（切半轮＝某轮只剩问没有答）。 */
+          if (_keep > 0 && typeof lbTrimFrameMsgs === 'function' && !lbMirrorMode())
+            kept = lbTrimFrameMsgs(kept, String(rec.uid || rec.sid || rt), true);
           const 删 = Math.max(0, 原 - kept.length);
           const 留 = kept.length - Math.min(补, kept.length);
           const 键 = sid || wantUid || wantTitle;
@@ -2102,7 +2148,8 @@ function lbSyncApply(d){
             if (typeof lbSortMsgs === 'function') _kp = lbSortMsgs(_kp);
             const _N3 = (typeof lbRounds === 'function') ? Math.max(1, lbRounds()) : 5;
             const _keep3 = lbMirrorMode() ? 0 : _N3 * 2;
-            if (_keep3 > 0 && _kp.length > _keep3) _kp = _kp.slice(-_keep3);
+            if (_keep3 > 0 && typeof lbTrimFrameMsgs === 'function' && !lbMirrorMode())
+              _kp = lbTrimFrameMsgs(_kp, String(wantUid || sid || wantTitle), true);
             const _rounds3 = lbMirrorMode()
               ? lbMirrorRounds(_kp) : lbRoundsFromMsgs(_kp);
             try { lbSumSet(wantUid, wantTitle, _rounds3); } catch(e){}
