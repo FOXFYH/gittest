@@ -982,7 +982,14 @@ function channelUrl(){
   const u = new URLSearchParams(location.search).get('ws');
   if (u) return u;                     // ?ws= 高级覆盖（不改持久化）
   const key = (CFG.channel || '').trim();   // 首用须先经 channelPrompt 输密钥
-  return chanUrlTmpl().replace('%s', CH_PFX + key);
+  /* 3.32（老板 2026-12-24 10:27 令·先拿 WB 试点）：连接时用厂商的 user 参数声明
+     本网页身份（MY_ID，4 开头 10 位）。这是 PieSocket 官方「点对点投递」的收件地址：
+     服务端发帧带 system::to=<本ID> 时，厂家只投递给本网页，不再全场广播 → 省流量。
+     实测（宿舍机，主集群 free.blr2 / 副集群 s20307.nyc1 双集群各验一遍）：
+     定向只有目标收到、广播仍是除发送者外全体、300KB 大帧也稳定定向。
+     本改动只加身份声明，收发行为与原来完全一致（向后兼容）。 */
+  return chanUrlTmpl().replace('%s', CH_PFX + key)
+    + '&user=' + encodeURIComponent(MY_ID);
 }
 /* 1.83：TTS 直连频道（用户 2026-10-07）——网页端直连 TTS 专属频道，不经本地
    服务端中转；频道名 = 固定前缀 'TTS' + 同一把密钥（与主频道共用，用户只输
@@ -7325,7 +7332,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.31';   /* 3.31（2026-12-22 主频道key换WS5新账号（旧key当天被Unknown API Key拒），纯配置改动、功能零变化）。3.30（2026-12-19 老板实测报「点了没效果」）：清空按钮改 pointerdown 先接（bindGrowBtn 已挡失焦）、点击弹确认再清；按钮字由 ✖ 改「清」。
+const VER = '3.32';   /* 3.31（2026-12-22 主频道key换WS5新账号（旧key当天被Unknown API Key拒），纯配置改动、功能零变化）。3.30（2026-12-19 老板实测报「点了没效果」）：清空按钮改 pointerdown 先接（bindGrowBtn 已挡失焦）、点击弹确认再清；按钮字由 ✖ 改「清」。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
