@@ -105,6 +105,9 @@ function switchSrv(nm){
   S.curSid = '';
   /* 换操控对象：旧目标的界面状态全部作废 */
   S.snap = {}; S.convs_key = null; S.msgs_key = null;
+  /* 2.469（老板 12-25 22:24）：换服务器时把「上一屏内容/已上屏/持屏」一并作废，
+     否则渲染会走重放分支把旧服务器的对话贴回来（会话列表已换、正文还是旧的）。 */
+  S.msgs_last = null; S.swPPainted = false; S.swHold = false;
   /* 2026-12-11（老板令·切服务器不串账）：清空按终身号聚合的小账本汇总。 */
   try { LB.lbSum = {}; } catch(e){}
   S.convs_srv_id = ''; S.convs_shrink_n = 0; S.convs_empty_n = 0;
