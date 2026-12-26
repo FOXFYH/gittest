@@ -167,11 +167,6 @@ function renderPending(){
     /* 2026-12-11（老板令·卡记服务器）：来自别台服务器的卡一律不显示——
        切服务器不会把上一台的卡挂到这一台。 */
     if (p.srv && srvNow && p.srv !== srvNow) return false;
-    /* 2.467（老板 12-25 令）：失败/未送达/送达未同步的卡一律不许藏——跨会话也
-       照常显示。卡还在＝这段字没进对话流，必须让人一眼看到、能复制/改写/重发，
-       绝不能因为锚点漂移就把它藏没了。 */
-    if (p.state === 'fail' || p.state === 'timeout' || p.state === 'stale')
-      return true;
     let sameSid = false;
     if (p.convSid && sidNow){
       sameSid = (String(p.convSid) === String(sidNow));

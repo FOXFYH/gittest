@@ -77,11 +77,6 @@ function applySwitch(box, port){
   S.box = box; S.port = port;
   exitFmsg();                  /* 换目标先退出历史全屏 */
   S.snap = {}; S.convs_key = null; S.msgs_key = null;
-  /* 2.469（老板 12-25 22:24 报「切了服务器，会话列表已是新的，主界面还挂着旧服务器的
-     对话」）：换服务器＝换一台机器，防闪回用的「上一屏内容」和「已上屏」标记必须一起
-     作废。否则渲染走「重放上一次画面」分支（通用工具.js 的 _replayLast），会把旧服
-     务器的对话原样贴回来。清掉后切换在途一律留白，等新服的账本/快照补入。 */
-  S.msgs_last = null; S.swPPainted = false; S.swHold = false;
   /* 2026-12-11（老板令·切服务器不串账）：小账本汇总按终身号存，两台服务器
      会有同号（如 0047）——换服务器先清空本页汇总，等新服帧/核对重建。 */
   try { LB.lbSum = {}; } catch(e){}

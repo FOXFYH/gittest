@@ -627,16 +627,8 @@
   }
   /* 2.214：显示名不带「重复/（2）/副本」后缀（旧脏名归一显示）。 */
   function _dispTitle(it){
-    var t = String((it && it.title) || '').trim();
+    var t = String((it && it.title) || '').trim() || '（无名会话）';
     try { if (typeof lbNormTitle === 'function') t = lbNormTitle(t) || t; } catch(e){}
-    if (!t){
-      /* 2.468（老板 12-25「一堆无名会话」）：会话已不在 TRAE 列表里、名字取
-         不到时如实标成「历史会话 · 编号 xxxx」，不再显示一片空的「无名会话」。
-         只标身份、不猜名字，正文仍可点进去看。 */
-      var u = String((it && it.uid) || '').trim();
-      t = /^\d{4}$/.test(u) ? ('历史会话 · 编号 ' + u)
-                            : '历史会话（已不在会话列表）';
-    }
     return t;
   }
   /* ---------- ① 会话预备画面：全服务器小账本，本机顶置 ---------- */

@@ -649,27 +649,7 @@ function onRcpt(d){
         }, PEND_DONE_STALE_MS);
       }
       else if (stage === 'fail'){    p.state = 'fail';       /* ④ 失败（如实带 msg） */
-        p.failMsg = msg;
-        /* 2.467（老板 12-25 令）：失败不许丢字——把正文写回该会话草稿，
-           并清掉「已发送」标记，刷新/切回后输入框能原样还原。 */
-        try {
-          if (p.convSid && p.text){
-            const _k = String((typeof _draftTag === 'function' ? _draftTag() : '')
-                              + '|' + p.convSid);
-            const _o = JSON.parse(localStorage.getItem(LS_DRAFT) || '{}');
-            _o[_k] = String((typeof pendBody === 'function') ? pendBody(p) : p.text);
-            localStorage.setItem(LS_DRAFT, JSON.stringify(_o));
-            const _ts = JSON.parse(localStorage.getItem(LS_DRAFT_TS) || '{}');
-            _ts[_k] = Date.now();
-            localStorage.setItem(LS_DRAFT_TS, JSON.stringify(_ts));
-            const _m = JSON.parse(localStorage.getItem(LS_DRAFT_SENT) || '{}');
-            delete _m[p.convSid];
-            localStorage.setItem(LS_DRAFT_SENT, JSON.stringify(_m));
-            diagLog('失败回写草稿|sid=' + String(p.convSid).slice(-6)
-                    + '|字数=' + String(_o[_k]).length, 'warn');
-          }
-        } catch(e){}
-      }
+        p.failMsg = msg; }
       renderAll();
     }
   }
