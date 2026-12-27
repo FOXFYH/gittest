@@ -495,6 +495,11 @@ function onEv(kind, v){
       S.models_full = v || [];   // 缓存官方列表供收藏比对/管理页
       rebuildModelOptions();
       checkFavInvalid();
+      /* 2.470：收藏弹窗开着时随之重画（逐模型 MAX 状态/开关即时翻面） */
+      try {
+        if (el.favpage && el.favpage.classList.contains('on')
+            && typeof renderFavPage === 'function') renderFavPage();
+      } catch(e){}
       try { if (typeof solidSave === 'function') solidSave(); } catch(e){}   /* 模型列表固态兜底 */
       break;
     case 'model_set':
