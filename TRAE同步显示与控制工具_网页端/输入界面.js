@@ -646,31 +646,62 @@ function renderFavPage(){
       + '连接服务端后会自动加载）</span>', 'empty'));
   }
   const names = new Set((S.models_full || []).map(e => e[0]));
-  /* 失效收藏单列一节：红字 + 点击移除。
-     v1.54：只在【官方列表已到手】时判失效——列表为空时把全部收藏列成
-     「⚠ 已失效 + ✕ 移除」是误伤（用户会照删）；此时上面已给「尚未获取
-     到官方模型列表」提示，这里直接不渲染这一节。 */
+  /* 失效收藏：仅点最右侧 ✕ 才移除（点别处不动作） */
   for (const fn of (names.size ? (S.favs || []) : [])){
     if (names.has(fn)) continue;
     const d = mk('<span class="fmark">⚠ 已失效</span>'
       + '<span class="fname">' + esc(fn) + '</span>'
-      + '<span class="fstar">✕</span>', 'dead');
-    d.onclick = () => {
+      + '<span class="fstar" title="点这里移除失效收藏">✕</span>', 'dead');
+    const fs = d.querySelector('.fstar');
+    if (fs) fs.onclick = (ev) => {
+      ev.stopPropagation();
       saveFavs(S.favs.filter(x => x !== fn));
       renderFavPage(); rebuildModelOptions(); checkFavInvalid();
     };
     L.appendChild(d);
   }
-  /* 官方全量模型：点行切换收藏状态 */
+  /* 2.470 官方全量模型：
+     - 只点行最右侧 ★/☆ 才收藏/取消收藏；
+     - 点行其它位置 = 切换为该模型（关弹窗，发 switch_model）；
+     - 行内「MAX 开/关」小钮 = 单独开关该模型的 MAX（不动收藏）。 */
+  const _cur = (S.snap && S.snap.model) || '';
   for (const e of (S.models_full || [])){
     const fn = e[0], on = (S.favs || []).includes(fn);
+    const support = !!e[4];          /* 第 5 项：该模型是否支持 MAX（model.max_mode） */
+    let maxOn = !!e[3];
+    let pend = null;
+    if (support && S.max_pend && S.max_pend[fn] !== undefined){
+      pend = !!S.max_pend[fn];
+      if (maxOn === pend){ delete S.max_pend[fn]; pend = null; }  /* 服务端回推已到位 */
+    }
+    const showOn = (pend !== null) ? pend : maxOn;
+    const maxCls = showOn ? ' on' : '';
+    const maxTxt = (pend !== null) ? 'MAX…' : (maxOn ? 'MAX 开' : 'MAX 关');
+    /* 不支持的模型不放 MAX 小钮（只占位不显示，保持星标靠右对齐） */
+    const maxHtml = support
+      ? '<span class="fmax' + maxCls + '" title="该模型的 MAX（更大上下文）开关：'
+        + '按模型全局保存，点一下开/关">' + maxTxt + '</span>'
+      : '';
+    const cls = (on ? 'isfav' : '') + (fn === _cur ? ' cur' : '');
     const d = mk('<span class="fname">' + esc(modelDisp(e)) + '</span>'
-      + '<span class="fstar">' + (on ? '★' : '☆') + '</span>',
-      on ? 'isfav' : '');
-    d.onclick = () => {
+      + maxHtml
+      + '<span class="fstar" title="点这里收藏 / 取消收藏">'
+      + (on ? '★' : '☆') + '</span>', cls);
+    const fs = d.querySelector('.fstar');
+    const fm = d.querySelector('.fmax');
+    if (fs) fs.onclick = (ev) => {
+      ev.stopPropagation();
       saveFavs(on ? S.favs.filter(x => x !== fn)
                   : S.favs.concat([fn]));
       renderFavPage(); rebuildModelOptions();
+    };
+    if (fm && support) fm.onclick = (ev) => {
+      ev.stopPropagation();
+      if (pend !== null) return;
+      if (typeof favToggleMax === 'function') favToggleMax(fn, maxOn);
+    };
+    d.onclick = () => {
+      if (typeof favSwitchModel === 'function') favSwitchModel(fn);
     };
     L.appendChild(d);
   }
