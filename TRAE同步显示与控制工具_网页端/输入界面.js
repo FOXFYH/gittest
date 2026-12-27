@@ -379,9 +379,12 @@ function renderState(snap){
   /* 真离线（本端没连中转 / 没选服务端 / 服务端久无响应）——如实即时提示（非瞬态误报）；
      但【不再本地禁发言】（2.106 B）：真离线时发送由 srvNeedOnline 如实拦下（命令不发出）。
      服务端心跳新鲜但 TRAE 未就绪：连续满 5 秒才提示，避开切目标/首帧瞬态。 */
+  /* 服务端心跳新鲜但 TRAE 未就绪：连续满 30 秒才提示（2026-12-27 老板令：
+     原 5 秒太严，TRAE 生成/切会话/输入框重挂时发送键会短时取不到，5 秒就报＝频繁误报；
+     真断线本来就有「服务端失联」即时提示，不靠这一档）。 */
   const _dead = _srvDead();
   const _uiDown = S.onLine && !!S.cur && !_dead
-    && S.notReadySince && Date.now() - S.notReadySince >= 5000;
+    && S.notReadySince && Date.now() - S.notReadySince >= 30000;
   /* 服务端久无心跳：即使最后一帧 snap.online=true 也要报失联（否则服务端中途
      退出时状态栏会永远停在旧忙闲），故 _srvGone 不受 _online 限制。 */
   const _srvGone = S.onLine && !!S.cur && _dead;
