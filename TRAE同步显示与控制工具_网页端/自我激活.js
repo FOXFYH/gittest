@@ -1,6 +1,6 @@
 'use strict';
 
-const 自激活_默认文本 = '（定时自我激活：请继续。）';
+/* 2026-12-27 老板令：定时/催工正文必填——不再有「默认文本」代填，空内容不许提交。 */
 
 let 自激活_待确认 = null;
 
@@ -120,7 +120,7 @@ function 自激活_面板(sid, title){
   mkLabel('窗口：多少分钟内催（分钟）', cgBox);
   const inWin = mkIn('number', '1440', '窗口（分钟，≥1）', cgBox);
   mkLabel('闲置阈值：闲多久就催（秒）', cgBox);
-  const inIdle = mkIn('number', '60', '闲置（秒，≥30）', cgBox);
+  const inIdle = mkIn('number', '30', '闲置（秒，≥30）', cgBox);
   mkLabel('死闸：一直显示在忙多久发确认（分钟）', cgBox);
   const inDead = mkIn('number', '60', '死闸（分钟，≥1）', cgBox);
   const cgTip = document.createElement('div');
@@ -136,14 +136,19 @@ function 自激活_面板(sid, title){
   inMode.addEventListener('change', syncMode);
   syncMode();
 
-  mkLabel('③ 发送内容：到点发这句话（可留默认）');
-  const inText = mkIn('text', 自激活_默认文本, '发送文本');
+  mkLabel('③ 发送内容（必填）：写清到点要让 AI 干什么');
+  const inText = mkIn('text', '', '必填：写清这次定时/催工要让 AI 干什么');
   const goBtns = document.createElement('div');
   goBtns.className = 'bs_btns';
   goBtns.appendChild(bsBtn('取消', '', () => { 自激活_放弃确认(); bsClose(); }));
   goBtns.appendChild(bsBtn('＋ 开始定时', 'primary', () => {
     if (srvNeedOnline('定时')) return;
-    const text = (inText.value || '').trim() || 自激活_默认文本;
+    const text = (inText.value || '').trim();
+    if (!text){                        /* 2026-12-27 老板令：正文必填，不默认代填 */
+      if (typeof flash === 'function')
+        flash('请先填「发送内容」：定时/催工必须写清要干什么，不再默认代填', 'var(--red)');
+      return;
+    }
     const ids = new Set(定时取(sid).map(t => t && t.id));
     if (inMode.value === '催工') {
       const win = Math.max(1, parseFloat(inWin.value) || 1440);
