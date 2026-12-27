@@ -438,21 +438,28 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
 .frow:active{background:#eef4fb;}
 .frow .fname{flex:1; min-width:0; overflow:hidden; white-space:nowrap;
   text-overflow:ellipsis;}
-.frow .fstar{flex:none; font-size:17px; width:30px; text-align:center;}
+.frow .fstar{flex:none; font-size:17px; width:34px; text-align:center;
+  cursor:pointer; padding:4px 0;}
 .frow.isfav .fstar{color:#e6a700;}
 .frow.isfav .fname{color:var(--blue); font-weight:bold;}
+/* 2.470：当前选中的模型行加底纹（一眼认出目前用的是哪个） */
+.frow.cur{background:#e4f0ff; box-shadow:inset 3px 0 0 var(--blue);}
+.frow.cur .fname{font-weight:bold;}
 .frow.dead .fname{color:#c62828;}
 .frow.dead .fmark{flex:none; color:#c62828; font-size:11px;}
+.frow.dead{cursor:default;}
+/* 2.470：收藏弹窗每行右侧 MAX 开关小钮（点亮=该模型已开 MAX） */
+.frow .fmax{flex:none; min-width:52px; padding:2px 8px; font-size:11px;
+  line-height:1.5; text-align:center; white-space:nowrap; cursor:pointer;
+  color:var(--gray); border:1px solid var(--bd); border-radius:11px;
+  background:#fff;}
+.frow .fmax.on{color:var(--green); border-color:var(--green);
+  font-weight:bold; background:#ecf5ec;}
 .fhint{padding:10px 14px; color:var(--gray); font-size:12px;
   line-height:1.6;}
 #btn_fav{flex:none; min-width:34px;}
-/* 2.469：模型下拉旁的 MAX（更大上下文）状态/开关钮——点亮=当前模型已开 MAX */
-#btn_max{flex:none; min-width:54px; padding:4px 8px; font-size:12px;
-  color:var(--gray); white-space:nowrap;}
-#btn_max.on{color:var(--green); border-color:var(--green); font-weight:bold;
-  background:#ecf5ec;}
 @media (max-width:480px){
-  #btn_max{min-width:46px; padding:3px 5px; font-size:11px;}
+  .frow .fmax{min-width:46px; padding:2px 5px; font-size:10px;}
 }
 #page_fav .nhdr b{flex:1; min-width:0;}
 #btn_favrefresh{flex:none; margin-left:auto; font-size:12px;
