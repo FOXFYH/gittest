@@ -1080,7 +1080,6 @@ function renderAll(){
   renderState(snap);
   revertRefill(snap);              // 1.62：撤回后把被撤回的话补回输入框
   syncModel(snap.model || '');
-  try { syncModelMax(); } catch(e){}   /* 2.469：模型下拉旁 MAX 状态钮同步刷新 */
 }
 
 /* 2026-11-24（恢复）：输入框取文统一剥壳——先剥首行 DID，再剥四段专属提示词尾巴。
