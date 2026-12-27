@@ -26,6 +26,20 @@ function syncModel(cur){
     S.model_map[cur] = cur;
   }
 }
+/* 2.469：MAX（更大上下文）状态钮——读快照 modelMax（服务端 _SNAP_JS 给），
+   按「账号+Agent类型+模型」全局存；点亮=当前模型已开 MAX。点按开关见 上线与界面.js。 */
+function syncModelMax(){
+  const b = (typeof el !== 'undefined' && el) ? el.max : null;
+  if (!b) return;
+  const cur = (S.snap && S.snap.model) || '';
+  const on = !!(S.snap && S.snap.modelMax);
+  const busy = !!S.max_busy;
+  b.textContent = busy ? 'MAX…' : (on ? 'MAX 开' : 'MAX 关');
+  b.classList.toggle('on', on);
+  b.disabled = busy || !cur;
+  b.title = 'MAX（更大上下文）开关：按模型全局保存，当前模型 '
+    + (cur || '未知') + ' — ' + (on ? '已开启，点一下关闭' : '未开启，点一下开启');
+}
 
 /* ================= 连接 / 事件流 ================= */
 
@@ -112,7 +126,7 @@ setInterval(diagRender, 1000);
 /* ========== 1.xx：版本号单源——只改这里，地址栏/标题栏/菜单栏与
    说明行同步更新（APP_NAME / VER） ========== */
 const APP_NAME = 'TRAE远程';
-const VER = '2.468';
+const VER = '2.469';
 try {
   localStorage.setItem('trae_webm_ver_seen', VER);
 } catch(e){}
