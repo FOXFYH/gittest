@@ -4877,8 +4877,8 @@ function schedDlgOpen(sid, view){
     +     '<select id="sd_mode" style="width:100%;padding:8px;border:1px solid #ddd;'
     +     'border-radius:8px"><option value="普通">普通（按间隔发）</option>'
     +     '<option value="催工">催工（闲置就提醒）</option></select></div></div>'
-    +   '<label>唤起内容（到点发给这个对话的话）</label>'
-    +   '<textarea id="sd_text" placeholder="例如：继续把剩下的做完"></textarea>'
+    +   '<label>发送内容 <span style="color:var(--red)">* 必填</span>（到点发给这个对话的话）</label>'
+    +   '<textarea id="sd_text" placeholder="必填：例如 继续把剩下的做完（留空会被拦下）"></textarea>'
     +   '<div id="sd_putong">'
     +   '<div class="sd-row">'
     +     '<div><label>每隔（分钟）</label><input id="sd_every" type="number"'
@@ -4892,7 +4892,7 @@ function schedDlgOpen(sid, view){
     +     '<div><label>窗口（分钟）</label><input id="sd_win" type="number"'
     +          ' min="1" step="1" value="1440"></div>'
     +     '<div><label>闲置阈值（秒）</label><input id="sd_idle" type="number"'
-    +          ' min="30" step="10" value="60"></div>'
+    +          ' min="30" step="10" value="30"></div>'
     +   '</div>'
     +   '<div class="sd-row">'
     +     '<div><label>死闸（分钟）</label><input id="sd_dead" type="number"'
@@ -4950,7 +4950,7 @@ function schedDlgRender(){
     const meta = cg
       ? ('催工 · 窗口剩 ' + winMin + ' 分 · 已催 ' + (j.催工次数 | 0)
          + ' 次 · ' + dy + ' · 闲置 '
-         + Math.round(Number(j.闲置阈值秒) || 60) + 's / 死闸 '
+         + Math.round(Number(j.闲置阈值秒) || 30) + 's / 死闸 '
          + Math.round((Number(j.死闸秒) || 3600) / 60) + '分')
       : ('每 ' + schedMinStr(j.every) + ' 分 · 共 '
          + (j.total | 0) + ' 次 · 已 ' + (j.done | 0) + ' 次');
@@ -4988,6 +4988,7 @@ function schedDlgSubmit(){
   const ov = $('scheddlg'); if (!ov) return;
   if (srvNeedOnline(ov._edit ? '保存定时' : '新建定时')) return;
   const text = ($('sd_text').value || '').trim();
+  if (!text){ flash('「发送内容」必填，不能为空', 'var(--red)'); return; }   /* 2026-12-27 老板令：定时/催工正文必填，编辑时也不许清空 */
   if ($('sd_mode').value === '催工'){
     const win = parseFloat($('sd_win').value);       /* 分钟 */
     const idle = parseFloat($('sd_idle').value);     /* 秒 */
@@ -7447,7 +7448,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.34';   /* 3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.35';   /* 3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
