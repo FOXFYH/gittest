@@ -119,6 +119,7 @@ const el = {
   acct: $('lbl_acct'),
   fav: $('btn_fav'), favpage: $('page_fav'), favback: $('btn_favback'),
   favrefresh: $('btn_favrefresh'),
+  favhelp: $('btn_favhelp'), favhelpbox: $('fav_help'),   /* 2.471：说明折叠钮/说明面板 */
   favlist: $('fav_list'),
   prof: $('btn_prof'),                  /* 分身页拆除后仅剩「读取小账本」按钮 */
 };
