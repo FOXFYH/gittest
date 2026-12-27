@@ -118,7 +118,6 @@ const el = {
   fsw: $('fullswarn'), fsw_txt: $('fsw_txt'),
   acct: $('lbl_acct'),
   fav: $('btn_fav'), favpage: $('page_fav'), favback: $('btn_favback'),
-  max: $('btn_max'),                       /* 2.469：MAX 状态/开关钮（模型下拉旁） */
   favrefresh: $('btn_favrefresh'),
   favlist: $('fav_list'),
   prof: $('btn_prof'),                  /* 分身页拆除后仅剩「读取小账本」按钮 */
