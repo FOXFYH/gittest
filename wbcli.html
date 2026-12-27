@@ -451,13 +451,21 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
 .frow:active{background:#eef4fb;}
 .frow .fname{flex:1; min-width:0; overflow:hidden; white-space:nowrap;
   text-overflow:ellipsis;}
-.frow .fstar{flex:none; font-size:17px; width:30px; text-align:center;}
+.frow .fstar{flex:none; font-size:17px; width:30px; text-align:center;
+  cursor:pointer; padding:4px 0;}
 .frow.isfav .fstar{color:#e6a700;}
 .frow.isfav .fname{color:var(--blue); font-weight:bold;}
+/* 3.34：当前选中的模型行加底纹（一眼认出目前用的是哪个） */
+.frow.cur{background:#e4f0ff; box-shadow:inset 3px 0 0 var(--blue);}
+.frow.cur .fname{font-weight:bold;}
 .frow.dead .fname{color:#c62828;}
 .frow.dead .fmark{flex:none; color:#c62828; font-size:11px;}
-.fhint{padding:10px 14px; color:var(--gray); font-size:12px;
-  line-height:1.6;}
+.frow.dead{cursor:default;}
+.frow.empty{cursor:default;}
+/* 3.34：解释文字默认收起，点顶栏「说明」展开（.on） */
+.fhint{display:none; padding:10px 14px; color:var(--gray); font-size:12px;
+  line-height:1.6; background:#fff; border-bottom:1px solid var(--bd);}
+.fhint.on{display:block;}
 #btn_fav{flex:none; width:36px; min-width:36px; height:36px; padding:0;}
 /* 1.33：收藏页「刷新模型」按钮——右侧圆角小按钮，配合 nhdr 标题 */
 #page_fav .nhdr b{flex:1; min-width:0;}
@@ -465,6 +473,12 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
   padding:4px 10px; border:1px solid var(--bd); border-radius:14px;
   background:#fff; color:var(--blue); cursor:pointer; white-space:nowrap;}
 #btn_favrefresh:disabled{color:var(--gray); cursor:default; opacity:.7;}
+/* 3.34：收藏弹窗顶栏「说明」折叠钮（点亮=说明已展开） */
+#btn_favhelp{flex:none; font-size:12px; padding:4px 10px;
+  border:1px solid var(--bd); border-radius:14px; background:#fff;
+  color:var(--gray); cursor:pointer; white-space:nowrap;}
+#btn_favhelp.on{color:var(--blue); border-color:var(--blue); font-weight:bold;
+  background:#eef4fb;}
 /* ── 2.00：批量签到遥控面板（全屏覆盖）——电脑端「批量签到」分页的遥控版：
    本地执行、间隔可调（签到默认 5 秒 / 刷新积分默认 1 秒）；本端仅取数/触发
    （无实际签到动作）。 ── */
@@ -692,18 +706,21 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
   </div>
 </div>
 
-<!-- 1.15：模型收藏管理页——列出官方全部模型，点行收藏/取消收藏；
-     失效收藏（官方改名/下架）单列一节可移除。下拉列表有收藏时只
-     显示收藏 + 当前模型。 -->
+<!-- 1.15：模型收藏管理页——列出官方全部模型；3.34 起只点行最右侧 ★/☆ 才收藏/取消，
+     点行其它位置=切换到该模型并关弹窗；当前选中的模型行带浅蓝底纹；说明文字收进
+     顶栏「说明 ▼」折叠钮。失效收藏（官方改名/下架）单列一节，点 ✕ 移除。下拉列表有
+     收藏时只显示收藏 + 当前模型。 -->
 <div id="page_fav">
   <div class="nhdr">
     <button id="btn_favback">‹ 返回</button>
     <b>☆ 模型收藏</b>
+    <button id="btn_favhelp" title="使用说明：点一下展开 / 收起" aria-expanded="false">说明 ▼</button>
     <button id="btn_favrefresh" title="重新读取官方模型列表（改版/下架后点此更新）">↻ 刷新模型</button>
   </div>
-  <div class="fhint">点模型行收藏 ★ / 取消 ☆（立即生效并持久保存）。
-    有收藏后，顶栏模型下拉只显示收藏的模型；当前对话选中的非收藏
-    模型仍会显示出来，但切换列表里不再出现其它未收藏模型。</div>
+  <div class="fhint" id="fav_help">点行最右侧 ★ / ☆ 收藏或取消收藏（立即生效并持久保存）；
+    点行其它位置＝切换到该模型并关闭本页。当前选中的模型整行带浅蓝底纹。
+    有收藏后，顶栏模型下拉只显示收藏的模型；当前对话选中的非收藏模型仍会显示出来，
+    但切换列表里不再出现其它未收藏模型。</div>
   <div id="fav_list"></div>
   <div id="bfoot">官方模型列表经常变更，收藏被改名/下架时会标 ⚠ 提醒，
     到本页红字处移除即可。</div>
@@ -1436,6 +1453,7 @@ const el = {
   fexit: $('fexit'),
   fav: $('btn_fav'), favpage: $('page_fav'), favback: $('btn_favback'),
   favrefresh: $('btn_favrefresh'),
+  favhelp: $('btn_favhelp'), favhelpbox: $('fav_help'),   /* 3.34：说明折叠钮/说明面板 */
   favlist: $('fav_list'),
   /* 2.00：批量签到遥控面板 */
   checkinpage: $('page_checkin'), ck_back: $('btn_ckback'),
@@ -7046,31 +7064,68 @@ function renderFavPage(){
       + '连接服务端后会自动加载）</span>', 'empty'));
   }
   const names = new Set((S.models_full || []).map(e => e[0]));
-  /* 失效收藏单列一节：红字 + 点击移除 */
+  const cur = (S.snap && S.snap.model) || '';
+  /* 失效收藏单列一节：红字 + 只点右侧 ✕ 移除（点行其它位置不动作） */
   for (const fn of (S.favs || [])){
     if (names.has(fn)) continue;
     const d = mk('<span class="fmark">⚠ 已失效</span>'
       + '<span class="fname">' + esc(fn) + '</span>'
-      + '<span class="fstar">✕</span>', 'dead');
-    d.onclick = () => {
+      + '<span class="fstar" title="点这里移除失效收藏">✕</span>', 'dead');
+    const dx = d.querySelector('.fstar');
+    if (dx) dx.onclick = (ev) => {
+      ev.stopPropagation();
       saveFavs(S.favs.filter(x => x !== fn));
       renderFavPage(); rebuildModelOptions(); checkFavInvalid();
     };
     L.appendChild(d);
   }
-  /* 官方全量模型：点行切换收藏状态 */
+  /* 官方全量模型：3.34 起只点行最右侧 ★/☆ 才收藏/取消；点行其它位置＝切换该模型并关页 */
   for (const e of (S.models_full || [])){
     const fn = e[0], on = (S.favs || []).includes(fn);
     const d = mk('<span class="fname">' + esc(modelDisp(e)) + '</span>'
-      + '<span class="fstar">' + (on ? '★' : '☆') + '</span>',
-      on ? 'isfav' : '');
-    d.onclick = () => {
+      + '<span class="fstar" title="点这里收藏 / 取消收藏">'
+      + (on ? '★' : '☆') + '</span>',
+      (on ? 'isfav ' : '') + (fn === cur ? 'cur' : ''));
+    const fs = d.querySelector('.fstar');
+    if (fs) fs.onclick = (ev) => {
+      ev.stopPropagation();
       saveFavs(on ? S.favs.filter(x => x !== fn)
                   : S.favs.concat([fn]));
       renderFavPage(); rebuildModelOptions();
     };
+    d.onclick = () => {
+      if (typeof favSwitchModel === 'function') favSwitchModel(fn);
+    };
     L.appendChild(d);
   }
+}
+
+/* 3.34：收藏弹窗点行＝切换到该模型并关页（口径与顶栏下拉 el.model.onchange 同款：
+   失效收藏拒绝 / 不在官方清单拒绝 / 已在当前模型只关页 / 其余发 switch_model）。 */
+function favSwitchModel(fn){
+  if (!fn || S.model_busy) return;
+  const cur = (S.snap && S.snap.model) || '';
+  if (fn === cur){ el.favpage.classList.remove('on'); return; }
+  if (S.fav_invalid && S.fav_invalid.includes(fn)){
+    flash('⚠「' + fn + '」已失效（可能被官方改名/下架），'
+      + '请移除后重新收藏新名字');
+    return;
+  }
+  if (fn !== 'auto' && S.model_names && S.model_names.size
+      && !S.model_names.has(fn)){
+    showModelDlg('⚠ 模型不在官方清单',
+      '「' + fn + '」不在当前官方模型清单里（可能已下架或改名），'
+      + '无法选择。请到 ☆ 收藏管理点「↻ 刷新模型」后再选，'
+      + '或换用清单里的其它模型。');
+    return;
+  }
+  if (typeof srvNeedOnline === 'function' && srvNeedOnline('切换模型')) return;
+  S.model_pin = null;
+  S.model_busy = true;
+  S.model_sel = fn;      // 记下意图（发送时按它核对实际模型）
+  el.favpage.classList.remove('on');
+  flash('正在切换模型 ' + fn + '…', 'var(--blue)');
+  srvOpSend('switch_model', fn, '切换模型', fn);
 }
 
 const MODEL_UNK = '（模型未知）';   // 1.18：模型读不到时的占位显示
@@ -7392,7 +7447,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.33';   /* 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.34';   /* 3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -9156,6 +9211,8 @@ function onEv(kind, v){
       S.models_full = v || [];   // 1.15：缓存官方列表供收藏比对/管理页
       rebuildModelOptions();
       checkFavInvalid();
+      if (el.favpage && el.favpage.classList.contains('on')
+          && typeof renderFavPage === 'function') renderFavPage();   /* 3.34：收藏页开着就重画 */
       break;
     case 'model_set': {
       srvOpDone('switch_model');
@@ -9947,6 +10004,16 @@ el.favrefresh.onclick = () => {
   renderFavPage(); srvOpSend('model_list', null, '刷新模型');
   setTimeout(() => { b.disabled = false; b.textContent = '↻ 刷新模型'; }, 1200);
 };
+/* 3.34：收藏弹窗「说明」折叠钮——解释文字默认收起，点一下展开 / 再点收起 */
+if (el.favhelp && el.favhelpbox){
+  el.favhelp.onclick = () => {
+    const on = !el.favhelpbox.classList.contains('on');
+    el.favhelpbox.classList.toggle('on', on);
+    el.favhelp.classList.toggle('on', on);
+    el.favhelp.textContent = on ? '说明 ▲' : '说明 ▼';
+    el.favhelp.setAttribute('aria-expanded', on ? 'true' : 'false');
+  };
+}
 
 /* —— 抽屉 —— */
 
