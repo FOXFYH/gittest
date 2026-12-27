@@ -609,6 +609,16 @@ el.favrefresh.onclick = () => {
   srvOpSend('model_list', null, '刷新模型');   // ②＋rcpt ③④（models 事件另回填）
   setTimeout(() => { b.disabled = false; b.textContent = '↻ 刷新模型'; }, 1200);
 };
+/* 2.471：收藏弹窗「说明」折叠钮——解释文字默认收起，点一下展开 / 再点收起 */
+if (el.favhelp && el.favhelpbox){
+  el.favhelp.onclick = () => {
+    const on = !el.favhelpbox.classList.contains('on');
+    el.favhelpbox.classList.toggle('on', on);
+    el.favhelp.classList.toggle('on', on);
+    el.favhelp.textContent = on ? '说明 ▲' : '说明 ▼';
+    el.favhelp.setAttribute('aria-expanded', on ? 'true' : 'false');
+  };
+}
 
 /* —— 抽屉 —— */
 
