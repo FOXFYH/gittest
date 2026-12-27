@@ -551,33 +551,51 @@ el.model.onchange = () => {
   srvOpSend('switch_model', name, '切换模型', name);   // ②＋rcpt ③④（model_set 另回填）
 };
 
-/* —— 2.469：MAX（更大上下文）开关钮 ——
-   模型下拉旁：显示当前模型的 MAX 状态（快照 modelMax），点一下发 max_mode 命令
-   开/关当前模型（按「账号+Agent类型+模型」全局存，不按会话；服务端回读校验）。
-   结果：服务端 macct 模块带 model/modelMax 回推 → 本钮自动翻面。 */
-if (el.max){
-  el.max.onclick = () => {
-    if (S.max_busy) return;
-    const cur = (S.snap && S.snap.model) || '';
-    if (!cur){ flash('⚠ 还没读到当前模型，稍后再试', 'var(--red)'); return; }
-    if (typeof srvNeedOnline === 'function' && srvNeedOnline('MAX 开关')) return;
-    const want = !(S.snap && S.snap.modelMax);
-    S.max_busy = true;
-    if (typeof syncModelMax === 'function') syncModelMax();
-    const sent = srvOpSend('max_mode', {on: want, model: cur},
-                           'MAX ' + (want ? '开启' : '关闭'), cur);
-    if (!sent){
-      S.max_busy = false;
-      if (typeof syncModelMax === 'function') syncModelMax();
-      return;
+/* —— 2.470：收藏弹窗内逐模型 MAX 开关 + 行点击切换（顶栏 MAX 大钮已撤） ——
+   弹窗里：点行最右 ★/☆ 才收藏/取消；点行其它位置=切到该模型并关弹窗；
+   点行内「MAX 开/关」小钮=开/关该模型 MAX（按模型全局保存，服务端回读校验）。 */
+
+S.max_pend = S.max_pend || {};   /* 模型名 → 期望布尔（发令中，等 models 回推核对） */
+
+function favSwitchModel(fn){
+  if (!fn || S.model_busy) return;
+  if (S.fav_invalid && S.fav_invalid.includes(fn)){
+    flash('⚠「' + fn + '」已失效（可能被官方改名/下架），请移除后重新收藏新名字');
+    return;
+  }
+  if ((S.snap && S.snap.model) === fn){
+    el.favpage.classList.remove('on');
+    return;
+  }
+  if (typeof srvNeedOnline === 'function' && srvNeedOnline('切换模型')) return;
+  S.model_busy = true;
+  const sent = srvOpSend('switch_model', fn, '切换模型', fn);   /* ②＋rcpt ③④ */
+  if (!sent){ S.model_busy = false; return; }
+  el.favpage.classList.remove('on');
+}
+
+function favToggleMax(fn, on){
+  if (!fn) return;
+  S.max_pend = S.max_pend || {};
+  if (S.max_pend[fn] !== undefined) return;
+  if (typeof srvNeedOnline === 'function' && srvNeedOnline('MAX 开关')) return;
+  const want = !on;
+  S.max_pend[fn] = want;
+  if (typeof renderFavPage === 'function') renderFavPage();   /* 行内先显 MAX… */
+  const sent = srvOpSend('max_mode', {on: want, model: fn},
+                         'MAX ' + (want ? '开启' : '关闭'), fn);
+  if (!sent){
+    delete S.max_pend[fn];
+    if (typeof renderFavPage === 'function') renderFavPage();
+    return;
+  }
+  setTimeout(() => {
+    if (S.max_pend && S.max_pend[fn] !== undefined){
+      delete S.max_pend[fn];
+      if (el.favpage && el.favpage.classList.contains('on')
+          && typeof renderFavPage === 'function') renderFavPage();
     }
-    setTimeout(() => {
-      if (S.max_busy){
-        S.max_busy = false;
-        if (typeof syncModelMax === 'function') syncModelMax();
-      }
-    }, 16000);
-  };
+  }, 16000);
 }
 
 /* —— 1.15：模型收藏管理页 —— */
