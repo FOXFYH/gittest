@@ -194,7 +194,7 @@ setInterval(renderLink, 3000);         // 静默→离线的过渡由定时器�
 /* ================= 命令 ================= */
 
 /* 2.357：钉尾巴——点了「钉」才拼，发出即一次性作废 */
-const DING_TAIL = '\n\n（这条对话要到钉钉上回复）';
+const DING_TAIL = '\n\n（这条对话要到钉钉上回复，请用大白话回复）';
 
 function cmd(c, a, convSid){
   if (srvNeedOnline('命令')) return;
@@ -212,7 +212,7 @@ function cmd(c, a, convSid){
       a = a.replace(/\s+$/, '') + DING_TAIL;
       S.ding = false;
       if (el.ding) el.ding.classList.remove('on');
-      flash('钉：本条已带上「到钉钉上回复」尾巴', '#1a9bff', 1500);
+      flash('钉：本条已带上「到钉钉上回复，请用大白话回复」尾巴', '#1a9bff', 1500);
     }
     did = didNow();
     a = did + '\n' + a;              /* 唯一首行 DID ＋ 原正文 */
@@ -505,7 +505,11 @@ el.ent.addEventListener('keydown', e => {
 el.new.onclick = () => {         // 统一弹窗流程（原两入口并入）
   drawerClose();
   if (srvNeedOnline('新建任务')) return;
-  if (!S.snap || !S.snap.online){ flash('⚠ TRAE 未在线'); return; }
+  if (!S.snap || !S.snap.online){
+    const nr = (typeof notReadyState === 'function') ? notReadyState() : null;
+    flash(nr ? nr.txt : '⚠ TRAE 未在线', nr ? nr.col : 'var(--red)');
+    return;
+  }
   if (S.task_open) return;
   taskDlgOpen();
   srvOpSend('new_task_dlg', null, '新建任务');   // ②＋rcpt ③④

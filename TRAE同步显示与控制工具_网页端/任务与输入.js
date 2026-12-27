@@ -205,7 +205,7 @@ bindTapNoBlur(el.urgent, () => {
 bindTapNoBlur(el.ding, () => {
   S.ding = !S.ding;
   el.ding.classList.toggle('on', S.ding);
-  flash(S.ding ? '钉：本条发送将带上「这条对话要到钉钉上回复」（仅此一次）'
+  flash(S.ding ? '钉：本条发送将带上「这条对话要到钉钉上回复，请用大白话回复」（仅此一次）'
                : '钉：已取消（本条按原样发送）',
         S.ding ? '#1a9bff' : 'var(--gray)', 1500);
 });

@@ -276,11 +276,13 @@ function revertRefill(snap){
 /* 2.66：未就绪态分级——用户 2026-10-07：「对面服务器不在线的时候，横幅只会
    显示『TRAE 界面未就绪』，不够准确」。原实现只要 snap.online 为假就一律写
    这一句，把「服务端（电脑上的程序）没在跑」也归成了「界面未就绪」。现按
-   真实原因分三档：
+   真实原因分四档：
      · 本端连不上中转频道 → 说频道问题（与本机网络/中继有关，与服务端无关）；
+     · 未选服务端 → 提示去会话列表选一台；
      · 选中的服务端最近无任何来向消息（> SRV_DEAD_MS，或名册里从没听过它）
-       → 判定「服务端不在线」；
-     · 服务端消息新鲜（在跑）但 TRAE 没连上 → 才是「TRAE 界面未就绪」。
+       → 判定「服务端失联」并写明失联秒数/从未上线；
+     · 服务端消息新鲜（在跑）但 TRAE 没连上 → 「服务端在线，但原版 TRAE
+       没在调试端口上运行」（端口优先取 S.servers[cur].port / S.port，兜底 9599）。
    判据 S.servers[cur].ts＝该服务端最后一次来向消息时刻（regSrv 每收必刷）。 */
 function notReadyState(){
   if (!S.onLine)
@@ -289,9 +291,16 @@ function notReadyState(){
     return {txt: '未选择服务端（请点左上角 ☰ 打开会话列表选一台）', col: 'var(--gray)'};
   const s = S.servers[S.cur];
   const ts = (s && s.ts) || 0;
-  if (!ts || Date.now() - ts > SRV_DEAD_MS)
-    return {txt: '服务端「' + S.cur + '」不在线（无响应）', col: 'var(--red)'};
-  return {txt: 'TRAE 界面未就绪', col: 'var(--red)'};
+  if (!ts)
+    return {txt: '⛔ 服务端失联：「' + S.cur + '」从未上线（没收到过心跳）——电脑上的服务端程序没在跑或断网', col: 'var(--red)'};
+  const gap = Date.now() - ts;
+  if (gap > SRV_DEAD_MS)
+    return {txt: '⛔ 服务端「' + S.cur + '」已失联（' + Math.round(gap / 1000) + ' 秒无心跳）——电脑上的服务端程序没在跑或断网', col: 'var(--red)'};
+  /* 服务端心跳新鲜，但原版 TRAE 没在调试端口上跑 */
+  const ss = s || {};
+  const inst = ss.inst ? (' · ' + ss.inst) : '';
+  const port = parseInt(S.port || ss.port || 0) || 9599;
+  return {txt: '⚠ 服务端在线（' + S.cur + inst + '），但原版 TRAE 没在调试端口 ' + port + ' 上运行', col: 'var(--orange)'};
 }
 let _nrTxt = '';            /* 2.66：最近一次写入的「未就绪」文案（防抢一次性提示） */
 let _stTxt = '';            /* 2.106：最近一次 renderState 写入的状态栏文案——供定期复核（防抢一次性提示） */
@@ -368,8 +377,15 @@ function renderState(snap){
   }
 
   /* 真离线（本端没连中转 / 没选服务端 / 服务端久无响应）——如实即时提示（非瞬态误报）；
-     但【不再本地禁发言】（2.106 B）：真离线时发送由 srvNeedOnline 如实拦下（命令不发出）。 */
-  if (!_online && (!S.onLine || !S.cur || _srvDead())){
+     但【不再本地禁发言】（2.106 B）：真离线时发送由 srvNeedOnline 如实拦下（命令不发出）。
+     服务端心跳新鲜但 TRAE 未就绪：连续满 5 秒才提示，避开切目标/首帧瞬态。 */
+  const _dead = _srvDead();
+  const _uiDown = S.onLine && !!S.cur && !_dead
+    && S.notReadySince && Date.now() - S.notReadySince >= 5000;
+  /* 服务端久无心跳：即使最后一帧 snap.online=true 也要报失联（否则服务端中途
+     退出时状态栏会永远停在旧忙闲），故 _srvGone 不受 _online 限制。 */
+  const _srvGone = S.onLine && !!S.cur && _dead;
+  if ((!_online && (!S.onLine || !S.cur || _uiDown)) || _srvGone){
     const nr = notReadyState();
     _nrTxt = nr.txt; _stTxt = nr.txt;
     el.state.textContent = nr.txt;

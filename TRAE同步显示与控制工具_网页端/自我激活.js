@@ -39,7 +39,9 @@ function 定时取(sid){
 
 function 定时指纹(){
   return (S.定时 || []).map(t => (t && (t['锚'] || t.sid) || '') + ':' + (t && t.id || '')
-      + ':' + (t && t.done || 0) + '/' + (t && t.total || 0)).sort().join('|');
+      + ':' + (t && t.done || 0) + '/' + (t && t.total || 0)
+      + ':' + (t && t['模式'] || '') + ':' + (t && t['催工次数'] || 0)
+      + ':' + (t && t['待验'] && t['待验'].类型 || '')).sort().join('|');
 }
 
 function 闹钟后缀(sid){
@@ -63,31 +65,40 @@ function 自激活_面板(sid, title){
   const box = bsOpen('⏰ 定时自我激活 · ' + title);
 
   /* —— 新建：间隔（分钟）/ 次数 / 文本 —— */
-  const mkLabel = txt => {               /* 可见小标签（旧版占位符因有默认值
+  const mkLabel = (txt, parent) => {     /* 可见小标签（旧版占位符因有默认值
                                            不显示，用户只看到裸的 5、3，含义不明） */
     const l = document.createElement('div');
     l.className = 'bs_msg';
     l.style.cssText = 'padding:10px 18px 0;font-size:13px;color:#666';
     l.textContent = txt;
-    box.appendChild(l);
+    (parent || box).appendChild(l);
   };
   const hint = document.createElement('div');
   hint.className = 'bs_msg';
   hint.textContent = '到点由电脑端临时借输入框发送，纯本地、不广播；'
     + '过期不补发、顺延。';
   box.appendChild(hint);
-  const mkIn = (type, val, ph) => {
+  const mkIn = (type, val, ph, parent) => {
     const i = document.createElement('input');
     i.className = 'bs_in'; i.type = type;
     if (val !== undefined) i.value = val;
     if (ph) i.placeholder = ph;
-    box.appendChild(i);
+    (parent || box).appendChild(i);
     return i;
   };
-  mkLabel('① 间隔：几分钟发一次');
-  const inMin = mkIn('number', '5', '间隔（分钟，≥1）');
-  mkLabel('② 次数：一共发几次');
-  const inTotal = mkIn('number', '3', '次数（≥1）');
+  mkLabel('⓪ 模式：普通定时 / 催工');
+  const inMode = document.createElement('select');
+  inMode.className = 'bs_in';
+  inMode.innerHTML = '<option value="普通">普通（按间隔发）</option>'
+    + '<option value="催工">催工（闲置就提醒）</option>';
+  box.appendChild(inMode);
+
+  const normalBox = document.createElement('div');
+  box.appendChild(normalBox);
+  mkLabel('① 间隔：几分钟发一次', normalBox);
+  const inMin = mkIn('number', '5', '间隔（分钟，≥1）', normalBox);
+  mkLabel('② 次数：一共发几次', normalBox);
+  const inTotal = mkIn('number', '3', '次数（≥1）', normalBox);
 
   const live = document.createElement('div');
   live.className = 'bs_msg';
@@ -100,7 +111,30 @@ function 自激活_面板(sid, title){
   inMin.addEventListener('input', syncLive);
   inTotal.addEventListener('input', syncLive);
   syncLive();
-  box.appendChild(live);
+  normalBox.appendChild(live);
+
+  /* 催工参数（2026-12-27 老板令·网页端可看可设） */
+  const cgBox = document.createElement('div');
+  cgBox.style.display = 'none';
+  box.appendChild(cgBox);
+  mkLabel('窗口：多少分钟内催（分钟）', cgBox);
+  const inWin = mkIn('number', '1440', '窗口（分钟，≥1）', cgBox);
+  mkLabel('闲置阈值：闲多久就催（秒）', cgBox);
+  const inIdle = mkIn('number', '60', '闲置（秒，≥30）', cgBox);
+  mkLabel('死闸：一直显示在忙多久发确认（分钟）', cgBox);
+  const inDead = mkIn('number', '60', '死闸（分钟，≥1）', cgBox);
+  const cgTip = document.createElement('div');
+  cgTip.className = 'bs_msg';
+  cgTip.style.cssText = 'padding:2px 18px 0;font-size:13px;color:#666';
+  cgTip.textContent = '窗口内不限次数：每次闲置满阈值就提醒，直到窗口结束。';
+  cgBox.appendChild(cgTip);
+  const syncMode = () => {
+    const cg = (inMode.value === '催工');
+    normalBox.style.display = cg ? 'none' : '';
+    cgBox.style.display = cg ? '' : 'none';
+  };
+  inMode.addEventListener('change', syncMode);
+  syncMode();
 
   mkLabel('③ 发送内容：到点发这句话（可留默认）');
   const inText = mkIn('text', 自激活_默认文本, '发送文本');
@@ -109,10 +143,22 @@ function 自激活_面板(sid, title){
   goBtns.appendChild(bsBtn('取消', '', () => { 自激活_放弃确认(); bsClose(); }));
   goBtns.appendChild(bsBtn('＋ 开始定时', 'primary', () => {
     if (srvNeedOnline('定时')) return;
-    const min = Math.max(1, parseInt(inMin.value, 10) || 1);
-    const total = Math.max(1, parseInt(inTotal.value, 10) || 1);
     const text = (inText.value || '').trim() || 自激活_默认文本;
     const ids = new Set(定时取(sid).map(t => t && t.id));
+    if (inMode.value === '催工') {
+      const win = Math.max(1, parseFloat(inWin.value) || 1440);
+      const idle = Math.max(30, parseFloat(inIdle.value) || 60);
+      const dead = Math.max(1, parseFloat(inDead.value) || 60);
+      const desc = '催工 窗口' + win + '分/闲置' + idle + 's/死闸' + dead
+        + '分（不限次数）';
+      srvOpSend('sched_add',
+                [sid, text, 0, 0, '催工', win * 60, idle, dead * 60],
+                '下发催工', desc);
+      自激活_下发确认({kind: 'add', sid, ids, desc});
+      return;
+    }
+    const min = Math.max(1, parseInt(inMin.value, 10) || 1);
+    const total = Math.max(1, parseInt(inTotal.value, 10) || 1);
     srvOpSend('sched_add', [sid, text, min, total], '下发定时',
              '每 ' + min + ' 分钟 × ' + total + ' 次');
     自激活_下发确认({kind:'add', sid, ids, desc:'每 ' + min + ' 分钟 × ' + total + ' 次'});
@@ -216,10 +262,19 @@ function 自激活_渲染列表(list, sid){
     ic.className = 'ic'; ic.textContent = '⏰';
     const tx = document.createElement('span');
     const tj = t.text ? String(t.text).slice(0, 30) : '（默认文本）';
-    const ev = Math.round((Number(t.every) || 0) / 6) / 10;   // 秒 → 分钟(1位)
     const nx = 自激活_时刻(t.next);
-    tx.textContent = tj + '  · 每 ' + ev + ' 分钟 · 已发 '
-      + (t.done || 0) + '/' + (t.total || 0) + (nx ? ' · 下次 ' + nx : '');
+    if (t['模式'] === '催工') {
+      const win = Math.max(0, Math.round(
+        (Number(t['窗口到'] || 0) - Date.now() / 1000) / 60));
+      const dy = (t['待验'] && t['待验'].类型)
+        ? ('待验中(' + t['待验'].类型 + ')') : '正常';
+      tx.textContent = tj + '  · 催工 · 窗口剩 ' + win + ' 分 · 已催 '
+        + (t['催工次数'] || 0) + ' 次 · ' + dy;
+    } else {
+      const ev = Math.round((Number(t.every) || 0) / 6) / 10;   // 秒 → 分钟(1位)
+      tx.textContent = tj + '  · 每 ' + ev + ' 分钟 · 已发 '
+        + (t.done || 0) + '/' + (t.total || 0) + (nx ? ' · 下次 ' + nx : '');
+    }
     const del = document.createElement('span');
     del.textContent = '取消定时'; del.style.cssText = 'margin-left:auto;color:#c62828';
     del.onclick = e => {
