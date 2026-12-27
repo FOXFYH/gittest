@@ -1804,6 +1804,11 @@ function ledgerMod(d){
         if (Array.isArray(body.models)){
           S.models_full = body.models;
           rebuildModelOptions(); checkFavInvalid();
+          /* 2.470：收藏弹窗开着时随之重画（逐模型 MAX 开关即时翻面） */
+          try {
+            if (el.favpage && el.favpage.classList.contains('on')
+                && typeof renderFavPage === 'function') renderFavPage();
+          } catch(e){}
         }
         if (body.acct !== undefined){ S.acct = String(body.acct || ''); renderAcct(); }
         if (Array.isArray(body.boxes)){
@@ -1815,18 +1820,14 @@ function ledgerMod(d){
             el.box.appendChild(o);
           });
         }
-        /* 2.469：服务端 macct 带当前模型与 MAX 状态 → 模型下拉旁 MAX 钮即时翻面 */
+        /* 2.470：macct 仍带当前模型/modelMax → 只回填快照（顶栏已无 MAX 钮） */
         if (body.model !== undefined || body.modelMax !== undefined){
           if (!S.snap || typeof S.snap !== 'object') S.snap = {};
           if (body.model !== undefined){
             S.snap.model = String(body.model || '');
             if (S.snap.model && typeof syncModel === 'function') syncModel(S.snap.model);
           }
-          if (body.modelMax !== undefined){
-            S.snap.modelMax = !!body.modelMax;
-            if (S.max_busy) S.max_busy = false;
-          }
-          if (typeof syncModelMax === 'function') syncModelMax();
+          if (body.modelMax !== undefined) S.snap.modelMax = !!body.modelMax;
         }
       }
       break;
