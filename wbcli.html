@@ -628,7 +628,7 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
   <button id="btn_copy" title="复制输入框内容到剪贴板" data-page-node-id="MzRkQwT9pLxVbNcH6yEjU3">📋</button>
   <button id="btn_clear" title="一键清空输入框（会二次确认）" data-page-node-id="WBClearInputBtn20261219">清</button>
   <button id="btn_urgent" title="加急插入对话流（勾上后本次发送若进托管队列则立即插队发送、不干等队尾；默认不记忆）" data-page-node-id="WBurgentT63Btn20261019">急</button>
-  <button id="btn_ding" title="钉：本条发送时末尾加一句「这条对话要到钉钉上回复」（一次性，发完自动熄灭）" data-page-node-id="DingTailBtn20261204">钉</button>
+  <button id="btn_ding" title="钉：本条发送时末尾加一句「这条对话要到钉钉上回复，请用大白话回复」（一次性，发完自动熄灭）" data-page-node-id="DingTailBtn20261204">钉</button>
   <textarea id="ent" placeholder="输入消息…" rows="1" enterkeyhint="enter"></textarea>
   <button id="btn_send" disabled data-page-node-id="gdIgB3SP1yAwwpnUE2Tfr8">发送</button>
 </div>
@@ -4855,13 +4855,33 @@ function schedDlgOpen(sid, view){
     + '<div class="sd-sub">' + esc(view) + '</div>'
     + '<div id="sd_list"></div>'
     + '<div class="sd-form">'
+    +   '<div class="sd-row"><div><label>模式</label>'
+    +     '<select id="sd_mode" style="width:100%;padding:8px;border:1px solid #ddd;'
+    +     'border-radius:8px"><option value="普通">普通（按间隔发）</option>'
+    +     '<option value="催工">催工（闲置就提醒）</option></select></div></div>'
     +   '<label>唤起内容（到点发给这个对话的话）</label>'
     +   '<textarea id="sd_text" placeholder="例如：继续把剩下的做完"></textarea>'
+    +   '<div id="sd_putong">'
     +   '<div class="sd-row">'
     +     '<div><label>每隔（分钟）</label><input id="sd_every" type="number"'
     +          ' min="0.5" step="0.5" value="5"></div>'
     +     '<div><label>总共（次）</label><input id="sd_total" type="number"'
     +          ' min="1" step="1" value="1"></div>'
+    +   '</div>'
+    +   '</div>'
+    +   '<div id="sd_cuigong" style="display:none">'
+    +   '<div class="sd-row">'
+    +     '<div><label>窗口（分钟）</label><input id="sd_win" type="number"'
+    +          ' min="1" step="1" value="1440"></div>'
+    +     '<div><label>闲置阈值（秒）</label><input id="sd_idle" type="number"'
+    +          ' min="30" step="10" value="60"></div>'
+    +   '</div>'
+    +   '<div class="sd-row">'
+    +     '<div><label>死闸（分钟）</label><input id="sd_dead" type="number"'
+    +          ' min="1" step="1" value="60"></div>'
+    +   '</div>'
+    +   '<div class="sd-tip">催工按窗口走：窗口内每次闲置满阈值就提醒，'
+    +     '不限次数；一直显示在忙则到死闸发确认条；异常会自动钉钉并停用。</div>'
     +   '</div>'
     + '</div>'
     + '<div class="sd-tip" id="sd_tip">到点服务端自动把内容排进托管队列，AI 忙完'
@@ -4874,9 +4894,21 @@ function schedDlgOpen(sid, view){
   ov.onclick = e => { if (e.target === ov) ov.remove(); };
   document.body.appendChild(ov);
   ov._sid = sid; ov._edit = null;
+  $('sd_mode').value = '普通';
+  $('sd_mode').onchange = schedModeSync;
+  schedModeSync();
   $('sd_cancel').onclick = () => ov.remove();
   $('sd_ok').onclick = () => schedDlgSubmit();
   schedDlgRender();
+}
+function schedModeSync(){
+  const ov = $('scheddlg'); if (!ov) return;
+  const cg = ($('sd_mode').value === '催工');
+  const a = $('sd_putong'), b = $('sd_cuigong');
+  if (a) a.style.display = cg ? 'none' : '';
+  if (b) b.style.display = cg ? '' : 'none';
+  const ok = $('sd_ok');
+  if (ok) ok.textContent = cg ? '新建催工' : (ov._edit ? '保存修改' : '新建');
 }
 function schedDlgRender(){
   const ov = $('scheddlg'); if (!ov) return;
@@ -4891,16 +4923,30 @@ function schedDlgRender(){
     const card = document.createElement('div');
     card.className = 'sd-job';
     /* 2.52：卡面也别摊小尾巴（长按全选会被抄走） */
+    const cg = (j.模式 === '催工');
+    const winMin = cg
+      ? Math.max(0, Math.round((Number(j.窗口到 || 0) - Date.now() / 1000) / 60))
+      : 0;
+    const dy = (j.待验 && j.待验.类型)
+      ? ('待验中(' + j.待验.类型 + ')') : '正常';
+    const meta = cg
+      ? ('催工 · 窗口剩 ' + winMin + ' 分 · 已催 ' + (j.催工次数 | 0)
+         + ' 次 · ' + dy + ' · 闲置 '
+         + Math.round(Number(j.闲置阈值秒) || 60) + 's / 死闸 '
+         + Math.round((Number(j.死闸秒) || 3600) / 60) + '分')
+      : ('每 ' + schedMinStr(j.every) + ' 分 · 共 '
+         + (j.total | 0) + ' 次 · 已 ' + (j.done | 0) + ' 次');
     card.innerHTML = '<div class="jt">' + esc(foxStripTail(j.text || '')) + '</div>'
-      + '<div class="jm">每 ' + schedMinStr(j.every) + ' 分 · 共 '
-      + (j.total | 0) + ' 次 · 已 ' + (j.done | 0) + ' 次</div>';
+      + '<div class="jm">' + meta + '</div>';
     const ja = document.createElement('div');
     ja.className = 'ja';
     const bE = document.createElement('button'); bE.textContent = '编辑';
+    if (cg) bE.style.display = 'none';      /* 催工任务改参数请取消后重建 */
     const bD = document.createElement('button');
     bD.className = 'jdel'; bD.textContent = '取消定时';
     bE.onclick = () => {                    /* 编辑 = 表单回填 + 切「保存修改」 */
       ov._edit = j;
+      $('sd_mode').value = '普通'; schedModeSync();
       $('sd_text').value = foxStripTail(j.text || '');
       $('sd_every').value = schedMinStr(j.every);
       $('sd_total').value = j.total | 0;
@@ -4924,6 +4970,20 @@ function schedDlgSubmit(){
   const ov = $('scheddlg'); if (!ov) return;
   if (srvNeedOnline(ov._edit ? '保存定时' : '新建定时')) return;
   const text = ($('sd_text').value || '').trim();
+  if ($('sd_mode').value === '催工'){
+    const win = parseFloat($('sd_win').value);       /* 分钟 */
+    const idle = parseFloat($('sd_idle').value);     /* 秒 */
+    const dead = parseFloat($('sd_dead').value);     /* 分钟 */
+    if (!(win > 0)){ flash('「窗口」要填正数（分钟）', 'var(--red)'); return; }
+    if (!(idle >= 30)){ flash('「闲置阈值」要 ≥30 秒', 'var(--red)'); return; }
+    if (!(dead > 0)){ flash('「死闸」要填正数（分钟）', 'var(--red)'); return; }
+    if (!text){ flash('请先填「唤起内容」', 'var(--red)'); return; }
+    if (ov._edit){ flash('催工任务请先取消再重建', 'var(--red)'); return; }
+    srvOpSend('sched_add', [ov._sid, text, 0, 0, '催工',
+                            win * 60, idle, dead * 60], '新建催工');
+    $('sd_text').value = '';
+    return;
+  }
   const every = parseFloat($('sd_every').value);
   const total = parseInt($('sd_total').value, 10);
   if (!(every > 0)){ flash('「每隔」要填正数（分钟）', 'var(--red)'); return; }
@@ -9510,7 +9570,7 @@ function renderPorts(){
 /* ================= 命令 ================= */
 
 /* 3.03：钉尾巴——点了「钉」才拼，发出即一次性作废 */
-const DING_TAIL = '\n\n（这条对话要到钉钉上回复）';
+const DING_TAIL = '\n\n（这条对话要到钉钉上回复，请用大白话回复）';
 
 function cmd(c, a, lockConv){
   /* 2.52：出站载荷净化（最后一道闸）——send / interject / queue_restore / sched_* 的
@@ -9524,7 +9584,7 @@ function cmd(c, a, lockConv){
     a = a.replace(/\s+$/, '') + DING_TAIL;
     S.ding = false;
     if (el.ding) el.ding.classList.remove('on');
-    flash('钉：本条已带上「到钉钉上回复」尾巴', '#1a9bff', 1500);
+    flash('钉：本条已带上「到钉钉上回复，请用大白话回复」尾巴', '#1a9bff', 1500);
   }
   /* 1.63：WS 不可用——发消息不再直接拒发（此前只提示「文字已保留」）：
      挂占位卡并每 10 秒重试一次（共 6 次），卡面显示「WS 失联重试中」；
@@ -9808,7 +9868,7 @@ bindGrowBtn(el.urgent, () => {
 bindGrowBtn(el.ding, () => {
   S.ding = !S.ding;
   el.ding.classList.toggle('on', S.ding);
-  flash(S.ding ? '钉：本条发送将带上「这条对话要到钉钉上回复」（仅此一次）'
+  flash(S.ding ? '钉：本条发送将带上「这条对话要到钉钉上回复，请用大白话回复」（仅此一次）'
                : '钉：已取消（本条按原样发送）',
         S.ding ? '#1a9bff' : 'var(--gray)', 1500);
 });
