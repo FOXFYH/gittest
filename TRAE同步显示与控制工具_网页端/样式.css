@@ -455,8 +455,10 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
   background:#fff;}
 .frow .fmax.on{color:var(--green); border-color:var(--green);
   font-weight:bold; background:#ecf5ec;}
-.fhint{padding:10px 14px; color:var(--gray); font-size:12px;
-  line-height:1.6;}
+/* 2.471：解释文字默认收起，点顶栏「说明」展开（.on） */
+.fhint{display:none; padding:10px 14px; color:var(--gray); font-size:12px;
+  line-height:1.6; background:#fff; border-bottom:1px solid var(--bd);}
+.fhint.on{display:block;}
 #btn_fav{flex:none; min-width:34px;}
 @media (max-width:480px){
   .frow .fmax{min-width:46px; padding:2px 5px; font-size:10px;}
@@ -466,6 +468,12 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
   padding:4px 10px; border:1px solid var(--bd); border-radius:14px;
   background:#fff; color:var(--blue); cursor:pointer; white-space:nowrap;}
 #btn_favrefresh:disabled{color:var(--gray); cursor:default; opacity:.7;}
+/* 2.471：收藏弹窗顶栏「说明」折叠钮（点亮=说明已展开） */
+#btn_favhelp{flex:none; font-size:12px; padding:4px 10px;
+  border:1px solid var(--bd); border-radius:14px; background:#fff;
+  color:var(--gray); cursor:pointer; white-space:nowrap;}
+#btn_favhelp.on{color:var(--blue); border-color:var(--blue); font-weight:bold;
+  background:#eef4fb;}
 /* ── 新建任务弹窗页（全屏覆盖，1.08；选目录时由公共文件查看器在浏览器
    新窗口完成，选定后 postMessage 回填本页）── */
 #page_taskdlg{position:fixed; inset:0; z-index:30; background:#f2f4f7;
