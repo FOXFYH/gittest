@@ -239,6 +239,12 @@ function merge(conv,msgs,prepend){
   if(add){
     S.cur[conv]=Math.max(S.cur[conv]||0,arr[arr.length-1].seq); saveCur();
     send({t:'ack',ep:S.ep,conv,seq:S.cur[conv]});
+    /* 送达确认：账本里出现同文本的「我」消息 → 撤掉本地占位气泡 */
+    Object.keys(S.pend).forEach(k=>{
+      const p=S.pend[k]; if(p.conv!==conv)return;
+      const mine=(p.text||'').trim();
+      if(msgs.some(m=>m.role==='u'&&(m.text||'').trim().indexOf(mine)===0)) delete S.pend[k];
+    });
   }
   if(conv===S.conv){ renderMsgs(prepend); }
   const c=S.convs.find(x=>x.conv===conv);
