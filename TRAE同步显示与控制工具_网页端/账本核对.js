@@ -1815,6 +1815,19 @@ function ledgerMod(d){
             el.box.appendChild(o);
           });
         }
+        /* 2.469：服务端 macct 带当前模型与 MAX 状态 → 模型下拉旁 MAX 钮即时翻面 */
+        if (body.model !== undefined || body.modelMax !== undefined){
+          if (!S.snap || typeof S.snap !== 'object') S.snap = {};
+          if (body.model !== undefined){
+            S.snap.model = String(body.model || '');
+            if (S.snap.model && typeof syncModel === 'function') syncModel(S.snap.model);
+          }
+          if (body.modelMax !== undefined){
+            S.snap.modelMax = !!body.modelMax;
+            if (S.max_busy) S.max_busy = false;
+          }
+          if (typeof syncModelMax === 'function') syncModelMax();
+        }
       }
       break;
     }
