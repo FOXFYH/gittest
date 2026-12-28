@@ -2317,6 +2317,17 @@ function _thinkCardKey(sid, title){
 function _thinkTitleEq(a, b){
   return String(a == null ? '' : a).trim() === String(b == null ? '' : b).trim();
 }
+/* 2.477（老板 2026-12-28 令·时间与 V 绑定，关掉旧 mid 时间）：
+   从服务端 thinkId 尾部的 `@秒` 解出该 V 的产生时刻（北京时间 HH:MM:SS，与 timeFromMid 同时区口径）。 */
+function _thinkVTimeOf(thinkId){
+  try {
+    const m = String(thinkId || '').match(/@(\d{9,11})$/);
+    if (!m) return '';
+    const sec = parseInt(m[1], 10);
+    if (!isFinite(sec) || sec <= 0) return '';
+    return new Date(sec * 1000 + 8 * 3600 * 1000).toISOString().slice(11, 19);
+  } catch(e){ return ''; }
+}
 /* 收帧落「最新一版」：版本旧的迟到帧不回退；返回 true＝有变化（需要重画）。 */
 function thinkCardSet(body, sidHint){
   const b = body || {};
@@ -2364,16 +2375,14 @@ function thinkCardSet(body, sidHint){
     txt = String(m[1]); textMid = _id; break;
   }
   if (!txt) txt = String(f.tail || '');
-  /* 2.362（老板 2026-12-05）：优先用「思考行自己的 mid」时刻（精确到秒）；
-     没有思考 mid 才退回锚点人类消息。 */
-  const tm = (typeof timeFromMid === 'function')
-    ? timeFromMid(textMid || anchor) : '';
+  /* v2.477：关掉按 mid 反推的旧时间（time 恒空），改由 V 自带时间 vTime 驱动显示 */
+  const vt = _thinkVTimeOf(tid);
   if (old && old.thinkId === tid && old.text === txt
-      && old.textMid === textMid) return false;   /* 同版重发 */
+      && old.textMid === textMid && (old.vTime || '') === vt) return false;   /* 同版重发 */
   THINK_CARDS[key] = {
     srv: (typeof lbSrvKey === 'function' ? lbSrvKey() : ''),
     sid: sid, title: String(b.title || ''), uid: String(b.uid || ''),
-    thinkId: tid, thinkVer: ver, anchorMid: anchor, time: tm,
+    thinkId: tid, thinkVer: ver, anchorMid: anchor, time: '', vTime: vt,
     text: txt, textMid: textMid, placeholder: !!b.placeholder,
     ts: Date.now()
   };
@@ -2392,14 +2401,15 @@ function thinkCardThinSet(body, sidHint){
       && old.anchorMid === anchor) return false;      /* 迟到旧版：不回退 */
   const txt = (b.text != null) ? String(b.text)
             : (old && old.text != null ? String(old.text) : '');
+  const vt = _thinkVTimeOf(tid) || (old && old.vTime) || '';
   if (old && old.thinkId === tid && old.thinkVer === ver
-      && old.anchorMid === anchor && old.text === txt) return false;  /* 同版重发 */
-  const tm = (typeof timeFromMid === 'function')
-    ? timeFromMid((old && old.textMid) || anchor) : '';
+      && old.anchorMid === anchor && old.text === txt
+      && (old.vTime || '') === vt) return false;  /* 同版重发 */
+  /* v2.477：薄帧也不再用旧 textMid/anchor 的 mid 时间；时间只跟当前 V（thinkId 尾秒）走 */
   THINK_CARDS[key] = {
     srv: (typeof lbSrvKey === 'function' ? lbSrvKey() : ''),
     sid: sid, title: String(b.title || ''), uid: String(b.uid || ''),
-    thinkId: tid, thinkVer: ver, anchorMid: anchor, time: tm,
+    thinkId: tid, thinkVer: ver, anchorMid: anchor, time: '', vTime: vt,
     text: txt, textMid: (old && old.textMid) || '', placeholder: !!b.placeholder,
     ts: Date.now()
   };
