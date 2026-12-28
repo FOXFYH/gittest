@@ -26,6 +26,91 @@ function syncModel(cur){
     S.model_map[cur] = cur;
   }
 }
+/* 锚定会话模型显示：以按 sid 模型映射（S.modelsBySid）为主，绝不串别人模型；
+   统一来源（modelsBySid）与 DOM 采集值（modelsDomBySid）不一致时两个值交替跳动，直到一致。 */
+function anchorFullSid(snap){
+  try {
+    const s = snap || S.snap || {};
+    const cv = s.convs || [];
+    if (S.anchorSid) {
+      for (const r of cv) {
+        if (r && r[0] === 'c'
+            && (typeof _行稳定 === 'function' ? _行稳定(r) : '') === S.anchorSid)
+          return String(r[4] || '');
+      }
+    }
+    if (S.anchorFull) return String(S.anchorFull);
+  } catch(e){}
+  return String(S.anchorFull || '') || '';
+}
+function _modelByUid(mp, sid){
+  if (!mp) return '';
+  if (sid && typeof mp[sid] === 'string' && mp[sid].trim()) return mp[sid].trim();
+  const uid = sid ? String(sid).slice(0, 4) : '';
+  if (uid.length === 4) {
+    for (const k of Object.keys(mp)) {
+      if (String(k).slice(0, 4) === uid && String(mp[k] || '').trim())
+        return String(mp[k]).trim();
+    }
+  }
+  return '';
+}
+function anchorModelName(snap){
+  try {
+    const s = snap || S.snap || {};
+    const sid = anchorFullSid(s);
+    const a = _modelByUid(S.modelsBySid || {}, sid || (S.anchorSid || ''));
+    if (a) return a;
+    let deskSid = String(s.selSid || '');
+    if (!deskSid) {
+      for (const r of (s.convs || [])) {
+        if (r && r[0] === 'c' && r[2]) { deskSid = String(r[4] || ''); break; }
+      }
+    }
+    if (s.model && (!sid || (deskSid && deskSid === sid))) return String(s.model || '');
+  } catch(e){}
+  return '';
+}
+function anchorDomModel(snap){
+  try {
+    const s = snap || S.snap || {};
+    const sid = anchorFullSid(s);
+    const b = _modelByUid(S.modelsDomBySid || {}, sid || (S.anchorSid || ''));
+    return b || '';
+  } catch(e){}
+  return '';
+}
+function refreshAnchorModel(){
+  try {
+    if (!S || !el || !el.model) return;
+    const a = anchorModelName(), b = anchorDomModel();
+    const mis = !!(a && b && a !== b);
+    if (mis && !S.model_busy){
+      if (!S._modelBlinkT){
+        S._modelBlinkOn = false;
+        S._modelBlinkT = setInterval(() => {
+          try {
+            if (S.model_busy) return;
+            const x = anchorModelName(), y = anchorDomModel();
+            if (!(x && y && x !== y)){ refreshAnchorModel(); return; }
+            S._modelBlinkOn = !S._modelBlinkOn;
+            syncModel(S._modelBlinkOn ? y : x);
+          } catch(e){}
+        }, 800);
+      }
+      S._modelBlinkOn = !S._modelBlinkOn;
+      syncModel(S._modelBlinkOn ? b : a);
+      el.model.style.color = '#c62828';
+      el.model.title = '模型来源不一致：统一来源「' + a + '」／采集「' + b
+        + '」交替显示，一致后自动恢复';
+      return;
+    }
+    if (S._modelBlinkT){ clearInterval(S._modelBlinkT); S._modelBlinkT = null; }
+    el.model.style.color = '';
+    el.model.title = '';
+    syncModel(a);
+  } catch(e){}
+}
 /* 2.470：MAX 开关已移入 ☆ 收藏弹窗内逐模型操作（顶栏 MAX 钮已撤），
    本文件不再有顶栏 MAX 状态钮的同步函数。 */
 
@@ -114,7 +199,7 @@ setInterval(diagRender, 1000);
 /* ========== 1.xx：版本号单源——只改这里，地址栏/标题栏/菜单栏与
    说明行同步更新（APP_NAME / VER） ========== */
 const APP_NAME = 'TRAE远程';
-const VER = '2.472';
+const VER = '2.473';
 try {
   localStorage.setItem('trae_webm_ver_seen', VER);
 } catch(e){}
