@@ -117,6 +117,8 @@ function srvPackSave(){
                                      full: S.anchorFull || ''} : null,
               solid: {备注: S.备注 || {}, 定时: S.定时 || [],
                       models_full: S.models_full || [], boxes: S.boxes || [],
+                      modelsBySid: S.modelsBySid || {},
+                      modelsDomBySid: S.modelsDomBySid || {},
                       acct: S.acct || '', model: (s.model || ''),
                       points: (S.points && S.points !== '—' && S.points !== '读取失败')
                               ? S.points : ''}};
@@ -159,8 +161,8 @@ function srvPackRestore(box, port){
               o.value = b; o.textContent = b; el.box.appendChild(o); });
             el.box.value = box; } } catch(e){}
     try { if (d.acct){ S.acct = String(d.acct); renderAcct(); } } catch(e){}
-    try { if (d.model && typeof syncModel === 'function'){ syncModel(d.model);
-            if (S.snap) S.snap.model = d.model; } } catch(e){}
+    try { if (d.modelsBySid && typeof d.modelsBySid === 'object') S.modelsBySid = Object.assign({}, d.modelsBySid); } catch(e){}
+    try { if (d.modelsDomBySid && typeof d.modelsDomBySid === 'object') S.modelsDomBySid = Object.assign({}, d.modelsDomBySid); } catch(e){}
     /* 2.269（老板 2026-11-24 21:29 令·积分固态化）：切回这台服务器＝立刻还原它
        上次的积分，绝不显示「积分 —」；新积分到了由 points 事件/hello 帧覆盖。 */
     try { if (d.points && d.points !== '—' && d.points !== '读取失败'){
@@ -174,6 +176,10 @@ function srvPackRestore(box, port){
       S.anchorSid = p.anchor.sid; S.anchorTitle = p.anchor.title || '';
       S.anchorFull = p.anchor.full || '';
     }
+    try {
+      if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+      else if (typeof syncModel === 'function') syncModel(d.model || '');
+    } catch(e){}
     if (el.msgs) el.msgs.innerHTML = '';
     renderAll();
     if (S.anchorSid && typeof snapIdbShow === 'function') snapIdbShow(S.anchorSid, S.anchorTitle);
@@ -213,6 +219,8 @@ function solidSave(){
                备注: S.备注 || {},
                定时: S.定时 || [],
                models_full: S.models_full || [],
+               modelsBySid: S.modelsBySid || {},
+               modelsDomBySid: S.modelsDomBySid || {},
                boxes: S.boxes || [],
                acct: S.acct || '',
                model: (S.snap && S.snap.model) || '',
@@ -237,6 +245,10 @@ function solidBoot(){
      之后任何服务端帧到达照常覆盖（对账），恢复值绝不拦截任何操作（错后报）。 */
   const d = solidLoad();
   if (!d) return;
+  try {
+    if (d.modelsBySid && typeof d.modelsBySid === 'object') S.modelsBySid = Object.assign({}, d.modelsBySid);
+    if (d.modelsDomBySid && typeof d.modelsDomBySid === 'object') S.modelsDomBySid = Object.assign({}, d.modelsDomBySid);
+  } catch(e){}
   try { S.备注 = (d.备注 && typeof d.备注 === 'object') ? d.备注 : {}; } catch(e){}
   try { if (Array.isArray(d.定时)) S.定时 = d.定时; } catch(e){}
   try {
@@ -258,7 +270,6 @@ function solidBoot(){
     }
   } catch(e){}
   try { if (d.acct){ S.acct = String(d.acct); renderAcct(); } } catch(e){}
-  try { if (d.model && typeof syncModel === 'function') syncModel(d.model); } catch(e){}
   /* 2.269（老板 2026-11-24 21:29 令·积分固态化）：冷开/断网立刻显示上次积分，
      绝不停在「积分 —」；新积分到（points 事件/hello）再覆盖。 */
   try { if (d.points && d.points !== '—' && d.points !== '读取失败'){
@@ -269,9 +280,6 @@ function solidBoot(){
       if (!S.snap || typeof S.snap !== 'object') S.snap = {};
       if (!S.snap.pend) { S.snap.pend = d.pend; S.snap.pend_sid = d.pend_sid || ''; }
     }
-    /* 2.173：最后已知模型值灌进 S.snap.model——否则 renderState 读
-       snap.model 空 → syncModel('') 插「（模型未知）」占位盖掉恢复值。 */
-    if (d.model && (!S.snap.model)) S.snap.model = d.model;
   } catch(e){}
   /* 骨架灌入 S.snap：冷开 S.snap={} 时 renderAll→renderConvs([]) 会把
      boot 已铺的骨架列表清空（断网等不到快照一直空）——把 LS_SKEL 的
@@ -286,6 +294,12 @@ function solidBoot(){
         S.snap.conv_unread_ids = sk.conv_unread_ids || [];
       }
     }
+  } catch(e){}
+  try {
+    if (!S.snap || typeof S.snap !== 'object') S.snap = {};
+    if (!S.anchorSid && typeof anchorRestore === 'function') { try { anchorRestore(); } catch(e){} }
+    S.snap.model = (typeof anchorModelName === 'function' ? anchorModelName() : '') || '';
+    if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
   } catch(e){}
 }
 /* 2.59 的「只留最近 3 轮」口径已于 2.126 全部删除（老板 2026-10-23）。 */
