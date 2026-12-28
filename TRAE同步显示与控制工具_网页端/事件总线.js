@@ -154,6 +154,14 @@ function onEv(kind, v){
         if (!it || typeof it !== 'object') return;
         const _raw = (it.text != null) ? String(it.text)
                   : (it.t != null ? String(it.t) : '');
+        /* 2026-12-28（老板报「排队条悬挂卡撤不掉」）：**先**把身份键落到 id
+           字段，再剥显示尾巴。加急消息首行是「#QJ-…」而非 14 位 DID，原来
+           剥完就再也取不到身份键 ⇒ 下方「已落地淘汰」与下一拍 _prevPend
+           补回的比对永远配不上 ⇒ 旧条目每拍被补回来，永久挂在排队条。 */
+        if (!it.id){
+          const _qid = pendDidOf(it.text != null ? it.text : it.t);
+          if (_qid) it.id = _qid;
+        }
         if (it.text != null) it.text = stripPendTail(it.text);
         if (it.t != null) it.t = stripPendTail(it.t);
         let _tx = (it.text != null) ? it.text : it.t;
