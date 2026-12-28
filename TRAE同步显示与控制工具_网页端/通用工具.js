@@ -528,11 +528,11 @@ function curSid(){
   const _afS = String(S.anchorFull || '');
   if (_afS){
     for (const r of convs)
-      if (r && r[0] === 'c' && String(r[4] || '') === _afS) return _afS;
+      if (r && r[0] === 'c' && String(convRowSid(r) || '') === _afS) return _afS;
   }
   if (S.anchorSid){
     for (const r of convs)
-      if (r[0] === 'c' && _行稳定(r) === S.anchorSid) return r[4] || '';
+      if (r[0] === 'c' && _行稳定(r) === S.anchorSid) return convRowSid(r);
     return S.anchorFull || '';      /* 锚点暂不在列表：用最近一次命中的完整 sid 兜底 */
   }
   return '';   /* 2.261：唯一锚定——删除「快照选中行 r[2]」兜底 */
@@ -965,8 +965,9 @@ function adoptSnap(v){
       && _行稳定(r) === S.anchorSid);
   if (arow){
     const _oT = S.anchorTitle, _oF = S.anchorFull;
-    S.anchorTitle = arow[1] || S.anchorTitle;
-    if (arow[4]) S.anchorFull = arow[4];
+    S.anchorTitle = (typeof convRowTitle === 'function' ? convRowTitle(arow) : arow[1]) || S.anchorTitle;
+    const _afSync = (typeof convRowSid === 'function' ? convRowSid(arow) : (arow[4] || ''));
+    if (_afSync) S.anchorFull = _afSync;   /* v2.476：绝不拿状态词 'done' 覆盖真实会话 ID */
     /* 2.74：锚定标题/完整 sid 实际变更 → 上报（未变则 anchorReport 自身去重吞掉） */
     if (_oT !== S.anchorTitle || _oF !== S.anchorFull) anchorReport();
   }
