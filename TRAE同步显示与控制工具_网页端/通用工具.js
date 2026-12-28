@@ -652,7 +652,9 @@ function anchorPersist(){
     if (S.anchorSid || S.anchorFull || S.anchorTitle)
       localStorage.setItem(LS_ANCHOR, JSON.stringify(
         {key: S.anchorSid || '', title: S.anchorTitle || '',
-         full: S.anchorFull || '', ts: Date.now()}));
+         full: S.anchorFull || '',
+         srv: (typeof curSrvFoxId === 'function') ? String(curSrvFoxId() || '') : '',
+         srvName: String(S.cur || ''), ts: Date.now()}));
     else localStorage.removeItem(LS_ANCHOR);
   } catch(e){}
 }
@@ -660,6 +662,12 @@ function anchorRestore(){
   try {
     const o = JSON.parse(localStorage.getItem(LS_ANCHOR) || 'null');
     if (!o || !o.key) return false;
+    /* v2.474：锚定恢复必须核服务器归属，跨服/无归属旧锚定一律不恢复（交给按服选会话） */
+    const curFox = (typeof curSrvFoxId === 'function') ? String(curSrvFoxId() || '') : '';
+    const curNm = String(S.cur || '');
+    if (!o.srv && !o.srvName) return false;
+    if (o.srv && curFox && String(o.srv) !== curFox) return false;
+    if (o.srvName && curNm && String(o.srvName) !== curNm) return false;
     S.anchorSid = o.key || ''; S.anchorTitle = o.title || '';
     S.anchorFull = o.full || ''; S.anchor_gone = '';
     return true;
@@ -760,7 +768,7 @@ function _convsSolidGuard(v){
          也不把别的服务器的会话铺过来。 */
       let _skSrv = '';
       try { _skSrv = (typeof srvPackKey === 'function') ? srvPackKey() : ''; } catch(e){}
-      if (sk && sk.srvKey && _skSrv && sk.srvKey !== _skSrv) return false;
+      if (!sk || !sk.srvKey || !_skSrv || sk.srvKey !== _skSrv) return false;   /* v2.474：两侧实例号都明确且相等才许回填 */
       if (sk && Array.isArray(sk.convs) && sk.convs.length){
         v.convs = sk.convs;
         if (!Array.isArray(v.conv_unread)) v.conv_unread = sk.conv_unread || [];
@@ -853,8 +861,11 @@ function adoptSnap(v){
   }
   const inSid = selSidOf(v), inTitle = selTitleOf(v);
   const inKey = 稳定键(inSid, inTitle);          /* 选中会话的稳定性键＝终身号 */
-  /* 未锚定（首拍）：吸附到当前选中会话（锚定键＝终身号；另记完整 sid 兜底） */
-  if (!S.anchorSid && inSid){
+  /* 未锚定（首拍）：吸附到当前选中会话（锚定键＝终身号；另记完整 sid 兜底）。
+     v2.474：若本服务器正处于「切服待自动选会话」阶段，绝不抢先吸附桌面当前会话，
+     交给 srvAutoPickConvIfPending 按「该服上次访问/第一个」选择，防桌面值污染记录。 */
+  if (!S.anchorSid && inSid
+      && !(S._srvAutoConvTgt && S._srvAutoConvTgt.name === S.cur)){
     S.anchorSid = inKey; S.anchorTitle = inTitle; S.anchorFull = inSid;
     anchorReport();                            /* 2.74：首次自动锚定 → 上报 */
   }
@@ -1003,6 +1014,8 @@ if (typeof el !== 'undefined' && el && el.ent){
 function renderAll(){
   /* 2.261：重画计数——横幅「核对成功」延后落位（等补发静默 600ms）用它判「无重画」。 */
   S.renderTick = (S.renderTick | 0) + 1;
+  /* v2.474：切服后待选目标会话（上次访问/第一个），目标服列表一到即选且只选一次 */
+  try { if (S._srvAutoConvTgt && typeof srvAutoPickConvIfPending === 'function') srvAutoPickConvIfPending(); } catch(e){}
   /* 2.164（老板 11-15）：「手机重新展示到输入框的时候，小尾巴都要剥离掉」——
      每次刷新画面顺手把关一次输入框（换会话/换服务器/回退脏值残留都绕不过这里）；
      框里没有 '(@fox-' 就一个字不动（foxStripTail 首行 indexOf 早退）。 */
