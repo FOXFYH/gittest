@@ -562,6 +562,18 @@ setInterval(() => {
  * 官方模型列表经常变更（改名/下架），收藏按「模型真名」存
  * localStorage（trae_webm_fav_models），跨服务端通用。有收藏时
  * 下拉只列收藏项 + 当前模型占位；收藏失效标 ⚠ 并弹提醒。 */
+/* 2.478：宽容认人——官方同一模型会换大小写（glm-5.3-flash /
+   GLM-5.3-Flash）、加版本尾巴（DeepSeek-V4-Pro-Official、step-5-preview），
+   且倍率天天变。收藏存的是当时的写法，旧逻辑精确比对就整片标 ⚠。
+   favKey() 把名字归一（小写、去空格、去 -official/-preview/-beta 尾巴、
+   去尾部倍率），只比「模型身份」；倍率变了照常显示当前值，不判失效。 */
+function favKey(s){
+  return String(s || '').toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[\d.]+\s*[x×]$/, '')
+    .replace(/[-_](official|preview|beta|test|rc|legacy)$/, '')
+    .trim();
+}
 
 function loadFavs(){
   try { return JSON.parse(localStorage.getItem('trae_webm_fav_models')
@@ -590,8 +602,11 @@ function rebuildModelOptions(){
   } else {
     const inList = new Set();
     for (const fn of favs){     // 收藏按收藏顺序列出
-      const e = entries.find(x => x[0] === fn);
-      if (e){ items.push([modelDisp(e), fn, false]); inList.add(fn); }
+      /* 2.478：先精确、再按 favKey 归一比对。命中即用官方当前写法 e[0]——
+         倍率由 modelDisp 现拼，所以倍率变了这里自动跟着新值显示 */
+      const e = entries.find(x => x[0] === fn)
+             || entries.find(x => favKey(x[0]) === favKey(fn));
+      if (e){ items.push([modelDisp(e), e[0], false]); inList.add(e[0]); }
       else    items.push(['⚠ ' + fn + '（已失效）', fn, true]);
     }
     if (cur && !inList.has(cur)){   // 当前选中的非收藏模型：保留显示
@@ -623,7 +638,10 @@ function checkFavInvalid(){
     return;
   }
   const names = S.model_names || new Set();
-  const inv = (S.favs || []).filter(fn => !names.has(fn));
+  /* 2.478：双保险——精确名命中，或 favKey 归一后命中，都算有效。
+     于是官方换大小写、加 -Official/-Preview 尾巴、调倍率都不会再误判失效 */
+  const keys = new Set([...names].map(favKey));
+  const inv = (S.favs || []).filter(fn => !names.has(fn) && !keys.has(favKey(fn)));
   const fresh = inv.filter(fn => !S.fav_warned.includes(fn));
   S.fav_invalid = inv;
   if (inv.length){
@@ -650,9 +668,11 @@ function renderFavPage(){
       + '连接服务端后会自动加载）</span>', 'empty'));
   }
   const names = new Set((S.models_full || []).map(e => e[0]));
+  /* 2.478：与 checkFavInvalid 同口径，避免「提醒说不失效、列表却标死」 */
+  const keys = new Set([...names].map(favKey));
   /* 失效收藏：仅点最右侧 ✕ 才移除（点别处不动作） */
   for (const fn of (names.size ? (S.favs || []) : [])){
-    if (names.has(fn)) continue;
+    if (names.has(fn) || keys.has(favKey(fn))) continue;
     const d = mk('<span class="fmark">⚠ 已失效</span>'
       + '<span class="fname">' + esc(fn) + '</span>'
       + '<span class="fstar" title="点这里移除失效收藏">✕</span>', 'dead');
@@ -670,7 +690,9 @@ function renderFavPage(){
      - 行内「MAX 开/关」小钮 = 单独开关该模型的 MAX（不动收藏）。 */
   const _cur = (typeof anchorModelName === 'function') ? anchorModelName() : ((S.snap && S.snap.model) || '');
   for (const e of (S.models_full || [])){
-    const fn = e[0], on = (S.favs || []).includes(fn);
+    /* 2.478：星标也按 favKey 认——收藏当年存的是旧写法时，不能显示成 ☆（看着像丢了） */
+    const fn = e[0], _fk = favKey(fn);
+    const on = (S.favs || []).some(x => x === fn || favKey(x) === _fk);
     const support = !!e[4];          /* 第 5 项：该模型是否支持 MAX（model.max_mode） */
     let maxOn = !!e[3];
     let pend = null;
@@ -695,7 +717,8 @@ function renderFavPage(){
     const fm = d.querySelector('.fmax');
     if (fs) fs.onclick = (ev) => {
       ev.stopPropagation();
-      saveFavs(on ? S.favs.filter(x => x !== fn)
+      /* 2.478：取消收藏要连旧写法的记录一起删，否则 favKey 仍会认成已收藏、星星点不掉 */
+      saveFavs(on ? S.favs.filter(x => x !== fn && favKey(x) !== _fk)
                   : S.favs.concat([fn]));
       renderFavPage(); rebuildModelOptions();
     };
