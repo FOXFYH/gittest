@@ -1,0 +1,10 @@
+{
+  "说明": "看图器线路池（云端池子）。电脑端启动时会拉一次，手机端「刷新线路池」按钮也会拉这个文件；两端都只认 状态=正常 的线路。换线/加新集群只改这里再上传即可，无需改代码。",
+  "更新": "2026-12-28",
+  "线路": [
+    {"名": "WS5", "机房": "free.blr2", "键": "D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe", "状态": "正常", "备注": "首选"},
+    {"名": "WS2", "机房": "s20307.nyc1", "键": "IWkfk43ha3yilmYGRGLDeAoVW9tu6QqiSviJmudL", "状态": "正常", "备注": "备份一"},
+    {"名": "WS3", "机房": "free.blr2", "键": "8WWnDHepnu6DPns1VajZeNSsiG3gbEc26HzqsDKI", "状态": "正常", "备注": "备份二"},
+    {"名": "WS4", "机房": "s21218.nyc1", "键": "YzvWDXBuBLpgMN8TUueq3iMBJQLTTeRs6KPjzoOW", "状态": "正常", "备注": "备份三"}
+  ]
+}
