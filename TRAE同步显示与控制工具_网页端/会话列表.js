@@ -204,13 +204,18 @@ function _cvBuildFolder(){
 function _convItemSwitch(d){
   const title = d.dataset.title || '', sid = d.dataset.sid || '';
   const sKey = d.dataset.skey || '';
-  const i = parseInt(d.dataset.idx || '0', 10) || 0;
-  try { window.__convSwitchAt = Date.now(); } catch(e){}   /* 用户真的点了换会话（草稿清框只认它） */
+  selectConvByRow(title, sid, sKey, {userClick: true});
+}
+function selectConvByRow(title, sid, sKey, opt){
+  opt = opt || {};
+  title = String(title || ''); sid = String(sid || ''); sKey = String(sKey || '');
+  if (!sid) return false;
+  try { window.__convSwitchAt = Date.now(); } catch(e){}   /* 换会话时刻（草稿清框只认它） */
   exitFmsg();
   const _prevAnchor = {sid: S.anchorSid, title: S.anchorTitle,
                        full: S.anchorFull};
-  if (typeof snapIdbTick === 'function'){ try { snapIdbTick(true); } catch(e){} }
-  S.anchorSid = sKey || ''; S.anchorTitle = title || '';
+  if (!opt.skipPrevFlush && typeof snapIdbTick === 'function'){ try { snapIdbTick(true); } catch(e){} }
+  S.anchorSid = sKey || 稳定键(sid, title) || ''; S.anchorTitle = title || '';
   S.anchorFull = sid || '';
   try {
     if (S.snap && typeof anchorModelName === 'function'){
@@ -220,6 +225,7 @@ function _convItemSwitch(d){
   } catch(e){}
   S.anchor_gone = '';          /* 换锚点即清「已消失」提醒态 */
   anchorReport();              /* T16——用户换锚点即上报 */
+  try { srvLastConvNote(); } catch(e){}   /* v2.474：只记明确选中/切服的会话，不记桌面被动吸附 */
   S.convs_key = null;
   renderConvs(S.snap.convs || [], S.snap.conv_unread,
               S.snap.conv_unread_ids);
@@ -242,10 +248,11 @@ function _convItemSwitch(d){
     if (S.onLine){ if (typeof setBanner === 'function') setBanner('等待服务器回应'); }
     else {
       if (typeof setBanner === 'function') setBanner('WS 重试中');
-      if (typeof connect === 'function') connect();
+      if (!opt.autoPick && typeof connect === 'function') connect();
     }
   } catch(e){}
-  drawerClose();
+  if (!opt.keepDrawer) drawerClose();
+  return true;
 }
 function renderConvs(rows, conv_unread, conv_unread_ids){
   const _cf0 = (S.snap && Array.isArray(S.snap.convs_full)) ? S.snap.convs_full : null;
