@@ -1801,10 +1801,15 @@ function ledgerMod(d){
     }
     case 'macct': {                        /* 模型列表＋账号列表（合并模块，账号按 boxes） */
       if (body){
+        try {
+          if (body.modelsBySid && typeof body.modelsBySid === 'object')
+            S.modelsBySid = Object.assign({}, S.modelsBySid || {}, body.modelsBySid);
+          if (body.modelsDomBySid && typeof body.modelsDomBySid === 'object')
+            S.modelsDomBySid = Object.assign({}, body.modelsDomBySid);
+        } catch(e){}
         if (Array.isArray(body.models)){
           S.models_full = body.models;
           rebuildModelOptions(); checkFavInvalid();
-          /* 2.470：收藏弹窗开着时随之重画（逐模型 MAX 开关即时翻面） */
           try {
             if (el.favpage && el.favpage.classList.contains('on')
                 && typeof renderFavPage === 'function') renderFavPage();
@@ -1820,15 +1825,13 @@ function ledgerMod(d){
             el.box.appendChild(o);
           });
         }
-        /* 2.470：macct 仍带当前模型/modelMax → 只回填快照（顶栏已无 MAX 钮） */
-        if (body.model !== undefined || body.modelMax !== undefined){
-          if (!S.snap || typeof S.snap !== 'object') S.snap = {};
-          if (body.model !== undefined){
-            S.snap.model = String(body.model || '');
-            if (S.snap.model && typeof syncModel === 'function') syncModel(S.snap.model);
-          }
-          if (body.modelMax !== undefined) S.snap.modelMax = !!body.modelMax;
-        }
+        if (!S.snap || typeof S.snap !== 'object') S.snap = {};
+        if (body.model !== undefined) S.deskModel = String(body.model || '');
+        if (body.modelMax !== undefined) S.snap.modelMax = !!body.modelMax;
+        S.snap.model = (typeof anchorModelName === 'function') ? anchorModelName() : (S.deskModel || '');
+        try { if (typeof renderFavPage === 'function' && el.favpage && el.favpage.classList.contains('on')) renderFavPage(); } catch(e){}
+        if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+        else if (typeof syncModel === 'function') syncModel(S.snap.model);
       }
       break;
     }
