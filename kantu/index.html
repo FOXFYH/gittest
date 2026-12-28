@@ -242,10 +242,19 @@ button.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weigh
      电脑→本页 st/dir/thb/th/og
    ========================================================================== */
 
-const VER = '1.06';   /* 1.06（2026-10-25，老板口径）：只允许 TRAE/WB 每分钟心跳；看图器按非常驻业务
-                         把业务心跳降到 30 分钟一条（原 120 秒），列表可用刷新按钮拉新。 */
-const WS_URL_TMPL = ('wss://free.blr2.piesocket.com/v3/%s'
-  + '?api_key=' + 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe');
+const VER = '1.07';   /* 1.07（2026-12-28，老板令）：照抄触手 2.0 上线路池——手机同时挂两条独立线路，
+                         哪条断了换另一条，两条都不通就遍历整池再找；电脑端对哪条线的请求就顺着哪条线回。 */
+/* 线路池：几条 PieSocket 集群各自独立、各有一份每日配额，同时挂两条最稳 */
+const 线路池 = [
+  {名:'WS5', 机房:'free.blr2',   键:'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe'},
+  {名:'WS2', 机房:'s20307.nyc1', 键:'IWkfk43ha3yilmYGRGLDeAoVW9tu6QqiSviJmudL'},
+  {名:'WS3', 机房:'free.blr2',   键:'8WWnDHepnu6DPns1VajZeNSsiG3gbEc26HzqsDKI'},
+  {名:'WS4', 机房:'s21218.nyc1', 键:'YzvWDXBuBLpgMN8TUueq3iMBJQLTTeRs6KPjzoOW'}
+];
+const LS_LINES = 'kantu_lines';     // 记住上次好用的两条 + 今日配额耗尽的线
+const 线路保底 = 2;                  // 同时挂几条线
+const 连接超时 = 6000;               // 单条线多久连不上就换下一条
+const 线路冷秒 = 300000;             // 同一条线连着失败两次，先冷 5 分钟让池子里别的线顶上
 const LS_PW = 'kantu_web_pw';      // 记住的频道密码
 const LS_PATH = 'kantu_web_path';  // 记住的目录
 const LS_SORT = 'kantu_web_sort';  // 记住的排序 [键, 向]
@@ -323,10 +332,162 @@ function enter(){
   connect(true);        // 用户点「进入」＝强制按最新密码重连
 }
 
-/* ---------------- 连接 ---------------- */
-let ws = null, connected = false, kaT = null, rcT = null;
+/* ---------------- 连接（线路池：同时挂两条，坏了换池子里别的线） ---------------- */
+let ws = null, connected = false, kaT = null;
 let helloAcked = false, ackT = null, helloRetryT = null, helloNonce = 0;
-let connecting = false, 连接段 = 0;      // 防重复连接：同一时刻只允许一条在连/已连
+let 线们 = [];              // [{名,机房,键,sock,状态,失败,冷到,计时}]
+let 当前pw = '';            // 本轮用哪个频道密码
+let 连接段 = 0;             // 换密码重连时 +1，作废旧一轮的回调
+let 巡检T = null;           // 每 10 秒自查一次：少了就补、好了就用
+let 已问目录 = false;       // 一轮里只主动拉一次目录，别两条线各拉一遍
+
+function 监控日(){
+  const d = new Date();
+  if (d.getHours() < 8) d.setDate(d.getDate() - 1);   // 与 PieSocket 配额口径一致：08:00 换日
+  const p = n => String(n).padStart(2, '0');
+  return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+}
+function 读线路存(){
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_LINES) || 'null');
+    if (o && typeof o === 'object'){
+      return {优: Array.isArray(o.优) ? o.优 : [],
+              耗: (o.耗 && typeof o.耗 === 'object') ? o.耗 : {}};
+    }
+  } catch(e){}
+  return {优: [], 耗: {}};
+}
+function 存线路存(o){ try { localStorage.setItem(LS_LINES, JSON.stringify(o)); } catch(e){} }
+function 记好线(名){
+  const o = 读线路存();
+  o.优 = [名].concat(o.优.filter(x => x !== 名)).slice(0, 线路保底);
+  存线路存(o);
+}
+function 记耗尽(名){
+  const o = 读线路存();
+  o.耗[名] = 监控日();
+  存线路存(o);
+}
+function 取线(名){ for (const L of 线们) if (L.名 === 名) return L; return null; }
+function 活动线(){
+  for (const L of 线们) if (L.sock && L.sock.readyState === 1) return L.sock;
+  return null;
+}
+function 当前连接数(){
+  return 线们.filter(L => L.sock && L.sock.readyState === 1).length;
+}
+function 刷新活动(){
+  ws = 活动线();
+  connected = !!ws;
+}
+function 线序(){
+  const 存 = 读线路存(), 日 = 监控日();
+  const 好 = 存.优.filter(n => 取线(n) && 存.耗[n] !== 日);
+  const 余 = 线们.map(L => L.名).filter(n => 好.indexOf(n) < 0 && 存.耗[n] !== 日);
+  return 好.concat(余);
+}
+function 该连(){
+  return 线序().filter(function(名){
+    const L = 取线(名);
+    return L && !(L.冷到 && L.冷到 > Date.now());
+  }).slice(0, 线路保底);
+}
+function 失败一次(L){
+  L.失败 = (L.失败 || 0) + 1;
+  if (L.失败 >= 2) L.冷到 = Date.now() + 线路冷秒;   // 连着连不上：先冷，让池子里别的线顶上
+}
+function 关线(L){
+  L.状态 = '断';
+  const s = L.sock;
+  L.sock = null;
+  try { if (s){ s.onclose = null; s.close(); } } catch(e){}
+}
+function 刷新灯(){
+  if (helloAcked) return;
+  const n = 当前连接数();
+  if (n > 0) setDot('mid', '已进频道（' + n + ' 条线），等电脑端应答…');
+  else setDot('', '正在连接电脑端…');
+}
+/* 线路池的管家：该连的连上、用不上的断开；两条都连不上就按池子顺序换别的线 */
+function 维持连接(){
+  if (!当前pw) return;
+  const 要连 = 该连();
+  for (const L of 线们){
+    if (L.sock && 要连.indexOf(L.名) < 0) 关线(L);   // 配额耗尽 / 被别的线顶替 → 让位
+  }
+  for (const 名 of 要连){
+    const L = 取线(名);
+    if (!L || L.状态 === '连中') continue;
+    if (L.sock && L.sock.readyState <= 1) continue;
+    开线(L);
+  }
+  刷新活动();
+  刷新灯();
+}
+function 开线(L){
+  L.状态 = '连中';
+  const 本轮 = 连接段;
+  let sock = null;
+  try {
+    sock = new WebSocket('wss://' + L.机房 + '.piesocket.com/v3/kantu' + 当前pw
+                       + '?api_key=' + L.键);
+  } catch(e){
+    L.状态 = '断'; 失败一次(L); setTimeout(维持连接, 3000); return;
+  }
+  L.sock = sock;
+  const 死线 = setTimeout(function(){
+    if (sock.readyState !== 1){
+      try { sock.onclose = null; sock.close(); } catch(e){}
+      if (L.sock === sock) L.sock = null;
+      L.状态 = '断';
+      失败一次(L);
+      刷新活动(); 刷新灯();
+      setTimeout(维持连接, 1500);
+    }
+  }, 连接超时);
+  sock.onopen = function(){
+    clearTimeout(死线);
+    if (本轮 !== 连接段){ try { sock.close(); } catch(e){} return; }
+    L.状态 = '连';
+    L.失败 = 0; L.冷到 = 0;
+    记好线(L.名);                 // 这次好用的线记下来，下次先连它
+    刷新活动();
+    刷新灯();
+    if (!helloAcked) helloStart();
+    if (!已问目录){ 已问目录 = true; 请求目录(lastDir || lsGet(LS_PATH, '')); }
+    startKA();
+  };
+  sock.onmessage = function(ev){
+    if (本轮 !== 连接段) return;
+    const raw = ev.data;
+    if (typeof raw === 'string' && raw.indexOf('system:error') >= 0){
+      if (raw.toLowerCase().indexOf('quota') >= 0){   // 这条线今日配额用尽：断开换别的线
+        记耗尽(L.名);
+        try { sock.onclose = null; sock.close(); } catch(e){}
+        if (L.sock === sock) L.sock = null;
+        L.状态 = '断';
+        刷新活动();
+        维持连接();
+      }
+      return;
+    }
+    lastRxAt = Date.now();
+    handleRaw(raw);
+  };
+  sock.onclose = function(){
+    clearTimeout(死线);
+    if (L.sock === sock) L.sock = null;
+    L.状态 = '断';
+    刷新活动();
+    if (本轮 !== 连接段) return;
+    if (当前连接数() === 0){ helloAcked = false; 已问目录 = false; stopKA(); }
+    if (读线路存().耗[L.名] === 监控日()){ 维持连接(); return; }
+    失败一次(L);
+    L.计时 = setTimeout(维持连接, RECONNECT * 1000);
+    刷新灯();
+  };
+  sock.onerror = function(){};
+}
 
 /* 严格握手：hello 带本次随机 nonce，只有服务端原样回带该 nonce 才算真连上 */
 function helloStart(){
@@ -340,7 +501,7 @@ function helloStart(){
   }, 6000);
   clearInterval(helloRetryT);
   helloRetryT = setInterval(function(){
-    if (helloAcked || !ws || ws.readyState !== 1){
+    if (helloAcked || !活动线()){
       clearInterval(helloRetryT); helloRetryT = null; return;
     }
     send({t:'hello', n: helloNonce});          // 没应答就继续敲门
@@ -428,45 +589,26 @@ el.pin.addEventListener('keydown', function(e){
 });
 
 function connect(强制){
-  // 同一时刻只允许一条连接：已在连/已连就别再开第二条（否则请求翻倍、目录乱跳）
-  if (!强制){
-    if (connecting) return;
-    if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
-  }
-  const my = ++连接段;
-  try { if (ws) { ws.onclose = null; ws.close(); } } catch(e){}
-  ws = null; connected = false;
   const pw = pwGet();
   if (!pw){ el.gate.style.display = 'flex'; return; }
-  setDot('mid', '正在连接电脑端…');
-  let sock;
-  try { sock = new WebSocket(WS_URL_TMPL.replace('%s', 'kantu' + pw)); }
-  catch(e){ setDot('', '连接失败：' + e.message); return; }
-  connecting = true;
-  sock.onopen = function(){
-    if (my !== 连接段){ try{ sock.close(); }catch(e){} return; }   // 已被更新的连接取代
-    ws = sock; connected = true; connecting = false;
-    setDot('mid', '已进频道，等电脑端应答…');
-    helloStart();
-    startKA();
-    请求目录(lastDir || lsGet(LS_PATH, ''));
-  };
-  sock.onmessage = function(ev){
-    if (my !== 连接段) return;
-    lastRxAt = Date.now();
-    handleRaw(ev.data);
-  };
-  sock.onclose = function(){
-    if (my !== 连接段) return;
-    connecting = false;
-    connected = false; ws = null; stopKA();
+  if (!强制 && (活动线() || 线们.some(L => L.状态 === '连中'))) return;
+  if (强制){
+    连接段++;                       // 换密码重连：旧一轮的回调全部作废
+    for (const L of 线们) 关线(L);
     helloAcked = false;
+    已问目录 = false;
     clearTimeout(ackT); clearInterval(helloRetryT); helloRetryT = null;
-    setDot('', '连接断开，' + RECONNECT + ' 秒后重连…');
-    clearTimeout(rcT);
-    rcT = setTimeout(connect, RECONNECT * 1000);
-  };
-  sock.onerror = function(){};
+    stopKA();
+  }
+  当前pw = pw;
+  if (!线们.length){
+    线们 = 线路池.map(x => ({名: x.名, 机房: x.机房, 键: x.键, sock: null,
+                            状态: '断', 失败: 0, 冷到: 0, 计时: null}));
+  }
+  刷新活动();
+  setDot('mid', '正在连接电脑端…');
+  维持连接();
+  if (!巡检T) 巡检T = setInterval(维持连接, 10000);   // 静默自查：少了补、恢复就用，不发任何多余消息
 }
 /* ---------------- FOX 组帧（13.2：帧头自带 10 位软件号） ---------------- */
 const FOX_MAX = 65479;              // 单段正文上限（FOX 规范）
@@ -499,12 +641,13 @@ function foxSend(text){
     const frame = '【FOXID:' + mid + String(MYID).padStart(10, '0')
                 + '=cut(' + p3(i+1) + '/' + p3(segs.length) + ')】' + segs[i];
     const delay = i * 200;                             // 段间隔 ≥0.2s（首段 0）
-    if (delay === 0){ try{ ws.send(frame); }catch(e){} }
-    else setTimeout(function(){ try{ ws.send(frame); }catch(e){} }, delay);
+    if (delay === 0){ try{ const s = 活动线() || ws; if (s) s.send(frame); }catch(e){} }
+    else setTimeout(function(){ try{ const s = 活动线() || ws; if (s) s.send(frame); }catch(e){} }, delay);
   }
   return true;
 }
 function send(o){
+  刷新活动();                        // 哪条线活着就走哪条（两条都在时按优先顺序取第一条）
   if (!ws || ws.readyState !== 1) return false;
   o.sid = MYID;                     // 13.1【有则必报】：正文里也报一次软件号
   if (MYNICK) o.nick = MYNICK;      // 昵称走可选字段（不改帧头格式）
@@ -815,7 +958,9 @@ document.getElementById('a_rotr').onclick = function(){
 /* ---------------- 工具按钮 ---------------- */
 document.getElementById('b_up').onclick = goUp;
 document.getElementById('b_rf').onclick = function(){
+  刷新活动();
   if (connected) 请求目录(lastDir);
+  else connect();                 // 断线时点刷新 = 立刻重新连（不用干等）
 };
 document.getElementById('b_more').onclick = 建菜单;
 document.getElementById('sheet_cls').onclick = function(){
@@ -866,6 +1011,7 @@ function 建菜单(){
 
 /* 断线提示 */
 setInterval(function(){
+  刷新活动();
   if (!connected) return;
   if (lastRxAt && Date.now() - lastRxAt > 90000){
     setDot('mid', '长时间没收到电脑端消息，可点「刷新」试试');
