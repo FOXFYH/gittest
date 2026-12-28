@@ -52,11 +52,15 @@ function _cvBuildItem(){
   dot.style.display = 'none';
   d.appendChild(dot);
   const tspan = document.createElement('span');
-  tspan.style.cssText = 'flex:1;min-width:0;white-space:normal;overflow:visible;';
+  tspan.style.cssText = 'flex:1;min-width:0;white-space:normal;overflow:visible;color:#333;';
   const nm = document.createElement('span');
   nm.style.cssText = 'display:block;white-space:normal;overflow-wrap:anywhere;';
   tspan.appendChild(nm);
   d.appendChild(tspan);
+  const q = document.createElement('span');
+  q.className = 'cvq';
+  q.style.display = 'none';
+  d.appendChild(q);
   let lpTimer = null, lpFired = false;
   const stopLP = () => { if (lpTimer){ clearTimeout(lpTimer); lpTimer = null; } };
   d.addEventListener('touchstart', () => {
@@ -73,7 +77,7 @@ function _cvBuildItem(){
     if (lpFired){ lpFired = false; return; }  // 长按后不放行切换
     _convItemSwitch(d);
   };
-  d._cvDot = dot; d._cvNm = nm; d._cvKind = 'c';
+  d._cvDot = dot; d._cvNm = nm; d._cvQ = q; d._cvKind = 'c';
   return d;
 }
 function _cvUidOf(sid, title, cfx){
@@ -275,12 +279,25 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
   const cfKey = cfRows ? cfRows.map(o => (o && o.sid || '') + ':'
       + (o && o.status && o.status.light || '') + ':'
       + (o && o.status && o.status.unread ? '1' : '')).sort().join('|') : '';
+  /* 2026-12-28（老板令·每个会话实时排队条）：按 sid 统计快照里的排队条数，
+     既用于本行角标，也拼进重绘指纹（数量变了才重绘）。取不到安静地全为 0。 */
+  const _qmap = {};
+  try {
+    const _q0 = (S.snap && S.snap.mem && Array.isArray(S.snap.mem['排']))
+      ? S.snap.mem['排'] : [];
+    _q0.forEach(o => {
+      const _s = (o && o.sid) ? String(o.sid) : '';
+      if (_s) _qmap[_s] = (_qmap[_s] || 0) + 1;
+    });
+  } catch(e){}
+  const _qFp = Object.keys(_qmap).sort().map(s => s + ':' + _qmap[s]).join('|');
   const key = rows.map(r => r.join('|')).join('#')
     + '#ur:' + Array.from(ur).sort().join('|')
     + '#uri:' + Array.from(uri).sort().join('|')
     + '#cf:' + cfKey
     + '#note:' + (window.备注指纹 ? 备注指纹() : '')
     + '#sched:' + (window.定时指纹 ? 定时指纹() : '')
+    + '#q:' + _qFp
     + '#a:' + (S.anchorSid || '')
     + '#stale:' + (S.convs_stale_hint ? 1 : 0);
   if (key === S.convs_key) return;
@@ -402,6 +419,14 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
       const _dg = dupTag(title, sid);
       d._cvNm.textContent = title + (_dg ? ' ·' + _dg : '')
         + _cvNoteSched(sKey, sid, title, uid, cfx);
+      const _qn = _qmap[sid] || 0;
+      if (_qn > 0){
+        d._cvQ.textContent = '⏳' + _qn;
+        d._cvQ.style.display = '';
+      } else {
+        d._cvQ.textContent = '';
+        d._cvQ.style.display = 'none';
+      }
     }
     _used[ck] = true;
     _order.push(d);
