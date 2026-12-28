@@ -383,20 +383,32 @@ function deliverFox(r){
 }
 
 function srvIsoPass(d, fromId){
+  /* v2.474（老板令·切服绝不残留上一台内容）：ev/rcpt 也纳入 srv_sid 隔离；
+     S.curSid 未锁定空窗期只放行目标服 hello 或命中本服已知 FOX 号（curSrvFoxId）的帧，
+     绝不再由「第一个来的任意帧」抢占锁定 S.curSid。 */
   const _t0 = String((d && d.t) || '');
-  if (_t0 === 'ev' || _t0 === 'rcpt') return true;
   const tag = String((d && (d.srv_sid || fromId)) || '').trim();
-  if (!tag) return true;                      // 无身份：不判
-  if (!S.curSid){                             // 首个自报身份记为本服
-    S.curSid = tag;
-    try { diagLog('本服 FOX 号=' + tag + '（首个身份自报）', 'ok'); } catch(e){}
+  if (S.curSid){
+    if (tag && tag !== S.curSid){
+      try { diagLog('跨服帧 弃收 srv=' + tag + ' t=' + _t0, 'bad'); } catch(e){}
+      return false;
+    }
     return true;
   }
-  if (tag !== S.curSid){
-    try { diagLog('跨服帧 弃收 srv=' + tag + ' t=' + String((d && d.t) || ''), 'bad'); } catch(e){}
-    return false;
+  if (_t0 === 'hello' && d && d.srv === S.cur) return true;   /* 交 onHello 锁定目标服 */
+  let _known = '';
+  try { _known = (typeof curSrvFoxId === 'function') ? String(curSrvFoxId() || '') : ''; } catch(e){}
+  if (tag && _known && tag === _known){
+    S.curSid = tag;
+    try { diagLog('本服 FOX 号=' + tag + '（名册命中锁定）', 'ok'); } catch(e){}
+    return true;
   }
-  return true;
+  const _now = Date.now();
+  if (!S._isoDropAt || _now - S._isoDropAt > 5000){
+    S._isoDropAt = _now;
+    try { diagLog('本服未锁定 暂弃未核验帧 t=' + _t0 + ' tag=' + tag, 'warn'); } catch(e){}
+  }
+  return false;
 }
 
 function handleBody(body, fromId){
