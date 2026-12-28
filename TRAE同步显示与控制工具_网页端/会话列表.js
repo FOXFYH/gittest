@@ -212,6 +212,12 @@ function _convItemSwitch(d){
   if (typeof snapIdbTick === 'function'){ try { snapIdbTick(true); } catch(e){} }
   S.anchorSid = sKey || ''; S.anchorTitle = title || '';
   S.anchorFull = sid || '';
+  try {
+    if (S.snap && typeof anchorModelName === 'function'){
+      S.snap.model = anchorModelName(S.snap);
+      if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+    }
+  } catch(e){}
   S.anchor_gone = '';          /* 换锚点即清「已消失」提醒态 */
   anchorReport();              /* T16——用户换锚点即上报 */
   S.convs_key = null;
