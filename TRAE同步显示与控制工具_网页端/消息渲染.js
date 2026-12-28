@@ -115,12 +115,11 @@ function _pendOwnerOk(pend){
 
 function _thinkCardHtml(c){
   const _ph = !!c.placeholder;
-  const _m = String(c.time || '').match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
-  const hm = _m ? (('0' + _m[1]).slice(-2) + ':' + _m[2]
-                   + (_m[3] ? ':' + _m[3] : '')) : '';
-  const tm = hm ? '<span class="tm" style="flex-shrink:0;white-space:nowrap;margin-left:6px">' + hm + '</span>' : '';
-  const ver = _ph ? '' : ('<span class="tm" style="flex-shrink:0;white-space:nowrap;margin-left:6px">v'
-       + (parseInt(c.thinkVer, 10) || 1) + '</span>');
+  /* v2.477（老板 2026-12-28 令）：关掉原来按 mid 算的独立时间（c.time 不再画）；
+     时间打头放在 V 前面，跟 V 一起显示在原来 V 的位置：HH:MM:SS vN（V 不变字不变，不再出现两个时间）。 */
+  const vt = String(c.vTime || '').trim();
+  const ver = _ph ? '' : ('<span class="tm" style="flex-shrink:0;white-space:nowrap;margin-left:6px">'
+       + esc((vt ? vt + ' ' : '') + 'v' + (parseInt(c.thinkVer, 10) || 1)) + '</span>');
   const ttl = '<span class="tk" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;'
        + 'white-space:nowrap;margin-left:6px">' + esc(c.title || '') + '</span>';
   const body = String(c.text || '').trim() || (_ph ? '正在获取思维流' : '');
@@ -128,7 +127,7 @@ function _thinkCardHtml(c){
        + esc(c.thinkId || '') + '"'
        + ' style="border:1px dashed #4a9eff;border-radius:10px;padding:8px 10px;margin-top:8px">'
        + '<div class="who" style="display:flex;align-items:center;min-width:0">'
-       + '<span style="flex-shrink:0">🧠</span>' + ttl + tm + ver + '</div>'
+       + '<span style="flex-shrink:0">🧠</span>' + ttl + ver + '</div>'
        + '<div class="body" style="white-space:pre-wrap;word-break:break-word;'
        + 'max-height:45vh;overflow:auto">' + _mdBody(body) + '</div></div>';
 }
