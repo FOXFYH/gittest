@@ -490,6 +490,21 @@ function 稳定键(sid, title){
   return (title || s);
 }
 function _行稳定(r){ return 稳定键(r && r[4], r && r[1]); }
+/* v2.475：兼容 TRAE 行 ['c',标题,选,状态,sid,uid] 与 WB 行 ['c',sid,选,显示名,'done',sid] 两种格式，
+   供切服自动选择会话时拿到真正的会话 ID 与显示名（绝不把状态词 'done' 当会话 ID）。 */
+const CONV_ROW_ST_WORDS = {done:1, run:1, idle:1, busy:1, stop:1, fail:1, unread:1, running:1, finish:1, stopped:1};
+function convRowSid(r){
+  if (!r) return '';
+  const s4 = String(r[4] == null ? '' : r[4]).trim();
+  if (CONV_ROW_ST_WORDS[s4]) return String(r[5] || r[1] || '').trim();
+  return s4;
+}
+function convRowTitle(r){
+  if (!r) return '';
+  const s4 = String(r[4] == null ? '' : r[4]).trim();
+  if (CONV_ROW_ST_WORDS[s4]) return String(r[3] || r[1] || '').trim();
+  return String(r[1] || '').trim();
+}
 function curTitle(){
   /* 本专项 A5：以本地锚定为准（用户点选的会话），快照选中行仅作兜底——
      状态栏会话名与正文会话由同一锚定源产出，杜绝「横幅写 A、正文走 B」。
