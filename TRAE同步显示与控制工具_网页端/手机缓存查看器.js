@@ -627,7 +627,36 @@
   }
   /* 2.214：显示名不带「重复/（2）/副本」后缀（旧脏名归一显示）。 */
   function _dispTitle(it){
-    var t = String((it && it.title) || '').trim() || '（无名会话）';
+    var t = String((it && it.title) || '').trim();
+    /* 2026-12-28（老板报「小账册一堆（无名会话）」）：账本/缓存记录按
+       「4 位会话号」存（＝完整 sid 的前 4 位，跨天稳定不串），但这里原来
+       只看 title —— title 空就直接打成「（无名会话）」，于是老板看到一堆号。
+       补一步：拿 4 位号去当前快照的会话列表里按 sid 前缀反查真名
+       （服务端下发的 convs 行本来就带名字，只是这里没去翻）。 */
+    if (!t){
+      try {
+        var u = String((it && it.uid) || '').trim();
+        var sid = String((it && it.sid) || '').trim();
+        var rows = (S && S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
+        if (!sid && /^\d{4}$/.test(u)){
+          for (var i = 0; i < rows.length; i++){
+            var r = rows[i];
+            if (r && r[0] === 'c' && String(r[4] || '').slice(0, 4) === u){
+              sid = String(r[4] || ''); break;
+            }
+          }
+        }
+        if (sid){
+          for (var j = 0; j < rows.length; j++){
+            var r2 = rows[j];
+            if (r2 && r2[0] === 'c' && String(r2[4] || '') === sid){
+              t = String(r2[1] || '').trim(); break;
+            }
+          }
+        }
+      } catch(e){}
+    }
+    t = t || '（无名会话）';
     try { if (typeof lbNormTitle === 'function') t = lbNormTitle(t) || t; } catch(e){}
     return t;
   }
