@@ -81,6 +81,8 @@ function applySwitch(box, port){
      会有同号（如 0047）——换服务器先清空本页汇总，等新服帧/核对重建。 */
   try { LB.lbSum = {}; } catch(e){}
   S.model_busy = false;
+  S.modelsBySid = {}; S.modelsDomBySid = {}; S._pendModelSid = '';
+  try { clearTimeout(S._modelBusyT); S._modelBusyT = null; } catch(e){}
   /* 2026-12-11（老板令·撤卡统一）：换服务端不再整批清占位卡——卡只按
      「上屏才撤」原则销，别处不许多一条清卡路径。switchAbort 照旧。 */
   switchAbort();
@@ -538,17 +540,43 @@ el.box.onchange = () => {                 // 切换目标：在线直接切/离�
     srvOpSendJson({t: 'boot', box: box}, '拉起 ' + box);
   }
 };
+function sendSwitchModelCmd(fn){
+  if (!fn) return false;
+  const _msid = (typeof anchorFullSid === 'function') ? (anchorFullSid() || '') : (S.anchorFull || '');
+  S._pendModelSid = _msid || '';
+  S.model_busy = true;
+  try { clearTimeout(S._modelBusyT); } catch(e){}
+  S._modelBusyT = setTimeout(() => {
+    S._modelBusyT = null;
+    if (S.model_busy){
+      S.model_busy = false;
+      S._pendModelSid = '';
+      if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+      try { flash('⚠ 切换模型等待超时，已恢复操作（按真实显示为准）', 'var(--orange)'); } catch(e){}
+    }
+  }, 15000);
+  const payload = _msid ? {name: fn, sid: _msid} : {name: fn};
+  const sent = srvOpSend('switch_model', payload, '切换模型', fn);
+  if (!sent){
+    S.model_busy = false;
+    S._pendModelSid = '';
+    try { clearTimeout(S._modelBusyT); S._modelBusyT = null; } catch(e){}
+    if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+  }
+  return !!sent;
+}
+
 el.model.onchange = () => {
   const name = S.model_map[el.model.value];
   if (!name || S.model_busy) return;
   if (S.fav_invalid && S.fav_invalid.includes(name)){
     flash('⚠「' + name + '」已失效（可能被官方改名/下架），'
       + '请到 ☆ 收藏管理移除后重新收藏新名字');
-    syncModel(S.snap.model || '');
+    if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+    else syncModel(S.snap.model || '');
     return;
   }
-  S.model_busy = true;
-  srvOpSend('switch_model', name, '切换模型', name);   // ②＋rcpt ③④（model_set 另回填）
+  sendSwitchModelCmd(name);   // 按网页锚定 sid 直切（model_set 回填）
 };
 
 /* —— 2.470：收藏弹窗内逐模型 MAX 开关 + 行点击切换（顶栏 MAX 大钮已撤） ——
@@ -563,15 +591,13 @@ function favSwitchModel(fn){
     flash('⚠「' + fn + '」已失效（可能被官方改名/下架），请移除后重新收藏新名字');
     return;
   }
-  if ((S.snap && S.snap.model) === fn){
+  const _cur = (typeof anchorModelName === 'function') ? anchorModelName() : (S.snap && S.snap.model);
+  if (_cur === fn){
     el.favpage.classList.remove('on');
     return;
   }
   if (typeof srvNeedOnline === 'function' && srvNeedOnline('切换模型')) return;
-  S.model_busy = true;
-  const sent = srvOpSend('switch_model', fn, '切换模型', fn);   /* ②＋rcpt ③④ */
-  if (!sent){ S.model_busy = false; return; }
-  el.favpage.classList.remove('on');
+  if (sendSwitchModelCmd(fn)) el.favpage.classList.remove('on');
 }
 
 function favToggleMax(fn, on){
