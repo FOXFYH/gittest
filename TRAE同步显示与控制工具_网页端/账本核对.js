@@ -226,6 +226,7 @@ function lbPoolSave(force){
     if (!force && (!_poolDirty || now - _poolSavedAt < iv)) return;
     const rows = LB.rows || {};
     const tag = String((typeof lbSrvTag === 'function') ? lbSrvTag() : '');
+    if (!tag) return;                 /* v2.474：当前服 FOX 号未知：不落大池，绝不借空 tag 混写 */
     const midsOf = arr => {
       const o = {};
       (arr || []).forEach(r => (r || []).forEach(m => {
@@ -286,7 +287,7 @@ function lbPoolSave(force){
 function lbPoolRestore(){
   try{
     const tag = String(lbSrvTag() || '');
-    if (_poolLoadTag === tag) return;
+    if (!tag || _poolLoadTag === tag) return;   /* v2.474：tag 空时不加载也不标记已加载 */
     _poolLoadTag = tag;
     const pack = _poolAllRead()[tag];
     if (!pack || !Array.isArray(pack.convs)) return;
@@ -608,6 +609,8 @@ function lbRowsPut(uid, title, rounds, full){
 }
 function lbScreenMsgs(sid, title){
   try{
+    /* v2.474：当前服务器 FOX 号未确认前一律返回空账，绝不借用任何本地桶 */
+    if (!(typeof lbSrvTag === 'function' && String(lbSrvTag() || ''))) return [];
     lbPoolRestore();                 /* 冷启动/切服：先还原上次落盘的大池子 */
     const t = String(title || '').trim();
     const u = (typeof lbUidPick === 'function')
@@ -655,7 +658,7 @@ function lbScreenMsgs(sid, title){
             if (_ftitle && t && _ftitle !== t) _fr = null;
           }
         }catch(e){}
-        if (_fr && !(_tag && _fs && _tag !== _fs)){
+        if (_fr && _tag && _fs === _tag){   /* v2.474：存帧必须显式属于当前服 FOX 号 */
           const _rows = [];
           _fr.msgs.forEach(m => {
             /* 2026-12-12（防串台）：存帧里行级终身号与本会话不符的，整行不上屏。 */
@@ -673,7 +676,7 @@ function lbScreenMsgs(sid, title){
       try { _tag2 = (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : ''; } catch(e){ _tag2 = ''; }
       const _fs2 = String((_fr && _fr._srv) || '');
       if (_fr && Array.isArray(_fr.msgs) && _fr.msgs.length
-          && !(_tag2 && _fs2 && _tag2 !== _fs2)){
+          && _tag2 && _fs2 === _tag2){
         const _m3 = [];
         _fr.msgs.forEach(m => {
           if (!Array.isArray(m)) return;
@@ -827,6 +830,9 @@ function lbScreenMsgs(sid, title){
 }
 function lbForceReload(sid, title){
   const s = String(sid || ''), t = String(title || '').trim();
+  /* v2.474（老板铁令·绝不串上一台）：只读当前服务器自己的存帧记录，且回包落地时再次核当前服未变 */
+  const curTag = String((typeof lbSrvTag === 'function' ? lbSrvTag() : '') || '');
+  if (!curTag) return Promise.resolve({ok: true, n: 0, rounds: 0, recs: 0});
   const u = (typeof lbUidPick === 'function')
     ? String(lbUidPick(null, s, t) || '') : '';
   const scrKeys = [];
@@ -843,6 +849,7 @@ function lbForceReload(sid, title){
     });
   };
   return read(3).then(rows => {
+    if (String(lbSrvTag() || '') !== curTag) return {ok: true, n: 0, rounds: 0, recs: 0};
     const _sidOf = x => {
       try { return (typeof 稳定键 === 'function')
         ? String(稳定键(String(x || ''), '') || '') : String(x || ''); }
@@ -851,9 +858,9 @@ function lbForceReload(sid, title){
     const skSid = _sidOf(s);
     const tNorm = (typeof lbNormTitle === 'function') ? lbNormTitle(t) : t;
     const usable = rec => !!(rec && rec.frame && Array.isArray(rec.frame.msgs)
-      && rec.frame.msgs.length && String(rec.title || '').trim());
-    /* 先按 sid/会话名圈（精确），一个都没有才按终身号兜底——避免把同一终身号
-       名下别的会话一起拉进来。 */
+      && rec.frame.msgs.length && String(rec.title || '').trim()
+      && String(rec.srv || '') === curTag);
+    /* 先按 sid/会话名圈（精确），一个都没有才按终身号兜底——只限本服务器记录 */
     let mine = (rows || []).filter(rec => {
       if (!usable(rec)) return false;
       if (s && String(rec.sid || '') === s) return true;
@@ -880,6 +887,7 @@ function lbForceReload(sid, title){
       });
     });
     if (!all.length) return {ok: true, n: 0, rounds: 0, recs: mine.length};
+    if (String(lbSrvTag() || '') !== curTag) return {ok: true, n: 0, rounds: 0, recs: 0};
     const _rsec = r => {
       let mx = 0;
       (r || []).forEach(m => {
@@ -911,20 +919,16 @@ function lbForceReload(sid, title){
       if (ru) LB.rows[_lbRowsKey(ru, '')] = all;
       if (rt) LB.rows[_lbRowsKey('', rt)] = all;
     });
-    /* _frameMem 同步替换：lbScreenMsgs 会并集内存存帧，不换掉它屏幕仍可能≠小账本。 */
+    /* _frameMem 同步替换：键与帧内 _srv 都锁当前服 curTag，不写跨服共享的名称键槽 */
     try {
       const flat = [];
       all.forEach(r => (r || []).forEach(m => { if (Array.isArray(m)) flat.push(m.slice()); }));
       const newest = mine[mine.length - 1];
-      const fr = Object.assign({}, newest.frame, {msgs: flat});
+      const fr = Object.assign({}, newest.frame, {msgs: flat,
+        _srv: curTag, _sid: s || String(newest.sid || ''), _title: t || String(newest.title || '')});
       const mk = (typeof _frameMemKey === 'function')
         ? _frameMemKey(s || String(newest.sid || '')) : '';
       if (mk && typeof _frameMem !== 'undefined') _frameMem[mk] = fr;
-      if (t && typeof _frameMemByTitle !== 'undefined'
-          && typeof _frameTitleKey === 'function'){
-        const tk = _frameTitleKey(t);
-        if (tk) _frameMemByTitle[tk] = fr;
-      }
     } catch(e){}
     const n = all.reduce((a, r) => a + (r || []).length, 0);
     try { diagLog('读取小账本|' + (t || s) + '|记录=' + mine.length
@@ -938,9 +942,11 @@ let _lbGuardAt = 0;
 function lbGuardTick(){
   try{
     if (Date.now() - _lbGuardAt < 2500) return;
+    if (!String(lbSrvTag() || '')) return;   /* v2.474：切服身份空窗不做兜底重绘 */
     const box = document.getElementById('msgs');
     if (!box) return;
     const _sid = (typeof curSid === 'function') ? String(curSid() || '') : '';
+    if (!_sid) return;                       /* 无明确当前会话 sid 不巡检重绘 */
     const _ttl = (typeof curTitle === 'function') ? String(curTitle() || '') : '';
     const want = (typeof lbScreenMsgs === 'function')
       ? (lbScreenMsgs(_sid, _ttl) || []) : [];
@@ -1179,15 +1185,13 @@ function lbVerSave(){
 /* 2026-12-18（老板铁律）：小账本服务器键**只认实例号**，不再按服务器名分桶。 */
 function lbSrvKey(){ return (typeof srvInstNow === 'function') ? srvInstNow() : ''; }
 function lbSrvTag(){
-  /* 2026-12-18（老板铁律）：服务器标签只认实例号；拿不到就用上次记住的实例号，
-     绝不退回服务器名（两台机名字可能相同，按名分桶会串台）。 */
+  /* 2026-12-18（老板铁律）：服务器标签只认服务器 FOX 软件号（srv_sid）；
+     v2.474：删掉「拿不到就退 localStorage 上次实例号」的兜底——切服空窗期拿上一台的
+     标签会把上一台的小账本铺到当前服务器上。拿不到返回空，调用方宁空不读不串。 */
   try {
-    const inst = (typeof srvInstNow === 'function') ? String(srvInstNow() || '') : '';
-    if (inst){ try { localStorage.setItem('trae_webm_srvfox_last', inst); } catch(e){} return inst; }
-    const last = localStorage.getItem('trae_webm_srvfox_last');
-    if (last) return String(last);
+    if (typeof curSrvFoxId === 'function') return String(curSrvFoxId() || '');
   } catch(e){}
-  return '';
+  return String((S && S.curSid) || '');
 }
 function lbSrvFox(){ return String(S.curSid || '').trim(); }
 function lbSrvName(){ return String(S.cur || '').trim(); }
