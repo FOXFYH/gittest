@@ -379,6 +379,11 @@ body.fmsg #msgs{padding-top:22px;}
   text-overflow:ellipsis; color:#333;}
 .convo.folder{color:#0d47a1; font-weight:bold; font-size:13px;}
 .convo.item.act{background:#e3effb; color:var(--blue); font-weight:bold;}
+/* 2026-12-28：会话行末尾的排队条数角标（⏳N），小、不抢眼、不撑破行。
+   选择器带 .item 提高权重，压过 .convo > span:last-child 的 flex:1。 */
+.convo.item > span.cvq{flex:none; padding:0 5px; font-size:11px;
+  line-height:16px; color:#b26a00; background:#fff3e0; border-radius:8px;
+  white-space:nowrap; overflow:visible; text-overflow:clip;}
 .dsec{flex:none; padding:6px 12px 2px; color:var(--gray); font-size:12px;
   border-top:1px solid var(--bd); background:#fafbfc;}
 .dmi{flex:none; padding:10px 14px; cursor:pointer;}
