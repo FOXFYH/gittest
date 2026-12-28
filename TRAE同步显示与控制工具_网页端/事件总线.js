@@ -143,6 +143,7 @@ function onEv(kind, v){
       const _prevPend = (S.snap && Array.isArray(S.snap.pend)) ? S.snap.pend.slice() : [];
       const _prevPendSid = String((S.snap && S.snap.pend_sid) || '');
       S.snap = adoptSnap(v);   /* 锚定：拒收「别人把桌面挪走」的跟随 */
+      try { if (typeof anchorModelName === 'function') S.snap.model = anchorModelName(S.snap); } catch(e){}
       /* 2026-12-12（单池）：常规快照的人类/AI 终极行也入池，th 行不收。 */
       try { if (typeof lbRowsIngestFrame === 'function'
             && Array.isArray(v.msgs) && v.msgs.length)
@@ -504,10 +505,19 @@ function onEv(kind, v){
       break;
     case 'model_set':
       S.model_busy = false;
+      try { clearTimeout(S._modelBusyT); S._modelBusyT = null; } catch(e){}
+      try {
+        S.modelsBySid = Object.assign({}, S.modelsBySid || {});
+        if (S._pendModelSid && v[1]) S.modelsBySid[S._pendModelSid] = v[1];
+        S._pendModelSid = '';
+      } catch(e){}
       flash(v[0] === v[1] ? '模型已切换：' + v[1]
         : '「' + v[0] + '」未生效（当前 ' + (v[1] || '未知') + '）',
         v[0] === v[1] ? 'var(--green)' : 'var(--red)');
-      syncModel(v[1]);
+      try {
+        if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+        else syncModel(v[1]);
+      } catch(e){ syncModel(v[1]); }
       break;
     case 'switched':
       applySwitch(v[0], v[1]);
@@ -545,7 +555,8 @@ function onEv(kind, v){
         } catch(e){}
         S.liveFrame = {msgs: _pfm, finish: v.finish || null,
                        tail: '', sendIdle: true, inputText: '',
-                       opts: [], ask: null, pend: [], model: ''};
+                       opts: [], ask: null, pend: [],
+                       model: ((S.modelsBySid || {})[v.sid] || '')};
         renderAll();
       }
       break;
