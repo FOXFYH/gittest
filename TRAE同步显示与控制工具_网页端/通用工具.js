@@ -830,6 +830,13 @@ function _修AI行类型(msgs, idle){
 }
 function adoptSnap(v){
   try { if (v && Array.isArray(v.msgs)) v.msgs = _修AI行类型(v.msgs, !!v.sendIdle); } catch(e){}
+  try {
+    if (v && v.modelsBySid && typeof v.modelsBySid === 'object')
+      S.modelsBySid = Object.assign({}, S.modelsBySid || {}, v.modelsBySid);
+    if (v && typeof v.modelsDomBySid === 'object' && v.modelsDomBySid)
+      S.modelsDomBySid = Object.assign({}, v.modelsDomBySid);
+    if (v) { v.modelsBySid = S.modelsBySid || {}; v.modelsDomBySid = S.modelsDomBySid || {}; }
+  } catch(e){}
   /* 2.200：会话列表空帧/骤减不落地（切会话不白屏的唯一数据层护栏） */
   _convsSolidGuard(v);
   /* 用户口径：「网页版是锚定的，它锚定哪个对话，不切换就一直显示这个
@@ -923,7 +930,7 @@ function adoptSnap(v){
   v.sendIdle = old.sendIdle;
   /* 2026-12-12（防串台）：模型是「按会话」的——桌面被挪去别的会话时，模型下拉
      也沿用锚定会话的，绝不把别人会话的模型名显示到当前会话上。 */
-  v.model = old.model || '';
+  v.model = (typeof anchorModelName === 'function' ? (anchorModelName(v) || '') : (old.model || ''));
   /* 2.132：锚定冻结期不沿用上一会话排队条（残影根因）——本拍 pend 属桌面选中会话，一律清空 */
   v.pend = []; v.pend_sid = '';
   v.opts = old.opts || [];
@@ -1079,7 +1086,8 @@ function renderAll(){
   }
   renderState(snap);
   revertRefill(snap);              // 1.62：撤回后把被撤回的话补回输入框
-  syncModel(snap.model || '');
+  if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+  else syncModel(snap.model || '');
 }
 
 /* 2026-11-24（恢复）：输入框取文统一剥壳——先剥首行 DID，再剥四段专属提示词尾巴。
