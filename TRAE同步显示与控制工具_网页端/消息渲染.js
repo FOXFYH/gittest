@@ -294,7 +294,10 @@ function renderMsgs(msgs, finish, opts, ask, pend){
     try { if (m[6]) d.setAttribute('data-mid', String(m[6])); } catch(e){}
     let bodyHtml;
     {
-      const _src = user ? stripHeadDid(m[1]) : m[1];
+      /* 2026-12-28（老板令）：人类消息行同样剥服务端追加词——先剥加急插队
+         提醒等尾巴，再剥首行 DID；否则落进对话流后尾巴会重新露出来，
+         与排队条表现不一致（时有时无「闪烁」）。 */
+      const _src = user ? stripHeadDid(stripPendTail(m[1])) : m[1];
       if (user){
         bodyHtml = '<div class="body">' + _mdBody(_src) + '</div>';
         try{
