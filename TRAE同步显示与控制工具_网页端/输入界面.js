@@ -356,10 +356,21 @@ function _curConvLight(){
 
 function renderState(snap){
   S.gen = false;
-  const _online = !!(snap && snap.online);
+  /* 2.480（老板 18:50 报「能正常聊天，却一直挂『TRAE 没在调试端口运行』」）：
+     原写法 `!!(snap && snap.online)` 把「字段缺失（undefined）」也当成离线。
+     而网页端有两条路径会让 S.snap 暂时没有 online 字段——①`事件总线.js`
+     pane 增量帧在 S.snap 不存在时新建 `{msgs,finish,convs}`（无 online）；
+     ②切服/重连清空 S.snap 后、snap 帧尚未到达。此时 30 秒门槛一到就误报
+     「TRAE 没在 9599 运行」，而服务端采集其实一直正常（实测 9599 页面五要素
+     全在、采集巡查 18:59:42 正常）。
+     修法：只有**明确拿到布尔值 false** 才计入未就绪计时；字段缺失＝「未知」，
+     既不计时也不报这条（真断线仍由「服务端失联」档即时提示，不靠这一档）。 */
+  const _onlineRaw = (snap && typeof snap.online === 'boolean') ? snap.online : null;
+  const _online = _onlineRaw === true;
   S.ready = _online;
-  /* 2.106（B）：online=false 连续性计时——只驱动「提示门槛」，不再作发言闸门。 */
-  if (_online) S.notReadySince = 0;
+  /* 2.106（B）：online=false 连续性计时——只驱动「提示门槛」，不再作发言闸门。
+     2.480：未知（null）一律清零，绝不让「读不到」冒充「离线」。 */
+  if (_onlineRaw !== false) S.notReadySince = 0;
   else if (!S.notReadySince) S.notReadySince = Date.now();
 
   /* 2.261（老板令）：横幅＝切换过程唯一提醒，最高优先级；任何状态都不许丢会话名。
