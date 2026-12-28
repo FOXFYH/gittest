@@ -191,7 +191,9 @@ button.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weigh
   <h4>视图</h4>
   <div class="opts" id="opt_view"></div>
   <h4>其它</h4>
-  <div class="opts"><span class="opt" id="opt_pw">重设频道密码</span></div>
+  <div class="opts"><span class="opt" id="opt_pw">重设频道密码</span>
+    <span class="opt" id="opt_lines">刷新线路池</span></div>
+  <div class="meta" id="meta_lines"></div>
   <div class="meta" id="meta_my"></div>
   <div class="meta" id="meta_peer"></div>
 </div>
@@ -242,15 +244,18 @@ button.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weigh
      电脑→本页 st/dir/thb/th/og
    ========================================================================== */
 
-const VER = '1.07';   /* 1.07（2026-12-28，老板令）：照抄触手 2.0 上线路池——手机同时挂两条独立线路，
-                         哪条断了换另一条，两条都不通就遍历整池再找；电脑端对哪条线的请求就顺着哪条线回。 */
-/* 线路池：几条 PieSocket 集群各自独立、各有一份每日配额，同时挂两条最稳 */
-const 线路池 = [
+const VER = '1.08';   /* 1.08（2026-12-28，老板令）：加「云端池子」——线路表放到 kantu/pool.json，
+                         进来自动拉一次，更多菜单里也有「刷新线路池」手动拉，换集群/加新线不用改代码。 */
+/* 线路池：几条 PieSocket 集群各自独立、各有一份每日配额，同时挂两条最稳。
+   下面这份是「内置兜底池」；真正的池子从云端 pool.json 拉（进来自动拉一次，更多菜单也能手动拉） */
+let 线路池 = [
   {名:'WS5', 机房:'free.blr2',   键:'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe'},
   {名:'WS2', 机房:'s20307.nyc1', 键:'IWkfk43ha3yilmYGRGLDeAoVW9tu6QqiSviJmudL'},
   {名:'WS3', 机房:'free.blr2',   键:'8WWnDHepnu6DPns1VajZeNSsiG3gbEc26HzqsDKI'},
   {名:'WS4', 机房:'s21218.nyc1', 键:'YzvWDXBuBLpgMN8TUueq3iMBJQLTTeRs6KPjzoOW'}
 ];
+const 池子地址 = 'https://foxfyh.github.io/gittest/kantu/pool.json';
+const LS_POOL = 'kantu_pool';       // 上次拉到的池子（离线也能照旧连）
 const LS_LINES = 'kantu_lines';     // 记住上次好用的两条 + 今日配额耗尽的线
 const 线路保底 = 2;                  // 同时挂几条线
 const 连接超时 = 6000;               // 单条线多久连不上就换下一条
@@ -340,6 +345,7 @@ let 当前pw = '';            // 本轮用哪个频道密码
 let 连接段 = 0;             // 换密码重连时 +1，作废旧一轮的回调
 let 巡检T = null;           // 每 10 秒自查一次：少了就补、好了就用
 let 已问目录 = false;       // 一轮里只主动拉一次目录，别两条线各拉一遍
+let 已拉池子 = false;       // 一轮里只自动拉一次云端池子，其余靠「刷新线路池」手动拉
 
 function 监控日(){
   const d = new Date();
@@ -367,6 +373,59 @@ function 记耗尽(名){
   const o = 读线路存();
   o.耗[名] = 监控日();
   存线路存(o);
+}
+/* ---- 云端池子：pool.json 拉下来换线，手机端也能手动拉 ---- */
+function 存池子(线s){ try { localStorage.setItem(LS_POOL, JSON.stringify(线s)); } catch(e){} }
+function 载池子(){
+  try {
+    const a = JSON.parse(localStorage.getItem(LS_POOL) || 'null');
+    if (Array.isArray(a)){
+      const 好 = a.filter(x => x && x.名 && x.机房 && x.键);
+      if (好.length) 线路池 = 好;
+    }
+  } catch(e){}
+}
+/* 池子变了就重建线表：留下的线沿用原连接，参数变了的断开重连，池子里没有的撤掉 */
+function 重建线们(){
+  const 旧 = {};
+  for (const L of 线们) 旧[L.名] = L;
+  const 新线们 = [];
+  for (const x of 线路池){
+    let L = 旧[x.名];
+    if (!L) L = {名:x.名, 机房:x.机房, 键:x.键, sock:null, 状态:'断', 失败:0, 冷到:0, 计时:null};
+    if (L.机房 !== x.机房 || L.键 !== x.键){ 关线(L); L.机房 = x.机房; L.键 = x.键; }
+    新线们.push(L);
+    delete 旧[x.名];
+  }
+  for (const n in 旧) 关线(旧[n]);
+  线们 = 新线们;
+}
+function 池子简况(){
+  return 线们.map(L => L.名 + (L.sock && L.sock.readyState === 1 ? '✓' : '·')).join(' ');
+}
+function 刷新池子字(){
+  const e = document.getElementById('meta_lines');
+  if (e) e.textContent = '线路池：' + (池子简况() || '（还没建表）');
+}
+function 拉云端池(手动){
+  fetch(池子地址 + '?t=' + Date.now(), {cache: 'no-store'})
+    .then(r => r.json())
+    .then(function(o){
+      const 好 = ((o && o.线路) || []).filter(function(x){
+        return x && x.名 && x.机房 && x.键
+            && String(x.状态 || '正常').trim() === '正常';
+      }).map(function(x){ return {名: String(x.名), 机房: String(x.机房), 键: String(x.键)}; });
+      if (!好.length) throw new Error('云端池子里没有可用线路');
+      线路池 = 好;
+      存池子(好);
+      重建线们();
+      维持连接();
+      刷新池子字();
+      if (手动) 提示('线路池已更新：' + 好.map(x => x.名).join('/'));
+    })
+    .catch(function(e){
+      if (手动) 提示('拉线路池失败：' + e.message + '（继续用现有线路）');
+    });
 }
 function 取线(名){ for (const L of 线们) if (L.名 === 名) return L; return null; }
 function 活动线(){
@@ -602,13 +661,15 @@ function connect(强制){
   }
   当前pw = pw;
   if (!线们.length){
-    线们 = 线路池.map(x => ({名: x.名, 机房: x.机房, 键: x.键, sock: null,
-                            状态: '断', 失败: 0, 冷到: 0, 计时: null}));
+    载池子();                       // 先用上次拉到的池子；没有就用内置兜底
+    重建线们();
   }
   刷新活动();
   setDot('mid', '正在连接电脑端…');
   维持连接();
-  if (!巡检T) 巡检T = setInterval(维持连接, 10000);   // 静默自查：少了补、恢复就用，不发任何多余消息
+  刷新池子字();
+  if (!巡检T) 巡检T = setInterval(function(){ 维持连接(); 刷新池子字(); }, 10000);
+  if (!已拉池子){ 已拉池子 = true; 拉云端池(false); }   // 自动拉一次，之后靠「刷新线路池」
 }
 /* ---------------- FOX 组帧（13.2：帧头自带 10 位软件号） ---------------- */
 const FOX_MAX = 65479;              // 单段正文上限（FOX 规范）
@@ -972,6 +1033,10 @@ document.getElementById('opt_pw').onclick = function(){
   el.pwi.value = pwGet();
   el.pwe.textContent = '';
 };
+document.getElementById('opt_lines').onclick = function(){
+  提示('正在拉线路池…');
+  拉云端池(true);            // 手动拉云端 pool.json：换集群/加新线都靠它
+};
 document.getElementById('meta_my').textContent = '本机软件号：' + MYID + '（固定不可改）';
 
 /* ---------------- 更多菜单：排序 / 大小 / 视图（对齐 PC 版） ---------------- */
@@ -1007,6 +1072,7 @@ function 建菜单(){
   });
   document.getElementById('meta_peer').textContent =
     '电脑端：' + (peerLabel() || '（还没应答）');
+  刷新池子字();               // 线路池：WS5✓ WS2✓ …（✓=已连上）
 }
 
 /* 断线提示 */
