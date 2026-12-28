@@ -15,6 +15,20 @@ function srvInstNow(){
   } catch(e){}
   return '';
 }
+/* v2.474：当前服务器的 FOX 软件号（srv_sid，与帧头 fromId、s.sid 同源），绝不混入 inst、
+   绝不回退上一台服务器留下的缓存值；拿不到返回 ''（宁空不串）。 */
+function curSrvFoxId(){
+  try {
+    if (S.curSid) return String(S.curSid);
+    const s = (S.servers && S.cur) ? S.servers[S.cur] : null;
+    if (s && s.sid) return String(s.sid);
+    if (S.cur){
+      const m = JSON.parse(localStorage.getItem('trae_webm_srvfox_map') || '{}') || {};
+      if (m && m[S.cur]) return String(m[S.cur]);
+    }
+  } catch(e){}
+  return '';
+}
 /* 2.174（固态化失效根因修复·老板 23:1x 实测打脸）：cacheKeyNow 含 S.srvVer——
    在线时 hello 带真实服务端版本（如 '2.173|3.66'）落盘；断网冷开 hello 不来
    ⇒ S.srvVer 保持 '0' ⇒ key='2.173|0' 与落盘必不匹配 ⇒ skel/solid/hist
@@ -89,9 +103,9 @@ function _lsPurgeSnapKeys(){
 const LS_SRV_PACK = 'trae_webm_srvpack';
 let srvPackLastSave = 0;
 function srvPackKey(box, port){
-  /* 2026-12-18（老板铁律）：服务器分区键**只认实例号**。原来拼「服务器名|窗口|端口」，
-     两台机窗口名/端口常同（原版TRAE/9599），会把 A 的列表铺到 B 上。
-     取不到实例号返回空串 —— 调用方据此不写包、不还原包（宁可空，绝不串）。 */
+  /* 2026-12-18（老板铁律）：服务器分区键**只认实例号**，绝不按服务器名/box/port。
+     v2.474：优先用稳定的 FOX 软件号 curSrvFoxId()（hello 前后一致，不再 s.inst 与 srv_sid 来回跳）。 */
+  try { if (typeof curSrvFoxId === 'function' && curSrvFoxId()) return curSrvFoxId(); } catch(e){}
   return srvInstNow();
 }
 function _srvPacksRead(){
