@@ -152,19 +152,20 @@ function srvAutoPickConvIfPending(){
     const t = S._srvAutoConvTgt;
     if (!t) return false;
     if (t.name !== S.cur){ S._srvAutoConvTgt = null; return false; }
-    const rows = ((S.snap && S.snap.convs) || []).filter(r => r && r[0] === 'c' && r[4]);
+    const _rsid = (typeof convRowSid === 'function') ? convRowSid : (r => String(r && r[4] || ''));
+    const _rtit = (typeof convRowTitle === 'function') ? convRowTitle : (r => String(r && r[1] || ''));
+    const rows = ((S.snap && S.snap.convs) || []).filter(r => r && r[0] === 'c' && _rsid(r));
     if (!rows.length) return false;
     /* 先清标记再动作：防 selectConvByRow→renderAll 重入重复发 switch */
     S._srvAutoConvTgt = null;
     const last = srvLastConvRead(t.name);
     let row = null;
-    if (last && last.sid) row = rows.find(r => String(r[4]) === String(last.sid)) || null;
-    if (!row && last && last.key) row = rows.find(r => _行稳定(r) === last.key) || null;
-    if (!row && last && last.title) row = rows.find(r => String(r[1] || '') === String(last.title)) || null;
+    if (last && last.sid) row = rows.find(r => _rsid(r) === String(last.sid)) || null;
+    if (!row && last && last.title) row = rows.find(r => _rtit(r) === String(last.title)) || null;
     if (!row) row = rows[0];                 /* 没记录或原会话已不在 → 默认第一个 */
     if (typeof selectConvByRow === 'function'){
-      return !!selectConvByRow(String(row[1] || ''), String(row[4] || ''),
-                               _行稳定(row), {autoPick: true, skipPrevFlush: true});
+      const _sid = _rsid(row);
+      return !!selectConvByRow(_rtit(row), _sid, _sid, {autoPick: true, skipPrevFlush: true});
     }
   } catch(e){
     try { diagLog('自动选会话异常|' + String((e && e.message) || e), 'bad'); } catch(e2){}
