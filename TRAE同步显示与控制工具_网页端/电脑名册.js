@@ -34,6 +34,10 @@ function regSrv(nm, d){
   if (d.v) s.v = d.v;
   if (d.t === 'hello' || d.t === 'srv'){
     if (d.sid) s.sid = d.sid;
+    try {
+      const _fx = String(d.srv_sid || d.sid || '').trim();
+      if (_fx){ rememberSrvFox(nm, _fx); if (!s.sid) s.sid = _fx; }
+    } catch(e){}
     if (d.boxes) s.boxes = d.boxes;
     if (d.alive) s.alive = d.alive;
     if (d.conn !== undefined) s.conn = d.conn;
@@ -96,46 +100,122 @@ function helloWatch(){
   };
   _hello_tm = setTimeout(tick, 3000);
 }
+/* ===== v2.474 按服务器记「最后访问会话」与切服自动选中（老板令） ===== */
+const LS_SRV_FOX_MAP = 'trae_webm_srvfox_map';
+const LS_SRV_LC = 'trae_webm_srvlastconv';
+function rememberSrvFox(nm, fox){
+  try {
+    nm = String(nm || '').trim(); fox = String(fox || '').trim();
+    if (!nm || !fox) return;
+    const o = JSON.parse(localStorage.getItem(LS_SRV_FOX_MAP) || '{}') || {};
+    if (o[nm] === fox) return;
+    o[nm] = fox;
+    const ks = Object.keys(o);
+    while (ks.length > 40) delete o[ks.shift()];
+    localStorage.setItem(LS_SRV_FOX_MAP, JSON.stringify(o));
+  } catch(e){}
+}
+function srvFoxOfName(nm){
+  try {
+    const s = (S.servers && S.servers[nm]) || null;
+    if (s && s.sid) return String(s.sid);
+    const o = JSON.parse(localStorage.getItem(LS_SRV_FOX_MAP) || '{}') || {};
+    return o && o[nm] ? String(o[nm]) : '';
+  } catch(e){ return ''; }
+}
+function _srvLcKey(nm){ return srvFoxOfName(nm) || ('name:' + String(nm || '')); }
+function _srvLcMap(){
+  try { const o = JSON.parse(localStorage.getItem(LS_SRV_LC) || '{}'); return (o && typeof o === 'object') ? o : {}; }
+  catch(e){ return {}; }
+}
+function srvLastConvNote(){
+  try {
+    if (!S.cur || !S.anchorFull) return;
+    const k = _srvLcKey(S.cur);
+    if (!k) return;
+    const all = _srvLcMap();
+    all[k] = {sid: String(S.anchorFull || ''), key: String(S.anchorSid || ''),
+              title: String(S.anchorTitle || ''), ts: Date.now()};
+    const ks = Object.keys(all).sort((a, b) => (all[b].ts || 0) - (all[a].ts || 0));
+    ks.slice(30).forEach(x => { delete all[x]; });
+    localStorage.setItem(LS_SRV_LC, JSON.stringify(all));
+  } catch(e){}
+}
+function srvLastConvRead(nm){
+  try {
+    const all = _srvLcMap();
+    return all[_srvLcKey(nm)] || (srvFoxOfName(nm) && all['name:' + nm]) || null;
+  } catch(e){ return null; }
+}
+function srvAutoPickConvIfPending(){
+  try {
+    const t = S._srvAutoConvTgt;
+    if (!t) return false;
+    if (t.name !== S.cur){ S._srvAutoConvTgt = null; return false; }
+    const rows = ((S.snap && S.snap.convs) || []).filter(r => r && r[0] === 'c' && r[4]);
+    if (!rows.length) return false;
+    /* 先清标记再动作：防 selectConvByRow→renderAll 重入重复发 switch */
+    S._srvAutoConvTgt = null;
+    const last = srvLastConvRead(t.name);
+    let row = null;
+    if (last && last.sid) row = rows.find(r => String(r[4]) === String(last.sid)) || null;
+    if (!row && last && last.key) row = rows.find(r => _行稳定(r) === last.key) || null;
+    if (!row && last && last.title) row = rows.find(r => String(r[1] || '') === String(last.title)) || null;
+    if (!row) row = rows[0];                 /* 没记录或原会话已不在 → 默认第一个 */
+    if (typeof selectConvByRow === 'function'){
+      return !!selectConvByRow(String(row[1] || ''), String(row[4] || ''),
+                               _行稳定(row), {autoPick: true, skipPrevFlush: true});
+    }
+  } catch(e){
+    try { diagLog('自动选会话异常|' + String((e && e.message) || e), 'bad'); } catch(e2){}
+  }
+  return false;
+}
 function switchSrv(nm){
   if (!S.servers[nm] || nm === S.cur) return;
+  try { srvLastConvNote(); } catch(e){}      /* 切走前先记下上一台最后访问会话 */
   if (S.cur && S.onLine) sendJson({t: 'ctl_free'});
   exitFmsg();                  /* 换目标先退出历史全屏 */
+  switchAbort();               /* 先停旧切换在途（清 switch_pend/swHold/lbFreeze） */
   setCur(nm);
-  S.helloGot = '';             /* 2026-12-08：新目标必须重新等它的 hello */
+  S.helloGot = '';
   S.curSid = '';
-  /* 换操控对象：旧目标的界面状态全部作废 */
+  /* v2.474（老板铁令·切服绝不留上一台任何内容）：内存视图/小账本/存帧/防闪回全清 */
   S.snap = {}; S.convs_key = null; S.msgs_key = null;
-  /* 2026-12-11（老板令·切服务器不串账）：清空按终身号聚合的小账本汇总。 */
-  try { LB.lbSum = {}; } catch(e){}
-  S.convs_srv_id = ''; S.convs_shrink_n = 0; S.convs_empty_n = 0;
-  S.convs_stale_hint = 0;
-  try { renderConvs([]); } catch(e){}
-  /* 2026-12-11（老板令·撤卡统一）：换操控对象不再整批清占位卡。 */
-  switchAbort();
-  S.anchorSid = ''; S.anchorTitle = ''; S.anchorFull = ''; S.anchor_gone = '';
-  anchorReport();              /* T16——锚定被清空（换服务端）→ 上报 sid:''（=取消） */
-  S.histConv = ''; S.histRaw = []; S.histPrevRaw = [];
+  S.swHold = false; S.swPPainted = false; S.msgs_last = null;
+  S.livePend = ''; S.liveGot = false; S.liveFrame = null; S.livePrefetch = false;
+  S.histConv = ''; S.histRaw = []; S.histPrevRaw = []; S.histMsgs = [];
   S.histVer = 0; S.histHave = 0; S.histLoadingPrev = false;
   S.histEnd = false; S.histPullFrom = 0;
-  S.livePend = ''; S.liveGot = false; S.liveFrame = null; S.livePrefetch = false;
-  S.pinBottom = true;              /* 新会话自动上屏那次钉底（看最新） */
-  S.busy = false; S.model_busy = false;
+  S.convs_srv_id = ''; S.convs_shrink_n = 0; S.convs_empty_n = 0; S.convs_stale_hint = 0;
+  try { if (typeof LB === 'object' && LB){ LB.lbSum = {}; LB.rows = {}; LB.thinkBySk = {}; } } catch(e){}
+  try { if (typeof _poolLoadTag !== 'undefined') _poolLoadTag = '__switched__'; } catch(e){}
+  try { if (typeof _frameMem !== 'undefined') for (const k in _frameMem) delete _frameMem[k]; } catch(e){}
+  try { if (typeof _frameMemByTitle !== 'undefined') for (const k in _frameMemByTitle) delete _frameMemByTitle[k]; } catch(e){}
+  try { if (typeof THINK_CARDS !== 'undefined') for (const k in THINK_CARDS) delete THINK_CARDS[k]; } catch(e){}
+  S.sigLight = {}; S.convUids = {}; S.model_busy = false;
+  try { clearTimeout(S._modelBusyT); S._modelBusyT = null;
+        clearInterval(S._modelBlinkT); S._modelBlinkT = null; } catch(e){}
+  S.modelsBySid = {}; S.modelsDomBySid = {}; S._pendModelSid = '';
+  S.pinBottom = true; S.busy = false;
   S.points = '—'; el.points.textContent = '积分 —';
-  try {
-    const _pk = _srvPacksRead()[srvPackKey(nm, (S.servers[nm] || {}).port)];
-    const _pt = _pk && _pk.solid && _pk.solid.points;
-    if (_pt && _pt !== '—' && _pt !== '读取失败'){
-      S.points = String(_pt); el.points.textContent = '积分 ' + S.points;
-    }
-  } catch(e){}
   S.alive = new Set(); S.boxes = [];
   el.model.innerHTML = ''; S.model_map = {};
   el.box.innerHTML = '';
   S.box = '(未连接)'; S.port = 0;
+  S.anchorSid = ''; S.anchorTitle = ''; S.anchorFull = ''; S.anchor_gone = '';
   el.convs.innerHTML = '';
+  try { renderConvs([]); } catch(e){}
   el.msgs.innerHTML = '<div class="empty">（正在连接 ' + esc(nm)
                      + ' …）</div>';
+  S._srvAutoConvTgt = {name: nm};           /* 只选目标服「上次访问/第一个」，绝不被旧服/桌面串走 */
   applySrvEntry();
+  try {
+    const _srvFox = (typeof curSrvFoxId === 'function') ? curSrvFoxId() : '';
+    if (_srvFox && typeof srvPackRestore === 'function') srvPackRestore(S.box, S.port);
+  } catch(e){}
+  try { srvAutoPickConvIfPending(); } catch(e){}
+  anchorReport();
   sendJson({t: 'hello'});
   helloWatch();                             /* 快照看门狗 */
   renderTop(); renderSrvList();
