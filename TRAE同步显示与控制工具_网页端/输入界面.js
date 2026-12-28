@@ -582,7 +582,7 @@ function rebuildModelOptions(){
   const entries = S.models_full || [];
   const names = new Set(entries.map(e => e[0]));
   S.model_names = names;
-  const cur = S.snap.model || '';
+  const cur = (typeof anchorModelName === 'function') ? anchorModelName() : (S.snap.model || '');
   const favs = S.favs || [];
   const items = [];             // [disp, name, dead]
   if (!favs.length){            // 无收藏：官方全量（原行为）
@@ -607,7 +607,8 @@ function rebuildModelOptions(){
     el.model.appendChild(o);
     S.model_map[disp] = name;
   }
-  syncModel(cur);
+  if (typeof refreshAnchorModel === 'function') refreshAnchorModel();
+  else syncModel(cur);
 }
 
 function checkFavInvalid(){
@@ -667,7 +668,7 @@ function renderFavPage(){
      - 只点行最右侧 ★/☆ 才收藏/取消收藏；
      - 点行其它位置 = 切换为该模型（关弹窗，发 switch_model）；
      - 行内「MAX 开/关」小钮 = 单独开关该模型的 MAX（不动收藏）。 */
-  const _cur = (S.snap && S.snap.model) || '';
+  const _cur = (typeof anchorModelName === 'function') ? anchorModelName() : ((S.snap && S.snap.model) || '');
   for (const e of (S.models_full || [])){
     const fn = e[0], on = (S.favs || []).includes(fn);
     const support = !!e[4];          /* 第 5 项：该模型是否支持 MAX（model.max_mode） */
