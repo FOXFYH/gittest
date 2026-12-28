@@ -594,7 +594,7 @@ function connect(强制){
   if (!强制 && (活动线() || 线们.some(L => L.状态 === '连中'))) return;
   if (强制){
     连接段++;                       // 换密码重连：旧一轮的回调全部作废
-    for (const L of 线们) 关线(L);
+    for (const L of 线们){ 关线(L); L.失败 = 0; L.冷到 = 0; }
     helloAcked = false;
     已问目录 = false;
     clearTimeout(ackT); clearInterval(helloRetryT); helloRetryT = null;
