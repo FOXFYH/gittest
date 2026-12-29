@@ -489,9 +489,10 @@ function renderApps() {
         '<div class="status ' + statusCls + '">' + statusHtml + '</div>' +
       '</div>' + tip +
       '<div class="btns">' +
-        /* 2026-12-29 老板令：网页只留「叫醒」和「保活」，打开/重启/关闭撤掉 */
+        /* 2026-12-30 老板令：原有远程重启能力必须保留——叫醒/重启/保活三件 */
         '<button class="btn primary" data-act="app_open"' +
           (installed && app["叫醒"] !== false ? '' : ' disabled') + '>叫醒</button>' +
+        '<button class="btn" data-act="app_restart"' + disabled + '>重启</button>' +
         '<div class="ka"><span>保活：</span>' +
           '<label class="sw"><input type="checkbox" data-ka="1"' +
             (app.keep_alive ? ' checked' : '') + (installed ? '' : ' disabled') + '><i></i></label>' +
