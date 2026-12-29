@@ -138,7 +138,7 @@
 </header>
 <div id="devBar"><div class="dev-title">等待设备上线…</div></div>
 <main id="appArea">
-  <div class="empty">↑ 先在上方选择一台设备<br>再对其上的应用执行 打开 / 关闭 / 重启</div>
+  <div class="empty">↑ 先在上方选择一台设备<br>再对其上的应用执行 叫醒 / 保活</div>
 </main>
 <div id="logPanel" hidden>
   <h2>操作日志 <button id="logClose" class="mini">收起</button></h2>
@@ -419,7 +419,7 @@ function appendWpsCard(area) {
 function renderApps() {
   const area = document.getElementById("appArea");
   if (!selectedDevice) {
-    area.innerHTML = '<div class="empty">↑ 先在上方选择一台设备<br>再对其上的应用执行 打开 / 关闭 / 重启</div>';
+    area.innerHTML = '<div class="empty">↑ 先在上方选择一台设备<br>再对其上的应用执行 叫醒 / 保活</div>';
     return;
   }
   if (!selectedApps.length) {
@@ -465,9 +465,9 @@ function renderApps() {
         '<div class="status ' + statusCls + '">' + statusHtml + '</div>' +
       '</div>' + tip +
       '<div class="btns">' +
-        '<button class="btn primary" data-act="app_open"' + disabled + '>打开</button>' +
-        '<button class="btn" data-act="app_restart"' + disabled + '>重启</button>' +
-        '<button class="btn danger" data-act="app_close"' + disabled + '>关闭</button>' +
+        /* 2026-12-29 老板令：网页只留「叫醒」和「保活」，打开/重启/关闭撤掉 */
+        '<button class="btn primary" data-act="app_open"' +
+          (installed && app["叫醒"] !== false ? '' : ' disabled') + '>叫醒</button>' +
         '<div class="ka"><span>保活：</span>' +
           '<label class="sw"><input type="checkbox" data-ka="1"' +
             (app.keep_alive ? ' checked' : '') + (installed ? '' : ' disabled') + '><i></i></label>' +
