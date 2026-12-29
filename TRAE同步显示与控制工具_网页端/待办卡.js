@@ -139,7 +139,16 @@ function pendStat(p){
   if (p.state === 'done')    return ['✅ 服务器已完成，等待聊天记录浮现…', 'ok'];
   /* 2.178 Y26：done 超 15s 正文还没浮现 → 灰态降级（不再让人对着「已完成」
      干等；卡还在＝销卡三渠道都没命中，允许手动丢弃/重发）。 */
-  if (p.state === 'stale')   return ['已送达（未同步显示），可丢弃或重发', 'gray'];
+  /* 2.484（收托盘灰卡三修③）：stale 文案兼顾双态——stale 可由「藏窗未入流」
+     也可由「done 迟到竞态」（Y26）触发，不写死单一原因；服务端采集拍 rAF
+     心跳判定渲染冻结（快照「渲染冻结」布尔字段，>1.5s 无回调）时升级为
+     「需重启 TRAE」（死透态只有重启能救，重发无用）。 */
+  if (p.state === 'stale'){
+    let _frozen = false;
+    try { _frozen = !!(S.snap && S.snap['渲染冻结']); } catch(e){ _frozen = false; }
+    if (_frozen) return ['消息已送达但 TRAE 画面已冻结，需重启 TRAE 才能恢复同步（勿重发）', 'gray'];
+    return ['消息已送达但暂未入流：TRAE 疑似已收起，勿重发', 'gray'];
+  }
   if (p.state === 'fail')    return ['⚠ 服务器执行失败：'
                                     + (p.failMsg || '未知原因'), 'bad'];
   /* 1.25：占位不再自动超时（插话等多久都正常）；timeout 仅剩
@@ -470,6 +479,15 @@ function pendReconcile(_msgs){
 
 /* 1.88：兜底超时巡检——不依赖快照到达也会到点转「可能未送达」 */
 function pendTick(){
+  /* 2.484：服务端「渲染冻结」标记翻转时强制重画——灰卡文案要即时升级/
+     降级，不能干等下一帧别的渲染契机。 */
+  try{
+    const _fz = !!(S.snap && S.snap['渲染冻结']);
+    if (_fz !== S.pend_frozen_last){
+      S.pend_frozen_last = _fz;
+      if (S.pending.length) renderAll();
+    }
+  }catch(e){}
   if (S.pending.length && pendReconcile(null)) renderAll();
   pendIdbSync();                        /* 本专项 C1：占位卡镜像落 IDB（5s 一次） */
 }
