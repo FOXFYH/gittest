@@ -386,15 +386,39 @@ function boostLabel() {
   return boostLeft > 0 ? "自动刷新剩余 " + boostLeft + " 秒" : "自动刷新已停，点上方 🔄 再刷 60 秒";
 }
 
+// 2026-12-29：应用清单缓存——以池子为准，但先用本机缓存，池子有更新再变；
+// 10 分钟内不主动拉清单，省得每次开面板都问一遍。
+const APPS_CACHE_PREFIX = "fyh_apps_cache_";
+const APPS_CACHE_TTL = 10 * 60 * 1000;
+
+function readAppsCache(devId) {
+  try {
+    const raw = localStorage.getItem(APPS_CACHE_PREFIX + devId);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    return (o && Array.isArray(o.apps)) ? o : null;
+  } catch (e) { return null; }
+}
+
+function writeAppsCache(devId, apps) {
+  try {
+    localStorage.setItem(APPS_CACHE_PREFIX + devId,
+      JSON.stringify({ ts: Date.now(), apps: apps }));
+  } catch (e) {}
+}
+
 function selectDevice(id, name) {
   selectedDevice = id;
   selectedDevName = name || (devices[id] && devices[id].name) || id;
-  selectedApps = [];
+  const c = readAppsCache(id);
+  selectedApps = (c && Array.isArray(c.apps)) ? c.apps : [];
   wpsSync = null;          // v1.11：换设备后云同步状态未知，等 app_list 回包刷新
   updateWpsBtn();
   localStorage.setItem("fyh_last_device", id); // 记住选择（存设备ID）
   renderDevices();
-  requestApps();
+  if (selectedApps.length) renderApps();       // 有缓存先画出来
+  else requestApps();
+  if (!c || (Date.now() - (c.ts || 0)) > APPS_CACHE_TTL) requestApps(true);
 }
 
 // ================= 应用区 =================
@@ -646,6 +670,7 @@ function handlePayload(payload) {
         return;
       }
       selectedApps = data.apps || [];
+      writeAppsCache(fromDev, selectedApps);   // 2026-12-29：回包即更新缓存
       // v1.11：设备清单里若带 wps_sync 字段，同步刷新设备列表「☁」按钮状态
       if (typeof data.wps_sync === "boolean") { wpsSync = data.wps_sync; updateWpsBtn(); }
       renderApps();
