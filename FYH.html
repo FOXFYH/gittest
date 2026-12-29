@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>FYH 远程控制面板 v1.17</title>
+<title>FYH 远程控制面板 v1.18</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -130,7 +130,7 @@
 </head>
 <body>
 <header>
-  <h1>FYH 远程控制面板 v1.17</h1>
+  <h1>FYH 远程控制面板 v1.18</h1>
   <span id="wsDot" class="dot off"></span>
   <span id="statusText">未连接</span>
   <button id="logToggle" class="mini">日志</button>
@@ -173,6 +173,8 @@
 // ============================================================
 // FYH 远程控制面板  v1.15
 // ------------------------------------------------------------
+// 1.18   跟随应用池新增的第五权限「重启」：设备端返回 重启=false 时，「重启」按钮变灰不可点
+//        （应用池里没勾重启的应用，网页也点不动），其余功能不变。
 // 1.17   卡片补回「关闭」（app_close），与 Py 版「管家在线」的 打开/关闭/重启/保活/WPS 一一对应，
 //        网页与 Py 功能完全一致（老板 2026-12-30 令：一模一样、都要跑通）。
 // 1.16   「谁在线」查询加 force：开页连接、手动 🔄 刷新发出的【FYHWHO】带 {"force":true}，
@@ -496,7 +498,8 @@ function renderApps() {
         /* 2026-12-30 老板令：原有远程重启能力必须保留——叫醒/重启/保活三件 */
         '<button class="btn primary" data-act="app_open"' +
           (installed && app["叫醒"] !== false ? '' : ' disabled') + '>叫醒</button>' +
-        '<button class="btn" data-act="app_restart"' + disabled + '>重启</button>' +
+        '<button class="btn" data-act="app_restart"' +
+          (installed && app["重启"] !== false ? '' : ' disabled') + '>重启</button>' +
         /* v1.17 老板令：Py 管家在线有「关闭」，网页必须一模一样，补回 app_close */
         '<button class="btn danger" data-act="app_close"' + disabled + '>关闭</button>' +
         '<div class="ka"><span>保活：</span>' +
