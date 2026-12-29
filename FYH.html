@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>FYH 远程控制面板 v1.15</title>
+<title>FYH 远程控制面板 v1.16</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -130,7 +130,7 @@
 </head>
 <body>
 <header>
-  <h1>FYH 远程控制面板 v1.15</h1>
+  <h1>FYH 远程控制面板 v1.16</h1>
   <span id="wsDot" class="dot off"></span>
   <span id="statusText">未连接</span>
   <button id="logToggle" class="mini">日志</button>
@@ -173,6 +173,8 @@
 // ============================================================
 // FYH 远程控制面板  v1.15
 // ------------------------------------------------------------
+// 1.16   「谁在线」查询加 force：开页连接、手动 🔄 刷新发出的【FYHWHO】带 {"force":true}，
+//        设备端不再按 90 秒去重静默——修「刚打开/刚刷新面板，明明机器在线却看不到设备」。
 // 1.15   「☁WPS云同步」从顶部设备栏挪到下方应用区，做成与其他应用（TTS服务、WorkBuddy 等）
 //        并列的一张卡片（.app-card.wps-card），排在各应用卡片末尾；状态绿=在线/红=离线/
 //        灰=未知，按钮随状态显示「关闭同步 / 恢复同步 / 刷新确认」；WS 指令与设备侧不变。
@@ -379,7 +381,7 @@ function boostRefresh() {
   boostLeft = 60;
   log("刷新：开启 60 秒自动刷新窗口（5 秒一刷）");
   if (selectedDevice) requestApps();
-  else askDevices(); // 没选设备就先问谁在线
+  else askDevices(true); // 没选设备就先强制问谁在线
 }
 
 function boostLabel() {
@@ -579,7 +581,7 @@ function connect() {
     dot.className = "dot on";
     st.textContent = "已连接 · " + channelName();
     log("WS 已连接（频道 " + channelName() + "）");
-    askDevices(); // 上线立即问"谁在？"，设备被动应答
+    askDevices(true); // v1.16：上线立即强制问"谁在？"（绕过设备 90 秒去重）
   };
   ws.onclose = () => {
     connected = false;
@@ -608,11 +610,13 @@ function sendRC(data) {
 }
 
 // 上线即问"谁在线"：设备收到【FYHWHO】会立刻广播【FYHDEV】，网页随之秒显示设备
-function askDevices() {
+// v1.16：force=true 的查询不受设备端 90 秒去重限制（开页/手动刷新用），
+//        否则刚重连的面板会被设备当成"刚问过"静默掉，白等 90 秒都看不到设备。
+function askDevices(force) {
   if (!connected) return;
   try {
-    ws.send(foxWrap(PREFIX_WHO + "{}" + SUFFIX_WHO));
-    log("已发出在线查询，等待设备回应…");
+    ws.send(foxWrap(PREFIX_WHO + (force ? '{"force":true}' : "{}") + SUFFIX_WHO));
+    log(force ? "已发出在线查询（强制），等待设备回应…" : "已发出在线查询，等待设备回应…");
   } catch (e) {
     log("在线查询发送失败：" + e.message);
   }
