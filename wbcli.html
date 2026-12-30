@@ -3359,21 +3359,31 @@ function snapCacheGet(sid){
       && !_srvIsForeign(_rowSrvOf(exact))) return exact;
   const suf = '|' + sid;
   let best = null;
+  /* 2026-12-30（老板报「一刷新就冒出一本特别旧的账」）：冷启动这一刻实例号还没到手，
+     srvKey()='local'，旧写法把「实例号|sid」的桶全跳过，只剩 local 桶里那些早期旧账
+     ——于是刷新后铺出来的永远是陈旧那本。现在：实例号未知时**各桶都算候选**，
+     只按行级来源（m[9]）排掉别台，再按 ts 取最新；实例号到手后照旧严格分区。 */
+  const _skNow = srvKey();
+  const _skNum = /^\d{6,}$/.test(_skNow);
   for (const k in S.snapCache){
     if (!k || k.slice(-suf.length) !== suf) continue;
-    /* 4.36（2026-12-17 老板报「换服务器聊天记录串台」）：后缀兜底只认本服务器的
-       账——normSrv 放行 local↔实例号漂移（同一台），别的服务器实例号的键一律跳过，
-       绝不把上一台的同 sid 账捞进这台。 */
-    if (k.indexOf('|') >= 0){
-      const _ks = String(k).split('|')[0];
-      if (normSrv(_ks) !== srvKey()) continue;
-      /* 3.28（S4 CDP 实锤）：local 是各台共池，键认不出机，行级 m[9] 能——
-         行级来源号确定是别台的账，绝不捞进当前台（老规矩：'local' 前缀
-         normSrv 恒放行，这条口子就是家里机的行铺进宿舍屏的入口）。 */
-      if (_ks === 'local' && _srvIsForeign(_rowSrvOf(r))) continue;
-    }
+    /* 2026-12-30：先取 r 再判——旧写法把 const r 写在下面，上面那行先引用它，
+       一命中 'local' 桶就抛「Cannot access 'r' before initialization」，整段取值直接崩。 */
     const r = S.snapCache[k];
     if (!r || !Array.isArray(r.msgs) || !r.msgs.length) continue;
+    if (k.indexOf('|') >= 0){
+      const _ks = String(k).split('|')[0];
+      if (_skNum){
+        /* 4.36（老板报「换服务器聊天记录串台」）：后缀兜底只认本服务器的
+           账——normSrv 放行 local↔实例号漂移（同一台），别的服务器实例号的键一律跳过。 */
+        if (normSrv(_ks) !== _skNow) continue;
+        /* 3.28（S4 CDP 实锤）：local 是各台共池，键认不出机，行级 m[9] 能——
+           行级来源号确定是别台的账，绝不捞进当前台。 */
+        if (_ks === 'local' && _srvIsForeign(_rowSrvOf(r))) continue;
+      } else if (_srvIsForeign(_rowSrvOf(r))){
+        continue;            /* 冷启动：只按行级来源排别台 */
+      }
+    }
     if (!best || (r.ts || 0) > (best.ts || 0)) best = r;
   }
   if (!best){
@@ -3405,12 +3415,17 @@ async function idbGetSnapAny(sid){
         if (!c){ res(best || null); return; }
         const k = String(c.key), v = c.value || {};
         /* 4.36：后缀扫库只认本服务器的键（normSrv 放行 local↔实例号漂移）——
-           别台的账不进候选；turnsSwitchTo 的「顺手归到当前前缀」也就再无别台账可移植。 */
-        /* 3.28（S4 CDP 实锤）：'local' 前缀各台共池，行级来源号确定是别台的账
-           同样不进候选——prepaint 冷启动第一屏绝不铺别台机的行。 */
-        if ((k === sid || (k.slice(-suf.length) === suf
-             && (!(k.indexOf('|') >= 0) || normSrv(String(k).split('|')[0]) === srvKey())))
-            && !(String(k).split('|')[0] === 'local' && _srvIsForeign(_rowSrvOf(v)))
+           别台的账不进候选；turnsSwitchTo 的「顺手归到当前前缀」也就再无别台账可移植。
+           2026-12-30：冷启动实例号未知（srvKey='local'）时**各桶都算候选**，
+           否则刷新后只捞到 local 旧桶＝老板看到的「特别陈旧的账」。 */
+        const _skNow2 = srvKey();
+        const _skNum2 = /^\d{6,}$/.test(_skNow2);
+        const _ks2 = String(k).split('|')[0];
+        const _keyOk = (k === sid)
+          || (k.slice(-suf.length) === suf
+              && (_skNum2 ? (normSrv(_ks2) === _skNow2) : true));
+        const _srvOk = (_ks2 === 'local') ? !_srvIsForeign(_rowSrvOf(v)) : true;
+        if (_keyOk && _srvOk
             && Array.isArray(v.msgs) && v.msgs.length
             && (!best || (v.ts || 0) > (best.ts || 0))){
           best = v;
@@ -3542,7 +3557,65 @@ function _snapSlice(msgs){
 let _snapSaveT = {};
 /* 2.50：原 snapTrim()（按会话数裁内存，SNAP_KEEP=30）已删除——会话不再限量，
    每会话只留 N 条，内存里自然不大，不需要再按会话数裁。 */
+/* 2026-12-30（老板问「小账本为什么有两本」）：实例号到手后，把早期写进
+   'local|sid' 的**自家**账并回 '实例号|sid'（ts 新的为准），再删掉 local 副本——
+   同一会话从此只剩一本；行级来源是别台的 local 账原样留着，不碰。 */
+let _localAdopted = false;
+async function adoptLocalBooks(){
+  if (_localAdopted) return 0;
+  const sk = srvKey();
+  if (!/^\d{6,}$/.test(sk)) return 0;      /* 实例号还没到手：下拍再来 */
+  _localAdopted = true;
+  try{
+    const db = await idbOpen();
+    if (!db) return 0;
+    const all = await new Promise(res => {
+      const out = [];
+      try{
+        const rq = db.transaction('snaps').objectStore('snaps').openCursor();
+        rq.onsuccess = () => {
+          const c = rq.result;
+          if (!c){ res(out); return; }
+          out.push([String(c.key), c.value || {}]);
+          c.continue();
+        };
+        rq.onerror = () => res(out);
+      }catch(e){ res(out); }
+    });
+    const tx = db.transaction('snaps', 'readwrite');
+    const st2 = tx.objectStore('snaps');
+    let n = 0;
+    for (const [k, v] of all){
+      if (k.indexOf('local|') !== 0) continue;
+      if (!Array.isArray(v.msgs) || !v.msgs.length) continue;
+      if (_srvIsForeign(_rowSrvOf(v))) continue;     /* 别台的 local 账不动 */
+      const sid = k.slice('local|'.length);
+      const tk = sk + '|' + sid;
+      const ex = all.find(x => x[0] === tk);
+      const old = ex ? ex[1] : null;
+      if (!old || (v.ts || 0) > (old.ts || 0)) st2.put(v, tk);
+      st2.delete(k);
+      n++;
+    }
+    await new Promise(res => {
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+      tx.onabort = () => res();
+    });
+    if (n){
+      try{
+        for (const k in S.snapCache){
+          if (k.indexOf('local|') === 0
+              && !_srvIsForeign(_rowSrvOf(S.snapCache[k]))) delete S.snapCache[k];
+        }
+      }catch(e){}
+    }
+    return n;
+  }catch(e){ return 0; }
+}
 async function idbSaveSnap(sid, rec){
+  /* 2026-12-30：实例号一到手就把 local 旧桶并回来（每次页面只跑一次） */
+  try{ if (!_localAdopted) adoptLocalBooks(); }catch(e){}
   const db = await idbOpen();
   if (!db || !rec) return;
   try{
@@ -3584,15 +3657,16 @@ async function idbLoadLatestSnap(){
            「服务器标识|会话sid」，取「最新一帧」时必须只认当前服务器的那些，
            否则家里/宿舍两台服务端的账会互相顶掉，铺屏就铺成别人家的账。 */
         const _keySrv = String(c.key).split('|')[0];
-        /* 3.13：旧账可能落在 local 前缀（实例号到手前写的）——同机旧账也要认，
-           否则冷启动第一屏永远铺不出小账本。
-           4.36（2026-12-17 老板报「换服务器聊天记录串台」）：local 前缀是各台共池，
-           记录级 srv 有值的必须与当前服务器对上才认（normSrv 放行漂移）；
-           srv 为空的旧账照旧认（向后兼容，冷启动第一屏不破）。 */
-        const _ksOk = (_keySrv === _sk)
-                   || (_keySrv === 'local'
-                       && (!v.srv || normSrv(String(v.srv || '')) === normSrv(_sk))
-                       && !_srvIsForeign(_rowSrvOf(v)));   /* 3.28：行级来源是别台的账不认 */
+        /* 2026-12-30（老板报「刷新后冒出特别旧的账」）：冷启动 srvKey='local'，
+           旧判据把实例号桶全拒，只认 local 桶的旧账。现在实例号未知时各桶都算候选，
+           只按行级来源排别台，按 ts 取最新。 */
+        const _skNum = /^\d{6,}$/.test(_sk);
+        const _ksOk = _skNum
+          ? ((_keySrv === _sk)
+             || (_keySrv === 'local'
+                 && (!v.srv || normSrv(String(v.srv || '')) === normSrv(_sk))
+                 && !_srvIsForeign(_rowSrvOf(v))))   /* 3.28：行级来源是别台的账不认 */
+          : (!_srvIsForeign(_rowSrvOf(v)));
         if (_ksOk
             && Array.isArray(v.msgs) && v.msgs.length
             && (!best || (v.ts || 0) > (best.ts || 0))){
@@ -7565,7 +7639,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.45';   /* 3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题——菜单与列表从此以 Py 侧同一份定义为准。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.46';   /* 3.46（2026-12-30 老板报「一刷新小账本就变旧、还跑到别的服务器去／为什么有两本」）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
