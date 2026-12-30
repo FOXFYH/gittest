@@ -3470,7 +3470,10 @@ async function warmSnapCache(){
    「小账本」从来没写进盘、前端缓存永远为空，页面一重开就只剩白屏等直播。
    升到 3 强制再走一次 onupgradeneeded（里面按 contains 补建），并给连接挂
    onversionchange 自动关，免得旧连接把升级卡成 blocked。 */
-const IDB_VER = 3;
+/* 2026-12-30（老板令·一本大账）：v4 新增 ledger 大账本 store——整个网页端只有这一本；
+   键 srv|sid|mid，每行字段齐全（服务器/会话/绝对号/时间/角色/正文/昵称/写入时会话名）。
+   快照账 snaps 降级为「切会话顶用的缓存」，小账本＝按会话ID从大账本筛出来的视图。 */
+const IDB_VER = 4;
 function idbOpen(){
   return new Promise(res => {
     try{
@@ -3479,6 +3482,7 @@ function idbOpen(){
         const db = rq.result;
         if (!db.objectStoreNames.contains('conv')) db.createObjectStore('conv');
         if (!db.objectStoreNames.contains('snaps')) db.createObjectStore('snaps');
+        if (!db.objectStoreNames.contains('ledger')) db.createObjectStore('ledger');
       };
       rq.onsuccess = () => {
         const db = rq.result;
@@ -3613,6 +3617,113 @@ async function adoptLocalBooks(){
     return n;
   }catch(e){ return 0; }
 }
+/* ===== 2026-12-30（老板令·一本大账）：ledger 写入与查询 =====
+   全站只有这一本大账；每行字段齐全：srv（来自哪台服务器）/ sid（会话终身号）/
+   mid（该行的绝对编号）/ ts / role / cls / text / nick（写入机）/ nm（写入时该会话叫什么）。
+   「小账本」＝按 sid 从这本里筛出来的视图，名字＝筛出来后 ts 最新那行记的 nm（选举）。 */
+let _ledgerSeen = {};
+function _convNmNow(sid){
+  try{
+    const rows = (S.snap && S.snap.convs) || [];
+    for (let i = 0; i < rows.length; i++){
+      const r = rows[i];
+      if (r && r[0] === 'c' && String(r[1]) === String(sid)) return String(r[3] || '');
+    }
+  }catch(e){}
+  return '';
+}
+function ledgerPutConv(srv, sid, msgs){
+  return new Promise(res => {
+    idbOpen().then(db => {
+      if (!db){ res(0); return; }
+      let n = 0;
+      try{
+        const tx = db.transaction('ledger', 'readwrite');
+        const st = tx.objectStore('ledger');
+        const nm = _convNmNow(sid);
+        (msgs || []).forEach((m, i) => {
+          try{
+            const mid = String((m && (m[8] || m[6])) || '') || ('#' + i);
+            const key = String(srv) + '|' + String(sid) + '|' + mid;
+            const text = String((m && m[1]) || '');
+            if (_ledgerSeen[key] === text.length) return;
+            _ledgerSeen[key] = text.length;
+            st.put({srv: String(srv), sid: String(sid), mid: mid,
+                    ts: Number((m && m[2]) || 0) || 0,
+                    role: String((m && m[0]) || ''),
+                    cls: String((m && m[7]) || ''),
+                    text: text,
+                    nick: String((m && m[10]) || ''),
+                    nm: nm}, key);
+            n++;
+          }catch(e){}
+        });
+        tx.oncomplete = () => res(n);
+        tx.onerror = () => res(n);
+        tx.onabort = () => res(n);
+      }catch(e){ res(n); }
+    }, () => res(0));
+  });
+}
+async function ledgerNameMap(){
+  const out = {};
+  try{
+    const db = await idbOpen();
+    if (!db) return out;
+    const all = await new Promise(res => {
+      const o = [];
+      try{
+        const rq = db.transaction('ledger').objectStore('ledger').openCursor();
+        rq.onsuccess = () => {
+          const c = rq.result;
+          if (!c){ res(o); return; }
+          o.push(c.value || {});
+          c.continue();
+        };
+        rq.onerror = () => res(o);
+      }catch(e){ res(o); }
+    });
+    all.forEach(v => {
+      if (!v.nm) return;
+      const k = String(v.srv || '') + '|' + String(v.sid || '');
+      const o = out[k];
+      if (!o || (v.ts || 0) > o.ts) out[k] = {nm: String(v.nm), ts: Number(v.ts) || 0};
+    });
+  }catch(e){}
+  return out;
+}
+async function ledgerStats(){
+  const out = {rows: 0, convs: 0, nm: {}};
+  try{
+    const db = await idbOpen();
+    if (!db) return out;
+    const all = await new Promise(res => {
+      const o = [];
+      try{
+        const rq = db.transaction('ledger').objectStore('ledger').openCursor();
+        rq.onsuccess = () => {
+          const c = rq.result;
+          if (!c){ res(o); return; }
+          o.push(c.value || {});
+          c.continue();
+        };
+        rq.onerror = () => res(o);
+      }catch(e){ res(o); }
+    });
+    const ks = new Set();
+    all.forEach(v => {
+      out.rows++;
+      ks.add(String(v.srv || '') + '|' + String(v.sid || ''));
+      if (v.nm){
+        const k = String(v.srv || '') + '|' + String(v.sid || '');
+        const o = out.nm[k];
+        if (!o || (v.ts || 0) > o.ts) out.nm[k] = {nm: String(v.nm), ts: Number(v.ts) || 0};
+      }
+    });
+    out.convs = ks.size;
+  }catch(e){}
+  return out;
+}
 async function idbSaveSnap(sid, rec){
   /* 2026-12-30：实例号一到手就把 local 旧桶并回来（每次页面只跑一次） */
   try{ if (!_localAdopted) adoptLocalBooks(); }catch(e){}
@@ -3625,6 +3736,8 @@ async function idbSaveSnap(sid, rec){
                                  srv: rec.srv || '', nick: rec.nick || ''}, idbKey(sid));
     /* 2.50：不再按会话数裁盘——每个会话都保留，只限每会话条数（在写入时就已裁好） */
   }catch(e){}
+  /* 2026-12-30：同一份行同时进唯一大账本（srv 取记录级，缺则当前服务器） */
+  try{ ledgerPutConv(String(rec.srv || srvKey()), sid, rec.msgs); }catch(e){}
 }
 async function idbLoadSnap(sid){
   const db = await idbOpen();
@@ -7639,7 +7752,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.46';   /* 3.46（2026-12-30 老板报「一刷新小账本就变旧、还跑到别的服务器去／为什么有两本」）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.47';   /* 3.47（2026-12-30 老板令·一本大账）：IDB 升 v4 新增 ledger 大账本（键 服务器|会话|绝对号，行字段齐全：srv/sid/mid/ts/role/cls/text/nick/nm 写入时会话名），idbSaveSnap 双写；小账本查看器改为「大账本按会话筛出」，标题显示大账本条数/会话数，卡片名字取该会话最新一行的 nm（选举）。3.46（2026-12-30 老板报「一刷新小账本就变旧、还跑到别的服务器去／为什么有两本」）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -10991,8 +11104,10 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
   var KD_BDG = {u: ['q', '问'], b: ['b', '泡'], f: ['f', '终']};
   var KD_TXT = {u: '人类发言', b: 'AI 气泡', a: 'AI 终极回复',
                 f: 'AI 终极回复', th: '思维流', q: '类型未知'};
-  function cardOf(it, mp, withDel, host){
-    var nm = nmOf(it.sid, mp), ln = lnOf(it.sid, mp);
+  function cardOf(it, mp, withDel, host, el){
+    /* 2026-12-30：名字选举——大账本里该会话 ts 最新那行记的 nm 优先，其次才看会话列表 */
+    var _en = el && el[normSrv(it.srv || '') + '|' + String(it.sid || '')];
+    var nm = (_en && _en.nm) || nmOf(it.sid, mp), ln = lnOf(it.sid, mp);
     var card = document.createElement('div'); card.className = 'tv_card';
     card.innerHTML =
       '<div class="tv_r"><div class="tv_nm">' + esc(nm) + '</div>' +
@@ -11043,11 +11158,14 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
      每条都带 🗑 删除（统一管理标准：看得见的都能删，只删本机缓存）。2.74 改。 */
   function renderLedger(host){
     var sec = document.createElement('div'); sec.className = 'tv_sec';
-    sec.innerHTML = '<h3>📒 小账本 · 本机 <span class="n">读取中…</span></h3>' +
-      '<div class="tv_hint">当前服务器 <b>' + esc(srvName(srvKey())) + '</b> 的会话排最前；' +
-      '其它服务器留下的历史账也全部列出，每张卡都可 🗑 删除（只删本机缓存，不动服务器与云端）。改轮数/清理去「② 调控」。</div>';
+    sec.innerHTML = '<h3>📒 大账本 · 按会话筛出的小账本 <span class="n">读取中…</span></h3>' +
+      '<div class="tv_hint">全站只有一本大账；下面按会话ID筛成小账本，名字取该会话最新一行的名字（选举）。' +
+      '当前服务器 <b>' + esc(srvName(srvKey())) + '</b> 排最前；其它服务器留下的历史账也全部列出，' +
+      '每张卡都可 🗑 删除（只删本机缓存，不动服务器与云端）。改轮数/清理去「② 调控」。</div>';
     host.appendChild(sec);
-    openAll().then(function(list){
+    Promise.all([openAll(), ledgerStats()]).then(function(_r){
+      var list = _r[0] || [], _ls = _r[1] || {rows: 0, convs: 0, nm: {}};
+      var _elec = _ls.nm || {};
       var ck = String(srvKey());
       /* 3.28：按**实例号**归组；旧账里被会话号污染的 srv 一并归回当前实例，不再一台会话分一堆 */
       var mine = list.filter(function(it){ return normSrv(it.srv) === ck; });
@@ -11071,7 +11189,8 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
       mine.sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); });
       others.sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); });
       sec.querySelector('.n').textContent = mine.length + ' 个当前 · ' + others.length +
-        ' 个其它（盘上共 ' + list.length + ' 个）';
+        ' 个其它（盘上共 ' + list.length + ' 个） · 大账本 ' + (_ls.rows || 0) +
+        ' 条／' + (_ls.convs || 0) + ' 个会话';
       if (!list.length){
         var e = document.createElement('div'); e.className = 'tv_empty';
         e.textContent = '（还没有小账本，切几个会话就会攒起来）';
@@ -11080,7 +11199,7 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
       var mp = nameMap();
       if (mine.length){
         var g = document.createElement('div'); g.className = 'tv_grid';
-        mine.forEach(function(it){ g.appendChild(cardOf(it, mp, true, host)); });
+        mine.forEach(function(it){ g.appendChild(cardOf(it, mp, true, host, _elec)); });
         sec.appendChild(g);
       } else {
         var e2 = document.createElement('div'); e2.className = 'tv_empty';
