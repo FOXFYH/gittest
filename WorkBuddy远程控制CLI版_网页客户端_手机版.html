@@ -3535,6 +3535,12 @@ const SNAP_ROUNDS_DEF = 5;                 /* 老板定的默认值：5 轮（�
 const SNAP_ROUNDS_MAX = 50;                /* 2.77：与服务端一致（cfg ledger_rounds 钳 1~50） */
 let _snapNKeyPurged = false;
 function _snapRounds(){
+  /* 2026-12-30 老板令：保留轮数**只认电脑端**——服务端随快照下发 rounds，
+     网页端只显示、不再自己记一份（两端各一套＝永远多补/少补几条）。 */
+  try{
+    const _sv = parseInt((S.snap && S.snap.rounds), 10);
+    if (_sv >= 1 && _sv <= SNAP_ROUNDS_MAX) return _sv;
+  }catch(e){}
   try{
     if (!_snapNKeyPurged){
       _snapNKeyPurged = true;
@@ -7752,7 +7758,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.47';   /* 3.47（2026-12-30 老板令·一本大账）：IDB 升 v4 新增 ledger 大账本（键 服务器|会话|绝对号，行字段齐全：srv/sid/mid/ts/role/cls/text/nick/nm 写入时会话名），idbSaveSnap 双写；小账本查看器改为「大账本按会话筛出」，标题显示大账本条数/会话数，卡片名字取该会话最新一行的 nm（选举）。3.46（2026-12-30 老板报「一刷新小账本就变旧、还跑到别的服务器去／为什么有两本」）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.48';   /* 3.48（2026-12-30 老板令·保留轮数只由电脑端定）：_snapRounds 优先读快照 rounds（服务端 cfg.ledger_rounds 下发），网页不再自存一份；调控页「小账本保留轮数」改灰、disabled、不再上行 set_rounds——两端同一个参数，避免多补/少补。3.47（2026-12-30 一本大账）：IDB v4 ledger 大账本、双写、小账本按会话筛出＋名字选举。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -11267,7 +11273,7 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
       '<div class="tv_ctlrow"><label><input type="checkbox" id="tv_ck_hud"> 悬浮倒计时条（默认关；勾选即左下角走字）</label></div>' +
       '<div class="tv_ctlrow"><label>自动下线（秒，0＝不自动下线）</label><input type="number" id="tv_in_offline" min="0" max="3600"></div>' +
       '<div class="tv_ctlrow"><label>主动核对周期（秒）</label><input type="number" id="tv_in_period" min="15" max="3600"></div>' +
-      '<div class="tv_ctlrow"><label>小账本保留轮数（1 轮≈2 条，默认 5，最多 50）</label><input type="number" id="tv_in_rounds" min="1" max="50"></div>' +
+      '<div class="tv_ctlrow"><label>小账本保留轮数（电脑端设置，网页只读；1 轮＝人类一问 + AI 一答）</label><input type="number" id="tv_in_rounds" min="1" max="50" disabled title="只能在电脑端设置，网页端只显示"></div>' +
       '<div class="tv_ctlrow"><label>思维流帧间隔（秒，0＝不限频一变即发）</label><input type="number" id="tv_in_think" min="0" max="120"></div>' +
       '<div class="tv_hint">「自动下线」＝前台闲置与切后台共用这一条（原「离线倒计时／离线倒计时启用／切后台自动下线」三项已合并）；0＝永不自动下线。以上为账本系统 V1.0 调控项（唯一集中入口）。小账本本体就在「① 账本」；1.12 起不再单列缓存分页。</div>';
     host.appendChild(fs);
@@ -11284,10 +11290,10 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
     q('tv_in_offline').value = lsB(LS_OFFE, true) ? lsN(LS_OFF, 120) : 0;
     q('tv_in_period').value = lsN(LS_PER, 90);
     q('tv_in_rounds').value = _snapRounds();
+    q('tv_in_rounds').disabled = true;      /* 2026-12-30：只能电脑端改，网页只看 */
     q('tv_in_think').value = lsN(LS_THINK, 3);
-    /* 2.77：打开调控页即把本机「保留轮数 / 思维流间隔」同步给服务端一次，
-       免得本地与服务端各记一份（服务端现在真的按它们干活）。 */
-    try { sendJson({t: 'set_rounds', v: _snapRounds()}); } catch(e){}
+    /* 2.77：打开调控页即把本机「思维流间隔」同步给服务端一次。
+       2026-12-30 起不再上行 set_rounds——保留轮数只由电脑端定。 */
     try { sendJson({t: 'set_think_int', v: lsN(LS_THINK, 3)}); } catch(e){}
     q('tv_ck_clean').onchange = function(){ lsSet(LS_CLEAN, this.checked ? 1 : 0); };
     q('tv_ck_hud').onchange = function(){ lsSet(LS_HUD, this.checked ? 1 : 0); };
@@ -11302,13 +11308,7 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
       var v = Math.min(3600, Math.max(15, parseInt(this.value, 10) || 90));
       this.value = v; lsSet(LS_PER, v);
     };
-    q('tv_in_rounds').onchange = function(){
-      var v = applyRounds(this.value);
-      this.value = v;
-      /* 2.77：服务端原来写死 5 轮，网页调了等于没调。这里上行 set_rounds，
-         服务端按它切账本（host._mod_payload 读 cfg['ledger_rounds']）。 */
-      try { sendJson({t: 'set_rounds', v: v}); } catch(e){}
-    };
+    /* 2026-12-30：保留轮数只读——不再上行 set_rounds（电脑端唯一可改） */
     q('tv_in_think').onchange = function(){
       var v = Math.min(120, Math.max(0, parseInt(this.value, 10) || 0));
       this.value = v; lsSet(LS_THINK, v);
