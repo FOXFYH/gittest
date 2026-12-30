@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>FYH 远程控制面板 v1.19</title>
+<title>FYH 远程控制面板 v1.20</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -130,7 +130,7 @@
 </head>
 <body>
 <header>
-  <h1>FYH 远程控制面板 v1.19</h1>
+  <h1>FYH 远程控制面板 v1.20</h1>
   <span id="wsDot" class="dot off"></span>
   <span id="statusText">未连接</span>
   <button id="logToggle" class="mini">日志</button>
@@ -173,6 +173,8 @@
 // ============================================================
 // FYH 远程控制面板  v1.15
 // ------------------------------------------------------------
+// 1.20   旧 api_key（ReDF...）自动退役：浏览器里存着旧值会在开页时自动换回默认并写回，
+//        设置里再填旧 key 也会被拦下改用默认；避免不同浏览器各自留着旧 key 导致连不上/乱跳。
 // 1.19   WS 防闪烁：连上不足 5 秒就断算"链路抖动"，连续两次后改用 5→60 秒退避 + 随机抖动，
 //        状态文字改为"网络不稳，退避重连中"，不再疯狂闪 已连接/已断开。
 // 1.18   跟随应用池新增的第五权限「重启」：设备端返回 重启=false 时，「重启」按钮变灰不可点
@@ -222,7 +224,17 @@
 //   前缀 CHANNEL_PREFIX 由本页代码自动拼接；真频道名（fyhbus+密钥）不落地于前端。
 const CHANNEL_PREFIX = "fyhbus";
 const DEFAULT_API_KEY = ""; // api_key 默认值（保持现状，可被设置覆盖）
-let API_KEY = localStorage.getItem("fyh_key") || DEFAULT_API_KEY || 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe';
+// v1.20：曾用过的旧 api_key（ReDF...）一律视为过期，读到就换成默认，免得每台浏览器各留一份旧值
+const RETIRED_API_KEYS = ["ReDFavhh0qnOCKUUjQiLKVZ9RdxA6e4BGVKxxNug"];
+function pickApiKey(saved) {
+  var k = (saved || "").trim();
+  if (!k || RETIRED_API_KEYS.indexOf(k) >= 0) return DEFAULT_API_KEY || 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe';
+  return k;
+}
+let API_KEY = pickApiKey(localStorage.getItem("fyh_key"));
+if (localStorage.getItem("fyh_key") !== API_KEY) {
+  try { localStorage.setItem("fyh_key", API_KEY); } catch (e) {}
+}
 let PW = (function () {                                // 只存「密钥」部分
   var p = localStorage.getItem("fyh_pw");
   if (p === null) {                                    // 首次：尝试从 v1.13 旧键 fyh_ch 迁移
@@ -550,7 +562,12 @@ function saveCfg() {
   let v = (document.getElementById("cfgPw").value || "").trim();
   if (v.indexOf(CHANNEL_PREFIX) === 0) v = v.slice(CHANNEL_PREFIX.length);  // 容忍粘贴完整频道名
   if (!v) { log("密码不能为空"); return; }
-  const key = (document.getElementById("cfgKey").value || "").trim() || DEFAULT_API_KEY || 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe';
+  let key = (document.getElementById("cfgKey").value || "").trim();
+  if (RETIRED_API_KEYS.indexOf(key) >= 0) {
+    log("这个 api_key 是旧的（已停用），已自动改用默认 key");
+    key = "";
+  }
+  key = key || DEFAULT_API_KEY || 'D7DVUlYxjSQNoaMkJO8kpseedx1suI76E6vzHBDe';
   PW = v;
   API_KEY = key;
   localStorage.setItem("fyh_pw", PW);   // 只存密钥本体：同源页面填一份、多处共用
