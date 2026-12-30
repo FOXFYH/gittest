@@ -6,7 +6,7 @@
   'use strict';
 
   // ===================== 常量与默认值 =====================
-  const APP_VERSION = 'v1.77';
+  const APP_VERSION = 'v1.78';
   const PRE = 'foxpad_';                       // 本地缓存键名前缀
   const CLOUD_PROXY = 'https://1408347752-dxgsap4qrj.ap-guangzhou.tencentscf.com';
   const CLOUD_WEBHOOK = 'https://www.kdocs.cn/api/v3/ide/file/cbDG0BYEda3W/script/V2-6JlKZr50nGpgw7u2HJEIFy/sync_task';
@@ -472,15 +472,48 @@
     }, 1000);
   }
 
-  // v1.75 考试次数的唯一真源是文件本身；这里只做「本次会话内存缓存」供列表渲染，
-  // 不写 localStorage、不参与跨会话记忆，避免设备上的旧次数冒充真值。
+  // v1.75 考试次数的唯一真源是文件本身；列表渲染只读缓存。
+  // v1.78 降耗：缓存改为「带时效的本地缓存」（默认 5 分钟）——以前每次打开页面/换夹/翻页都要为读次数
+  // 整份拉正文（每份一次 webhook），现在时效内直接复用、过期才重拉，点「刷新」强制重拉，真源仍是文件。
   const 次数表 = {};
+  const 次数表时 = {};          // id -> 落缓存时刻（毫秒）
+  const 次数缓存时效 = 5 * 60 * 1000;
+  const 次数缓存键 = 'exam_count_at';
+  (function 载次数缓存() {
+    try {
+      const o = JSON.parse(cacheGet(次数缓存键, '{}')) || {};
+      Object.keys(o).forEach(function (k) {
+        const it = o[k] || {};
+        次数表[k] = Number(it.n) || 0;
+        次数表时[k] = Number(it.t) || 0;
+      });
+    } catch (e) { /* 坏数据当空 */ }
+  })();
+  function 次数可复用(id) {
+    const t = Number(次数表时[String(id || '')] || 0);
+    return t > 0 && (Date.now() - t) < 次数缓存时效;
+  }
+  function 存次数缓存() {
+    try {
+      const o = {};
+      Object.keys(次数表).forEach(function (k) {
+        o[k] = { n: 次数表[k], t: Number(次数表时[k]) || 0 };
+      });
+      cacheSet(次数缓存键, JSON.stringify(o));
+    } catch (e) { /* 超限静默 */ }
+  }
+  function 清次数缓存() {
+    Object.keys(次数表时).forEach(function (k) { delete 次数表时[k]; });
+    存次数缓存();
+  }
   function 考试次数(id) {
     return Number(次数表[String(id || '')]) || 0;
   }
   function 记考试次数镜像(id, n) {
     if (!id) return;
     次数表[String(id)] = Number(n) || 0;
+    次数表时[String(id)] = Date.now();
+    存次数缓存();
   }
 
   // foxrich 文件正文是单行 JSON，判类型前先取出其中的 text（纯文本）；普通文本原样返回
@@ -2117,9 +2150,14 @@
     }
   }
 
+  const 查找在飞 = {};   // v1.78 降耗：同一 ID 的并发「查找」共用一个请求
   async function findRowById(id) {
-    const r = await cloudCall('查找', { '列名': 'ID', '关键字': id });
-    return (r['数据'] || [])[0] || null;
+    const 键 = String(id || '');
+    if (查找在飞[键]) return 查找在飞[键];
+    查找在飞[键] = cloudCall('查找', { '列名': 'ID', '关键字': id })
+      .then(function (r) { return (r['数据'] || [])[0] || null; })
+      .finally(function () { delete 查找在飞[键]; });
+    return 查找在飞[键];
   }
 
   // 按 ID 取正文；大文件按 6.0 的「ID-2…」片段顺序拼接（与内核 merge_cloud_fragments 一致）
@@ -2547,7 +2585,7 @@
       if (!id || isFolderId(id)) return false;
       const t = 文件类型(id);
       if (!t) return true;                       // 类型未知：拉正文判类型
-      return t === '题库' && !次数已刷.has(id);    // 已知题库：每轮刷新重拉一次次数
+      return t === '题库' && !次数已刷.has(id) && !次数可复用(id);   // 已知题库：时效内不重复拉
     });
     if (!待办.length) return;
     类型补全中 = true;
@@ -2732,7 +2770,8 @@
     renderSortMarks();
     updateSelectionUI();
     // v1.70 后台补齐本文件夹文件的类型（判过的不再拉），完成后自动重渲染，题库显示 0 也有的次数格
-    补全文件夹类型(pageRows);
+    // v1.78 降耗：只在「文件管理」页可见时才补——次数格只在那页显示，编辑页首屏不必为它整份拉正文
+    if (page === 'files') 补全文件夹类型(pageRows);
   }
 
   // v1.77 分页：只列首、尾、当前及左右各 2 页，其余用省略号
@@ -3779,7 +3818,8 @@
     // 文件列表
     $('btnBackEdit').addEventListener('click', function () { showPage('edit'); });
     $('btnUpFolder').addEventListener('click', goUpFolder);
-    $('btnRefresh').addEventListener('click', function () { refreshIndex(false); });
+    // v1.78 降耗：手动「刷新」＝强制，先把次数缓存作废再拉，保证能看到别处刚改的次数
+    $('btnRefresh').addEventListener('click', function () { 清次数缓存(); refreshIndex(false); });
     $('btnNewFile').addEventListener('click', newDocument);
     $('btnNewFolder').addEventListener('click', createFolder);
     $('btnImport').addEventListener('click', function () { $('importFile').click(); });
