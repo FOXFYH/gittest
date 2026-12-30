@@ -3530,24 +3530,24 @@ function purgeConvStore(){
    终极回复），**不是两条**；1 轮 = 1 条人类提问 → 该问的终极回复（含其间全部气泡）。
    裁剪按「轮」切（倒数第 R 条人类提问处），轮内有多少气泡就留多少；
    「≈10 条」只是 2.92 以前骨架帧的巧合，不再是计数口径。 */
-const SNAP_ROUNDS_KEY = 'wb_snap_rounds';  /* localStorage 键：每个会话保留多少轮 */
-const SNAP_ROUNDS_DEF = 5;                 /* 老板定的默认值：5 轮（按新轮定义，非 10 条） */
-const SNAP_ROUNDS_MAX = 50;                /* 2.77：与服务端一致（cfg ledger_rounds 钳 1~50） */
+const SNAP_ROUNDS_KEY = 'wb_snap_rounds';  /* 旧键（已作废，读到即忽略） */
+const SNAP_ROUNDS_DEF = 10;                /* 2026-12-30 21:57 老板令：默认 10 条 */
+const SNAP_ROUNDS_MAX = 100;               /* 与服务端 cfg.ledger_items 钳 1~100 一致 */
 let _snapNKeyPurged = false;
 function _snapRounds(){
-  /* 2026-12-30 老板令：保留轮数**只认电脑端**——服务端随快照下发 rounds，
-     网页端只显示、不再自己记一份（两端各一套＝永远多补/少补几条）。 */
+  /* 2026-12-30 21:57 老板令：单位由「轮」改**条**——条 ＝ 人类发言 ＋ AI 终极回复，
+     中间气泡不算条；还没闭合的在途轮气泡整段保留，两边镜像条数必须一致，
+     一旦闭合历史气泡只报数量。只认电脑端下发的 items（不回退本地旧值）。 */
   try{
-    const _sv = parseInt((S.snap && S.snap.rounds), 10);
+    const _sv = parseInt((S.snap && S.snap.items), 10);
     if (_sv >= 1 && _sv <= SNAP_ROUNDS_MAX) return _sv;
   }catch(e){}
   try{
     if (!_snapNKeyPurged){
       _snapNKeyPurged = true;
-      try { localStorage.removeItem('wb_snap_n'); } catch(e){}   /* 2.72：旧条数参数作废 */
+      try { localStorage.removeItem(SNAP_ROUNDS_KEY); } catch(e){}   /* 旧轮数键作废 */
+      try { localStorage.removeItem('wb_snap_n'); } catch(e){}
     }
-    var v = parseInt(localStorage.getItem(SNAP_ROUNDS_KEY) || '', 10);
-    if (v >= 1 && v <= SNAP_ROUNDS_MAX) return v;
   }catch(e){}
   return SNAP_ROUNDS_DEF;
 }
@@ -3555,13 +3555,22 @@ function _snapRounds(){
    之间的全部气泡（含折叠标记）整轮保留。整段没有人类提问＝不成轮的退化帧，
    只按尾部 40 条封顶防膨胀（不再是「1 轮≈2 条」的旧算法）。 */
 function _snapSlice(msgs){
+  /* 2026-12-30 21:57 老板令：按「条」裁——只有人类发言(u)与 AI 终极回复(f)算条，
+     中间气泡(a/b)不计数但在窗口内整段保留（在途轮气泡必须条数镜像一致）。
+     整段没有可计数的条＝退化帧，按尾部 40 条封顶防膨胀。 */
   const arr = Array.isArray(msgs) ? msgs : [];
   if (!arr.length) return arr;
-  const r = _snapRounds();
-  const u = [];
-  for (let i = 0; i < arr.length; i++){ if (arr[i] && arr[i][0] === 'u') u.push(i); }
-  if (!u.length) return arr.slice(-40);
-  const from = u.length <= r ? 0 : u[u.length - r];
+  const n = _snapRounds();
+  let cnt = 0, from = -1;
+  for (let i = arr.length - 1; i >= 0; i--){
+    const m = arr[i];
+    if (!m) continue;
+    if (m[0] === 'u' || m[0] === 'f'){
+      cnt++;
+      if (cnt >= n){ from = i; break; }
+    }
+  }
+  if (from < 0) return arr.slice(-40);
   return arr.slice(from);
 }
 let _snapSaveT = {};
@@ -3643,6 +3652,17 @@ function ledgerPutConv(srv, sid, msgs){
     idbOpen().then(db => {
       if (!db){ res(0); return; }
       let n = 0;
+      /* 3.50（老板令 2026-12-30）：「网页端自己按预渲染条数参数算得出哪些合格、
+         哪些不合格，多余的自己删掉」。写入的 msgs 已由 _snapSlice() 按「保留轮数」
+         裁好，故取窗口首行的时间当分界线：比它更早的行永远用不上，写完即删。 */
+      let cutTs = 0;
+      try{
+        const mm = msgs || [];
+        for (let i = 0; i < mm.length; i++){
+          const t = Number((mm[i] && mm[i][2]) || 0);
+          if (t > 0){ cutTs = t; break; }
+        }
+      }catch(e){}
       try{
         const tx = db.transaction('ledger', 'readwrite');
         const st = tx.objectStore('ledger');
@@ -3664,12 +3684,40 @@ function ledgerPutConv(srv, sid, msgs){
             n++;
           }catch(e){}
         });
-        tx.oncomplete = () => res(n);
+        tx.oncomplete = () => { if (cutTs) { try{ ledgerPrune(srv, sid, cutTs); }catch(e){} } res(n); };
         tx.onerror = () => res(n);
         tx.onabort = () => res(n);
       }catch(e){ res(n); }
     }, () => res(0));
   });
+}
+/* 3.50：该会话「比保留轮数窗口更早」的大账本行永久删除（老板原话：多余的自己删掉）。
+   同一会话 60 秒内最多扫一次盘，避免每 400ms 一次落盘就全表扫。 */
+let _ledgerPruned = {};
+function ledgerPrune(srv, sid, cutTs){
+  const k = String(srv) + '|' + String(sid);
+  const now = Date.now();
+  if (now - (_ledgerPruned[k] || 0) < 60000) return;
+  _ledgerPruned[k] = now;
+  idbOpen().then(db => {
+    if (!db) return;
+    try{
+      const tx = db.transaction('ledger', 'readwrite');
+      const rq = tx.objectStore('ledger').openCursor();
+      rq.onsuccess = () => {
+        const c = rq.result;
+        if (!c) return;
+        try{
+          const v = c.value || {};
+          if (String(v.srv || '') === String(srv) && String(v.sid || '') === String(sid)
+              && Number(v.ts || 0) > 0 && Number(v.ts) < Number(cutTs)){
+            c.delete();
+          }
+        }catch(e){}
+        c.continue();
+      };
+    }catch(e){}
+  }, () => {});
 }
 async function ledgerNameMap(){
   const out = {};
@@ -7781,7 +7829,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.49';   /* 3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.50';   /* 3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -11296,7 +11344,7 @@ if (wsOV || CFG.channel){ connect(); } else channelPrompt();
       '<div class="tv_ctlrow"><label><input type="checkbox" id="tv_ck_hud"> 悬浮倒计时条（默认关；勾选即左下角走字）</label></div>' +
       '<div class="tv_ctlrow"><label>自动下线（秒，0＝不自动下线）</label><input type="number" id="tv_in_offline" min="0" max="3600"></div>' +
       '<div class="tv_ctlrow"><label>主动核对周期（秒）</label><input type="number" id="tv_in_period" min="15" max="3600"></div>' +
-      '<div class="tv_ctlrow"><label>小账本保留轮数（电脑端设置，网页只读；1 轮＝人类一问 + AI 一答）</label><input type="number" id="tv_in_rounds" min="1" max="50" disabled title="只能在电脑端设置，网页端只显示"></div>' +
+      '<div class="tv_ctlrow"><label>小账本保留条数（电脑端设置，网页只读；1 条＝人类发言或 AI 终极回复，气泡不算，在途轮气泡整段保留）</label><input type="number" id="tv_in_rounds" min="1" max="100" disabled title="只能在电脑端设置，网页端只显示"></div>' +
       '<div class="tv_ctlrow"><label>思维流帧间隔（秒，0＝不限频一变即发）</label><input type="number" id="tv_in_think" min="0" max="120"></div>' +
       '<div class="tv_hint">「自动下线」＝前台闲置与切后台共用这一条（原「离线倒计时／离线倒计时启用／切后台自动下线」三项已合并）；0＝永不自动下线。以上为账本系统 V1.0 调控项（唯一集中入口）。小账本本体就在「① 账本」；1.12 起不再单列缓存分页。</div>';
     host.appendChild(fs);
