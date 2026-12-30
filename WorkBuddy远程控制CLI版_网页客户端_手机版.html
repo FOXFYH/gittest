@@ -3899,6 +3899,28 @@ function _reconTail(sid){
   }catch(e){}
   return null;
 }
+function reconIds(sid){
+  /* 2026-12-30 老板令：对账按「消息绝对 ID」——把本地该会话手里已有的 mid 报上去，
+     服务端只在电脑端保留轮数窗口里补缺，不比正文、不比序号。 */
+  try{
+    let ms = [];
+    try { const ls = snapCacheGet(sid); if (ls && Array.isArray(ls.msgs)) ms = ls.msgs; }catch(e){}
+    if (!ms.length){
+      try{
+        if (S.snap && String(S.snap.title || '') === String(sid)
+            && Array.isArray(S.snap.msgs)) ms = S.snap.msgs;
+      }catch(e){}
+    }
+    const out = [];
+    for (let i = 0; i < ms.length; i++){
+      const m = ms[i];
+      if (!m) continue;
+      const id = String(m[8] || m[6] || '');
+      if (id) out.push(id);
+    }
+    return out.slice(-200);
+  }catch(e){ return []; }
+}
 function reconAsk(why, force, sid){
   try{
     if (!S.onLine || !S.cur) return;
@@ -3919,6 +3941,7 @@ function reconAsk(why, force, sid){
     /* 3.27：带账尾行指纹——服务端据此判「序号体系漂移」并强制重做种 */
     const tl = _reconTail(sidX);
     sendJson({t: 'req', id: id, c: 'recon', conv: sidX, have: have,
+              ids: reconIds(sidX),
               tseq: tl ? tl.seq : -1, tsig: tl ? tl.tsig : ''});
     setTimeout(() => { delete _reconIn[sidX]; }, 8000);  /* 回包丢了也别永远堵着 */
   }catch(e){}
@@ -7758,7 +7781,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.48';   /* 3.48（2026-12-30 老板令·保留轮数只由电脑端定）：_snapRounds 优先读快照 rounds（服务端 cfg.ledger_rounds 下发），网页不再自存一份；调控页「小账本保留轮数」改灰、disabled、不再上行 set_rounds——两端同一个参数，避免多补/少补。3.47（2026-12-30 一本大账）：IDB v4 ledger 大账本、双写、小账本按会话筛出＋名字选举。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.49';   /* 3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
