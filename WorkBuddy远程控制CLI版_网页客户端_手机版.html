@@ -4788,15 +4788,25 @@ function convMenuOpen(title, disp){
   if (old) old.remove();
   const ov = document.createElement('div');
   ov.id = 'convmenu';
+  /* 2026-12-30 老板令：菜单结构由服务端快照 conv_menu 下发（唯一真源，改 Py 即两端同步）；
+     旧服务端没这键时退回内置默认，功能不退化。 */
+  const _items = (S.snap && Array.isArray(S.snap.conv_menu) && S.snap.conv_menu.length)
+    ? S.snap.conv_menu
+    : [{k: 'pin', n: '📌 置顶', n_on: '📌 取消置顶'}, {k: 'note', n: '📝 备注'},
+       {k: 'ren', n: '✎ 重命名'}, {k: 'sched', n: '⏰ 定时自我激活'},
+       {k: 'del', n: '🗑 删除此会话', danger: true}];
+  let _btns = '';
+  _items.forEach(it => {
+    if (!it || !it.k) return;
+    let nm = String(it.n || it.k);
+    if (it.k === 'pin' && _pinned && it.n_on) nm = String(it.n_on);
+    if (it.k === 'sched' && nSched) nm += '（' + nSched + '）';
+    _btns += '<button' + (it.danger ? ' class="cmdel"' : '')
+      + ' data-act="' + esc(String(it.k)) + '">' + esc(nm) + '</button>';
+  });
   ov.innerHTML = '<div class="cmsheet">'
     + '<div class="cmtitle">' + esc(view) + '</div>'
-    /* 2.78（老板 2026-11-21 10:47）：长按菜单按常用度重排——①设置备注 ②重命名 ③定时。 */
-    + '<button data-act="pin">' + (_pinned ? '📌 取消置顶' : '📌 置顶') + '</button>'
-    + '<button data-act="note">📝 备注</button>'
-    + '<button data-act="ren">✎ 重命名</button>'
-    + '<button data-act="sched">⏰ 定时自我激活'
-    + (nSched ? '（' + nSched + '）' : '') + '</button>'
-    + '<button class="cmdel" data-act="del">🗑 删除此会话</button>'
+    + _btns
     + '<button class="cmcancel" data-act="cancel">取消</button>'
     + '</div>';
   ov.onclick = e => { if (e.target === ov) ov.remove(); };
@@ -7514,7 +7524,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.43';   /* 3.43（2026-12-30 老板令·A 值按服务器分区且永不为空）：锚定存储改 {服务器: {sid,disp}}，旧结构自动迁移、换台各取各的 A；无锚时用服务端当前或最活跃的当场落盘；所指会话被删则自动选举最活跃并补切。3.42：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.44';   /* 3.44（2026-12-30 老板令·菜单唯一真源）：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
