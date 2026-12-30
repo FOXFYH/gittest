@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>FYH 远程控制面板 v1.18</title>
+<title>FYH 远程控制面板 v1.19</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -130,7 +130,7 @@
 </head>
 <body>
 <header>
-  <h1>FYH 远程控制面板 v1.18</h1>
+  <h1>FYH 远程控制面板 v1.19</h1>
   <span id="wsDot" class="dot off"></span>
   <span id="statusText">未连接</span>
   <button id="logToggle" class="mini">日志</button>
@@ -173,6 +173,8 @@
 // ============================================================
 // FYH 远程控制面板  v1.15
 // ------------------------------------------------------------
+// 1.19   WS 防闪烁：连上不足 5 秒就断算"链路抖动"，连续两次后改用 5→60 秒退避 + 随机抖动，
+//        状态文字改为"网络不稳，退避重连中"，不再疯狂闪 已连接/已断开。
 // 1.18   跟随应用池新增的第五权限「重启」：设备端返回 重启=false 时，「重启」按钮变灰不可点
 //        （应用池里没勾重启的应用，网页也点不动），其余功能不变。
 // 1.17   卡片补回「关闭」（app_close），与 Py 版「管家在线」的 打开/关闭/重启/保活/WPS 一一对应，
@@ -281,6 +283,8 @@ function log(msg) {
 let ws = null;
 let connected = false;
 let wsRetry = 0;   // v1.07：重连次数，指数退避 3→30 秒，连上即归零
+let wsOpenedAt = 0;   // v1.19：本次连接成功时刻（识别"连上几秒就断"的抖动）
+let fastCloses = 0;   // v1.19：连续快速断开次数（退避更狠，避免状态来回跳）
 let mySenderId = myId();
 let devices = {};          // 设备ID -> {name, t}（v1.05：按 ID 识别，昵称仅显示）
 let selectedDevice = null; // 当前选中的设备ID
@@ -584,6 +588,8 @@ function connect() {
   }
   ws.onopen = () => {
     connected = true;
+    wsOpenedAt = Date.now();
+    fastCloses = 0;
     wsRetry = 0;
     dot.className = "dot on";
     st.textContent = "已连接 · " + channelName();
@@ -593,10 +599,18 @@ function connect() {
   ws.onclose = () => {
     connected = false;
     dot.className = "dot off";
-    st.textContent = "已断开，重连中…";
+    // v1.19：连上不足 5 秒就断 = 链路抖动（网络/中继不稳），换更长退避，别让界面来回跳
+    const 短命 = wsOpenedAt && (Date.now() - wsOpenedAt < 5000);
+    fastCloses = 短命 ? (fastCloses + 1) : 0;
     wsRetry++;
-    const wait = Math.min(30000, 3000 * Math.pow(2, Math.min(wsRetry - 1, 4)));  // v1.07：3/6/12/24/30 秒
-    log("WS 断开，" + Math.round(wait / 1000) + " 秒后重连（第 " + wsRetry + " 次）");
+    let wait = Math.min(30000, 3000 * Math.pow(2, Math.min(wsRetry - 1, 4)));  // 3/6/12/24/30 秒
+    if (fastCloses >= 2) wait = Math.min(60000, 5000 * Math.pow(2, Math.min(fastCloses - 2, 3)));  // 5/10/20/40/60
+    wait += Math.floor(Math.random() * 800);   // 加点随机，防多端同时重连打架
+    st.textContent = (fastCloses >= 2)
+      ? "网络不稳，退避重连中（第 " + wsRetry + " 次）"
+      : "已断开，重连中…";
+    log("WS 断开，" + (Math.round(wait / 100) / 10) + " 秒后重连（第 " + wsRetry + " 次"
+        + (fastCloses >= 2 ? "，连续快速断开" + fastCloses + " 次" : "") + "）");
     setTimeout(connect, wait);
   };
   ws.onerror = () => { /* onclose 会触发重连 */ };
