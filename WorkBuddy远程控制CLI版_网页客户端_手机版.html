@@ -5768,9 +5768,36 @@ function turnsSwitchTo(sid){
    老板 2026-11-17 定：点下去就算锚定，不管服务端切没切成功；刷新、重启手机、
    断网恢复后都先回到这个会话。只存本机 localStorage，不写服务端、不影响别的设备。 */
 const LS_ANCHOR = 'wb_cli_anchor';
+function _anchorMap(){
+  /* 2026-12-30 老板令：A 值（当前选中会话）**按服务器各存一份**，重启仍在；
+     旧结构（单条 {sid,disp,srv}）自动迁移成 {srvKey: 条目}。 */
+  try{
+    let o = JSON.parse(localStorage.getItem(LS_ANCHOR) || 'null');
+    if (o && typeof o === 'object' && o.sid){
+      const k0 = o.srv ? normSrv(String(o.srv)) : 'local';
+      const m0 = {}; m0[k0] = o;
+      localStorage.setItem(LS_ANCHOR, JSON.stringify(m0));
+      return m0;
+    }
+    return (o && typeof o === 'object') ? o : {};
+  }catch(e){ return {}; }
+}
+function pickHotConv(rows){
+  /* A 值所指会话已不在时，选举「最活跃」的一个：先亮灯的，再未读的，否则第一个。 */
+  try{
+    const cs = (rows || []).filter(r => r && r[0] === 'c' && r[1]);
+    if (!cs.length) return '';
+    const busy = cs.find(r => String(r[4] || '') === 'busy');
+    if (busy) return String(busy[1]);
+    const un = cs.find(r => String(r[4] || '') === 'unread');
+    if (un) return String(un[1]);
+    return String(cs[0][1]);
+  }catch(e){ return ''; }
+}
 function anchorGet(){
   try {
-    const o = JSON.parse(localStorage.getItem(LS_ANCHOR) || 'null');
+    const _am = _anchorMap();
+    const o = _am[normSrv(srvKey())] || _am['local'] || null;
     if (o && o.sid){
       /* 4.36（2026-12-17 老板报「换服务器聊天记录串台」）：锚定带服务器维度——
          记录里 srv 有值且与当前服务器对不上（换了台）→ 本台不认这把锚，
@@ -5787,17 +5814,24 @@ function anchorSet(sid, disp){
   sid = String(sid || '');
   if (!sid) return;
   try {
-    const old = anchorGet();
+    const _m = _anchorMap();
+    const _k = normSrv(srvKey());
+    const old = _m[_k] || null;
     const nm = String(disp || (old && old.sid === sid ? old.disp : '') || '');
-    /* 4.36：锚定落盘带上当时的服务器实例号——换台后旧锚自动失效，切回来还能用 */
-    localStorage.setItem(LS_ANCHOR, JSON.stringify({sid: sid, disp: nm, srv: srvKey(), ts: Date.now()}));
+    /* 2026-12-30：按服务器分区落盘——每台各记各的 A；换台自动取该台的 A。 */
+    _m[_k] = {sid: sid, disp: nm, srv: srvKey(), ts: Date.now()};
+    localStorage.setItem(LS_ANCHOR, JSON.stringify(_m));
   } catch(e){}
   S.anchor_tried = false;      /* 又点了一次 → 允许按新目标再对一次 */
   S.anchor_hold = false;
   S.convs_key = null;          /* 选中标志立刻换行（不等服务端快照） */
 }
 function anchorClear(){
-  try { localStorage.removeItem(LS_ANCHOR); } catch(e){}
+  try {
+    const _m = _anchorMap();
+    delete _m[normSrv(srvKey())];          /* 只清本台，别台的 A 保留 */
+    localStorage.setItem(LS_ANCHOR, JSON.stringify(_m));
+  } catch(e){}
   S.convs_key = null;
 }
 /* 发送目标：锚定会话还没切过去（或断网中）时，消息就投给它——服务端 cmd_send
@@ -5828,15 +5862,29 @@ function sendConvId(){
 
 function anchorFollow(v){
   const an = anchorGet();
-  if (!an || !an.sid) return;
   const cur = String((v && v.title) || '');
+  if (!an || !an.sid){
+    /* 2026-12-30 老板令：A 值永远不空——首次或换台后没有锚时，用服务端当前会话
+       （没有就选最活跃的）当场落盘成这台服务器的 A。 */
+    const _base = cur || pickHotConv(Array.isArray(v && v.convs) ? v.convs : []);
+    if (_base) anchorSet(_base, '');
+    return;
+  }
   if (!cur) return;
   if (cur === String(an.sid)){ S.anchor_hold = false; return; }
   /* 锚定必须在本机的会话表里（防着「换到另一台电脑」时拿上一台的 sid 去瞎切）：
      快照带了 convs 却找不到这个 sid → 不补切、也不撤锚定（回原电脑还能接着用）。 */
   const rows = Array.isArray(v && v.convs) ? v.convs : [];
   if (rows.length && !rows.some(x => x && x[0] === 'c' && String(x[1]) === String(an.sid))){
+    /* 2026-12-30 老板令：A 值指向的会话没了（被删/不在本台）→ 立刻选举最活跃的
+       一个当新 A，绝不空着；选完照常补切过去。 */
+    const hot = pickHotConv(rows);
     S.anchor_hold = false;
+    if (hot && hot !== String(an.sid)){
+      anchorSet(hot, '');
+      pendSwitchSet(hot, '', true);
+      srvOpSend('switch', hot, '原会话已不在，切到最活跃');
+    }
     return;
   }
   if (S.switch_pend) return;            /* 已有在途切换，别叠加 */
@@ -7466,7 +7514,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.42';   /* 3.42（2026-12-30 老板令·选中即锁定）：点会话行立刻 anchorSet 落盘（断网/失败也不回弹）；sendJson 的 conv 统一取 sendConvId（在途目标>锚定>快照当前）唯一权威链，不再用会回弹的 curConvId。3.41：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.43';   /* 3.43（2026-12-30 老板令·A 值按服务器分区且永不为空）：锚定存储改 {服务器: {sid,disp}}，旧结构自动迁移、换台各取各的 A；无锚时用服务端当前或最活跃的当场落盘；所指会话被删则自动选举最活跃并补切。3.42：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
