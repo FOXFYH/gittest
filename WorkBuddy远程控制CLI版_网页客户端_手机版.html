@@ -4584,11 +4584,15 @@ function renderConvs(rows, conv_unread){
   /* 2.12：会话备注指纹（{sid:文本} 按键排序拼串）——备注增删改也要触发列表重绘 */
   const notes = (S.snap && S.snap['备注'] && typeof S.snap['备注'] === 'object')
                 ? S.snap['备注'] : {};
+  /* 2026-12-30：分组 {sid:组名}——与 Py 侧栏同一份口径，列表里按组出小标题 */
+  const groups = (S.snap && S.snap['分组'] && typeof S.snap['分组'] === 'object')
+                 ? S.snap['分组'] : {};
   const noteKey = Object.keys(notes).sort().map(k => k + '=' + notes[k]).join('|');
   const key = rows.map(r => r.join('|')).join('#')
     + '#ur:' + Array.from(ur).sort().join('|')
     + '#sc:' + Object.keys(schedCnt).sort().map(k => k + '=' + schedCnt[k]).join('|')
     + '#nt:' + noteKey
+    + '#gr:' + Object.keys(groups).sort().map(k => k + '=' + groups[k]).join('|')
     + '#pin:' + Object.keys(pins).sort().join(',')
     + '#an:' + (function(){ const a = anchorGet(); return a ? String(a.sid || '') : ''; })();
   /* 2026-11-13 老板「优先显示会话名」：随手把 sid→显示名 增量记进 LS_NAMES。
@@ -4617,7 +4621,7 @@ function renderConvs(rows, conv_unread){
      —— 要么还是旧列表，要么已经整张新列表，中间不存在"空的"那一帧。 */
   const _oldTop = el.convs ? el.convs.scrollTop : 0;
   const frag = document.createDocumentFragment();
-  let inFolder = false, idx = 0;
+  let inFolder = false, idx = 0, _curGrp = '';
   /* 2.62：选中标志认「本机会话锚定」——点下去立刻打勾，不等服务端确认；
      锚定就在本列表里时只认锚定（保证永远只有一个选中行），不在（换了台电脑）才认服务端 flag。 */
   const _anRow = anchorGet(), _anSid = _anRow ? String(_anRow.sid || '') : '';
@@ -4657,11 +4661,26 @@ function renderConvs(rows, conv_unread){
       };
       frag.appendChild(d);
       inFolder = true;
+      _curGrp = '';
     } else {
+      /* 2026-12-30：分组小标题——同一组的会话聚在标题下，与 Py 侧栏的组节点一致 */
+      const _g = String(groups[title] || '');
+      if (_g !== _curGrp){
+        _curGrp = _g;
+        if (_g){
+          const gh = document.createElement('div');
+          gh.className = 'convo folder';
+          const gn = document.createElement('span');
+          gn.className = 'fname';
+          gn.textContent = '▾ ' + _g;
+          gh.appendChild(gn);
+          frag.appendChild(gh);
+        }
+      }
       const d = document.createElement('div');
       d.className = 'convo item'
         + ((_useAnchor ? (String(title) === _anSid) : !!flag) ? ' act' : '');
-      d.style.paddingLeft = inFolder ? '28px' : '14px';
+      d.style.paddingLeft = (inFolder || _g) ? '28px' : '14px';
       /* 1.31：对齐原版状态灯口径——只在这几种显示灯：
          run=蓝·脉动(进行中) fail=红 stop=灰；st=='done' 且该会话在 conv_unread
          → 橙「完成未查看」灯；done 已读 → 无灯（移除原绿点）。
@@ -4784,20 +4803,31 @@ function convMenuOpen(title, disp){
                 ? S.snap['备注'] : {};
   const _pins = (S.snap && S.snap.pin && typeof S.snap.pin === 'object') ? S.snap.pin : {};
   const _pinned = !!_pins[title];
+  /* 2026-12-30：分组随快照下发（{sid:组名}），与 Py 侧栏同一份口径 */
+  const _groups = (S.snap && S.snap['分组'] && typeof S.snap['分组'] === 'object')
+                  ? S.snap['分组'] : {};
+  const _grp = String(_groups[title] || '');
   const old = $('convmenu');
   if (old) old.remove();
   const ov = document.createElement('div');
   ov.id = 'convmenu';
   /* 2026-12-30 老板令：菜单结构由服务端快照 conv_menu 下发（唯一真源，改 Py 即两端同步）；
-     旧服务端没这键时退回内置默认，功能不退化。 */
-  const _items = (S.snap && Array.isArray(S.snap.conv_menu) && S.snap.conv_menu.length)
+     旧服务端没这键时退回内置默认，功能不退化。
+     每项带 act（要执行的命令名）与 kind（toggle/text/confirm/sched），本函数只按
+     这两种字段统一分发——以后服务端加一项菜单，这里不用改代码。 */
+  const _items = ((S.snap && Array.isArray(S.snap.conv_menu) && S.snap.conv_menu.length)
     ? S.snap.conv_menu
-    : [{k: 'pin', n: '📌 置顶', n_on: '📌 取消置顶'}, {k: 'note', n: '📝 备注'},
-       {k: 'ren', n: '✎ 重命名'}, {k: 'sched', n: '⏰ 定时自我激活'},
-       {k: 'del', n: '🗑 删除此会话', danger: true}];
+    : [{k: 'pin', n: '📌 置顶', n_on: '📌 取消置顶', act: 'conv_pin', kind: 'toggle'},
+       {k: 'note', n: '📝 备注', act: 'note_set', kind: 'text', clear: '留空=清除备注'},
+       {k: 'ren', n: '✎ 重命名', act: 'conv_display_name', kind: 'text', clear: '留空=恢复会话 id'},
+       {k: 'sched', n: '⏰ 定时自我激活', act: 'sched', kind: 'sched'},
+       {k: 'group', n: '📁 移到分组', act: 'conv_group', kind: 'text', clear: '留空=移出分组'},
+       {k: 'del', n: '🗑 删除此会话', act: 'conv_del', kind: 'confirm', danger: true}])
+    .filter(it => it && it.k && !(it.need_group && !_grp));
+  const _byK = {};
   let _btns = '';
   _items.forEach(it => {
-    if (!it || !it.k) return;
+    _byK[String(it.k)] = it;
     let nm = String(it.n || it.k);
     if (it.k === 'pin' && _pinned && it.n_on) nm = String(it.n_on);
     if (it.k === 'sched' && nSched) nm += '（' + nSched + '）';
@@ -4847,34 +4877,45 @@ function convMenuOpen(title, disp){
     b.onclick = e => {
       e.stopPropagation();
       ov.remove();
-      if (b.dataset.act === 'pin'){
-        if (srvNeedOnline('置顶')) return;
-        srvOpSend('conv_pin', [title, _pinned ? 0 : 1], '置顶/取消置顶');
+      if (b.dataset.act === 'cancel') return;
+      const it = _byK[String(b.dataset.act || '')];
+      if (!it) return;
+      const act = String(it.act || it.k);
+      const lab = String(it.n || act);
+      if (it.kind === 'sched' || act === 'sched'){ schedDlgOpen(title, view); return; }
+      if (it.kind === 'toggle'){
+        if (act === 'conv_pin'){
+          if (srvNeedOnline('置顶')) return;
+          srvOpSend('conv_pin', [title, _pinned ? 0 : 1], '置顶/取消置顶');
+          return;
+        }
+        if (act === 'conv_group'){
+          if (srvNeedOnline('移出分组')) return;
+          srvOpSend('conv_group', [title, ''], '移出分组');
+          return;
+        }
         return;
       }
-      if (b.dataset.act === 'sched'){ schedDlgOpen(title, view); return; }
-      if (b.dataset.act === 'note'){
-        /* 2.12：预填旧备注，留空=清除；写后服务端 refresh_snap 即时推回 */
-        const cur = String(notes[title] || '');
-        cmDlg('备注', view + '（留空=清除备注）', true, cur, '保存', false, nt => {
-          if (nt === cur) return;
-          if (srvNeedOnline('写备注')) return;
-          srvOpSend('note_set', [title, nt], '写备注');
+      if (it.kind === 'confirm'){
+        const _isDel = (act === 'conv_del');
+        cmDlg(_isDel ? '删除会话' : lab,
+              (_isDel ? ('确认删除「' + view + '」？') : ('确认对「' + view + '」执行「' + lab + '」？'))
+              + (it.confirm ? it.confirm + '。' : ''),
+              false, '', _isDel ? '删除' : '确定', !!it.danger, () => {
+          if (srvNeedOnline(lab)) return;
+          srvOpSend(act, [title], lab);
         });
         return;
       }
-      if (b.dataset.act === 'del'){
-        /* 1.4x：删除走二次确认，避免误触（2.55 改自绘，WebView 也看得见） */
-        cmDlg('删除会话', '确认删除「' + view + '」？此操作不可恢复。', false, '', '删除', true, () => {
-          if (srvNeedOnline('删除会话')) return;
-          srvOpSend('conv_del', [title], '删除会话');
-        });
-        return;
-      }
-      if (b.dataset.act !== 'ren') return;
-      cmDlg('重命名会话', '只改显示名，不改会话 ID', true, view, '保存', false, nn => {
-        if (!nn || nn === view) return;
-        srvOpSend('conv_display_name', [title, nn], '重命名会话');
+      /* text 类：备注 / 重命名 / 移到分组 —— 预填当前值，留空＝清除 */
+      let cur = '';
+      if (act === 'note_set') cur = String(notes[title] || '');
+      else if (act === 'conv_display_name') cur = view;
+      else if (act === 'conv_group') cur = _grp;
+      cmDlg(lab, view + (it.clear ? '（' + it.clear + '）' : ''), true, cur, '保存', false, v => {
+        if (v === cur) return;
+        if (srvNeedOnline(lab)) return;
+        srvOpSend(act, [title, v], lab);
       });
     };
   });
@@ -7524,7 +7565,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.44';   /* 3.44（2026-12-30 老板令·菜单唯一真源）：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.45';   /* 3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题——菜单与列表从此以 Py 侧同一份定义为准。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
