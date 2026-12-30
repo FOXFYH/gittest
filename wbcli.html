@@ -126,10 +126,6 @@ body.fmsg #fexit{display:block;}
   border-radius:6px; padding:3px 8px; margin:4px 2px 8px; box-shadow:none;}
 .msg.agent.thkbox .body{color:#5e548e; font-size:12px; white-space:pre-wrap;
   word-break:break-word; line-height:1.55; max-height:45vh; overflow-y:auto;}
-/* 思维流逐条投放：每条一个块，最新在下，用户上滑即停跟随 */
-.msg.agent.thkbox .tkrow{padding:2px 0 4px; border-bottom:1px dashed rgba(149,117,205,.22);}
-.msg.agent.thkbox .tkrow:last-child{border-bottom:none;}
-.msg.agent.thkbox .tkk{color:#7e57c2; font-size:11px; font-weight:600;}
 /* 2.98：子 Agent 工作面板——完全模仿放映框虚线框，配色改青绿；
    服务端只带「正在工作的子 Agent」，没有就不画、不占位（老板令）。 */
 .msg.agent.subsbox{border:1.5px dashed #4db6ac; background:rgba(0,121,107,.05);
@@ -6491,43 +6487,39 @@ function renderMsgs(msgs, finish, opts, ask){
   /* 3.11（思维灯短路）：灯亮即开放映框——lastUserI>=0 门槛废除
      （找不到人类发言/没有 procs 帧也开，空态显示「正在获得」）。 */
   if (genOn){
+    /* 老板 2026-12-30 定稿：放映框＝幻灯片，一次只放一张、新的顶掉旧的，
+       不做并列列表。四类（思考/工具/结果/发言）都参与，取最新那一条。 */
+    let _fr = null;
     const _prs = (S.snap && Array.isArray(S.snap.procs)) ? S.snap.procs : null;
-    let rows = (_prs || []).filter(p => p && p.k && p.k !== 'more');
-    /* 兜底：服务端没给过程帧时用本地思考源；源头没勾「思考」则不给 */
-    if (!rows.length && !(S.snap && S.snap.proc_scope && S.snap.proc_scope.think === false)){
+    if (_prs && _prs.length){
+      for (let _i = _prs.length - 1; _i >= 0; _i--){
+        if (_prs[_i] && _prs[_i].k && _prs[_i].k !== 'more'){
+          _fr = _prs[_i]; break;
+        }
+      }
+    }
+    if (!_fr && !(S.snap && S.snap.proc_scope && S.snap.proc_scope.think === false)){
       const _uTs = _tsMsOf(msgs[lastUserI] ? msgs[lastUserI][2] : 0);
       let _arr = mergeThinkSources();
       if (_uTs > 0) _arr = _arr.filter(p => p && (p.cur || _tsMsOf(p.t) >= _uTs));
-      rows = _arr.map(p => ({k: 'think', t: p.t, x: p.x, n: ''}));
+      const _seg = _arr.length ? _arr[_arr.length - 1] : null;
+      if (_seg) _fr = {k: 'think', t: _seg.t, x: _seg.x, n: ''};
     }
-    rows = rows.slice(-30);                 /* 只画最近 30 条，防长轮拖慢 */
-    const _KT = {think: '💭 思', call: '🛠 工具', ret: '↩ 结果', say: '✍️ 发言'};
+    /* 帧粘滞：本帧没取到就沿用上一帧，按会话锚定，换会话不串 */
+    if (_fr){ S.thinkLast = _fr; S.thinkLastKey = (S.snap && S.snap.title) || ''; }
+    else if (S.thinkLast && S.thinkLastKey === ((S.snap && S.snap.title) || ''))
+      _fr = S.thinkLast;
     const tw = document.createElement('div');
     tw.className = 'msg agent thkbox';
-    let _h = '<div class="who"><span class="bdg t">思</span>WorkBuddy'
-      + '<span class="tm">' + (rows.length ? ('思维流 · ' + rows.length + ' 条') : '最新一段')
-      + '</span></div><div class="body">';
-    if (!rows.length) _h += '<span class="empty">正在获得</span>';
-    else rows.forEach(p => {
-      const kd = _KT[p.k] || '💭 思';
-      const tm = p.t ? ' · ' + fmtTime(p.t).slice(11) : '';
-      const nm = p.n ? '<b>' + esc(String(p.n)) + '</b> ' : '';
-      _h += '<div class="tkrow"><span class="tkk">' + kd + tm + '</span><br>'
-          + nm + esc(String(p.x || '')) + '</div>';
-    });
-    _h += '</div>';
-    tw.innerHTML = _h;
+    const _KT = {think: '💭 思', call: '🛠 工具', ret: '↩ 结果', say: '✍️ 发言'};
+    const _kd = _fr ? (_KT[_fr.k] || '💭 思') : '';
+    const _nm = (_fr && _fr.n) ? '<b>' + esc(String(_fr.n)) + '</b> ' : '';
+    tw.innerHTML = '<div class="who"><span class="bdg t">思</span>WorkBuddy'
+      + '<span class="tm">' + (_fr ? (_kd + (_fr.t ? ' · ' + fmtTime(_fr.t).slice(11) : '')) : '最新一段')
+      + '</span></div><div class="body"><span'
+      + (_fr ? '>' : ' class="empty">')
+      + (_fr ? (_nm + esc(String(_fr.x || ''))) : '正在获得') + '</span></div>';
     el.msgs.appendChild(tw);
-    /* 逐条投放：默认跟到最新；用户一上滑就停跟随，滑回底部自动恢复 */
-    const _bd = tw.querySelector('.body');
-    if (_bd){
-      _bd.scrollTop = (S.thkStick === false) ? (S.thkTop || 0) : _bd.scrollHeight;
-      _bd.onscroll = () => {
-        const _d = _bd.scrollHeight - _bd.scrollTop - _bd.clientHeight;
-        S.thkStick = _d < 12;
-        S.thkTop = _bd.scrollTop;
-      };
-    }
   }
   /* 2.94（老板 2026-11-30 令）：删「· 思维流已终止」自判行——思维流是否终止
      **由 Py 版（服务端）说了算**，网页不发表任何自主判断；3.11：放映框显隐
@@ -7456,7 +7448,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.37';   /* 3.37（2026-12-30 老板令）：思维流放映框改逐条投放——四类（思考/工具/结果/发言）全进、最新在下、默认跟到底，用户手动上滑即停跟随、滑回底部恢复；3.36（2026-12-28 alarm-xn-dev·老板令学 TRAE）：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.38';   /* 3.38（2026-12-30 老板纠偏）：放映框回到「幻灯片」——一屏只放一张、新的顶掉旧的，撤回 3.37 的多条列表；四类仍全参与取最新一条。3.37：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
