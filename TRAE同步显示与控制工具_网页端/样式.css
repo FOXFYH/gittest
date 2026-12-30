@@ -170,14 +170,16 @@ body.fmsg #msgs{padding-top:22px;}
   gap:5px;}
 .qhead{font-size:11px; color:var(--gray); padding:0 2px;}
 .qitem{display:flex; align-items:flex-start; gap:6px;}
-.qbtns{flex-shrink:0; display:flex; flex-direction:column; gap:4px;
-  width:68px;}
-.qsub{display:flex; gap:4px;}
-.qbtns button{font-size:11px; min-height:24px; padding:0 4px;
+/* 2026-12-30（老板令）：排队条尾部按钮一律**竖排**成一条竖线——⚡发送 / ✎ / 🗑
+   三个等宽同高、上下叠放；行数一多，每行的三个按钮就各自对成一列，不再参差。 */
+.qbtns{flex-shrink:0; display:flex; flex-direction:column; gap:3px;
+  width:62px;}
+.qsub{display:flex; flex-direction:column; gap:3px;}
+.qbtns button{font-size:11px; height:20px; min-height:20px; padding:0 4px;
   border-radius:5px; border:1px solid #c5cbd3; background:#fff;
-  color:#37474f; white-space:nowrap;}
+  color:#37474f; white-space:nowrap; box-sizing:border-box;}
 .qbtns .qsend{width:100%;}
-.qsub button{flex:1 1 0; min-width:0; padding:0;}
+.qsub button{width:100%; flex:0 0 auto; padding:0;}
 .qbtns button.go{border-color:var(--blue); color:var(--blue);}
 .qbtns button.del{border-color:#e0b4b4; color:var(--red);}
 .qbtns button:disabled{opacity:.45;}
