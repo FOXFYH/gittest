@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="清单系统版本" content="1.42">
+<meta name="清单系统版本" content="1.43">
 <script>
 /* v0.16 版本对齐：网页端版本号一升 → 自动清缓存（只留口令等登录信息）＋自动取新版（免手动 Ctrl+F5）。
    v0.22：白名单加入「清单系统_服务器」（服务器选择属重要登录信息，版本升级不得清掉，
@@ -1253,7 +1253,7 @@
   <!-- 1.12：第一行＝软件名+版本 … 最右【查卡】+连接状态（点状态进设置·连接诊断） -->
   <div class="题">
     <span class="题名">清单系统 1.0</span>
-    <span class="版本">v1.42</span>
+    <span class="版本">v1.43</span>
     <span id="顶栏_服务器" class="顶栏服务器" title="当前选中的服务器">未选服务器</span>
     <!-- 凭号查卡（只读插卡）：终身号 A00025 或短号 S21/L1 -->
     <button id="按钮_查卡" class="小钮">查卡</button>
@@ -1409,11 +1409,11 @@
           <button type="button" class="类型介绍钮" id="新建_介绍展开">展开</button>
         </div>
         <div class="类型介绍身" id="新建_介绍身">
-          <p><b>清单</b>：一张卡平铺，内容全写在正文里；可呼叫 AI；不能建下级。</p>
-          <p><b>树状</b>：能挂任务卡、子卡，一层层往下拆；可呼叫 AI。</p>
-          <p><b>流水</b>：只能一条条往后追评，每条不超过 1000 字，不能整篇改。</p>
+          <p><b>清单</b>：一张卡，层级写在正文里（条目可多级缩进）；可呼叫 AI；不能再挂独立子卡。</p>
+          <p><b>树状</b>：正文可分层，还能再挂独立子卡，一层层往下拆；可呼叫 AI。</p>
+          <p><b>流水</b>：真正的平铺——只能一条条往后追评，每条 ≤1000 字，条与条之间没有层级。</p>
           <p><b>系统 / 个人</b>：系统＝全队公共、跨机器共享；个人＝只有自己看得见。</p>
-          <p><b>系统手册</b>：系统 + 清单再点「手册」，纯文档归档，不叫 AI、不建下级。</p>
+          <p><b>系统手册</b>：系统 + 清单再点「手册」，纯文档归档，不叫 AI、不挂独立子卡。</p>
         </div>
       </div>
     </div>
@@ -1571,7 +1571,7 @@
 
 <script src="网页模块/接口.js?v=0.43"></script>
 <script src="网页模块/卡片.js?v=0.12"></script>
-<script src="网页模块/清单页.js?v=0.93"></script>
+<script src="网页模块/清单页.js?v=0.94"></script>
 <script src="网页模块/面板.js?v=0.42"></script>
 </body>
 </html>
