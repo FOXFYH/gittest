@@ -395,8 +395,15 @@ function onEv(kind, v){
       const _cand = S.pending.filter(x => x.state !== 'timeout'
           && (!x.srv || !_srvNow || x.srv === _srvNow));
       let p = null;
-      if (text) p = _cand.find(x => x.text === text) || null;
-      else if (_cand.length) p = _cand[_cand.length - 1];
+      if (text){
+        /* 2.488（配套放宽）：服务端 sent 事件带的 text 是剥净纯正文，卡的原始
+           text 可能带专属词尾——全等不中时按剥净正文再对一次，防卡停在
+           accepted/running 推不进「已进排队条」。 */
+        const _t2 = (typeof foxStripTail === 'function') ? foxStripTail(text) : text;
+        p = _cand.find(x => x.text === text)
+          || _cand.find(x => (typeof pendBody === 'function')
+                             && pendBody(x) === _t2) || null;
+      } else if (_cand.length) p = _cand[_cand.length - 1];
       if (p){
         if (stage === 'queued') p.state = 'queued';
         else if (stage === 'clicked') p.state = 'sent';
@@ -646,8 +653,18 @@ function onRcpt(d){
   if (_didHit){
     {
       const p = _didHit;
-      if (stage === 'accepted')      p.state = 'accepted';
-      else if (stage === 'running')  p.state = 'running';
+      if (stage === 'accepted' || stage === 'running'){
+        /* 2.488（老板 22:51 报「明明进了排队条却显示服务器已受理在执行」）：
+           accepted/running 晚到帧**不许倒退**——直灌 queued 路径的 sent 事件
+           （stage=queued，已进 TRAE 官方排队条）常与 rcpt 受理/执行帧同秒到达，
+           后到的 accepted/running 会把 queued 打回去，网页于是把「已进排队条」
+           误显示成「已受理在执行」卡满核验窗口。只允许从更早的态推进；
+           终态 done/fail/stale 一律不回退。 */
+        const _fine = (p.state === 'queued' || p.state === 'sent'
+                    || p.state === 'typed' || p.state === 'done'
+                    || p.state === 'fail' || p.state === 'stale');
+        if (!_fine) p.state = (stage === 'accepted') ? 'accepted' : 'running';
+      }
       else if (stage === 'done'){
         p.state = 'done';                                     /* ④ 完成 */
         p.doneAt = Date.now();
