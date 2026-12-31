@@ -1,7 +1,10 @@
 /* ============================================================
  * 【清单系统】网页模块 · 清单页.js
- * 版本：0.90
+ * 版本：0.91
  * 职责：用户 2026-10-20 口径【一种卡片 + 跳页式细分】的页面逻辑层——
+ *   · 0.91（2026-12-31）新建弹窗两处收口（老板口径）：①「手册」不再做成方形按钮，改为在结果位置
+ *     直接摆两颗可点胶囊（系统清单／系统手册）；②「系统／个人」由方形按钮改成单选圆球（radio），
+ *     选中＝内部实心填充。配合 html 1.40。
  *   · 0.90（2026-12-31）新建弹窗加胶囊预览：`应新建类型()` 顺手把 `类型显示名()` 写进
  *     `#新建_类型预览`，勾哪个组合就显示将来打在卡上那枚标签（系统清单/系统手册/普通树状…）。
  *     配合 html 1.39。
@@ -3493,8 +3496,9 @@
       // 0.89：按当前分页给默认组合——系统页→「系统 + 清单」；其余→「个人 + 树状」（沿用 0.86 口径）
       var 系统页 = (主页分页 === '系统');
       选一('data-类', 系统页 ? '清单' : '树状');
-      选一('data-归', 系统页 ? '系统' : '个人');
-      刷选预设行();
+      设归属(系统页 ? '系统' : '个人');
+      新建预设值 = '';
+      画预览胶囊();
     }
     应新建类型();
     if ($('新建清单弹窗')) $('新建清单弹窗').classList.remove('隐藏');
@@ -3520,31 +3524,47 @@
     return 中 || 缺省;
   }
   function 新建玩法() { return 取选('data-类', '树状'); }
-  function 新建归属() { return 取选('data-归', '个人'); }
-  // 预设钮只在「归属=系统 且 玩法=清单」这一格出现；换格时自动把「手册」取消掉
-  function 刷选预设行() {
-    var 行 = $('新建_预设行');
-    var 该有 = (新建归属() === '系统' && 新建玩法() === '清单');
-    if (行) 行.classList.toggle('隐藏', !该有);
-    if (!该有 && 行) Array.prototype.forEach.call(行.querySelectorAll('.大类钮'), function (b) {
-      b.classList.remove('选中');
+  // 1.40（老板口径）：归属改成单选圆球（radio），不再用方形按钮
+  function 归属单选们() {
+    var 行 = $('新建_归属行');
+    return 行 ? Array.prototype.slice.call(行.querySelectorAll('input[data-归]')) : [];
+  }
+  function 设归属(值) {
+    归属单选们().forEach(function (r) { r.checked = (r.getAttribute('data-归') === 值); });
+  }
+  function 新建归属() {
+    var 中 = 归属单选们().filter(function (r) { return r.checked; })[0];
+    return (中 && 中.getAttribute('data-归')) || '个人';
+  }
+  // 1.40（老板 2026-12-31）：不再摆「手册」方形钮——直接在这个位置摆胶囊让人自己挑：
+  //   「系统+清单」这一格给两颗可点胶囊（系统清单 / 系统手册），其余组合只给一颗只读的结果标签。
+  var 新建预设值 = '';
+  function 画预览胶囊() {
+    var 盒 = $('新建_类型预览');
+    if (!盒) return;
+    var 类 = 新建类型(), 能挑 = (新建归属() === '系统' && 新建玩法() === '清单');
+    if (!能挑) 新建预设值 = '';
+    盒.innerHTML = '';
+    var 选项 = 能挑 ? ['', '手册'] : [''];
+    选项.forEach(function (预) {
+      var s = el('span', '类型预览胶囊' + (能挑 ? ' 可选' : '') +
+        (能挑 && 新建预设值 === 预 ? ' 选中' : ''), 类型显示名(类, 预));
+      if (能挑) {
+        s.title = (预 === '手册')
+          ? '手册：纯文档归档，不叫 AI、不建下级'
+          : '清单：单卡平铺、可呼叫 AI、不建下级';
+        s.addEventListener('click', function () { 新建预设值 = 预; 应新建类型(); });
+      }
+      盒.appendChild(s);
     });
   }
-  function 新建预设() {
-    var 行 = $('新建_预设行');
-    if (!行 || 行.classList.contains('隐藏')) return '';
-    var b = 行.querySelector('.大类钮.选中');
-    return (b && b.getAttribute('data-预设')) || '';
-  }
+  function 新建预设() { return 新建预设值; }
   // 0.25 / 0.27：选「流水清单」时正文框禁用并提示——流水清单建好后只能逐条追评（每条 ≤1000 字）
   // 0.28：选「系统清单」时正文**不限字数**（去掉 maxlength、标签与计数都改口径）；切回树状清单恢复 1 万字。
   function 应新建类型() {
-    刷选预设行();
+    画预览胶囊();
     var 类 = 新建类型(), 预设 = 新建预设();
     var 显名 = 类型显示名(类, 预设);
-    // 1.39：胶囊预览——勾完两层＋预设，这里直接显示将来打在卡上那枚标签
-    var 预 = $('新建_类型预览');
-    if (预) 预.textContent = 显名;
     var 框 = $('新建_正文'), 计 = $('新建_正文数'), 提示行 = $('新建_提示'), 题 = $('新建_正文题');
     var 不限 = 是系统类(类);        // 0.81：系统组正文不限字数
     var 留言 = 是留言类(类);
@@ -3717,18 +3737,16 @@
     if ($('新建_取消')) $('新建_取消').addEventListener('click', function () { $('新建清单弹窗').classList.add('隐藏'); });
     if ($('新建_确定')) $('新建_确定').addEventListener('click', 定新建清单);
     if ($('新建_类型')) {
-      // 0.89：三层按钮各按自己的 data-* 处理——玩法/归属单选；预设「手册」可再点一下取消
+      // 1.40：玩法仍是方形钮；归属改成单选圆球；预设已改由胶囊挑（见 画预览胶囊）
       新建钮们().forEach(function (b) {
+        if (b.getAttribute('data-类') === null) return;
         b.addEventListener('click', function () {
-          if (b.getAttribute('data-预设') !== null) {
-            b.classList.toggle('选中');
-          } else if (b.getAttribute('data-归') !== null) {
-            选一('data-归', b.getAttribute('data-归'));
-          } else {
-            选一('data-类', b.getAttribute('data-类'));
-          }
+          选一('data-类', b.getAttribute('data-类'));
           应新建类型();
         });
+      });
+      归属单选们().forEach(function (r) {
+        r.addEventListener('change', function () { 应新建类型(); });
       });
     }
     if ($('新建_标题')) $('新建_标题').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); 定新建清单(); } });
