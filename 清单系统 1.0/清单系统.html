@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="清单系统版本" content="1.39">
+<meta name="清单系统版本" content="1.40">
 <script>
 /* v0.16 版本对齐：网页端版本号一升 → 自动清缓存（只留口令等登录信息）＋自动取新版（免手动 Ctrl+F5）。
    v0.22：白名单加入「清单系统_服务器」（服务器选择属重要登录信息，版本升级不得清掉，
@@ -75,6 +75,9 @@
   ★★ 升版本【必须同步改】本页 <head> 里的机器可读标记【<meta name="清单系统版本" content="…">】——
      版本对齐清缓存（v0.16 新增）与「自动取新版」全靠它比对；若只改 title/注释/顶栏三处显示、
      忘了改 meta 标记 → 版本对齐失效（等于没升）。切记！
+  v1.40（2026-12-31）新建弹窗两处收口：①「手册」不再做成方形按钮，改成在结果位置直接摆两颗可点胶囊
+    （系统清单／系统手册），点哪颗用哪颗；②「系统／个人」由方形按钮改成单选圆球（选中＝内部实心填充）。
+    清单页.js 0.91。
   v1.39（2026-12-31）新建弹窗加「创建后卡上的标签」胶囊预览：勾完两层玩法/归属与可选手册后，
     这里直接显示将来打在卡头上的那枚胶囊（样式与卡头完全同款）。清单页.js 0.90。
   v1.38（2026-12-31）新建弹窗改「两层选择 + 一个可选预设」：第一层玩法（清单/树状/流水）、
@@ -905,11 +908,23 @@
   .类型组 { display: flex; flex-direction: column; gap: 10px; }
   .类型行 { display: flex; gap: 10px; }
   .类型行 .大类钮 { flex: 1; min-width: 0; padding: 8px 0; font-size: 14px; white-space: nowrap; }
-  /* 1.39（2026-12-31 老板口径）：勾完两层＋可选预设，直接给「将来打在卡上那枚胶囊」的预览 */
-  .类型预览行 { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; }
+  /* 1.40：归属改成单选圆球，选中＝内部实心填充（老板口径：不要再做成按钮） */
+  .单选行 { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; padding: 2px 2px 0; }
+  .单选项 { display: inline-flex; align-items: center; gap: 6px; font-size: 14px;
+    color: #33455c; cursor: pointer; user-select: none; }
+  .单选项 input { -webkit-appearance: none; appearance: none; width: 16px; height: 16px;
+    border: 1px solid #aab3c0; border-radius: 50%; background: #fff; margin: 0; position: relative; }
+  .单选项 input:checked { border-color: #2b5fb0; }
+  .单选项 input:checked::after { content: ''; position: absolute; left: 50%; top: 50%;
+    width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #2b5fb0; }
+  /* 1.39/1.40（老板口径）：不摆「手册」方形钮，直接摆胶囊让人挑 */
+  .类型预览行 { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; flex-wrap: wrap; }
   .类型预览题 { font-size: 12px; color: #889; }
+  .类型预览胶囊组 { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .类型预览胶囊 { display: inline-block; font-size: 12px; padding: 1px 8px; min-height: 0;
     border-radius: 999px; border: 0; background: #e4e7ec; color: #556; white-space: nowrap; }
+  .类型预览胶囊.可选 { border: 1px dashed #aab3c0; background: #fff; cursor: pointer; }
+  .类型预览胶囊.选中 { background: #2b5fb0; border: 1px solid #2b5fb0; color: #fff; }
   .类型组 .大类钮.选中 { background: #2b5fb0; color: #fff; border-color: #2b5fb0; }
   /* ===== 0.20 唯一卡片 + 递归容器（全层级同一张卡） ===== */
   /* 一级卡（总管清单）稍作强调；其下各层同款、底色略浅 */
@@ -1224,7 +1239,7 @@
   <!-- 1.12：第一行＝软件名+版本 … 最右【查卡】+连接状态（点状态进设置·连接诊断） -->
   <div class="题">
     <span class="题名">清单系统 1.0</span>
-    <span class="版本">v1.39</span>
+    <span class="版本">v1.40</span>
     <span id="顶栏_服务器" class="顶栏服务器" title="当前选中的服务器">未选服务器</span>
     <!-- 凭号查卡（只读插卡）：终身号 A00025 或短号 S21/L1 -->
     <button id="按钮_查卡" class="小钮">查卡</button>
@@ -1369,18 +1384,15 @@
         <button type="button" class="大类钮" data-类="树状">树状</button>
         <button type="button" class="大类钮" data-类="流水">流水</button>
       </div>
-      <div class="类型行">
-        <button type="button" class="大类钮" data-归="系统">系统（全队公共）</button>
-        <button type="button" class="大类钮 选中" data-归="个人">个人（只有自己可见）</button>
-      </div>
-      <div class="类型行 隐藏" id="新建_预设行">
-        <button type="button" class="大类钮" data-预设="手册">手册（可选）</button>
+      <div class="单选行" id="新建_归属行">
+        <label class="单选项"><input type="radio" name="新建_归属" data-归="系统"><span>系统（全队公共）</span></label>
+        <label class="单选项"><input type="radio" name="新建_归属" data-归="个人" checked><span>个人（只有自己可见）</span></label>
       </div>
     </div>
-    <!-- 1.39：这里就是将来打在卡头上的那枚胶囊，勾哪个就显示哪个 -->
+    <!-- 1.40：不再给「手册」方形钮——这里直接摆胶囊让人挑（系统清单／系统手册两颗可点） -->
     <div class="类型预览行">
-      <span class="类型预览题">创建后卡上的标签</span>
-      <span id="新建_类型预览" class="类型预览胶囊">系统清单</span>
+      <span class="类型预览题">卡上标签</span>
+      <span id="新建_类型预览" class="类型预览胶囊组"></span>
     </div>
     <label class="字段" for="新建_标题">标题（≤60 字）</label>
     <input id="新建_标题" type="text" autocomplete="off" maxlength="60" placeholder="如：2026-10 家务流水"
@@ -1531,7 +1543,7 @@
 
 <script src="网页模块/接口.js?v=0.43"></script>
 <script src="网页模块/卡片.js?v=0.12"></script>
-<script src="网页模块/清单页.js?v=0.90"></script>
+<script src="网页模块/清单页.js?v=0.91"></script>
 <script src="网页模块/面板.js?v=0.42"></script>
 </body>
 </html>
