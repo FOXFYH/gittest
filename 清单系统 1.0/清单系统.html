@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="清单系统版本" content="1.37">
+<meta name="清单系统版本" content="1.38">
 <script>
 /* v0.16 版本对齐：网页端版本号一升 → 自动清缓存（只留口令等登录信息）＋自动取新版（免手动 Ctrl+F5）。
    v0.22：白名单加入「清单系统_服务器」（服务器选择属重要登录信息，版本升级不得清掉，
@@ -75,6 +75,10 @@
   ★★ 升版本【必须同步改】本页 <head> 里的机器可读标记【<meta name="清单系统版本" content="…">】——
      版本对齐清缓存（v0.16 新增）与「自动取新版」全靠它比对；若只改 title/注释/顶栏三处显示、
      忘了改 meta 标记 → 版本对齐失效（等于没升）。切记！
+  v1.38（2026-12-31）新建弹窗改「两层选择 + 一个可选预设」：第一层玩法（清单/树状/流水）、
+    第二层归属（系统/个人），合成 系统清单/普通清单/系统树状/普通树状/系统流水/普通流水；
+    只有「系统 + 清单」这一格出现第四颗可选钮「手册」（再点一下取消），实际类型仍是系统清单、
+    另提交 预设=手册，显示名还原成「系统手册」。清单页.js 0.89 / 接口.js 0.43。
   v1.37（2026-12-31）「折叠」从分页签改成独立勾选框：分页签只留「全部 / 系统 / 普通」三种筛选，
     「简约」「折叠」在第一行并列、各勾各的、可任意叠加（折叠管按文件夹分组，简约管顶级卡一行）。
     清单页.js 0.88。
@@ -1213,7 +1217,7 @@
   <!-- 1.12：第一行＝软件名+版本 … 最右【查卡】+连接状态（点状态进设置·连接诊断） -->
   <div class="题">
     <span class="题名">清单系统 1.0</span>
-    <span class="版本">v1.37</span>
+    <span class="版本">v1.38</span>
     <span id="顶栏_服务器" class="顶栏服务器" title="当前选中的服务器">未选服务器</span>
     <!-- 凭号查卡（只读插卡）：终身号 A00025 或短号 S21/L1 -->
     <button id="按钮_查卡" class="小钮">查卡</button>
@@ -1354,15 +1358,16 @@
     <label class="字段">类型</label>
     <div id="新建_类型" class="类型组">
       <div class="类型行">
-        <button type="button" class="大类钮 选中" data-类="普通树状">普通树状</button>
-        <button type="button" class="大类钮" data-类="普通清单">普通清单</button>
-        <button type="button" class="大类钮" data-类="普通流水">普通流水</button>
+        <button type="button" class="大类钮 选中" data-类="清单">清单</button>
+        <button type="button" class="大类钮" data-类="树状">树状</button>
+        <button type="button" class="大类钮" data-类="流水">流水</button>
       </div>
       <div class="类型行">
-        <button type="button" class="大类钮" data-类="系统手册">系统手册</button>
-        <button type="button" class="大类钮" data-类="系统清单">系统清单</button>
-        <button type="button" class="大类钮" data-类="系统树状">系统树状</button>
-        <button type="button" class="大类钮" data-类="系统流水">系统流水</button>
+        <button type="button" class="大类钮" data-归="系统">系统（全队公共）</button>
+        <button type="button" class="大类钮 选中" data-归="个人">个人（只有自己可见）</button>
+      </div>
+      <div class="类型行 隐藏" id="新建_预设行">
+        <button type="button" class="大类钮" data-预设="手册">手册（可选）</button>
       </div>
     </div>
     <label class="字段" for="新建_标题">标题（≤60 字）</label>
@@ -1512,9 +1517,9 @@
 </div>
 <div id="提示" class="提示 隐藏"></div>
 
-<script src="网页模块/接口.js?v=0.41"></script>
+<script src="网页模块/接口.js?v=0.43"></script>
 <script src="网页模块/卡片.js?v=0.12"></script>
-<script src="网页模块/清单页.js?v=0.88"></script>
+<script src="网页模块/清单页.js?v=0.89"></script>
 <script src="网页模块/面板.js?v=0.42"></script>
 </body>
 </html>
