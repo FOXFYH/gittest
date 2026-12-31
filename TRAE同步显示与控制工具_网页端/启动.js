@@ -1,4 +1,8 @@
 'use strict';
+/* 2026-12-31（v2.486）：排队条小按钮样式开关——默认旧样子（✎/🗑 横排、68px、24px 高）；
+   仅当 localStorage.trae_webm_qbtn 为 vert 时给 html 加 qv，才切成 12-30 的竖排版。
+   改法：控制台执行 localStorage.setItem('trae_webm_qbtn','vert') 后刷新；删掉该键即回旧样子。 */
+try { if (localStorage.getItem('trae_webm_qbtn') === 'vert') document.documentElement.classList.add('qv'); } catch(e){}
 {
   /* v2.474（老板令·绝不显示别的服务器内容）：先恢复名册并选定当前服务器，
      再只按该服务器自己的 FOX 号还原固态包与「该服最后访问/第一个」会话；
