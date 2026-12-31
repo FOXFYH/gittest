@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="清单系统版本" content="1.41">
+<meta name="清单系统版本" content="1.42">
 <script>
 /* v0.16 版本对齐：网页端版本号一升 → 自动清缓存（只留口令等登录信息）＋自动取新版（免手动 Ctrl+F5）。
    v0.22：白名单加入「清单系统_服务器」（服务器选择属重要登录信息，版本升级不得清掉，
@@ -75,6 +75,8 @@
   ★★ 升版本【必须同步改】本页 <head> 里的机器可读标记【<meta name="清单系统版本" content="…">】——
      版本对齐清缓存（v0.16 新增）与「自动取新版」全靠它比对；若只改 title/注释/顶栏三处显示、
      忘了改 meta 标记 → 版本对齐失效（等于没升）。切记！
+  v1.42（2026-12-31）新建弹窗「系统／个人」下面加「三种类型怎么选」定高介绍框（默认只露几行、
+    点「展开/收起」看全）；归属两项文案缩短为「系统（公共）」「个人（仅自己）」。清单页.js 0.93。
   v1.41（2026-12-31）卡片顶部提示词框的标签改明确：由「本文书写规则」改为「本文 S21 维护者必读」
     （带本卡大卡号），placeholder 一并改。清单页.js 0.92。
   v1.40（2026-12-31）新建弹窗两处收口：①「手册」不再做成方形按钮，改成在结果位置直接摆两颗可点胶囊
@@ -919,6 +921,16 @@
   .单选项 input:checked { border-color: #2b5fb0; }
   .单选项 input:checked::after { content: ''; position: absolute; left: 50%; top: 50%;
     width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #2b5fb0; }
+  /* 1.42：类型介绍框——定高不占位，想看全点「展开」 */
+  .类型介绍 { border: 1px solid #dfe4ec; border-radius: 8px; background: #f7f9fc; margin: 0; }
+  .类型介绍头 { display: flex; align-items: center; justify-content: space-between; padding: 4px 9px; }
+  .类型介绍名 { font-size: 12px; color: #556; font-weight: 700; }
+  .类型介绍钮 { font-size: 12px; padding: 0 8px; min-height: 20px; border-radius: 999px;
+    border: 1px solid #c4ccd8; background: #fff; color: #556; cursor: pointer; }
+  .类型介绍身 { max-height: 52px; overflow: hidden; padding: 0 9px 5px;
+    font-size: 12px; line-height: 1.5; color: #445; }
+  .类型介绍.展开 .类型介绍身 { max-height: none; }
+  .类型介绍身 p { margin: 0 0 2px; }
   /* 1.39/1.40（老板口径）：不摆「手册」方形钮，直接摆胶囊让人挑 */
   .类型预览行 { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; flex-wrap: wrap; }
   .类型预览题 { font-size: 12px; color: #889; }
@@ -1241,7 +1253,7 @@
   <!-- 1.12：第一行＝软件名+版本 … 最右【查卡】+连接状态（点状态进设置·连接诊断） -->
   <div class="题">
     <span class="题名">清单系统 1.0</span>
-    <span class="版本">v1.41</span>
+    <span class="版本">v1.42</span>
     <span id="顶栏_服务器" class="顶栏服务器" title="当前选中的服务器">未选服务器</span>
     <!-- 凭号查卡（只读插卡）：终身号 A00025 或短号 S21/L1 -->
     <button id="按钮_查卡" class="小钮">查卡</button>
@@ -1387,8 +1399,22 @@
         <button type="button" class="大类钮" data-类="流水">流水</button>
       </div>
       <div class="单选行" id="新建_归属行">
-        <label class="单选项"><input type="radio" name="新建_归属" data-归="系统"><span>系统（全队公共）</span></label>
-        <label class="单选项"><input type="radio" name="新建_归属" data-归="个人" checked><span>个人（只有自己可见）</span></label>
+        <label class="单选项"><input type="radio" name="新建_归属" data-归="系统"><span>系统（公共）</span></label>
+        <label class="单选项"><input type="radio" name="新建_归属" data-归="个人" checked><span>个人（仅自己）</span></label>
+      </div>
+      <!-- 1.42：归属下面紧跟一个定高介绍框，太长不占位，想看全的点「展开」 -->
+      <div class="类型介绍" id="新建_类型介绍">
+        <div class="类型介绍头">
+          <span class="类型介绍名">三种类型怎么选</span>
+          <button type="button" class="类型介绍钮" id="新建_介绍展开">展开</button>
+        </div>
+        <div class="类型介绍身" id="新建_介绍身">
+          <p><b>清单</b>：一张卡平铺，内容全写在正文里；可呼叫 AI；不能建下级。</p>
+          <p><b>树状</b>：能挂任务卡、子卡，一层层往下拆；可呼叫 AI。</p>
+          <p><b>流水</b>：只能一条条往后追评，每条不超过 1000 字，不能整篇改。</p>
+          <p><b>系统 / 个人</b>：系统＝全队公共、跨机器共享；个人＝只有自己看得见。</p>
+          <p><b>系统手册</b>：系统 + 清单再点「手册」，纯文档归档，不叫 AI、不建下级。</p>
+        </div>
       </div>
     </div>
     <!-- 1.40：不再给「手册」方形钮——这里直接摆胶囊让人挑（系统清单／系统手册两颗可点） -->
@@ -1545,7 +1571,7 @@
 
 <script src="网页模块/接口.js?v=0.43"></script>
 <script src="网页模块/卡片.js?v=0.12"></script>
-<script src="网页模块/清单页.js?v=0.92"></script>
+<script src="网页模块/清单页.js?v=0.93"></script>
 <script src="网页模块/面板.js?v=0.42"></script>
 </body>
 </html>
