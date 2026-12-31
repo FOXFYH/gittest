@@ -94,7 +94,7 @@ const el = {
   ding: $('btn_ding'),            /* 2.357：钉——一次性尾巴开关（放大态顶行最右） */
   send: $('btn_send'),
   drawer: $('drawer'), mask: $('mask'),
-  dclose: $('btn_dclose'), convs: $('convs'), new: $('btn_new'),
+  dclose: $('btn_dclose'), fmrg: $('btn_fmrg'), convs: $('convs'), new: $('btn_new'),
   launch: $('btn_launch'), refresh_pts: $('btn_refresh_pts'),
   net: $('btn_net'), netpage: $('page_net'),
   netback: $('btn_netback'), today: $('lbl_today'), tnet: $('tv_net'),
