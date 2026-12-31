@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="清单系统版本" content="1.36">
+<meta name="清单系统版本" content="1.37">
 <script>
 /* v0.16 版本对齐：网页端版本号一升 → 自动清缓存（只留口令等登录信息）＋自动取新版（免手动 Ctrl+F5）。
    v0.22：白名单加入「清单系统_服务器」（服务器选择属重要登录信息，版本升级不得清掉，
@@ -75,6 +75,9 @@
   ★★ 升版本【必须同步改】本页 <head> 里的机器可读标记【<meta name="清单系统版本" content="…">】——
      版本对齐清缓存（v0.16 新增）与「自动取新版」全靠它比对；若只改 title/注释/顶栏三处显示、
      忘了改 meta 标记 → 版本对齐失效（等于没升）。切记！
+  v1.37（2026-12-31）「折叠」从分页签改成独立勾选框：分页签只留「全部 / 系统 / 普通」三种筛选，
+    「简约」「折叠」在第一行并列、各勾各的、可任意叠加（折叠管按文件夹分组，简约管顶级卡一行）。
+    清单页.js 0.88。
   v1.36（2026-12-31）完整模式去重：卡头删掉「系统清单」方块、副行删掉「类型：××」纯文字，
     类型只由右上角胶囊表达；胶囊尺寸/底色/圆角与简约模式完全一致（12px、内边距 1px 8px、999px 圆角、无边框）。
     清单页.js 0.87。
@@ -1210,7 +1213,7 @@
   <!-- 1.12：第一行＝软件名+版本 … 最右【查卡】+连接状态（点状态进设置·连接诊断） -->
   <div class="题">
     <span class="题名">清单系统 1.0</span>
-    <span class="版本">v1.36</span>
+    <span class="版本">v1.37</span>
     <span id="顶栏_服务器" class="顶栏服务器" title="当前选中的服务器">未选服务器</span>
     <!-- 凭号查卡（只读插卡）：终身号 A00025 或短号 S21/L1 -->
     <button id="按钮_查卡" class="小钮">查卡</button>
@@ -1311,14 +1314,17 @@
     <div class="清单头">
       <div class="头行">
         <h2 class="区标题">我的清单 <span id="清单计数" class="计数"></span></h2>
+        <!-- 1.37：两个独立勾选框并列，各管一摊、可任意叠加 -->
         <label class="归属开关" title="勾上＝顶级卡按一行简约显示（像小绿卡）；取消＝恢复大卡">
           <input id="开关_简约" type="checkbox"> 简约
+        </label>
+        <label class="归属开关" title="勾上＝按文件夹结构分组显示；取消＝忽略文件夹、全部平铺（可与简约同时勾）">
+          <input id="开关_折叠" type="checkbox"> 折叠
         </label>
       </div>
       <div class="头行">
         <span id="清单分页" class="分页签组">
           <button type="button" class="分页签 选中" data-页="全部">全部</button>
-          <button type="button" class="分页签" data-页="折叠">折叠</button>
           <button type="button" class="分页签" data-页="系统">系统</button>
           <button type="button" class="分页签" data-页="普通">普通</button>
         </span>
@@ -1508,7 +1514,7 @@
 
 <script src="网页模块/接口.js?v=0.41"></script>
 <script src="网页模块/卡片.js?v=0.12"></script>
-<script src="网页模块/清单页.js?v=0.87"></script>
+<script src="网页模块/清单页.js?v=0.88"></script>
 <script src="网页模块/面板.js?v=0.42"></script>
 </body>
 </html>
