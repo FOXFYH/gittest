@@ -666,6 +666,71 @@
     try { if (typeof lbPurgeUidDup === 'function') lbPurgeUidDup(true); } catch(e){}
     host.innerHTML = '';
     if (view === 'detail' && detailItem){ renderDetail(host, detailItem); return; }
+    /* 2.502（老板令「那边再给个一键清空的按钮吧」＋墓碑可视出口铁律）：顶按钮行。
+       🗑 一键清空＝清池子＋记账桶＋落盘预备画面＋内存存帧，现存全部会话上墓碑
+       防复活（新建会话不受影响）；⛑ 解除墓碑＝恢复记账（被删会话下次来帧重现）。 */
+    function _cvClearAll(hst){
+      var n = 0;
+      try { if (typeof lbTombMarkAll === 'function') n = lbTombMarkAll(); } catch(e){}
+      readSnapConvs().then(function(r){
+        try { ((r && r.list) || []).forEach(function(itx){
+          if (typeof lbTombAdd === 'function') lbTombAdd(itx.uid, itx.title, itx.sid || '');
+        }); } catch(e){}
+        try { Object.keys(LB.rows || {}).forEach(function(k){ delete LB.rows[k]; }); } catch(e){}
+        try { localStorage.removeItem(LS_POOL); } catch(e){}
+        try { if (_frameMem && typeof _frameMem === 'object')
+                Object.keys(_frameMem).forEach(function(k){ delete _frameMem[k]; }); } catch(e){}
+        try { if (_frameMemByTitle && typeof _frameMemByTitle === 'object')
+                Object.keys(_frameMemByTitle).forEach(function(k){ delete _frameMemByTitle[k]; }); } catch(e){}
+        openSnapDB().then(function(db){
+          return new Promise(function(res, rej){
+            var tx = db.transaction('snap_conv', 'readwrite');
+            tx.objectStore('snap_conv').clear();
+            tx.oncomplete = function(){ db.close(); res(true); };
+            tx.onerror = function(){ db.close(); rej(tx.error); };
+          });
+        }).then(function(){
+          try { if (typeof lbPoolSave === 'function') lbPoolSave(true); } catch(e){}
+          try { if (typeof flash === 'function') flash('🧹 已清空本地账本（墓碑 ' + n + '+ 组防复活；新会话不受影响）', 'var(--green)'); } catch(e){}
+          renderPreview(hst);
+        }).catch(function(e){ alert('清空失败：' + ((e && e.message) || e)); });
+      });
+    }
+    var _tb = document.createElement('div');
+    _tb.style.cssText = 'display:flex;gap:8px;padding:10px 12px 0;flex-wrap:wrap;';
+    var _bn = (typeof lbTombCount === 'function') ? lbTombCount() : 0;
+    var _bc = document.createElement('button');
+    _bc.textContent = '🗑 一键清空';
+    _bc.title = '清空全部本地账本（预备画面＋池子＋记账桶＋落盘），现存全部会话上墓碑防「打地鼠」复活；新建会话不受影响；想恢复记账点「解除墓碑」';
+    _bc.style.cssText = 'font-size:12px;padding:4px 10px;border-radius:6px;'
+      + 'border:1px solid #e0b4b4;background:#fff5f5;color:#c0392b;font-weight:bold;';
+    _bc.onclick = function(){
+      var _go = function(){ _cvClearAll(host); };
+      if (typeof uiConfirm === 'function')
+        uiConfirm('一键清空本地账本？',
+          '将清空：会话预备画面（落盘）＋记账桶＋大池子，现存全部记录上墓碑（不再记账、不再冒出来）。'
+          + '<br>新建会话不受影响；想恢复记账→点「⛑ 解除墓碑」。', '清空', _go);
+      else if (window.confirm('一键清空本地账本？现存全部记录将上墓碑防复活。')) _go();
+    };
+    var _bt = document.createElement('button');
+    _bt.textContent = '⛑ 解除墓碑（' + _bn + '）';
+    _bt.title = '解除全部墓碑＝恢复记账：被删会话下次来帧会重新出现在小账本';
+    _bt.style.cssText = 'font-size:12px;padding:4px 10px;border-radius:6px;'
+      + 'border:1px solid #cfd8e3;background:#fff;color:#456;' + (_bn ? '' : 'opacity:.55;');
+    _bt.disabled = !_bn;
+    _bt.onclick = function(){
+      var _go2 = function(){
+        var _n2 = 0;
+        try { if (typeof lbTombClearAll === 'function') _n2 = lbTombClearAll(); } catch(e){}
+        try { if (typeof flash === 'function') flash('⛑ 已解除 ' + _n2 + ' 条墓碑，恢复记账', 'var(--green)'); } catch(e){}
+        renderPreview(host);
+      };
+      if (typeof uiConfirm === 'function')
+        uiConfirm('解除全部墓碑？', '共 ' + _bn + ' 条。解除后被删过的会话下次来帧会重新记账、重新出现。', '解除', _go2);
+      else if (window.confirm('解除全部墓碑（' + _bn + ' 条）？')) _go2();
+    };
+    _tb.appendChild(_bc); _tb.appendChild(_bt);
+    host.appendChild(_tb);
     /* 2.190：① 只留卡片网格（唯一小账本）；「预备账册参数」已挪到 ③ 配套调控区。 */
     var s = document.createElement('div');
     s.className = 'cv_sec';
@@ -979,32 +1044,46 @@
         del.className = 'cv_lbdel';
         del.textContent = '🗑';
         del.title = '删除这条本地缓存（预备画面＋池子里的这份）';
+        /* 2.502（老板令「点了删除过一会又冒出来，跟打地鼠似的」）重写删除链——
+           根因 R1：原实现只删落盘记录＋内存存帧，从不清 LB.rows／大池子，而小账本
+           页显示源正是这两处（lbPoolListView 现算＋池子补卡）→ 当场复活。
+           新链：①墓碑登记（防五路重建）②lbPoolDelConv 清池子＋桶（原只在 sk 空
+           时才调——有 sk 的卡从不清池和桶）③别名键全清（uid 键＋名称键，修 R5）
+           ④有 sk 再删落盘＋内存存帧 ⑤原生 confirm 改自绘 uiConfirm
+           （2.286 教训：移动端被静默屏蔽）。 */
         del.onclick = function(ev){
           try { ev.stopPropagation(); } catch(e){}
-          if (!window.confirm('删除这条本地缓存？\n会话：' + (it.title || sid || it.sk || '')
-              + '\n（只删本机缓存，不影响服务器与 TRAE 会话）')) return;
-          del.disabled = true;
-          var sk = it.sk;
-          /* 2.462：池子补出来的卡 sk 为空，删 snap_conv 删不到——直接删池子那份 */
-          if (!sk){
-            try { if (typeof lbPoolDelConv === 'function') lbPoolDelConv(it.uid || '', it.title || ''); } catch(e){}
-            renderPreview(host);
-            return;
-          }
-          openSnapDB().then(function(db){
-            return new Promise(function(res, rej){
-              var tx = db.transaction('snap_conv', 'readwrite');
-              tx.objectStore('snap_conv').delete(sk);
-              tx.oncomplete = function(){ db.close(); res(true); };
-              tx.onerror = function(){ db.close(); rej(tx.error); };
+          var _nm = it.title || sid || it.sk || '';
+          var _doDel = function(){
+            del.disabled = true;
+            var sk = it.sk;
+            var _u2 = String(it.uid || '').trim(), _t2 = String(it.title || '').trim();
+            try { if (typeof lbTombAdd === 'function') lbTombAdd(_u2, _t2, sid || ''); } catch(e){}
+            try { if (typeof lbPoolDelConv === 'function') lbPoolDelConv(_u2, _t2); } catch(e){}
+            try { if (typeof _lbTombSweepKeys === 'function') _lbTombSweepKeys(_u2, _t2); } catch(e){}
+            if (!sk){
+              renderPreview(host);
+              return;
+            }
+            openSnapDB().then(function(db){
+              return new Promise(function(res, rej){
+                var tx = db.transaction('snap_conv', 'readwrite');
+                tx.objectStore('snap_conv').delete(sk);
+                tx.oncomplete = function(){ db.close(); res(true); };
+                tx.onerror = function(){ db.close(); rej(tx.error); };
+              });
+            }).then(function(){
+              try { if (_frameMem && typeof _frameMem === 'object' && sk) delete _frameMem[sk]; } catch(e){}
+              renderPreview(host);
+            }).catch(function(e){
+              del.disabled = false;
+              alert('删除失败：' + ((e && e.message) || e));
             });
-          }).then(function(){
-            try { if (_frameMem && typeof _frameMem === 'object' && sk) delete _frameMem[sk]; } catch(e){}
-            renderPreview(host);
-          }).catch(function(e){
-            del.disabled = false;
-            alert('删除失败：' + ((e && e.message) || e));
-          });
+          };
+          if (typeof uiConfirm === 'function')
+            uiConfirm('删除这条本地账本？', '会话：' + esc(_nm)
+              + '<br>（删本机缓存＋记账，并上墓碑防「过一会又冒出来」；不影响服务器与 TRAE 会话）', '删除', _doDel);
+          else if (window.confirm('删除这条本地账本？\n会话：' + _nm)) _doDel();
         };
         /* 2.192：🗑 挂在第二行最右（与「条数·更新于」同排），不撑高卡片 */
         var _r2 = card.querySelectorAll('.cv_r');
