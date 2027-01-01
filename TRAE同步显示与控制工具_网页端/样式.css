@@ -537,7 +537,10 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
 .tdhint{color:var(--gray); font-size:11px; margin-top:10px; line-height:1.6;}
 .tdstat{color:var(--blue); font-size:12px; margin-top:14px;
   min-height:16px;}
-.srvhead{display:flex; align-items:center; justify-content:space-between;}
+/* 2.503（老板 2027-01-01 21:23 令）：服务端切换区紧凑化——标题区与列表行距对齐会话行 .convo 密度 */
+.srvhead{display:flex; align-items:center; justify-content:space-between;
+  padding:3px 12px 1px;}
+#srvlist .dmi{padding:3px 14px; min-height:30px;}
 .srvttl{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis;
   white-space:nowrap;}
 .srvbtns{flex:none; display:flex; gap:4px; margin-left:8px;}
