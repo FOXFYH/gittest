@@ -376,16 +376,20 @@ html.qv .qsub button{width:100%; flex:0 0 auto;}
 /* 2.490：官方视图直调两钮（会话与操作行、✕ 左侧，老板令「有官方的自己不造」）。
    视图＝官方「视图选项」分组⇄列表来回切（列表＝扁平一列）；收展＝官方
    「收起全部/展开全部」。点击走服务端 CDP，本地无状态故不做 on 高亮。
-   margin-left:auto 把视图钮推到行右端，收展紧随其左、挨着 ✕。 */
-#btn_view{min-width:48px; min-height:32px; padding:2px 8px; margin-left:auto;
+   2.500（老板令）：两钮互换——收展钮挪到视图钮左边，margin-left:auto 推右链头
+   随之移到收展钮上（把它和右侧的视图钮、✕ 一起推到行右端）；视图钮从此恒在
+   ✕ 左侧倒数第二，不随收展钮显隐跳位。 */
+#btn_view{min-width:48px; min-height:32px; padding:2px 8px;
   margin-right:4px; font-size:12px; color:#37474f; background:#eef1f4;
   border:1px solid #c5cbd3; border-radius:5px;}
 /* 2.498：撤蓝色高亮。老板实测把「蓝底白字」误认成 2.489 那颗旧的蓝色合并按钮，
    要求别搞花哨——两态一律朴素同款，只靠按钮文字（分组／合并）区分。 */
 #btn_view.on{color:#37474f; background:#eef1f4;
   border-color:#c5cbd3; font-weight:normal;}
-/* 2.491：收展钮官方只在分组视图给，合并视图下由 JS 置 display:none */
-#btn_fold{min-width:48px; min-height:32px; padding:2px 8px;
+/* 2.491：收展钮官方只在分组视图给。2.500：合并视图下由 JS 置隐形占位
+   （visibility:hidden，原 display:none 改来——占位才保得住「分组」钮不跳位）；
+   margin-left:auto＝推右链头（2.500 两钮互换后移到本钮上） */
+#btn_fold{min-width:48px; min-height:32px; padding:2px 8px; margin-left:auto;
   margin-right:8px; font-size:12px; color:#37474f; background:#eef1f4;
   border:1px solid #c5cbd3; border-radius:5px;}
 #convs{flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;
