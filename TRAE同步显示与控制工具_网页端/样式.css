@@ -377,10 +377,14 @@ html.qv .qsub button{width:100%; flex:0 0 auto;}
    视图＝官方「视图选项」分组⇄列表来回切（列表＝扁平一列）；收展＝官方
    「收起全部/展开全部」。点击走服务端 CDP，本地无状态故不做 on 高亮。
    margin-left:auto 把视图钮推到行右端，收展紧随其左、挨着 ✕。 */
-#btn_view{min-width:44px; min-height:32px; padding:2px 8px; margin-left:auto;
+#btn_view{min-width:48px; min-height:32px; padding:2px 8px; margin-left:auto;
   margin-right:4px; font-size:12px; color:#37474f; background:#eef1f4;
   border:1px solid #c5cbd3; border-radius:5px;}
-#btn_fold{min-width:44px; min-height:32px; padding:2px 8px;
+/* 2.491：主按钮处在「合并」态时点亮（合并＝全部并成一列） */
+#btn_view.on{color:#fff; background:var(--blue,#1565c0);
+  border-color:var(--blue,#1565c0); font-weight:bold;}
+/* 2.491：收展钮官方只在分组视图给，合并视图下由 JS 置 display:none */
+#btn_fold{min-width:48px; min-height:32px; padding:2px 8px;
   margin-right:8px; font-size:12px; color:#37474f; background:#eef1f4;
   border:1px solid #c5cbd3; border-radius:5px;}
 #convs{flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;
