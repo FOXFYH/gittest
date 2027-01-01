@@ -664,16 +664,21 @@ el.dclose.onclick = drawerClose;
 /* 真实态：服务端快照 view 优先；取不到就按会话列表有没有文件夹组头行（f）
    判断——与官方同一判据（官方分组视图有组头，列表视图 0 个）。 */
 function curViewReal(){
+  /* 2.493：判据顺序＝会话列表优先。列表就是屏幕上真实画出来的东西，
+     一变就跟着变；服务端 view 字段只作「列表还没到」时的兜底
+     （实测它有 3~5 秒滞后，若让它优先会把刚切好的状态压回去）。 */
+  try {
+    const cs = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
+    if (cs.length){
+      for (let i = 0; i < cs.length; i++){
+        if (cs[i] && cs[i][0] === 'f') return 'group';
+      }
+      return 'list';
+    }
+  } catch(e){}
   try {
     const v = String((S.snap && S.snap.view) || '');
     if (v === 'group' || v === 'list') return v;
-  } catch(e){}
-  try {
-    const cs = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
-    for (let i = 0; i < cs.length; i++){
-      if (cs[i] && cs[i][0] === 'f') return 'group';
-    }
-    if (cs.length) return 'list';
   } catch(e){}
   return 'group';
 }
