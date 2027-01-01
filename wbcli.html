@@ -500,6 +500,32 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
 #ck_tbl th.ckcol,#ck_tbl td.ckcol{width:28px; min-width:28px; text-align:center;
   padding:4px 2px;}
 #ck_tbl td.num,#ck_tbl th.num{text-align:right; font-family:Consolas,monospace;}
+/* ── 4.86：账号管理面板＝两个子页（批量签到 / 积分管理）切换条＋积分管理表单 ── */
+#ck_tabs{display:flex; gap:8px; padding:8px 12px 0; background:#fff;
+  border-bottom:1px solid var(--bd);}
+#ck_tabs button{flex:1; padding:9px 0; font-size:13px; border:1px solid var(--bd);
+  background:#eef2f6; color:#333; border-radius:6px 6px 0 0; border-bottom:none;}
+#ck_tabs button.on{background:#fff; color:#1565c0; font-weight:700;}
+#ck_tab_rules{flex:1; overflow:auto; -webkit-overflow-scrolling:touch; background:#fff;
+  overscroll-behavior:contain; padding:10px 12px; display:none;}
+#ck_tab_rules.on{display:block;}
+#ck_tab_rules fieldset{border:1px solid var(--bd); border-radius:6px;
+  margin:0 0 10px; padding:6px 8px;}
+#ck_tab_rules legend{font-size:12px; color:#1565c0; font-weight:700; padding:0 4px;}
+#ck_tab_rules .rrow{display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+  margin:6px 0; font-size:13px;}
+#ck_tab_rules .rrow input[type=text],#ck_tab_rules .rrow input[type=number]{
+  padding:5px 6px; border:1px solid var(--bd); border-radius:4px; font-size:13px;}
+#ck_tab_rules .rrow select{padding:5px 4px; border:1px solid var(--bd);
+  border-radius:4px; font-size:13px;}
+#ck_tab_rules .rrow button{padding:7px 12px; font-size:13px; border:1px solid var(--bd);
+  background:#eef2f6; border-radius:5px; color:#333;}
+#ck_tab_rules .rnote{font-size:11px; color:var(--gray); line-height:1.6; margin:2px 0;}
+#ck_tab_rules .rstat{font-size:12px; color:#1565c0; line-height:1.6; margin:4px 0;}
+#ck_tab_rules .rdesc{font-size:12px; color:#a15c00; line-height:1.7;
+  border-top:1px dashed var(--bd); padding-top:6px; margin-top:6px; white-space:pre-wrap;}
+#ck_tab_ck{flex:1; min-height:0; display:none; flex-direction:column;}
+#ck_tab_ck.on{display:flex;}
 #ck_tbl td.ok{color:#2e7d32;}
 #ck_tbl td.warn{color:#c77700;}
 #ck_tbl td.bad{color:#c62828;}
@@ -672,7 +698,7 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
     <div class="dmi" id="btn_refresh_pts" title="刷新积分" data-page-node-id="Sz3V2mmPyDap9kZXPfjyQr">🔄 刷新积分</div>
     <div class="dmi" id="btn_turnview" title="手机上的小账本＝快照账（切会话先顶用的那份）">🗂 小账本（快照账）</div>
     <div class="dmi" id="btn_net" title="设置页" data-page-node-id="HJC4zliYorTfYVMZ7LdUCH">⚙️ 设置页</div>
-    <div class="dmi" id="btn_checkin_all" title="批量签到（全部账号，本地后台执行，间隔可调，默认 5 秒）">✍ 批量签到</div>
+    <div class="dmi" id="btn_checkin_all" title="账号管理（批量签到＋积分管理，电脑端「账号管理」分页的遥控版）">👤 账号管理</div>
   </div>
   <div class="dsec">登录账号：<span id="lbl_acct" style="color:var(--blue);font-weight:bold;">—</span><span style="color:#bbb;">（刷新积分后显示）</span></div>
 </aside>
@@ -727,14 +753,20 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
     到本页红字处移除即可。</div>
 </div>
 
-<!-- 2.00：批量签到遥控面板（全屏覆盖）——电脑端「批量签到」分页的遥控版。
-     本地执行、间隔可调（签到默认 5 秒 / 刷新积分默认 1 秒）；本端只遥控：打开即 checkin_state 取
-     「账号枚举＋上次结果」，按钮触发 checkin_all / credits_refresh_all。 -->
+<!-- 4.86：批量签到遥控面板升级为「账号管理」面板（全屏覆盖）——电脑端「账号管理」
+     分页的遥控版，两个子页切换：①批量签到（原面板，间隔可调）；②积分管理
+     （4.82~4.85 全部规则遥控：关键字二次筛选／轮换规则／上场顺序／最低积分／
+     穷尽法兜底／穷尽后求助／放宽筛选兜底／放宽前提，取数走 checkin_rules）。 -->
 <div id="page_checkin">
   <div class="nhdr">
     <button id="btn_ckback">‹ 返回</button>
-    <b>✍ 批量签到</b>
+    <b>👤 账号管理</b>
   </div>
+  <div id="ck_tabs">
+    <button id="ck_tabbtn_ck" class="on">✍ 批量签到</button>
+    <button id="ck_tabbtn_rules">⚙️ 积分管理</button>
+  </div>
+  <div id="ck_tab_ck" class="on">
   <div id="ck_hint">本地执行、间隔可调（默认签到 5 秒 / 刷新 1 秒），网页端只是遥控面板；结束时电脑端会自动切回原账号。</div>
   <div id="ck_ivs" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:6px 10px; font-size:13px;">
     <label>签到间隔(秒)<input id="ck_iv_checkin" type="number" min="0" step="1" value="5" style="width:64px; margin-left:4px;"></label>
@@ -757,6 +789,30 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
     <button id="ck_start">开始批量签到</button>
     <button id="ck_refreshpts">批量刷新积分</button>
     <button id="ck_reload">刷新列表</button>
+  </div>
+  </div>
+  <div id="ck_tab_rules">
+    <fieldset>
+      <legend>池子怎么产生（三池分层）</legend>
+      <div class="rnote">官方模型中「实测积分倍率」落在 下限～上限 区间内的进<b>初始池</b>；再经「二次人工筛选（打关键字）」得到<b>最终确认列表</b>——只有它参与 429 轮换；模型误用的豁免范围＝初始池＋各对话白名单。</div>
+      <div class="rrow"><span>关键字</span><input type="text" id="rk_keys" style="flex:1; min-width:120px;" placeholder="一个空格隔开一个模型，例：Deepseek GLM"><button id="rk_apply">应用二次筛选</button><button id="rk_quick">填 Deepseek GLM</button></div>
+      <div class="rstat" id="rk_stat">—</div>
+      <div class="rnote" id="rk_pool">—</div>
+    </fieldset>
+    <fieldset>
+      <legend>轮换规则与上场顺序</legend>
+      <div class="rrow"><span>轮换规则</span><select id="rk_rule"><option value="exhaust_account">穷尽单账号</option><option value="exhaust_model">穷尽单模型</option></select><span>哪个号先上场</span><select id="rk_order"><option value="points_high">积分高优先</option><option value="list">账号列表顺序</option></select><button id="rk_save_rule">保存规则</button></div>
+      <div class="rrow"><span>允许参加轮换的最低积分</span><input type="number" id="rk_minp" min="0" step="50" style="width:88px;"><span class="rnote" id="rk_minp_hint">（0＝随系统）</span><button id="rk_save_minp">保存最低积分</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>兜底与求助开关</legend>
+      <div class="rrow"><label><input type="checkbox" id="rk_fallback"> 穷尽法兜底（一种穷尽法彻底用尽 → 自动切另一种；临时的，重启后回默认）</label></div>
+      <div class="rrow"><label><input type="checkbox" id="rk_ask"> 两种穷尽法都穷尽之后求助登录新账号</label></div>
+      <div class="rrow"><button id="rk_save_sw">保存开关</button></div>
+      <div class="rrow"><label><input type="checkbox" id="rk_widen"> 放宽筛选兜底（两种穷尽法都走投无路、但积分还大于换号标准时，把初始池里被二次筛掉的剩余模型依次拿来接着轮换）</label></div>
+      <div class="rrow"><label><input type="checkbox" id="rk_widen_need"> 放宽前提：积分须大于换号标准</label><button id="rk_save_widen">保存放宽开关</button></div>
+    </fieldset>
+    <div class="rdesc" id="rk_desc">—</div>
   </div>
 </div>
 
@@ -1479,6 +1535,17 @@ const el = {
   ck_start: $('ck_start'), ck_refreshpts: $('ck_refreshpts'),
   ck_reload: $('ck_reload'),
   ck_iv_checkin: $('ck_iv_checkin'), ck_iv_refresh: $('ck_iv_refresh'),
+  /* 4.86：账号管理＝两个子页（批量签到 / 积分管理） */
+  ck_tabbtn_ck: $('ck_tabbtn_ck'), ck_tabbtn_rules: $('ck_tabbtn_rules'),
+  ck_tab_ck: $('ck_tab_ck'), ck_tab_rules: $('ck_tab_rules'),
+  rk_keys: $('rk_keys'), rk_apply: $('rk_apply'), rk_quick: $('rk_quick'),
+  rk_stat: $('rk_stat'), rk_pool: $('rk_pool'), rk_rule: $('rk_rule'),
+  rk_order: $('rk_order'), rk_minp: $('rk_minp'), rk_minp_hint: $('rk_minp_hint'),
+  rk_save_rule: $('rk_save_rule'), rk_save_minp: $('rk_save_minp'),
+  rk_fallback: $('rk_fallback'), rk_ask: $('rk_ask'),
+  rk_widen: $('rk_widen'), rk_widen_need: $('rk_widen_need'),
+  rk_save_sw: $('rk_save_sw'), rk_save_widen: $('rk_save_widen'),
+  rk_desc: $('rk_desc'),
   md: $('model_dlg'), md_title: $('md_title'), md_body: $('md_body'),
   md_ok: $('md_ok'),
 };
@@ -1523,6 +1590,7 @@ const SRV_CMD_LABELS = {
   model_list: '刷新模型', points: '刷新积分',
   acct_switch: '切换账号', acct_scan: '重扫账号', acct_list: '读取账号列表',
   checkin_all: '批量签到', credits_refresh_all: '批量刷新积分',
+  checkin_rules: '积分管理规则',
   checkin_state: '读取签到状态', queue_sendnow: '立即插队发送',
   queue_restore: '放回队列', queue_del: '删除队列条目', queue_recall: '取回队列条目'
 };
@@ -7868,7 +7936,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.56';   /* 3.56（2027-01-01 老板令）：撤掉网页会话列表每行的模型角标（寸土寸金），行内恢复纯会话名；准确模型仍由顶栏模型下拉按当前会话 curConvModel() 准确跟随（PY 源数据 convs 第7元不变）。前版履历： */   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.57';   /* 3.57（2027-01-01 宿舍换号助手SW·老板 4.86 令）：「批量签到」遥控面板升级为「账号管理」面板——①操作菜单入口与面板标题改名「👤 账号管理」（对齐电脑版顶层分页名）；②面板内加两个子页切换条「✍ 批量签到 / ⚙️ 积分管理」（批量签到原内容原位不动）；③新增「积分管理」子页＝4.82~4.85 全部规则的遥控：关键字二次筛选（空格分隔）＋三池分层说明（初始池/最终列表）、轮换规则（穷尽单账号/穷尽单模型）＋上场顺序（积分高优先/账号列表顺序）＋允许参加轮换的最低积分（0＝随系统，提示系统换号标准）、穷尽法兜底/穷尽后求助/放宽筛选兜底/放宽前提四开关、规则说明七段文案与电脑版 _规则文 逐字对齐；配套服务端 4.86 新命令 checkin_rules（op=get 全量广播 / op=set 按范围落盘，范围＝关键字/规则/最低积分/开关/放宽开关，关键字走 host.应用二次筛选）。纯网页+cmd_router 增量，主流程零改动。前版履历： */   /* 3.56（2027-01-01 老板令）：撤掉网页会话列表每行的模型角标（寸土寸金），行内恢复纯会话名；准确模型仍由顶栏模型下拉按当前会话 curConvModel() 准确跟随（PY 源数据 convs 第7元不变）。前版履历： */   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -9601,6 +9669,11 @@ function onEv(kind, v){
       if (el.checkinpage && el.checkinpage.classList.contains('on')) renderCheckin();
       break;
     }
+    case 'checkin_rules': {                 /* 4.86：积分管理子页——规则全量/保存回执 */
+      srvOpDone('checkin_rules');
+      renderRules(v);
+      break;
+    }
     case 'checkin_all': {                   /* 1.99：批量签到/批量刷新 进度（本地后台执行） */
       srvOpDone('checkin_all'); srvOpDone('credits_refresh_all');
       S.checkin_all_busy = false;
@@ -10713,6 +10786,100 @@ el.ck_refreshpts.onclick = () => {       /* 批量刷新积分：逐个账号查
   if (S.checkin_running){ flash('已有批量任务在进行中…', 'var(--orange)'); return; }
   srvOpSend('credits_refresh_all', ckArgs('refresh'), '批量刷新积分');
 };
+
+/* ── 4.86：账号管理＝两个子页切换（批量签到 / 积分管理）＋积分规则遥控（4.82~4.85） ── */
+function ckTabShow(which){
+  const onCk = which !== 'rules';
+  if (el.ck_tabbtn_ck) el.ck_tabbtn_ck.classList.toggle('on', onCk);
+  if (el.ck_tabbtn_rules) el.ck_tabbtn_rules.classList.toggle('on', !onCk);
+  if (el.ck_tab_ck) el.ck_tab_ck.classList.toggle('on', onCk);
+  if (el.ck_tab_rules) el.ck_tab_rules.classList.toggle('on', !onCk);
+  if (!onCk) rulesFetch();               /* 切到积分管理即拉一次全量规则 */
+}
+el.ck_tabbtn_ck.onclick = () => ckTabShow('ck');
+el.ck_tabbtn_rules.onclick = () => ckTabShow('rules');
+
+function rulesFetch(){
+  if (srvNeedOnline('积分管理规则')) return;
+  srvOpSend('checkin_rules', {op: 'get'}, '读取积分规则');
+}
+/* 规则说明＝电脑版 批量签到分页._规则文 的网页版 1:1（七段文案逐字对齐） */
+function rulesDescText(d){
+  d = d || {};
+  const rule = d.rotate_rule === 'exhaust_model' ? '穷尽单模型' : '穷尽单账号';
+  const 主 = rule === '穷尽单账号'
+    ? '穷尽单账号：把一个账号里能用的模型全部用完，实在没模型可用了才换号；默认规则。'
+    : '穷尽单模型：把某一款模型用到彻底不能用，报错以后直接换号，在没有账号可用了以后才开始使用第二款模型。';
+  const 顺序 = d.acct_order === 'points_high'
+    ? '上场顺序：积分高优先（积分高的先上场）。'
+    : '上场顺序：按账号列表原序。';
+  const m = parseInt(d.rotate_min_points, 10) || 0;
+  const 标 = (d.换号标准 != null && isFinite(+d.换号标准)) ? Math.round(+d.换号标准) : null;
+  const 三 = '最低积分：' + (m <= 0
+    ? ('随系统' + (标 != null ? ('（' + 标 + '）') : '') + '。') : (m + '。'));
+  const 四 = d.exhaust_fallback
+    ? '穷尽法兜底：开（一种穷尽法彻底用尽 → 自动切另一种，临时的、重启后回默认）。'
+    : '穷尽法兜底：关。';
+  const 五 = d.exhaust_ask_login ? '两种穷尽法都穷尽后：求助登录新账号（开）。'
+                                : '两种穷尽法都穷尽后：不求助（需人工处理）。';
+  const 六 = d.exhaust_widen
+    ? '放宽筛选兜底：开（两种穷尽法都穷尽、但积分还大于换号标准时，用初始池里被筛掉的剩余模型依次接着轮换）。'
+    : '放宽筛选兜底：关。';
+  const 七 = d.exhaust_widen_need
+    ? '放宽前提：积分须大于换号标准（开；积分不够则不插手，归积分自愈自己的走法）。'
+    : '放宽前提：不校验积分（积分不够也会放宽）。';
+  return 主 + '\n' + 顺序 + '\n' + 三 + '\n' + 四 + '\n' + 五 + '\n' + 六 + '\n' + 七;
+}
+function renderRules(d){
+  d = d || {};
+  if (!el.rk_keys) return;
+  if (d.关键字 != null) el.rk_keys.value = String(d.关键字);
+  if (el.rk_rule) el.rk_rule.value = d.rotate_rule || 'exhaust_account';
+  if (el.rk_order) el.rk_order.value = d.acct_order || 'points_high';
+  const m = parseInt(d.rotate_min_points, 10) || 0;
+  if (el.rk_minp) el.rk_minp.value = String(m);
+  const 标 = (d.换号标准 != null && isFinite(+d.换号标准)) ? Math.round(+d.换号标准) : null;
+  if (el.rk_minp_hint)
+    el.rk_minp_hint.textContent = '（0＝随系统' + (标 != null ? ('，当前系统换号最低积分 ' + 标) : '') + '；可往更高的设）';
+  if (el.rk_fallback) el.rk_fallback.checked = d.exhaust_fallback !== false;
+  if (el.rk_ask) el.rk_ask.checked = d.exhaust_ask_login !== false;
+  if (el.rk_widen) el.rk_widen.checked = d.exhaust_widen !== false;
+  if (el.rk_widen_need) el.rk_widen_need.checked = d.exhaust_widen_need_points !== false;
+  const 初 = d.初始池 || [], 终 = d.最终池 || [];
+  if (el.rk_pool)
+    el.rk_pool.textContent = '当前初始池 ' + 初.length + ' 个（豁免误用）：' + (初.join('、') || '（空）')
+      + '\n最终轮换列表 ' + 终.length + ' 个（只有它参与轮换）：' + (终.join('、') || '（空）');
+  if (el.rk_stat){
+    if (d.op === 'set') el.rk_stat.textContent = d.说明 ? ('已保存：' + d.说明) : '已保存';
+    else if (d.op === 'get') el.rk_stat.textContent = '已读取当前规则';
+  }
+  if (el.rk_desc) el.rk_desc.textContent = rulesDescText(d);
+}
+function rulesSave(范围, extra){
+  if (srvNeedOnline('保存积分规则')) return;
+  srvOpSend('checkin_rules', Object.assign({op: 'set', 范围: 范围}, extra || {}),
+            '保存积分规则');
+}
+el.rk_apply.onclick = () =>
+  rulesSave('关键字', {关键字: el.rk_keys ? el.rk_keys.value.trim() : ''});
+el.rk_quick.onclick = () => {
+  if (el.rk_keys) el.rk_keys.value = 'Deepseek GLM';
+  rulesSave('关键字', {关键字: 'Deepseek GLM'});
+};
+el.rk_save_rule.onclick = () => rulesSave('规则', {
+  rotate_rule: el.rk_rule ? el.rk_rule.value : 'exhaust_account',
+  acct_order: el.rk_order ? el.rk_order.value : 'points_high'});
+el.rk_save_minp.onclick = () => {
+  let m = el.rk_minp ? parseInt(el.rk_minp.value, 10) : 0;
+  if (!isFinite(m) || m < 0) m = 0;
+  rulesSave('最低积分', {rotate_min_points: m});
+};
+el.rk_save_sw.onclick = () => rulesSave('开关', {
+  exhaust_fallback: el.rk_fallback ? !!el.rk_fallback.checked : true,
+  exhaust_ask_login: el.rk_ask ? !!el.rk_ask.checked : true});
+el.rk_save_widen.onclick = () => rulesSave('放宽开关', {
+  exhaust_widen: el.rk_widen ? !!el.rk_widen.checked : true,
+  exhaust_widen_need_points: el.rk_widen_need ? !!el.rk_widen_need.checked : true});
 
 /* —— 1.07：导出功能整体移除（用户要求网页版不要导出）：
    抽屉导出区 / export_full 命令 / collected 落盘链路均已删，
