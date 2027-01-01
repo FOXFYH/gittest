@@ -651,12 +651,61 @@ if (el.favhelp && el.favhelpbox){
 el.menu.onclick = drawerOpen;
 el.mask.onclick = drawerClose;
 el.dclose.onclick = drawerClose;
-/* —— 2.490（老板令「有官方的自己不造」）：撤自研「合并」开关（2.489 已废），
-   改直调官方两控件：btn_view＝官方「视图选项」分组⇄列表来回切（列表视图＝
-   扁平一列＝原合并效果）；btn_fold＝官方「收起全部/展开全部」。两钮均走
-   服务端 CDP 点官方界面（抓取轮询 1.19 view_toggle／collapse_all）。 —— */
-el.view.onclick = () => srvOpSend('view_toggle', {}, '官方视图切换', '分组⇄列表');
-el.fold.onclick = () => srvOpSend('collapse_all', {}, '官方收起/展开', '全部组');
+/* —— 2.491（老板令「整个逻辑得做成跟官方的一样」）：撤自研「合并」开关，
+   改直调官方两控件，且与官方同逻辑：
+   ① btn_view＝官方「视图选项」——它是一颗两态主按钮：当前是分组就显示
+      「分组」（能看见文件夹＝老模式），当前是合并（官方叫列表视图）就显示
+      「合并」（全部并成一列）；点它→切到另一态（带目标态精确切，幂等）。
+   ② btn_fold＝官方「收起全部/展开全部」——官方只在分组视图渲染这颗钮，
+      合并视图下官方自己把它摘掉；所以网页端也只在分组视图显示它。
+   两钮都走服务端 CDP 点官方界面（抓取轮询 1.20 view_toggle／collapse_all）。 —— */
+/* 当前官方视图：优先读快照 view（TRAE界面JS 0.22 下发），
+   取不到就按会话列表里有没有文件夹组头行（'f'）判断——与官方同一判据。 */
+function curViewMode(){
+  try {
+    const v = String((S.snap && S.snap.view) || '');
+    if (v === 'group' || v === 'list') return v;
+  } catch(e){}
+  try {
+    const cs = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
+    for (let i = 0; i < cs.length; i++){
+      if (cs[i] && cs[i][0] === 'f') return 'group';
+    }
+    if (cs.length) return 'list';
+  } catch(e){}
+  return 'group';
+}
+/* 按官方视图态刷新两钮：主按钮文案＝当前模式名；收展钮只在分组视图出现。 */
+function syncViewBtns(){
+  const m = curViewMode();
+  if (el.view){
+    const txt = (m === 'list') ? '合并' : '分组';
+    if (el.view.textContent !== txt) el.view.textContent = txt;
+    el.view.classList.toggle('on', m === 'list');
+  }
+  if (el.fold){
+    const show = (m !== 'list');
+    el.fold.style.display = show ? '' : 'none';
+  }
+}
+try { window.syncViewBtns = syncViewBtns; } catch(e){}
+if (el.view){
+  el.view.onclick = () => {
+    const want = (curViewMode() === 'list') ? 'group' : 'list';
+    srvOpSend('view_toggle', {view: want},
+              '官方视图切换', (want === 'list' ? '切合并' : '切分组'));
+  };
+}
+if (el.fold){
+  el.fold.onclick = () => {
+    if (curViewMode() === 'list'){
+      try { flash('合并视图下官方没有「收起/展开全部」，请先切分组', 'var(--orange)'); } catch(e){}
+      return;
+    }
+    srvOpSend('collapse_all', {}, '官方收起/展开', '全部组');
+  };
+}
+syncViewBtns();
 
 /* —— 2.72：📂 工作台浏览改为引用公共独立服务「网页版本地文件查看器」——
    本端原自绘浏览页（bench_ls 逐级拉目录）与入口处理器已删，改由
