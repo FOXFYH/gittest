@@ -1842,10 +1842,21 @@ function ledgerMod(d){
     case 'convs': {                        /* 会话列表（改名/删除触发本地账本清理 H2） */
       if (body && S.snap && typeof S.snap === 'object'){
         if (body.lbmode !== undefined) S.snap.lbmode = String(body.lbmode || '');
-        /* 2.495：接上服务端官方视图态（group/list）。原先服务端已下发、
-           但这里只取 lbmode/convs/convs_full/uids，view 被丢在半路 ⇒
-           网页 S.snap.view 恒空，等于白传（老板要求：不许有看不见的逻辑）。 */
-        if (body.view !== undefined) S.snap.view = String(body.view || '');
+        /* 2.496：官方视图态（group/list）落地。
+           ①优先用服务端下发（TRAE界面JS 0.22 快照带 view）；
+           ②服务端没给就【按本次会话列表自己算】——有文件夹组头行（f）＝分组视图，
+             没有＝列表（合并）。这与官方同一判据（官方分组视图有组头、列表视图 0 个），
+             且列表数据一到就算得出，不依赖任何额外字段、不留看不见的逻辑。 */
+        if (body.view !== undefined && String(body.view || '')){
+          S.snap.view = String(body.view || '');
+        } else if (Array.isArray(body.convs) && body.convs.length){
+          let _v = 'list';
+          for (let _i = 0; _i < body.convs.length; _i++){
+            const _r = body.convs[_i];
+            if (_r && _r[0] === 'f'){ _v = 'group'; break; }
+          }
+          S.snap.view = _v;
+        }
         if (Array.isArray(body.convs)) S.snap.convs = body.convs;
         if (Array.isArray(body.convs_full)) S.snap.convs_full = body.convs_full;
         try {
