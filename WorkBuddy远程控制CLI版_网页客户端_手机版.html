@@ -378,6 +378,8 @@ body.fmsg #fexit{display:block;}
   50%{opacity:.35; transform:scale(.72);}}
 .convo > span:last-child{flex:1; min-width:0; overflow:hidden;
   text-overflow:ellipsis; color:#333;}
+/* 4.93 老板令：备注括号贴着会话名（行 flex gap 6px 显得太松，负边距抵消） */
+.convo .cnote{margin-left:-6px;}
 /* 3.56 老板令：撤掉会话行模型角标（寸土寸金）；准确模型看顶栏模型下拉（curConvModel）。 */
 .convo.folder{color:#0d47a1; font-weight:bold; font-size:13px;}
 .convo.item.act{background:#e3effb; color:var(--blue); font-weight:bold;}
@@ -686,6 +688,7 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
 </div>
 <aside id="drawer" data-page-node-id="VClCJuexXQ02vBOU4OB5Hp">
   <div class="dhdr" data-page-node-id="UX9xJ7WTICEexReuYMmB1i"><b data-page-node-id="cdqe18BGvfIS49PF4TNU1B">会话与操作</b>
+    <button id="btn_stopall" title="特殊情况一键喊停所有对话：停掉全部在跑生成＋登记人工暂停；托管队列暂停自动放行（恢复＝电脑端「模块开关」页重开「智能复工」）" style="margin-right:6px;">⏹ 全停</button>
     <button id="btn_dclose" data-page-node-id="bw5XmI4so1On3gY8Lekl62">✕</button></div>
   <div id="convs" data-page-node-id="IsffT1TgDFvsO7otRBnwGp"></div>
   <div class="dsec srvhead" data-page-node-id="0zAOhFVQ79VNdiCr8Fnrjw">服务端（点击切换操控）
@@ -795,9 +798,20 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
     <fieldset>
       <legend>池子怎么产生（三池分层）</legend>
       <div class="rnote">官方模型中「实测积分倍率」落在 下限～上限 区间内的进<b>初始池</b>；再经「二次人工筛选（打关键字）」得到<b>最终确认列表</b>——只有它参与 429 轮换；模型误用的豁免范围＝初始池＋各对话白名单。</div>
+      <div class="rrow"><span>倍率下限</span><input type="number" id="rk_rlo" min="0" step="0.01" style="width:72px;"><span>倍率上限</span><input type="number" id="rk_rhi" min="0" step="0.01" style="width:72px;"><button id="rk_save_rate">保存倍率条件</button><button id="rk_rescreen">按条件重筛生成池</button></div>
       <div class="rrow"><span>关键字</span><input type="text" id="rk_keys" style="flex:1; min-width:120px;" placeholder="一个空格隔开一个模型，例：Deepseek GLM"><button id="rk_apply">应用二次筛选</button><button id="rk_quick">填 Deepseek GLM</button></div>
       <div class="rstat" id="rk_stat">—</div>
       <div class="rnote" id="rk_pool">—</div>
+    </fieldset>
+    <fieldset>
+      <legend>各账号模型冷静期（列＝池内模型；格＝冷静期结束时刻，空＝不在冷静期）</legend>
+      <div style="max-height:40vh; overflow-y:auto;">
+        <table id="rk_cd" style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead id="rk_cd_head"></thead>
+          <tbody id="rk_cd_body"></tbody>
+        </table>
+      </div>
+      <div class="rnote" id="rk_cd_note">—</div>
     </fieldset>
     <fieldset>
       <legend>轮换规则与上场顺序</legend>
@@ -1545,6 +1559,12 @@ const el = {
   rk_widen: $('rk_widen'), rk_widen_need: $('rk_widen_need'),
   rk_save_sw: $('rk_save_sw'), rk_save_widen: $('rk_save_widen'),
   rk_desc: $('rk_desc'),
+  /* 4.93 老板令（网页版账号管理补全＋一键全停） */
+  rk_rlo: $('rk_rlo'), rk_rhi: $('rk_rhi'),
+  rk_save_rate: $('rk_save_rate'), rk_rescreen: $('rk_rescreen'),
+  rk_cd: $('rk_cd'), rk_cd_head: $('rk_cd_head'), rk_cd_body: $('rk_cd_body'),
+  rk_cd_note: $('rk_cd_note'),
+  btn_stopall: $('btn_stopall'),
   md: $('model_dlg'), md_title: $('md_title'), md_body: $('md_body'),
   md_ok: $('md_ok'),
 };
@@ -1590,6 +1610,7 @@ const SRV_CMD_LABELS = {
   acct_switch: '切换账号', acct_scan: '重扫账号', acct_list: '读取账号列表',
   checkin_all: '批量签到', credits_refresh_all: '批量刷新积分',
   checkin_rules: '积分管理规则',
+  stop_all: '一键全停',
   checkin_state: '读取签到状态', queue_sendnow: '立即插队发送',
   queue_restore: '放回队列', queue_del: '删除队列条目', queue_recall: '取回队列条目'
 };
@@ -5067,6 +5088,7 @@ function renderConvs(rows, conv_unread){
       }
       if (noteTxt){
         const nspan = document.createElement('span');
+        nspan.className = 'cnote';           /* 4.93：贴紧会话名（抵消行 gap） */
         nspan.textContent = '（' + noteTxt + '）';
         d.appendChild(nspan);
       }
@@ -7935,7 +7957,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.59';   /* 3.58（2027-01-01 宿舍换号助手SW·老板 4.89 撤销令）：撤销「穷尽法兜底」——老板原话「穷尽法，无论你是哪一种……只要穷尽到结束了，切另外一种是没有意义的。一个账号穷尽不算穷尽，指的是所有账号的所有模型全部穷尽了」：①「积分管理」子页删「穷尽法兜底」勾；②穷尽后求助勾文案改「全部账号×全部模型都穷尽之后求助登录新账号」；③放宽筛选兜底勾文案口径同步；④rulesDescText 删兜底段（七段→六段）、求助/放宽段改「全部账号×全部模型已穷尽」口径；⑤rulesSave('开关') 不再上送 exhaust_fallback；⑥附带件：新增 pagehide 补发 logout（关标签页立刻告知服务端下线，配合服务端 4.88 在线表 120 秒判下线更实时）。纯前端增量。前版履历： */   /* 3.57（2027-01-01 宿舍换号助手SW·老板 4.86 令）：「批量签到」遥控面板升级为「账号管理」面板——①操作菜单入口与面板标题改名「👤 账号管理」（对齐电脑版顶层分页名）；②面板内加两个子页切换条「✍ 批量签到 / ⚙️ 积分管理」（批量签到原内容原位不动）；③新增「积分管理」子页＝4.82~4.85 全部规则的遥控：关键字二次筛选（空格分隔）＋三池分层说明（初始池/最终列表）、轮换规则（穷尽单账号/穷尽单模型）＋上场顺序（积分高优先/账号列表顺序）＋允许参加轮换的最低积分（0＝随系统，提示系统换号标准）、穷尽法兜底/穷尽后求助/放宽筛选兜底/放宽前提四开关、规则说明七段文案与电脑版 _规则文 逐字对齐；配套服务端 4.86 新命令 checkin_rules（op=get 全量广播 / op=set 按范围落盘，范围＝关键字/规则/最低积分/开关/放宽开关，关键字走 host.应用二次筛选）。纯网页+cmd_router 增量，主流程零改动。前版履历： */   /* 3.56（2027-01-01 老板令）：撤掉网页会话列表每行的模型角标（寸土寸金），行内恢复纯会话名；准确模型仍由顶栏模型下拉按当前会话 curConvModel() 准确跟随（PY 源数据 convs 第7元不变）。前版履历： */   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.60';   /* 3.60（2027-01-01 宿舍换号助手SW·老板 19:5x/20:0x 三条令）：【网页版账号管理补全＋一键全停＋备注紧凑】①「积分管理」子页加一级筛选倍率条件（下限/上限可改，「保存倍率条件」走 checkin_rules 范围=倍率区间；「按条件重筛生成池」走 范围=重筛池＝电脑版同款：重读倍率→按条件筛池→初始池→二次筛→最终池，后台跑完自动回报）；初始池/最终列表显示带实测倍率（模型(0.11x)）；新增「各账号模型冷静期」矩阵表（列＝池内模型、格＝冷静期结束时刻、橙色＝在冷静期，取数随 checkin_rules 广播 倍率表/冷静期 字段）。②「会话与操作」头部加「⏹ 全停」按钮（confirm 防误触）——服务端 stop_all：逐路中止在跑生成＋登记人工暂停（防 429 灌继续）＋关「智能复工」（托管队列暂停自动放行＝真全停；恢复＝电脑端模块开关页重开；4.91 的 30 分钟兜底仍兜底）。③会话行备注括号贴紧会话名（.convo .cnote 负边距抵消行 gap 6px）。纯网页+cmd_router 增量。前版履历： */   /* 3.58（2027-01-01 宿舍换号助手SW·老板 4.89 撤销令）：撤销「穷尽法兜底」——老板原话「穷尽法，无论你是哪一种……只要穷尽到结束了，切另外一种是没有意义的。一个账号穷尽不算穷尽，指的是所有账号的所有模型全部穷尽了」：①「积分管理」子页删「穷尽法兜底」勾；②穷尽后求助勾文案改「全部账号×全部模型都穷尽之后求助登录新账号」；③放宽筛选兜底勾文案口径同步；④rulesDescText 删兜底段（七段→六段）、求助/放宽段改「全部账号×全部模型已穷尽」口径；⑤rulesSave('开关') 不再上送 exhaust_fallback；⑥附带件：新增 pagehide 补发 logout（关标签页立刻告知服务端下线，配合服务端 4.88 在线表 120 秒判下线更实时）。纯前端增量。前版履历： */   /* 3.57（2027-01-01 宿舍换号助手SW·老板 4.86 令）：「批量签到」遥控面板升级为「账号管理」面板——①操作菜单入口与面板标题改名「👤 账号管理」（对齐电脑版顶层分页名）；②面板内加两个子页切换条「✍ 批量签到 / ⚙️ 积分管理」（批量签到原内容原位不动）；③新增「积分管理」子页＝4.82~4.85 全部规则的遥控：关键字二次筛选（空格分隔）＋三池分层说明（初始池/最终列表）、轮换规则（穷尽单账号/穷尽单模型）＋上场顺序（积分高优先/账号列表顺序）＋允许参加轮换的最低积分（0＝随系统，提示系统换号标准）、穷尽法兜底/穷尽后求助/放宽筛选兜底/放宽前提四开关、规则说明七段文案与电脑版 _规则文 逐字对齐；配套服务端 4.86 新命令 checkin_rules（op=get 全量广播 / op=set 按范围落盘，范围＝关键字/规则/最低积分/开关/放宽开关，关键字走 host.应用二次筛选）。纯网页+cmd_router 增量，主流程零改动。前版履历： */   /* 3.56（2027-01-01 老板令）：撤掉网页会话列表每行的模型角标（寸土寸金），行内恢复纯会话名；准确模型仍由顶栏模型下拉按当前会话 curConvModel() 准确跟随（PY 源数据 convs 第7元不变）。前版履历： */   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -9682,6 +9704,15 @@ function onEv(kind, v){
       renderRules(v);
       break;
     }
+    case 'stop_all_done': {                 /* 4.93：一键全停结果 */
+      srvOpDone('stop_all');
+      const _n = (v && v.n) || 0;
+      const _fail = (v && v.fail && v.fail.length) ? ('；失败 ' + v.fail.length + ' 路') : '';
+      flash('一键全停：已停 ' + _n + ' 路对话' + _fail
+            + '；托管队列已暂停自动放行（恢复＝电脑端「模块开关」页重开「智能复工」）',
+            'var(--orange)', 8000);
+      break;
+    }
     case 'checkin_all': {                   /* 1.99：批量签到/批量刷新 进度（本地后台执行） */
       srvOpDone('checkin_all'); srvOpDone('credits_refresh_all');
       S.checkin_all_busy = false;
@@ -10872,14 +10903,60 @@ function renderRules(d){
   if (el.rk_widen) el.rk_widen.checked = d.exhaust_widen !== false;
   if (el.rk_widen_need) el.rk_widen_need.checked = d.exhaust_widen_need_points !== false;
   const 初 = d.初始池 || [], 终 = d.最终池 || [];
+  /* 4.93 老板令：倍率条件回填＋池内模型带实测倍率＋各账号模型冷静期矩阵 */
+  const rmap = d.倍率表 || {};
+  const 带率 = arr => arr.map(m => (rmap[m] ? (m + '(' + rmap[m] + ')') : m));
+  if (el.rk_rlo && d.倍率下限 != null) el.rk_rlo.value = String(+d.倍率下限);
+  if (el.rk_rhi && d.倍率上限 != null) el.rk_rhi.value = String(+d.倍率上限);
   if (el.rk_pool)
-    el.rk_pool.textContent = '当前初始池 ' + 初.length + ' 个（豁免误用）：' + (初.join('、') || '（空）')
-      + '\n最终轮换列表 ' + 终.length + ' 个（只有它参与轮换）：' + (终.join('、') || '（空）');
+    el.rk_pool.textContent =
+      '倍率条件 ' + ((d.倍率下限 != null && isFinite(+d.倍率下限)
+                      && d.倍率上限 != null && isFinite(+d.倍率上限))
+        ? ((+d.倍率下限) + ' ~ ' + (+d.倍率上限) + 'x') : '（未取到）')
+      + '\n当前初始池 ' + 初.length + ' 个（豁免误用）：' + (带率(初).join('、') || '（空）')
+      + '\n最终轮换列表 ' + 终.length + ' 个（只有它参与轮换）：' + (带率(终).join('、') || '（空）');
+  renderCd(d);
   if (el.rk_stat){
     if (d.op === 'set') el.rk_stat.textContent = d.说明 ? ('已保存：' + d.说明) : '已保存';
-    else if (d.op === 'get') el.rk_stat.textContent = '已读取当前规则';
+    else if (d.op === 'get') el.rk_stat.textContent = d.说明 ? d.说明 : '已读取当前规则';
   }
   if (el.rk_desc) el.rk_desc.textContent = rulesDescText(d);
+}
+/* 4.93 老板令：各账号模型冷静期矩阵（列＝池内模型，格＝冷静期结束时刻） */
+function renderCd(d){
+  const cd = d && d.冷静期;
+  if (!el.rk_cd_head || !el.rk_cd_body) return;
+  if (!cd || !cd.池 || !cd.池.length){
+    el.rk_cd_head.innerHTML = '';
+    el.rk_cd_body.innerHTML = '<tr><td style="padding:6px; color:#999;">（没有拿到池子/账号数据）</td></tr>';
+    if (el.rk_cd_note) el.rk_cd_note.textContent = '—';
+    return;
+  }
+  const 池 = cd.池, 行 = cd.行 || [];
+  let th = '<tr><th style="text-align:left; padding:4px 6px; border-bottom:1px solid #dfe3e8; white-space:nowrap;">账号名称</th>';
+  池.forEach(m => { th += '<th style="padding:4px 6px; border-bottom:1px solid #dfe3e8; white-space:nowrap;">'
+    + (rmap[m] ? (m + '(' + rmap[m] + ')') : m) + '</th>'; });
+  th += '</tr>';
+  el.rk_cd_head.innerHTML = th;
+  let tb = '';
+  if (!行.length){
+    tb = '<tr><td colspan="' + (池.length + 1) + '" style="padding:6px; color:#999;">（没有账号在冷静期）</td></tr>';
+  } else {
+    行.forEach(r => {
+      tb += '<tr><td style="padding:4px 6px; border-bottom:1px solid #eef1f4; white-space:nowrap;">'
+        + String(r.名称 || r.账号 || '') + '</td>';
+      池.forEach(m => {
+        const v = (r.格 || {})[m] || '';
+        tb += '<td style="padding:4px 6px; border-bottom:1px solid #eef1f4; text-align:center;'
+          + (v ? ' color:#c77700; white-space:nowrap;' : ' color:#bbb;') + '">'
+          + (v || '—') + '</td>';
+      });
+      tb += '</tr>';
+    });
+  }
+  el.rk_cd_body.innerHTML = tb;
+  if (el.rk_cd_note)
+    el.rk_cd_note.textContent = '共 ' + 行.length + ' 个账号 × ' + 池.length + ' 个池内模型；橙色＝在冷静期（到点自动解禁）。';
 }
 function rulesSave(范围, extra){
   if (srvNeedOnline('保存积分规则')) return;
@@ -10891,6 +10968,32 @@ el.rk_apply.onclick = () =>
 el.rk_quick.onclick = () => {
   if (el.rk_keys) el.rk_keys.value = 'Deepseek GLM';
   rulesSave('关键字', {关键字: 'Deepseek GLM'});
+};
+/* 4.93 老板令：网页端可改一级筛选倍率条件＋按条件重筛生成池 */
+function rkRateVals(){
+  const lo = el.rk_rlo ? parseFloat(el.rk_rlo.value) : NaN;
+  const hi = el.rk_rhi ? parseFloat(el.rk_rhi.value) : NaN;
+  return {lo: lo, hi: hi,
+          ok: isFinite(lo) && isFinite(hi) && lo >= 0 && hi >= 0 && lo <= hi};
+}
+el.rk_save_rate.onclick = () => {
+  const v = rkRateVals();
+  if (!v.ok){ flash('倍率条件没存成：下限/上限须为非负数字且下限≤上限', 'var(--red)'); return; }
+  rulesSave('倍率区间', {pool_rate_min: v.lo, pool_rate_max: v.hi});
+};
+el.rk_rescreen.onclick = () => {
+  if (srvNeedOnline('按条件重筛生成池')) return;
+  const v = rkRateVals();
+  if (!v.ok){ flash('倍率条件无效：下限/上限须为非负数字且下限≤上限', 'var(--red)'); return; }
+  if (!confirm('按倍率 ' + v.lo + '~' + v.hi + 'x 重筛生成池？\n（会重读模型倍率并重写初始池/最终轮换列表，约几秒~十几秒）')) return;
+  srvOpSend('checkin_rules', {op: 'set', 范围: '重筛池',
+            pool_rate_min: v.lo, pool_rate_max: v.hi}, '按条件重筛生成池');
+};
+/* 4.93 老板令：一键全停——特殊情况喊停所有对话 */
+el.btn_stopall.onclick = () => {
+  if (srvNeedOnline('一键全停')) return;
+  if (!confirm('确定喊停【所有】对话？\n——停掉全部在跑生成＋登记人工暂停；托管队列暂停自动放行（智能复工关）。\n恢复：电脑端「模块开关」页重开「智能复工」。')) return;
+  srvOpSend('stop_all', {}, '一键全停');
 };
 el.rk_save_rule.onclick = () => rulesSave('规则', {
   rotate_rule: el.rk_rule ? el.rk_rule.value : 'exhaust_account',
