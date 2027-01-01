@@ -260,6 +260,10 @@ function selectConvByRow(title, sid, sKey, opt){
   return true;
 }
 function renderConvs(rows, conv_unread, conv_unread_ids){
+  /* 2.491：每次重绘会话列表都同步一次官方视图钮态（主按钮文案＋收展钮显隐）。
+     放在最前：即便下面因参数提前返回，按钮文案也已经对齐官方真实视图。 */
+  try { if (typeof window.syncViewBtns === 'function') window.syncViewBtns(); } catch(e){}
+
   const _cf0 = (S.snap && Array.isArray(S.snap.convs_full)) ? S.snap.convs_full : null;
   const _hasUnread = Array.isArray(conv_unread) || Array.isArray(conv_unread_ids);
   /* 2026-12-18（老板铁律）：服务器维度只认实例号，不再拼服务器名/端口。 */
