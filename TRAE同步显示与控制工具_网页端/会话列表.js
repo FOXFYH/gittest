@@ -42,65 +42,6 @@ function dupTag(title, sid){
     return /^\d{4}$/.test(u) ? u : s.slice(-4);
   } catch(e){ return ''; }
 }
-/* 2.489（老板令·文件夹合并开关）：状态存 localStorage（键 trae_webm_foldermerge，
-   '1'=开），默认关＝按文件夹分组维持现状（留退路）。UI＝抽屉头「会话与操作」行、
-   ✕ 左侧的「合并」按钮（btn_fmrg），点击逻辑在 上线与界面.js；排序在 renderConvs。 */
-function fmrgMergeOn(){
-  try { return localStorage.getItem('trae_webm_foldermerge') === '1'; } catch(e){ return false; }
-}
-/* 2.489：行 mid 前 8 位十六进制＝Unix 秒（与 lbSortMsgs 同一口径），无 mid 返 0。 */
-function _cvMidSec(m){
-  try {
-    const d = String((Array.isArray(m) ? m[6] : '') || '').toLowerCase();
-    if (!/^[0-9a-f]{8}/.test(d)) return 0;
-    const s = parseInt(d.slice(0, 8), 16);
-    return isNaN(s) ? 0 : s;
-  } catch(e){ return 0; }
-}
-/* 2.489：合并模式的每会话最后消息时间（Unix 秒）。一次全量扫本地已有数据：
-   ① LB.rows 账本桶（键＝服务器|终身号 或 服务器|会话名）——桶内最后一条带 mid 的行；
-   ② 内存存帧 _frameMem（缓存.js）——帧内最后一条 mid，帧 _uid/_title 同记。
-   返回 {uid:{终身号/尾段:秒}, ttl:{内部名:秒}}；本地没有证据的会话取不到时间，不猜。 */
-function _cvMergeTsMaps(){
-  const out = {uid: {}, ttl: {}};
-  try {
-    const _tag = (typeof lbSrvTag === 'function') ? String(lbSrvTag() || '') : '';
-    const _pfx = _tag ? (_tag + '|') : '';
-    Object.keys(LB.rows || {}).forEach(k => {
-      const _rs = LB.rows[k];
-      if (!Array.isArray(_rs) || !_rs.length) return;
-      let tail = String(k || '');
-      if (_pfx && tail.indexOf(_pfx) === 0) tail = tail.slice(_pfx.length);
-      else if (tail.indexOf('|') >= 0) tail = tail.slice(tail.indexOf('|') + 1);
-      let sec = 0;
-      for (let i = _rs.length - 1; i >= 0 && !sec; i--){
-        const rd = _rs[i];
-        if (!Array.isArray(rd)) continue;
-        for (let j = rd.length - 1; j >= 0; j--){
-          const s = _cvMidSec(rd[j]);
-          if (s){ sec = s; break; }
-        }
-      }
-      if (sec && tail && !out.uid[tail]) out.uid[tail] = sec;
-    });
-    if (typeof _frameMem !== 'undefined'){
-      Object.keys(_frameMem || {}).forEach(k => {
-        const fr = _frameMem[k];
-        if (!fr || !Array.isArray(fr.msgs)) return;
-        let sec = 0;
-        for (let i = fr.msgs.length - 1; i >= 0 && !sec; i--){
-          const s = _cvMidSec(fr.msgs[i]);
-          if (s){ sec = s; break; }
-        }
-        if (!sec) return;
-        const _u = String(fr._uid || ''), _t = String(fr._title || '');
-        if (_u && sec > (out.uid[_u] || 0)) out.uid[_u] = sec;
-        if (_t && sec > (out.ttl[_t] || 0)) out.ttl[_t] = sec;
-      });
-    }
-  } catch(e){}
-  return out;
-}
 
 /* 会话行节点：结构固定（灯 span + 名称 span），复用后只改内容/类名/dataset，
    不销毁重建 */
@@ -351,42 +292,6 @@ function renderConvs(rows, conv_unread, conv_unread_ids){
     });
   } catch(e){}
   const _qFp = Object.keys(_qmap).sort().map(s => s + ':' + _qmap[s]).join('|');
-  /* 2.489 文件夹合并（老板令）：开＝忽略文件夹分组，全部会话扁平一列，按
-     「每会话最后一条消息时间」倒序——谁最后聊天谁置顶；关＝下面的原分组逻辑
-     一字不动（默认）。时间证据只用本地已有数据（服务端零改动）：账本桶/存帧的
-     行 mid（前 8 位十六进制＝Unix 秒）＋思维灯 busy（＝此刻正在聊天，视作当前
-     时刻顶到最上）；本地取不到时间证据的会话不猜，按原顺序垫底。 */
-  if (typeof fmrgMergeOn === 'function' && fmrgMergeOn() && rows.length){
-    const _maps = _cvMergeTsMaps();
-    const _nowS = Math.floor(Date.now() / 1000);
-    const _flat = [];
-    for (let _mi = 0; _mi < rows.length; _mi++){
-      const _mr = rows[_mi];
-      if (_mr && _mr[0] === 'c') _flat.push({r: _mr, i: _mi, ts: 0});
-    }
-    _flat.forEach(e => {
-      const _msid = (typeof convRowSid === 'function') ? convRowSid(e.r) : String(e.r[4] || '');
-      const _mttl = String(e.r[1] || '');
-      const _msKey = 稳定键(e.r[4], _mttl);
-      const _mcfx = cfRows ? cfRows.find(o => o && (
-        (e.r[4] && o.sid === e.r[4]) || (_msKey && o.stable === _msKey))) : null;
-      const _mu = _cvUidOf(_msid, _mttl, _mcfx) || _cvSid4(_msid);
-      let _mts = (_mu && _maps.uid[_mu]) || _maps.uid[_mttl] || _maps.ttl[_mttl] || 0;
-      let _mlight = (S.sigLight && _msid && S.sigLight[_msid] != null)
-        ? String(S.sigLight[_msid] || '')
-        : ((_mcfx && _mcfx.status && _mcfx.status.light) || String(e.r[3] || ''));
-      if (_mlight === 'run') _mlight = 'busy';
-      if (_mlight === 'busy') _mts = Math.max(_mts, _nowS);
-      e.ts = _mts;
-    });
-    _flat.sort((a, b) => {
-      if (a.ts && b.ts) return (a.ts !== b.ts) ? (b.ts - a.ts) : (a.i - b.i);
-      if (a.ts !== b.ts) return a.ts ? -1 : 1;   /* 有时间证据的在前，没有的垫底 */
-      return a.i - b.i;
-    });
-    rows = _flat.map(e => e.r);   /* 后续原循环只见纯会话行序列：无文件夹头、不缩进，
-                                     灯/未读/排队角标/备注/定时/复用节点全部继承 */
-  }
 
   const key = rows.map(r => r.join('|')).join('#')
     + '#ur:' + Array.from(ur).sort().join('|')
