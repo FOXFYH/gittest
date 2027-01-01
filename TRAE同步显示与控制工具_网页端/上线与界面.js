@@ -664,9 +664,16 @@ el.dclose.onclick = drawerClose;
 /* 真实态：服务端快照 view 优先；取不到就按会话列表有没有文件夹组头行（f）
    判断——与官方同一判据（官方分组视图有组头，列表视图 0 个）。 */
 function curViewReal(){
-  /* 2.493：判据顺序＝会话列表优先。列表就是屏幕上真实画出来的东西，
-     一变就跟着变；服务端 view 字段只作「列表还没到」时的兜底
-     （实测它有 3~5 秒滞后，若让它优先会把刚切好的状态压回去）。 */
+  /* 2.497：判据顺序＝服务端 view 优先。view 是服务端【直接从官方界面 DOM 读】
+     的权威值（`.task-list-group-header` 存在＝分组，否则列表），且 抓取轮询 1.22
+     起切换后会先等官方真达目标态再采快照，值与官方同步。
+     反面教训：先前让它当兜底、以「会话列表有没有组头行」为主判据，一旦服务端
+     缓存的列表还是上一次视图的（比如官方已回分组、缓存仍是列表版 50 行无组头），
+     就会把按钮判反。列表行只作 view 缺失时的兜底。 */
+  try {
+    const v = String((S.snap && S.snap.view) || '');
+    if (v === 'group' || v === 'list') return v;
+  } catch(e){}
   try {
     const cs = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
     if (cs.length){
@@ -675,10 +682,6 @@ function curViewReal(){
       }
       return 'list';
     }
-  } catch(e){}
-  try {
-    const v = String((S.snap && S.snap.view) || '');
-    if (v === 'group' || v === 'list') return v;
   } catch(e){}
   return 'group';
 }
