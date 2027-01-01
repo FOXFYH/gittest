@@ -524,6 +524,26 @@ el.launch.onclick = () => {       // 拉起/重启当前目标（远程 boot）
      同一函数同一参数），杜绝页面陈旧目标触发宿主级杀进程 */
   srvOpSendJson({t: 'boot'}, '拉起');
 };
+/* 2.500（老板令「对话列表：文件夹内的对话有新的回复，就带着整个文件夹上去」）：
+   文件夹置顶开关。localStorage 键 trae_webm_foldrank（缺省/'1'=开，'0'=关＝官方原序，
+   默认开）。只影响网页端分组视图的显示层重排（会话列表.js foldRankOn/_cvFoldRankRows），
+   服务端零改动、不动 TRAE 官方界面。 */
+if (el.foldrank){
+  const _frTxt = on => { el.foldrank.textContent = '📌 文件夹置顶：' + (on ? '开' : '关'); };
+  _frTxt(foldRankOn());
+  el.foldrank.onclick = () => {
+    try { localStorage.setItem('trae_webm_foldrank', foldRankOn() ? '0' : '1'); } catch(e){}
+    const on = foldRankOn();
+    _frTxt(on);
+    S.convs_key = null;                    /* 强制重绘，重排立刻生效 */
+    try {
+      if (S.snap && Array.isArray(S.snap.convs))
+        renderConvs(S.snap.convs, S.snap.conv_unread, S.snap.conv_unread_ids);
+    } catch(e){}
+    flash('文件夹置顶：' + (on ? '开——有新回复的文件夹整体上浮'
+                              : '关——恢复官方原始顺序'), 'var(--blue)');
+  };
+}
 el.box.onchange = () => {                 // 切换目标：在线直接切/离线确认拉起
   const box = el.box.value;
   if (box === S.box || S.busy){ el.box.value = S.box; return; }
@@ -709,8 +729,11 @@ function syncViewBtns(){
     el.view.classList.toggle('on', m === 'list');
   }
   if (el.fold){
+    /* 2.500：合并视图下全展钮不再整颗摘掉（原 display:none），改 visibility:hidden
+       隐形占位——DOM 里全展在分组左边（2.500 两钮互换），占位保留才能让
+       分组/✕ 位置像素级不动，杜绝「全展一隐藏分组就跳位」 */
     const show = (m !== 'list');
-    el.fold.style.display = show ? '' : 'none';
+    el.fold.style.visibility = show ? '' : 'hidden';
   }
 }
 try { window.syncViewBtns = syncViewBtns; } catch(e){}
