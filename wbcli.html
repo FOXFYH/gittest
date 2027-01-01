@@ -378,13 +378,7 @@ body.fmsg #fexit{display:block;}
   50%{opacity:.35; transform:scale(.72);}}
 .convo > span:last-child{flex:1; min-width:0; overflow:hidden;
   text-overflow:ellipsis; color:#333;}
-/* 2027-01-01 老板指令D：会话行里的「该会话真实模型」角标。
-   旧显示整列吃全局回落值（所有会话都被说成同一个 GLM）＝显示不准；
-   现在逐会话读服务端 convs 行第7元（真源＝config.model_by_sid）。
-   账号不进会话行：WorkBuddy 单一登录态、切号全局生效，所有会话同一账号。 */
-.convo > span.std-model{flex:none; font-size:11px; line-height:1; margin-left:3px;
-  color:var(--blue); opacity:.8; vertical-align:middle;
-  font-family:ui-monospace,Menlo,Consolas,monospace;}
+/* 3.56 老板令：撤掉会话行模型角标（寸土寸金）；准确模型看顶栏模型下拉（curConvModel）。 */
 .convo.folder{color:#0d47a1; font-weight:bold; font-size:13px;}
 .convo.item.act{background:#e3effb; color:var(--blue); font-weight:bold;}
 .dsec{flex:none; padding:6px 12px 2px; color:var(--gray); font-size:12px;
@@ -4992,20 +4986,9 @@ function renderConvs(rows, conv_unread){
       const noteTxt = notes[title] || '';
       tspan.textContent = (pins[title] ? '📌 ' : '') + (disp || title);
       d.appendChild(tspan);
-      /* 2027-01-01 老板指令D：会话名后追加**该会话真实模型**角标。
-         第7元＝服务端 model_for(sid)（真源 config.model_by_sid）；旧显示整列
-         吃全局回落值（所有会话都被说成同一个 GLM）＝显示不准。
-         账号不逐行写：WorkBuddy 单一登录态、切号全局生效，所有会话同一账号。 */
-      const mdl = (r.length > 6) ? (r[6] || '') : '';
-      if (mdl){
-        const mspan = document.createElement('span');
-        mspan.className = 'std-model';
-        mspan.textContent = modelShort(mdl);
-        mspan.title = '本会话实际模型：' + mdl
-          + '\n登录账号：' + (S.acct || '—')
-          + '（账号为全局登录态，所有会话共用同一个账号）';
-        d.appendChild(mspan);
-      }
+      /* 2027-01-01 3.56 老板令：「对话列表每一行安排模型显示真不需要，寸土寸金」
+         ——撤掉会话行模型角标，行内只留状态灯＋会话名；准确模型由顶栏模型下拉
+         （curConvModel() 读 convs 第7元＝model_for(sid)）准确跟随当前会话。 */
       /* 2.82：定时闹钟不再占行首（会话名才能左对齐），改挂在名称之后、备注之前。
          3.36（学 TRAE 同款）：多条定时显「⏰×n」，一条只显 ⏰。 */
       if (schedCnt[title]){
@@ -7885,7 +7868,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.55';   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.56';   /* 3.56（2027-01-01 老板令）：撤掉网页会话列表每行的模型角标（寸土寸金），行内恢复纯会话名；准确模型仍由顶栏模型下拉按当前会话 curConvModel() 准确跟随（PY 源数据 convs 第7元不变）。前版履历： */   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
