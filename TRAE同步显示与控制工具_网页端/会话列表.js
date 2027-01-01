@@ -259,10 +259,148 @@ function selectConvByRow(title, sid, sKey, opt){
   if (!opt.keepDrawer) drawerClose();
   return true;
 }
+/* ============ 2.500：文件夹随内部最新回复整体置顶（老板令） ============
+   老板令原文「我们的对话列表，文件夹内的对话有新的回复，就带着整个文件夹上去」。
+   仅网页端分组视图的【显示层重排】：服务端零改动、不动 TRAE 官方界面。
+   排序规则：每个文件夹组按「组内对话的最新消息时间」倒序稳定排序，最新的组排
+   最前；顶层（不属于任何文件夹）对话保持原相对顺序与原位置；组内对话顺序不变。
+   时间数据源结论：快照 convs 行（[kind,名,折叠flag,灯,sid,终身号?]）与 convs_full
+   （只有 status.light/unread/schedule）都没有服务端最后消息时间字段，所以用本机
+   证据（与 2.489 合并排序同一口径，mid 前 8 位十六进制＝Unix 秒，midSec() 唯一口径）：
+     ① 小账本桶 LB.rows（键＝lbRowsKey(终身号)／lbRowsKey(名称)，桶＝消息行数组，
+        行 m[6]＝mid——与账本核对.js 读写同一构造）；
+     ② 内存存帧 _frameMem（键＝frame|tag|稳定键，frame.msgs 同构）与 _frameMemByTitle；
+     ③ 思维灯 busy（S.sigLight 或 convs_full.status.light === 'run'）＝正在输出，
+        视作此刻，顶到最上。
+   从未打开过的会话三处都无证据→不猜：组时间记 0，不参与顶上去，稳定排序保持
+   原相对顺序（垫底）。开关 trae_webm_foldrank：'0'=关（官方原序），缺省=开。 —— */
+function foldRankOn(){
+  try { return localStorage.getItem('trae_webm_foldrank') !== '0'; } catch(e){ return true; }
+}
+/* 桶/帧引用级 memo：同一数组对象引用没变就沿用上次秒数，高频重绘不反复翻桶 */
+const _cvSecMemo = {};
+function _cvArrSec(tag, arr){
+  const m = _cvSecMemo[tag] || (_cvSecMemo[tag] = {});
+  if (m.ref === arr && m.sec != null) return m.sec;
+  let s = 0;
+  if (Array.isArray(arr)){
+    for (let i = 0; i < arr.length; i++){
+      const v = midSec(msgMid(arr[i]));
+      if (isFinite(v) && v > s) s = v;
+    }
+  }
+  m.ref = arr; m.sec = s;
+  return s;
+}
+/* 单会话最后消息时间（Unix 秒；0＝本机无证据，不猜） */
+function _cvLastSec(sKey, sid, title, uid, busy){
+  if (busy) return Math.floor(Date.now() / 1000);
+  let best = 0, v = 0;
+  try {
+    if (typeof _lbRowsKey === 'function' && typeof LB === 'object' && LB && LB.rows){
+      if (uid){ v = _cvArrSec('lb|' + _lbRowsKey(String(uid), ''), LB.rows[_lbRowsKey(String(uid), '')]); if (v > best) best = v; }
+      if (title){ v = _cvArrSec('lb|' + _lbRowsKey('', String(title)), LB.rows[_lbRowsKey('', String(title))]); if (v > best) best = v; }
+    }
+  } catch(e){}
+  try {
+    if (typeof _frameMemKey === 'function' && typeof _frameMem === 'object'){
+      const ks = [sKey, sid, uid];
+      for (let i = 0; i < ks.length; i++){
+        const k = String(ks[i] || '');
+        if (!k) continue;
+        const fr = _frameMem[_frameMemKey(k)];
+        if (fr){ v = _cvArrSec('fr|' + k, fr.msgs); if (v > best) best = v; }
+      }
+    }
+    if (typeof _frameTitleKey === 'function' && typeof _frameMemByTitle === 'object' && title){
+      const fr = _frameMemByTitle[_frameTitleKey(String(title))];
+      if (fr){ v = _cvArrSec('frt|' + title, fr.msgs); if (v > best) best = v; }
+    }
+  } catch(e){}
+  return best;
+}
+/* 分组视图行序重排（骨架槽位法）：把 rows 切成块——顶层 c 行块 / 文件夹组块
+   （f 行＋其后连续 c 行，折叠组的子行也随块走）；顶层块原位不动，组块之间按
+   组最新时间倒序稳定重排后填回组槽位。返回新数组，不改入参、不动行内容。
+   服务端折叠帧不下发子行时，组时间沿用 _cvFold[fk].kids 上次展开缓存（解包 {r,i}），
+   仅用于算时间，显示序列仍只用本帧行。
+   注：同名文件夹组按显示位重新编号（主循环 _fRun 现行口径），同名组换位时折叠
+   意图键会短暂串组——「同名组＋都开过折叠＋换位」三者叠加才发生，点一下即自愈
+   （服务端 flag 是权威），罕见可接受。 */
+function _cvFoldRankRows(rows){
+  const slots = [], groups = [];
+  const fCnt = {};
+  let cur = null;
+  for (let i = 0; i < rows.length; i++){
+    const r = rows[i] || [];
+    if (r[0] === 'f'){
+      const ft = String(r[1] || '');
+      fCnt[ft] = (fCnt[ft] || 0) + 1;
+      cur = {f: r, kids: [], fk: 'f|' + ft + '#' + fCnt[ft]};
+      groups.push(cur);
+      slots.push({k: 'g', g: cur});
+      continue;
+    }
+    if (cur) cur.kids.push(r);
+    else slots.push({k: 'r', r: r});
+  }
+  if (groups.length < 2) return rows;      /* 没有或只有一个组＝无序可排 */
+  const cfRows = (S.snap && Array.isArray(S.snap.convs_full)) ? S.snap.convs_full : null;
+  const sigMap = (S.sigLight && typeof S.sigLight === 'object') ? S.sigLight : null;
+  groups.forEach(g => {
+    let mt = 0;
+    const calc = r => {
+      if (!r || !r.length) return;
+      const sid = String(r[4] || ''), title = String(r[1] || ''), st = String(r[3] || '');
+      let busy = false;
+      try {
+        let light = (sigMap && sid && sigMap[sid] != null) ? String(sigMap[sid] || '') : '';
+        if (!light){
+          const cf = cfRows ? cfRows.find(o => o && ((sid && o.sid === sid)
+            || (String(o.stable || '') === 稳定键(sid, title)))) : null;
+          light = (cf && cf.status) ? String(cf.status.light || '') : '';
+        }
+        if (!light) light = st;
+        busy = (light === 'run');
+      } catch(e){ busy = false; }
+      const uid = (/^\d{4}$/.test(String(r[5] || ''))) ? String(r[5]) : '';
+      let t = _cvLastSec(稳定键(sid, title), sid, title, uid, busy);
+      /* 快照行第 7 位若带服务端时间证据（mid 等），取两者更大者——服务端时间
+         比本机缓存权威，本机从没打开过的会话也能凭它参与排序 */
+      try { const mv = midSec(String(r[6] || '')); if (isFinite(mv) && mv > t) t = mv; } catch(e){}
+      if (t > mt) mt = t;
+    };
+    g.kids.forEach(calc);
+    const kb = ((_cvFold[g.fk] || {}).kids) || [];
+    kb.forEach(k => { if (k && k.r) calc(k.r); });
+    g.t = mt;
+  });
+  const ranked = groups.slice().sort((a, b) => (b.t || 0) - (a.t || 0));  /* 稳定：同键保持原序 */
+  const out = [];
+  let gi = 0;
+  slots.forEach(sl => {
+    if (sl.k === 'r'){ out.push(sl.r); return; }
+    const g = ranked[gi++];
+    out.push(g.f);
+    g.kids.forEach(r => out.push(r));
+  });
+  return out;
+}
 function renderConvs(rows, conv_unread, conv_unread_ids){
   /* 2.491：每次重绘会话列表都同步一次官方视图钮态（主按钮文案＋收展钮显隐）。
      放在最前：即便下面因参数提前返回，按钮文案也已经对齐官方真实视图。 */
   try { if (typeof window.syncViewBtns === 'function') window.syncViewBtns(); } catch(e){}
+  /* 2.500：文件夹置顶重排（trae_webm_foldrank，默认开；'0'=关）。只在分组视图生效
+     （合并视图官方自己排序，无组可排）。重排后的行序直接覆盖入参 rows，后续
+     key/绘制全走新序——组换位时 key（含行序）自动变化触发重绘；组内时间变化
+     但行序不变时显示本就不变，不白刷。任何异常都回退官方原序。 */
+  try {
+    if (foldRankOn() && rows && rows.length > 2
+        && (typeof curViewReal !== 'function' || curViewReal() !== 'list')){
+      const _rv = _cvFoldRankRows(rows);
+      if (_rv && _rv !== rows) rows = _rv;
+    }
+  } catch(e){}
 
   const _cf0 = (S.snap && Array.isArray(S.snap.convs_full)) ? S.snap.convs_full : null;
   const _hasUnread = Array.isArray(conv_unread) || Array.isArray(conv_unread_ids);
