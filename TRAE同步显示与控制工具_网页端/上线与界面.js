@@ -651,19 +651,12 @@ if (el.favhelp && el.favhelpbox){
 el.menu.onclick = drawerOpen;
 el.mask.onclick = drawerClose;
 el.dclose.onclick = drawerClose;
-/* —— 2.489：文件夹合并开关（老板令）。按钮在抽屉头「会话与操作」行、✕ 左侧。
-   开＝所有文件夹的对话合成一个列表、谁最后聊天谁置顶（排序在 会话列表.js）；
-   关＝按文件夹分组（现状，留退路）。状态键 trae_webm_foldermerge（'1'=开）。 —— */
-el.fmrg.classList.toggle('on', (typeof fmrgMergeOn === 'function') && fmrgMergeOn());
-el.fmrg.onclick = () => {
-  const on = !(typeof fmrgMergeOn === 'function' && fmrgMergeOn());
-  try { localStorage.setItem('trae_webm_foldermerge', on ? '1' : '0'); } catch(e){}
-  el.fmrg.classList.toggle('on', on);
-  S.convs_key = null;
-  try { renderConvs(S.snap.convs || [], S.snap.conv_unread, S.snap.conv_unread_ids); } catch(e){}
-  flash(on ? '文件夹合并：开——全部对话合成一列，谁最后聊天谁置顶'
-           : '文件夹合并：关——恢复按文件夹分组', on ? 'var(--blue)' : '');
-};
+/* —— 2.490（老板令「有官方的自己不造」）：撤自研「合并」开关（2.489 已废），
+   改直调官方两控件：btn_view＝官方「视图选项」分组⇄列表来回切（列表视图＝
+   扁平一列＝原合并效果）；btn_fold＝官方「收起全部/展开全部」。两钮均走
+   服务端 CDP 点官方界面（抓取轮询 1.19 view_toggle／collapse_all）。 —— */
+el.view.onclick = () => srvOpSend('view_toggle', {}, '官方视图切换', '分组⇄列表');
+el.fold.onclick = () => srvOpSend('collapse_all', {}, '官方收起/展开', '全部组');
 
 /* —— 2.72：📂 工作台浏览改为引用公共独立服务「网页版本地文件查看器」——
    本端原自绘浏览页（bench_ls 逐级拉目录）与入口处理器已删，改由
