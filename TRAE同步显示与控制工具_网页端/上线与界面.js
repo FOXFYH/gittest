@@ -711,10 +711,17 @@ function syncViewBtns(){
   }
 }
 try { window.syncViewBtns = syncViewBtns; } catch(e){}
+/* 2.494：定时校正。会话列表推送有 3~5 秒滞后、且不一定每次都触发重绘，
+   光靠渲染时机同步会让按钮停在旧态。每 1.2 秒对一次，成本只是两个
+   DOM 属性读写，肉眼无感，但保证最终一定与官方一致。 */
+try { setInterval(() => { try { syncViewBtns(); } catch(e){} }, 1200); } catch(e){}
 if (el.view){
   el.view.onclick = () => {
-    const want = (curViewMode() === 'list') ? 'group' : 'list';
-    /* 2.492：先乐观翻面（点了就有反应），命令在途时按钮已是目标态 */
+    /* 2.494：翻转方向按【按钮当前显示的文字】算——用户看到「分组」就切到合并，
+       看到「合并」就切到分组。这样连点也不会算错（早先按快照算，快照滞后
+       会导致第二下方向反掉、点了像没反应）。 */
+    const shown = (el.view.textContent === '合并') ? 'list' : 'group';
+    const want = (shown === 'list') ? 'group' : 'list';
     try { S._viewOpt = want; S._viewOptAt = Date.now(); } catch(e){}
     syncViewBtns();
     srvOpSend('view_toggle', {view: want},
