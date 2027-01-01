@@ -378,6 +378,13 @@ body.fmsg #fexit{display:block;}
   50%{opacity:.35; transform:scale(.72);}}
 .convo > span:last-child{flex:1; min-width:0; overflow:hidden;
   text-overflow:ellipsis; color:#333;}
+/* 2027-01-01 老板指令D：会话行里的「该会话真实模型」角标。
+   旧显示整列吃全局回落值（所有会话都被说成同一个 GLM）＝显示不准；
+   现在逐会话读服务端 convs 行第7元（真源＝config.model_by_sid）。
+   账号不进会话行：WorkBuddy 单一登录态、切号全局生效，所有会话同一账号。 */
+.convo > span.std-model{flex:none; font-size:11px; line-height:1; margin-left:3px;
+  color:var(--blue); opacity:.8; vertical-align:middle;
+  font-family:ui-monospace,Menlo,Consolas,monospace;}
 .convo.folder{color:#0d47a1; font-weight:bold; font-size:13px;}
 .convo.item.act{background:#e3effb; color:var(--blue); font-weight:bold;}
 .dsec{flex:none; padding:6px 12px 2px; color:var(--gray); font-size:12px;
@@ -2940,6 +2947,23 @@ function curConvId(){
   return '';
 }
 
+/* 2027-01-01 老板指令D：**当前会话**的真实模型（每会话独立）。
+   取会话行第7元（服务端 model_for(sid)，真源 config.model_by_sid）；
+   找不到才回落快照顶层 model（全局值）。旧显示恒吃全局值——7 个会话
+   被说成同一个 GLM，实际各自 minimax/kimi/mimo，那才是「显示不准」的根因。 */
+function curConvModel(){
+  let sid = '';
+  try { sid = String(sendConvId() || ''); } catch(e){}
+  if (!sid) sid = String(curConvId() || '');
+  if (sid){
+    const rows = (S.snap && Array.isArray(S.snap.convs)) ? S.snap.convs : [];
+    for (const r of rows)
+      if (Array.isArray(r) && r[0] === 'c' && String(r[1]) === sid
+          && r.length > 6 && r[6]) return String(r[6]);
+  }
+  return ((S.snap && S.snap.model) || '');
+}
+
 /* ===== 分页窗口 + 骨架缓存（双版本号失效） =====
    进会话只渲染「最近 3 组」（服务端快照自带窗口）；向上滚动再按组向前翻
    （{t:'req',c:'hist_prev'} → {t:'res',k:'hist_prev',v:{msgs,more}}）。
@@ -4464,7 +4488,7 @@ function renderAll(){
      （协议字段 c='msg_seen'，rids 必为数组；同一 rid 只发一次）。 */
   msgSeenFlush(curMsgs(), Array.isArray(snap.msgs) && snap.msgs.length > 0);
   renderState(snap);
-  syncModel(snap.model || '');
+  syncModel(curConvModel());
   renderAcct();
   renderEditRow();                     /* 1.53：队列取回修改横幅 */
   /* 1.72：定时设置弹窗开着时，随快照刷新任务清单（表单输入值不被覆盖） */
@@ -4968,6 +4992,20 @@ function renderConvs(rows, conv_unread){
       const noteTxt = notes[title] || '';
       tspan.textContent = (pins[title] ? '📌 ' : '') + (disp || title);
       d.appendChild(tspan);
+      /* 2027-01-01 老板指令D：会话名后追加**该会话真实模型**角标。
+         第7元＝服务端 model_for(sid)（真源 config.model_by_sid）；旧显示整列
+         吃全局回落值（所有会话都被说成同一个 GLM）＝显示不准。
+         账号不逐行写：WorkBuddy 单一登录态、切号全局生效，所有会话同一账号。 */
+      const mdl = (r.length > 6) ? (r[6] || '') : '';
+      if (mdl){
+        const mspan = document.createElement('span');
+        mspan.className = 'std-model';
+        mspan.textContent = modelShort(mdl);
+        mspan.title = '本会话实际模型：' + mdl
+          + '\n登录账号：' + (S.acct || '—')
+          + '（账号为全局登录态，所有会话共用同一个账号）';
+        d.appendChild(mspan);
+      }
       /* 2.82：定时闹钟不再占行首（会话名才能左对齐），改挂在名称之后、备注之前。
          3.36（学 TRAE 同款）：多条定时显「⏰×n」，一条只显 ⏰。 */
       if (schedCnt[title]){
@@ -7386,12 +7424,25 @@ function modelDisp(e){          // e=[name,trail,restricted] → 下拉显示文
   return e[0] + (e[1] ? ' ' + e[1] : '') + (e[2] ? '（受限）' : '');
 }
 
+/* 2027-01-01 老板指令D：模型短名（会话行角标用）。
+   规则与 Py 端 wb_cli/host.py 的 host.模型短名 逐字一致：
+   取前两段用 '-' 连（minimax-m3.1-flash → minimax-m3；auto → auto）。
+   两端口径必须一致，否则同一会话网页端与 Py 版显示不同＝又变成「显示不准」。 */
+function modelShort(m){
+  const s = String(m || '').trim();
+  if (!s) return '';
+  const p = s.split('-');
+  if (p.length <= 1) return s;
+  return p[0] + '-' + p[1];
+}
+
 function rebuildModelOptions(){
-  /* 按收藏规则重建模型下拉（models 事件 / 收藏变更时调用） */
+  /* 按收藏规则重建模型下拉（models 事件 / 收藏变更时调用）
+     2027-01-01 老板指令D：当前选中项＝**当前会话**的模型（每会话独立）。 */
   const entries = S.models_full || [];
   const names = new Set(entries.map(e => e[0]));
   S.model_names = names;
-  const cur = S.snap.model || '';
+  const cur = curConvModel();
   const favs = S.favs || [];
   const items = [];             // [disp, name, dead]
   if (!favs.length){            // 无收藏：官方全量（原行为）
@@ -7449,7 +7500,7 @@ function renderFavPage(){
       + '连接服务端后会自动加载）</span>', 'empty'));
   }
   const names = new Set((S.models_full || []).map(e => e[0]));
-  const cur = (S.snap && S.snap.model) || '';
+  const cur = curConvModel();     /* 2027-01-01 指令D：当前会话的模型 */
   /* 失效收藏单列一节：红字 + 只点右侧 ✕ 移除（点行其它位置不动作） */
   for (const fn of (S.favs || [])){
     if (names.has(fn)) continue;
@@ -7489,7 +7540,7 @@ function renderFavPage(){
    失效收藏拒绝 / 不在官方清单拒绝 / 已在当前模型只关页 / 其余发 switch_model）。 */
 function favSwitchModel(fn){
   if (!fn || S.model_busy) return;
-  const cur = (S.snap && S.snap.model) || '';
+  const cur = curConvModel();     /* 2027-01-01 指令D：当前会话的模型 */
   if (fn === cur){ el.favpage.classList.remove('on'); return; }
   if (S.fav_invalid && S.fav_invalid.includes(fn)){
     flash('⚠「' + fn + '」已失效（可能被官方改名/下架），'
@@ -7566,8 +7617,10 @@ function showModelDlg(title, body){
 }
 
 function verifyRun(snap){
-  /* 服务端「所选」为准，同步本端意图（切模型中/钉住实际模型时不覆盖） */
-  if (!S.model_busy && !S.model_pin) S.model_sel = snap.model || S.model_sel;
+  /* 服务端「所选」为准，同步本端意图（切模型中/钉住实际模型时不覆盖）
+     2027-01-01 老板指令D：口径改为**当前会话**的模型（每会话独立），
+     不再吃全局回落值——旧口径下所有会话都被说成同一个 GLM。 */
+  if (!S.model_busy && !S.model_pin) S.model_sel = curConvModel() || S.model_sel;
   const v = S.verify;
   if (!v) return;
   /* 1.68：快照不是这条消息所在的会话 → 不评判。发送可带 conv 定向到某会话，
@@ -7581,7 +7634,7 @@ function verifyRun(snap){
     const run = snap.model_run || '', act = snap.model_act || '';
     if (run === v.sel) return;             // 所选被采纳 → 正常，放行
     S.model_pin = run || act || '';        // 照实显示实际模型（钉住）
-    syncModel(S.snap.model || '');
+    syncModel(curConvModel());
     showModelDlg('⚠ 模型没按所选运行',
       '你在下拉里选的是「' + v.sel + '」，但本轮实际用的是「'
       + (run || '未知') + '」'
@@ -7832,7 +7885,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.54';   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.55';   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -10118,7 +10171,7 @@ function cmd(c, a, lockConv){
          真的用了它（比对台账 requestModelId），不一致弹窗。
          1.68：一并记 conv（本条落到哪个会话）、aN（assist_n 基线）、
          queued（是否走托管队列）——verifyRun 据此避免「没产出回复」误报。 */
-      S.verify = {sel: S.model_sel || S.snap.model || '',
+      S.verify = {sel: S.model_sel || curConvModel() || '',
                   n: S.snap.model_req_n || 0,
                   aN: S.snap.assist_n || 0,
                   conv: pendConv || sendConvId() || '',
@@ -10381,23 +10434,24 @@ el.model.onchange = () => {
   S.model_pin = null;      // 1.50：用户重新选择 → 撤下「实际模型」钉住
   const name = S.model_map[el.model.value];
   if (!name || S.model_busy) return;
+  const curM = curConvModel();   /* 2027-01-01 指令D：当前会话的模型 */
   if (S.fav_invalid && S.fav_invalid.includes(name)){
     /* 1.15：选中了已失效的收藏——不发送，回显当前模型 */
     flash('⚠「' + name + '」已失效（可能被官方改名/下架），'
       + '请到 ☆ 收藏管理移除后重新收藏新名字');
-    syncModel(S.snap.model || '');
+    syncModel(curM);
     return;
   }
   /* 1.50：选中即预检——官方清单已加载却没有这个模型 → 当场拒绝 + 弹窗，
      不发切换命令（避免「以为选了、其实跑不了」）。当前模型与 auto 豁免。 */
-  if (name !== 'auto' && name !== S.snap.model
+  if (name !== 'auto' && name !== curM
       && S.model_names && S.model_names.size
       && !S.model_names.has(name)){
     showModelDlg('⚠ 模型不在官方清单',
       '「' + name + '」不在当前官方模型清单里（可能已下架或改名），'
       + '无法选择。请到 ☆ 收藏管理点「↻ 刷新模型」后再选，'
       + '或换用清单里的其它模型。');
-    syncModel(S.snap.model || '');
+    syncModel(curM);
     return;
   }
   S.model_busy = true;
