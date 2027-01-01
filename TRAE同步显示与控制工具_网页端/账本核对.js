@@ -1842,6 +1842,10 @@ function ledgerMod(d){
     case 'convs': {                        /* 会话列表（改名/删除触发本地账本清理 H2） */
       if (body && S.snap && typeof S.snap === 'object'){
         if (body.lbmode !== undefined) S.snap.lbmode = String(body.lbmode || '');
+        /* 2.495：接上服务端官方视图态（group/list）。原先服务端已下发、
+           但这里只取 lbmode/convs/convs_full/uids，view 被丢在半路 ⇒
+           网页 S.snap.view 恒空，等于白传（老板要求：不许有看不见的逻辑）。 */
+        if (body.view !== undefined) S.snap.view = String(body.view || '');
         if (Array.isArray(body.convs)) S.snap.convs = body.convs;
         if (Array.isArray(body.convs_full)) S.snap.convs_full = body.convs_full;
         try {
