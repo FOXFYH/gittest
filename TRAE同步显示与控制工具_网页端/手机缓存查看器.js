@@ -661,6 +661,11 @@
     return t;
   }
   /* ---------- ① 会话预备画面：全服务器小账本，本机顶置 ---------- */
+  /* 2.504：② 词库分页——竖版提示词库（数据在 提示词库.js，这里只管挂载） */
+  function renderPlib(host){
+    if (typeof plibMount === 'function'){ plibMount(host); return; }
+    host.innerHTML = '<div class="cv_empty">提示词库模块未加载（缺 提示词库.js）</div>';
+  }
   function renderPreview(host){
     /* 2026-12-09（老板令）：一打开小账本先合并同号重复记录，不等 30 秒节流 */
     try { if (typeof lbPurgeUidDup === 'function') lbPurgeUidDup(true); } catch(e){}
@@ -1062,6 +1067,8 @@
             try { if (typeof lbPoolDelConv === 'function') lbPoolDelConv(_u2, _t2); } catch(e){}
             try { if (typeof _lbTombSweepKeys === 'function') _lbTombSweepKeys(_u2, _t2); } catch(e){}
             if (!sk){
+              try { if (typeof flash === 'function')
+                flash('✓ 已删除「' + _nm + '」的本地账本', 'var(--green)'); } catch(e){}
               renderPreview(host);
               return;
             }
@@ -1074,6 +1081,8 @@
               });
             }).then(function(){
               try { if (_frameMem && typeof _frameMem === 'object' && sk) delete _frameMem[sk]; } catch(e){}
+              try { if (typeof flash === 'function')
+                flash('✓ 已删除「' + _nm + '」的本地账本', 'var(--green)'); } catch(e){}
               renderPreview(host);
             }).catch(function(e){
               del.disabled = false;
@@ -1636,7 +1645,7 @@
     var pg = document.createElement('div'); pg.id = 'cv_page';
     pg.innerHTML = '<div id="cv_hd"><button id="cv_back">‹ 返回</button><div class="t">手机缓存查看器 v' + CV_VER + '</div>' +
       '<button id="cv_reload">刷新</button></div>' +
-      '<div id="cv_tabs"><button id="cv_t1" class="on">① 账本</button><button id="cv_t3">② 调控</button></div>' +
+      '<div id="cv_tabs"><button id="cv_t1" class="on">① 账本</button><button id="cv_t2">② 词库</button><button id="cv_t3">③ 调控</button></div>' +
       '<div id="cv_bd"></div>';
     document.body.appendChild(pg);
     var bd = pg.querySelector('#cv_bd');
@@ -1648,17 +1657,28 @@
       if (tab === 'preview') renderPreview(bd);
       else if (tab === 'ledger') renderLedgerCtl(bd);
       else if (tab === 'all') renderAllCache(bd);   /* 2.226：缓存视图仅由设置页「缓存管理」进入 */
+      else if (tab === 'plib') renderPlib(bd);      /* 2.504：② 词库＝提示词库竖版（提示词库.js plibMount） */
     }
     pg.querySelector('#cv_reload').onclick = function(){ view = 'list'; detailItem = null; draw(); };
     pg.querySelector('#cv_t1').onclick = function(){
       tab = 'preview'; view = 'list'; detailItem = null;
       this.classList.add('on'); pg.querySelector('#cv_t3').classList.remove('on');
+      pg.querySelector('#cv_t2').classList.remove('on');
+      if (ttl) ttl.textContent = '手机缓存查看器 v' + CV_VER;
+      showTabs(true); draw();
+    };
+    /* 2.504（老板 22:05 令「提示词库别放设置页，小账本新建分页」）：② 词库＝竖版提示词库 */
+    pg.querySelector('#cv_t2').onclick = function(){
+      tab = 'plib';
+      this.classList.add('on'); pg.querySelector('#cv_t1').classList.remove('on');
+      pg.querySelector('#cv_t3').classList.remove('on');
       if (ttl) ttl.textContent = '手机缓存查看器 v' + CV_VER;
       showTabs(true); draw();
     };
     pg.querySelector('#cv_t3').onclick = function(){
       tab = 'ledger';
       this.classList.add('on'); pg.querySelector('#cv_t1').classList.remove('on');
+      pg.querySelector('#cv_t2').classList.remove('on');
       if (ttl) ttl.textContent = '手机缓存查看器 v' + CV_VER;
       showTabs(true); draw();
     };
@@ -1666,8 +1686,10 @@
     /* 2.190（老板：点「📒 小账本」应该直接看到账本本体＝① 会话预备画面） */
     window.cvOpen = function(){
       tab = 'preview'; view = 'list'; detailItem = null;
-      var b1 = pg.querySelector('#cv_t1'), b3 = pg.querySelector('#cv_t3');
-      if (b1) b1.classList.add('on'); if (b3) b3.classList.remove('on');
+      var b1 = pg.querySelector('#cv_t1'), b2 = pg.querySelector('#cv_t2'),
+          b3 = pg.querySelector('#cv_t3');
+      if (b1) b1.classList.add('on'); if (b2) b2.classList.remove('on');
+      if (b3) b3.classList.remove('on');
       if (ttl) ttl.textContent = '手机缓存查看器 v' + CV_VER;
       showTabs(true); pg.classList.add('on'); draw();
     };
