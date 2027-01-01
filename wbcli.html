@@ -1572,11 +1572,11 @@ const el = {
 };
 
 let flashTimer = null;
-function flash(msg, color){
+function flash(msg, color, ms){
   el.state.textContent = msg;
   el.state.style.color = color || 'var(--red)';
   clearTimeout(flashTimer);
-  if (msg) flashTimer = setTimeout(() => renderState(S.snap), 4000);
+  if (msg) flashTimer = setTimeout(() => renderState(S.snap), ms || 4000);
 }
 
 /* ============ 2.14（老板 2026-10-24）：网页遥控统一「四级状态反馈」 ============
@@ -9693,9 +9693,31 @@ function onEv(kind, v){
       if (el.checkinpage && el.checkinpage.classList.contains('on')) renderCheckin();
       break;
     }
-    case 'checkin_rules': {                 /* 4.86：积分管理子页——规则全量/保存回执 */
+    case 'checkin_rules': {                 /* 4.86：积分管理子页——规则全量/保存回执；3.63 拉取冷静期收口 */
       srvOpDone('checkin_rules');
+      const _wasPull = !!S.cd_pulling;
+      if (_wasPull){
+        S.cd_pulling = false;
+        clearTimeout(S.cd_pull_timer);
+        if (el.rk_cd_pull){ el.rk_cd_pull.disabled = false; el.rk_cd_pull.textContent = '拉取冷静期'; }
+      }
       renderRules(v);
+      if (_wasPull){
+        const _cd = v && v.冷静期;
+        const _n行 = (_cd && _cd.行) ? _cd.行.length : 0;
+        const _n池 = (_cd && _cd.池) ? _cd.池.length : 0;
+        if (!_cd || !_n池){
+          if (el.rk_stat) el.rk_stat.textContent = '拉取失败：电脑端没返回冷静期数据'
+            + ((v && v.说明) ? ('（' + v.说明 + '）') : '');
+          if (el.rk_cd_note) el.rk_cd_note.textContent = '拉取失败：电脑端没返回冷静期数据';
+          flash('拉取冷静期失败：电脑端没返回数据', 'var(--red)', 8000);
+        } else {
+          const _tm = new Date().toTimeString().slice(0, 8);
+          if (el.rk_stat) el.rk_stat.textContent = '冷静期已拉取（' + _tm + '）：'
+            + _n行 + ' 个账号 × ' + _n池 + ' 个池内模型';
+          flash('冷静期已拉取：' + _n行 + ' 个账号 × ' + _n池 + ' 个模型', 'var(--green)', 6000);
+        }
+      }
       break;
     }
     case 'stop_all_done': {                 /* 4.93：一键全停结果 */
@@ -10852,16 +10874,30 @@ function ckTabShow(which){
 el.ck_tabbtn_ck.onclick = () => ckTabShow('ck');
 el.ck_tabbtn_rules.onclick = () => ckTabShow('rules');
 
-function rulesFetch(){
+function rulesFetch(label){
   if (srvNeedOnline('积分管理规则')) return;
-  srvOpSend('checkin_rules', {op: 'get'}, '读取积分规则');
+  srvOpSend('checkin_rules', {op: 'get'}, label || '读取积分规则');
 }
 /* 3.62 老板令：手动「拉取冷静期」——冷静期数据在电脑端（冷静期.json），
-   没显示出来就点一下现拉（checkin_rules op:get 回包带 冷静期 矩阵）。 */
+   没显示出来就点一下现拉（checkin_rules op:get 回包带 冷静期 矩阵）。
+   3.63：按钮加「拉取中…」＋15 秒超时回收＋成功/失败横幅（原 flash 立刻被
+   srvOpDone→renderState 盖掉，加上 renderCd 的 rmap 报错，老板点了没任何反应）。 */
 if (el.rk_cd_pull) el.rk_cd_pull.onclick = () => {
   if (srvNeedOnline('拉取冷静期')) return;
-  rulesFetch();
-  flash('已向电脑拉取冷静期（返回后自动刷新）', 'var(--green)');
+  if (S.cd_pulling) return;
+  S.cd_pulling = true;
+  el.rk_cd_pull.disabled = true;
+  el.rk_cd_pull.textContent = '拉取中…';
+  if (el.rk_cd_note) el.rk_cd_note.textContent = '正在向电脑拉取冷静期…';
+  rulesFetch('拉取冷静期');          /* 四级反馈：等待服务器回应 → 服务器开始执行 */
+  clearTimeout(S.cd_pull_timer);
+  S.cd_pull_timer = setTimeout(() => {
+    if (!S.cd_pulling) return;
+    S.cd_pulling = false;
+    if (el.rk_cd_pull){ el.rk_cd_pull.disabled = false; el.rk_cd_pull.textContent = '拉取冷静期'; }
+    if (el.rk_cd_note) el.rk_cd_note.textContent = '拉取超时：电脑端 15 秒内没回应，请确认电脑端 WB 在线后再点一次';
+    flash('拉取冷静期：15 秒没等到电脑端回应，可再点一次', 'var(--orange)', 6000);
+  }, 15000);
 };
 /* 规则说明＝电脑版 批量签到分页._规则文 的网页版 1:1（六段文案逐字对齐；
    ★3.58 撤销令：「穷尽法兜底」段已删——两种穷尽法只是遍历顺序不同、覆盖同一
@@ -10934,6 +10970,7 @@ function renderCd(d){
     return;
   }
   const 池 = cd.池, 行 = cd.行 || [];
+  const rmap = (d && d.倍率表) || {};   /* ★3.63 修复：原误用 renderRules 内的局部 rmap → ReferenceError 导致整表不渲染 */
   let th = '<tr><th style="text-align:left; padding:4px 6px; border-bottom:1px solid #dfe3e8; white-space:nowrap;">账号名称</th>';
   池.forEach(m => { th += '<th style="padding:4px 6px; border-bottom:1px solid #dfe3e8; white-space:nowrap;">'
     + (rmap[m] ? (m + '(' + rmap[m] + ')') : m) + '</th>'; });
