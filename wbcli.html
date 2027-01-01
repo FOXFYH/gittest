@@ -806,10 +806,9 @@ td.num,th.num{text-align:right; font-family:Consolas,monospace;}
     </fieldset>
     <fieldset>
       <legend>兜底与求助开关</legend>
-      <div class="rrow"><label><input type="checkbox" id="rk_fallback"> 穷尽法兜底（一种穷尽法彻底用尽 → 自动切另一种；临时的，重启后回默认）</label></div>
-      <div class="rrow"><label><input type="checkbox" id="rk_ask"> 两种穷尽法都穷尽之后求助登录新账号</label></div>
+      <div class="rrow"><label><input type="checkbox" id="rk_ask"> 全部账号×全部模型都穷尽之后求助登录新账号</label></div>
       <div class="rrow"><button id="rk_save_sw">保存开关</button></div>
-      <div class="rrow"><label><input type="checkbox" id="rk_widen"> 放宽筛选兜底（两种穷尽法都走投无路、但积分还大于换号标准时，把初始池里被二次筛掉的剩余模型依次拿来接着轮换）</label></div>
+      <div class="rrow"><label><input type="checkbox" id="rk_widen"> 放宽筛选兜底（全部账号×全部模型都穷尽、但积分还大于换号标准时，把初始池里被二次筛掉的剩余模型依次拿来接着轮换）</label></div>
       <div class="rrow"><label><input type="checkbox" id="rk_widen_need"> 放宽前提：积分须大于换号标准</label><button id="rk_save_widen">保存放宽开关</button></div>
     </fieldset>
     <div class="rdesc" id="rk_desc">—</div>
@@ -1542,7 +1541,7 @@ const el = {
   rk_stat: $('rk_stat'), rk_pool: $('rk_pool'), rk_rule: $('rk_rule'),
   rk_order: $('rk_order'), rk_minp: $('rk_minp'), rk_minp_hint: $('rk_minp_hint'),
   rk_save_rule: $('rk_save_rule'), rk_save_minp: $('rk_save_minp'),
-  rk_fallback: $('rk_fallback'), rk_ask: $('rk_ask'),
+  rk_ask: $('rk_ask'),
   rk_widen: $('rk_widen'), rk_widen_need: $('rk_widen_need'),
   rk_save_sw: $('rk_save_sw'), rk_save_widen: $('rk_save_widen'),
   rk_desc: $('rk_desc'),
@@ -7936,7 +7935,7 @@ const APP_NAME = 'wb远程';
    看护又把它改口成「网络掉线」，把真实原因（服务端给的 err）扔了。
    本版：① 失败必报原因；② 横幅每秒显示「第几组·游标·已等几秒」；
    ③ 12 秒没回音自动重发一次；④ 成功报「已补 N 条」；⑤ 到底报「没有更早」。 */
-const VER = '3.57';   /* 3.57（2027-01-01 宿舍换号助手SW·老板 4.86 令）：「批量签到」遥控面板升级为「账号管理」面板——①操作菜单入口与面板标题改名「👤 账号管理」（对齐电脑版顶层分页名）；②面板内加两个子页切换条「✍ 批量签到 / ⚙️ 积分管理」（批量签到原内容原位不动）；③新增「积分管理」子页＝4.82~4.85 全部规则的遥控：关键字二次筛选（空格分隔）＋三池分层说明（初始池/最终列表）、轮换规则（穷尽单账号/穷尽单模型）＋上场顺序（积分高优先/账号列表顺序）＋允许参加轮换的最低积分（0＝随系统，提示系统换号标准）、穷尽法兜底/穷尽后求助/放宽筛选兜底/放宽前提四开关、规则说明七段文案与电脑版 _规则文 逐字对齐；配套服务端 4.86 新命令 checkin_rules（op=get 全量广播 / op=set 按范围落盘，范围＝关键字/规则/最低积分/开关/放宽开关，关键字走 host.应用二次筛选）。纯网页+cmd_router 增量，主流程零改动。前版履历： */   /* 3.56（2027-01-01 老板令）：撤掉网页会话列表每行的模型角标（寸土寸金），行内恢复纯会话名；准确模型仍由顶栏模型下拉按当前会话 curConvModel() 准确跟随（PY 源数据 convs 第7元不变）。前版履历： */   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
+const VER = '3.58';   /* 3.58（2027-01-01 宿舍换号助手SW·老板 4.89 撤销令）：撤销「穷尽法兜底」——老板原话「穷尽法，无论你是哪一种……只要穷尽到结束了，切另外一种是没有意义的。一个账号穷尽不算穷尽，指的是所有账号的所有模型全部穷尽了」：①「积分管理」子页删「穷尽法兜底」勾；②穷尽后求助勾文案改「全部账号×全部模型都穷尽之后求助登录新账号」；③放宽筛选兜底勾文案口径同步；④rulesDescText 删兜底段（七段→六段）、求助/放宽段改「全部账号×全部模型已穷尽」口径；⑤rulesSave('开关') 不再上送 exhaust_fallback；⑥附带件：新增 pagehide 补发 logout（关标签页立刻告知服务端下线，配合服务端 4.88 在线表 120 秒判下线更实时）。纯前端增量。前版履历： */   /* 3.57（2027-01-01 宿舍换号助手SW·老板 4.86 令）：「批量签到」遥控面板升级为「账号管理」面板——①操作菜单入口与面板标题改名「👤 账号管理」（对齐电脑版顶层分页名）；②面板内加两个子页切换条「✍ 批量签到 / ⚙️ 积分管理」（批量签到原内容原位不动）；③新增「积分管理」子页＝4.82~4.85 全部规则的遥控：关键字二次筛选（空格分隔）＋三池分层说明（初始池/最终列表）、轮换规则（穷尽单账号/穷尽单模型）＋上场顺序（积分高优先/账号列表顺序）＋允许参加轮换的最低积分（0＝随系统，提示系统换号标准）、穷尽法兜底/穷尽后求助/放宽筛选兜底/放宽前提四开关、规则说明七段文案与电脑版 _规则文 逐字对齐；配套服务端 4.86 新命令 checkin_rules（op=get 全量广播 / op=set 按范围落盘，范围＝关键字/规则/最低积分/开关/放宽开关，关键字走 host.应用二次筛选）。纯网页+cmd_router 增量，主流程零改动。前版履历： */   /* 3.56（2027-01-01 老板令）：撤掉网页会话列表每行的模型角标（寸土寸金），行内恢复纯会话名；准确模型仍由顶栏模型下拉按当前会话 curConvModel() 准确跟随（PY 源数据 convs 第7元不变）。前版履历： */   /* 3.51（2026-12-30 省流配套 4.62·靶子③）：服务端 hint4（≈2KB）/sched（≈1KB）没变更就不带——收 snap 时缺键沿用上次缓存（S._hint4Keep/_schedKeep）、键在即刷新，放 _procsMerge 后、落 S.snap 前，下游读点零改动；新登录首帧 light_snap 恒带全量，缓存必然重建。3.50（2026-12-30 老板令·单位改条＋网页自清旧账）：①保留单位由「轮」改**条**，默认 10 条＝人类发言＋AI 终极回复（气泡不算；还没闭合的在途轮气泡整段保留、两边镜像条数一致，闭合后只报数量），_snapRounds 只认服务端下发的 items，_snapSlice 按条裁；②大账本(ledger)同口径自裁——写入行已由 _snapSlice 裁好，取窗口首行时间当界，同一会话更早的行写完即删（60 秒内最多扫一次盘）。3.49（2026-12-30 老板令·按消息ID对账）：recon 请求新增 ids（本地该会话已有的 mid 列表，尾部200），服务端按电脑端保留轮数窗口只补缺的；一条不缺就零字节。3.48（2026-12-30 轮数只由电脑端定）。3.47（2026-12-30 一本大账）。3.46（2026-12-30 刷新显旧账）：①snapCacheGet 后缀扫的 const r 写在引用之后（暂时性死区）——一命中 local 桶就抛错，整段取值崩掉；已把 r 提前。②冷启动实例号还没到手（srvKey='local'）时，旧逻辑把「实例号|sid」桶全拒、只认 local 旧桶 ⇒ 刷新后铺的永远是陈旧那本；现改为实例号未知时各桶都算候选、只按行级 m[9] 排别台、按 ts 取最新（snapCacheGet / idbGetSnapAny / idbLoadLatestSnap 三处同口径）。③新增 adoptLocalBooks：实例号到手后把自家 local|sid 账并回 实例号|sid（ts 新者为准）并删 local 副本，同一会话只剩一本；别台 local 账不碰。3.45（2026-12-30 老板令·网页回补 Py 链路）：会话右键菜单按服务端 act/kind 统一分发（新增「📁移到分组/🗂移出分组」），会话列表按快照「分组」出组小标题。3.44：会话右键菜单按服务端下发 conv_menu 渲染（改 Py 一处两端同步），旧服务端退回内置默认。3.43：会话列表闹钟角标带条数——会话有多条定时任务时显「⏰×n」（1 条只显 ⏰、0 条不显），数据源沿用快照 S.snap.sched 按 sid 计数，指纹改记 sid=条数（同会话加第二条也触发重绘）。纯前端改动，服务端逻辑零改动。3.35（2026-12-27 宿舍-杂务1SW）：催工「闲置阈值」默认 60→30 秒＋定时弹窗「发送内容」必填（空正文拦下，编辑时也不许清空）（老板令，与 TRAE 2.472/催工判据 0.03/自动定时空正文拒收同批）。3.34（2026-12-27）：收藏弹窗对齐 TRAE 2.470/2.471——只点行最右侧 ★/☆ 才收藏/取消、点行其它位置＝切换到该模型并关页、当前选中模型行浅蓝底纹＋左侧蓝条、解释文字收成顶栏「说明 ▼」折叠钮（WB 无 MAX 模式，不做 MAX 钮）。上一版 3.33（2026-12-27）：定时催工模式（普通/催工、窗口/闲置/死闸、不限次数）。
    ① 闸门锚独立化——闸门号源不再实时取名册条目：regSrv 先于闸门按帧名覆盖条目号，
    两台机以同一名义广播（改名跟随/同名）时操控名恒定不变、实际放行帧随 20s 心跳在
    两台间轮换＝「登录账号 07/08 轮闪、消息流混铺家里机的行」（CDP 合成帧 S3b 实锤）。
@@ -8584,6 +8583,15 @@ document.addEventListener('visibilitychange', () => {
   cliResume();
   /* 2.58：回前台＝人类又要用了——顺手跟大账本对一次号（20 秒节流） */
   setTimeout(() => { try { reconAsk('回前台'); } catch(e){} }, 800);
+});
+/* 3.58 附带件：关页/导航离开时补发 logout——之前只有「切后台 120 秒/闲置 300 秒
+   才下线」，直接关标签页要等服务端 120 秒闸才消失；pagehide（含手机端/导航离开）
+   现补一帧 logout，服务端在线表立刻摘除（bfcache 返回时 pageshow→cliResume 会重 login）。 */
+window.addEventListener('pagehide', () => {
+  if (cliLoggedIn){
+    try { if (ctlHeld){ ctlHeld = false; sendJson({t: 'ctl_free'}); ctlAt = 0; } } catch(e){}
+    try { sendJson({t: 'logout', r: '关页'}); } catch(e){}
+  }
 });
 window.addEventListener('pageshow', () => {  // 从浏览器缓存(bfcache)返回
   if (!document.hidden) cliResume();
@@ -10803,7 +10811,9 @@ function rulesFetch(){
   if (srvNeedOnline('积分管理规则')) return;
   srvOpSend('checkin_rules', {op: 'get'}, '读取积分规则');
 }
-/* 规则说明＝电脑版 批量签到分页._规则文 的网页版 1:1（七段文案逐字对齐） */
+/* 规则说明＝电脑版 批量签到分页._规则文 的网页版 1:1（六段文案逐字对齐；
+   ★3.58 撤销令：「穷尽法兜底」段已删——两种穷尽法只是遍历顺序不同、覆盖同一
+   「账号×模型」组合空间，互相切无意义（老板 2027-01-01 原话）。 */
 function rulesDescText(d){
   d = d || {};
   const rule = d.rotate_rule === 'exhaust_model' ? '穷尽单模型' : '穷尽单账号';
@@ -10817,18 +10827,15 @@ function rulesDescText(d){
   const 标 = (d.换号标准 != null && isFinite(+d.换号标准)) ? Math.round(+d.换号标准) : null;
   const 三 = '最低积分：' + (m <= 0
     ? ('随系统' + (标 != null ? ('（' + 标 + '）') : '') + '。') : (m + '。'));
-  const 四 = d.exhaust_fallback
-    ? '穷尽法兜底：开（一种穷尽法彻底用尽 → 自动切另一种，临时的、重启后回默认）。'
-    : '穷尽法兜底：关。';
-  const 五 = d.exhaust_ask_login ? '两种穷尽法都穷尽后：求助登录新账号（开）。'
-                                : '两种穷尽法都穷尽后：不求助（需人工处理）。';
-  const 六 = d.exhaust_widen
-    ? '放宽筛选兜底：开（两种穷尽法都穷尽、但积分还大于换号标准时，用初始池里被筛掉的剩余模型依次接着轮换）。'
+  const 四 = d.exhaust_ask_login ? '全部账号×全部模型已穷尽后：求助登录新账号（开）。'
+                                : '全部账号×全部模型已穷尽后：不求助（需人工处理）。';
+  const 五 = d.exhaust_widen
+    ? '放宽筛选兜底：开（全部账号×全部模型已穷尽、但积分还大于换号标准时，用初始池里被筛掉的剩余模型依次接着轮换）。'
     : '放宽筛选兜底：关。';
-  const 七 = d.exhaust_widen_need
+  const 六 = d.exhaust_widen_need
     ? '放宽前提：积分须大于换号标准（开；积分不够则不插手，归积分自愈自己的走法）。'
     : '放宽前提：不校验积分（积分不够也会放宽）。';
-  return 主 + '\n' + 顺序 + '\n' + 三 + '\n' + 四 + '\n' + 五 + '\n' + 六 + '\n' + 七;
+  return 主 + '\n' + 顺序 + '\n' + 三 + '\n' + 四 + '\n' + 五 + '\n' + 六;
 }
 function renderRules(d){
   d = d || {};
@@ -10841,7 +10848,6 @@ function renderRules(d){
   const 标 = (d.换号标准 != null && isFinite(+d.换号标准)) ? Math.round(+d.换号标准) : null;
   if (el.rk_minp_hint)
     el.rk_minp_hint.textContent = '（0＝随系统' + (标 != null ? ('，当前系统换号最低积分 ' + 标) : '') + '；可往更高的设）';
-  if (el.rk_fallback) el.rk_fallback.checked = d.exhaust_fallback !== false;
   if (el.rk_ask) el.rk_ask.checked = d.exhaust_ask_login !== false;
   if (el.rk_widen) el.rk_widen.checked = d.exhaust_widen !== false;
   if (el.rk_widen_need) el.rk_widen_need.checked = d.exhaust_widen_need_points !== false;
@@ -10875,7 +10881,6 @@ el.rk_save_minp.onclick = () => {
   rulesSave('最低积分', {rotate_min_points: m});
 };
 el.rk_save_sw.onclick = () => rulesSave('开关', {
-  exhaust_fallback: el.rk_fallback ? !!el.rk_fallback.checked : true,
   exhaust_ask_login: el.rk_ask ? !!el.rk_ask.checked : true});
 el.rk_save_widen.onclick = () => rulesSave('放宽开关', {
   exhaust_widen: el.rk_widen ? !!el.rk_widen.checked : true,
