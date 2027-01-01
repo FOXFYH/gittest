@@ -363,7 +363,8 @@ html.qv .qsub button{width:100%; flex:0 0 auto;}
 #mask{position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:29;
   display:none;}
 #mask.on{display:block;}
-#drawer{position:fixed; left:0; top:0; bottom:0; width:76%; max-width:264px;
+/* 2.503（老板 2027-01-01 21:41 令）：抽屉总宽不够——按「合并」按钮宽 48px 再多一点：264+56=320 */
+#drawer{position:fixed; left:0; top:0; bottom:0; width:76%; max-width:320px;
   background:#fff; z-index:30; transform:translateX(-102%);
   transition:transform .18s ease; display:flex; flex-direction:column;
   box-shadow:2px 0 10px rgba(0,0,0,.25); overscroll-behavior:contain;}
@@ -427,7 +428,7 @@ html.qv .qsub button{width:100%; flex:0 0 auto;}
 #dmis{flex:none; display:grid; grid-template-columns:1fr 1fr;
   gap:1px 8px; padding:2px 8px;}
 #dmis .dmi{border:1px solid var(--bd); border-radius:7px;
-  padding:9px 10px; font-size:13px;
+  padding:6px 10px; font-size:13px;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 /* 版本说明：从抽屉底部移到设置页最底部（留出空间显示对话列表） */
 #lbl_ver{color:var(--gray); font-size:11px; line-height:1.5;
