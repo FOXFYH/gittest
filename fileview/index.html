@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- WS 线路：WS5　依据：WS线路正统登记表 v1 -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -102,7 +103,8 @@ const PICK_TAG="INS";                   // 选路径回传专属后缀：真频�
 function pickChan(base){base=baseChan(base);return base?base+PICK_TAG:"";}
 let CHANNEL_IN=baseChan(_raw("__CHANNEL__"))||_q1("channel")||localStorage.getItem("fvwr_channel")||"";
 let CHANNEL=joinChan(CHANNEL_IN);
-let API_KEY=_raw("__APIKEY__")||_q1("api")||localStorage.getItem("fvwr_api")||DEF_API;
+let API_KEY=_raw("__APIKEY__")||_q1("api")||DEF_API;   // 1.20：钥匙写死，不再读本地缓存
+try{localStorage.removeItem("fvwr_api");}catch(e){}   // 1.20：旧缓存作废——清掉历史残留（含已死的 WS1 钥匙）
 let TOKEN=_raw("__TOKEN__")||_q1("tk")||localStorage.getItem("fvwr_token")||DEF_TOK;
 const REQ_PRE="【"+NS+"Q】", REQ_SUF="【/"+NS+"Q】", RESP_PRE="【"+NS+"A】", RESP_SUF="【/"+NS+"A】";
 function wsUrl(){return "wss://free.blr2.piesocket.com/v3/"+CHANNEL+"?api_key="+API_KEY;}
@@ -537,7 +539,7 @@ el("shade").onclick=closeSheet;
 document.addEventListener("click",e=>{ if(e.target.id==="more") pullChunk(); });
 
 // ============ 启动 ============
-document.getElementById("stVer").textContent=(HOST||"standalone")+" v"+(_raw("1.18")||"1.18");
+document.getElementById("stVer").textContent=(HOST||"standalone")+" v"+(_raw("1.20")||"1.20");
 document.getElementById("stHost").textContent=HOST||"standalone";
 el("btnPick").style.display="";   // 1.15：✅ 头钮恒亮——任何模式都能把「当前目录」回传宿主
 function showSetup(){
@@ -548,8 +550,7 @@ function showSetup(){
     if(!b){ alert("请填写频道公共段"); return; }
     CHANNEL_IN=b; CHANNEL=joinChan(b);
     localStorage.setItem("fvwr_channel",CHANNEL_IN);
-    localStorage.setItem("fvwr_api",API_KEY);
-    localStorage.setItem("fvwr_token",TOKEN);
+        localStorage.setItem("fvwr_token",TOKEN);
     el("setup").style.display="none";
     connect();
   };
