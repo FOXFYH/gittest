@@ -32,6 +32,21 @@ function fvwrClosePick(){
   const m = $(FVWR_MASK_ID);
   if (m){ try { m.remove(); } catch(e){} }
 }
+/* 本机查看器身份号（同机广播服务 fvwr_host 帧带来，存本地记忆；
+   没有＝URL 不带 &id=，行为与旧版一致）。 */
+function fvwrHostId(){
+  try { return (localStorage.getItem('fvwr_host_id_trae') || '').trim(); } catch(e){ return ''; }
+}
+function fvwrHostSave(ids){
+  const id = String((ids && (ids.trae || ids['*'])) || '');
+  if (!id) return;
+  try { localStorage.setItem('fvwr_host_id_trae', id); } catch(e){}
+}
+function fvwrUrl(mode){
+  const id = fvwrHostId();
+  return FVWR_URL + '?h=trae&pick=1&mode=' + encodeURIComponent(mode)
+       + (id ? '&id=' + encodeURIComponent(id) : '');
+}
 function fvwrIframeOpen(mode){
   if (!document.body) return false;
   try {
@@ -58,7 +73,7 @@ function fvwrIframeOpen(mode){
     bar.appendChild(t); bar.appendChild(hint); bar.appendChild(x);
     const f = document.createElement('iframe');
     f.style.cssText = 'flex:1;width:100%;border:0;background:#fff;';
-    f.src = FVWR_URL + '?h=trae&pick=1&mode=' + encodeURIComponent(mode);
+    f.src = fvwrUrl(mode);
     f.onload = () => {
       /* 同源窗口：把查看器的 pickBack 再包一层——不依赖 opener，也一定
          落进本页；回传成功后自动收起遮罩回到原页。 */
@@ -88,7 +103,7 @@ function fvwrOpen(mode){
   fvwrPickChanListen();             // 开查看器前(重)连选路径收帧频道
   if (fvwrIframeOpen(mode)) return; // 优先同页内嵌
   try {
-    window.open(FVWR_URL + '?h=trae&pick=1&mode=' + encodeURIComponent(mode),
+    window.open(fvwrUrl(mode),
                 'fvwrPick');        // 兜底：内嵌不可用才开新窗口
   } catch (e){ flash('⚠ 打开文件查看器失败'); }
 }
@@ -141,7 +156,12 @@ function fvwrPickChanListen(){
   const ch = base + 'INS';               // 选路径专用后缀，与查看器约定一致
   try { _fvwrInsWs = new WebSocket(wsUrlOf(ch, sel)); }
   catch(e){ _fvwrInsWs = null; return; }
-  _fvwrInsWs.onmessage = ev => { const d = fvwrPickFrameBody(ev.data); if (d) fvwrPickApply(d); };
+  _fvwrInsWs.onmessage = ev => {
+    const d = fvwrPickFrameBody(ev.data);
+    if (!d) return;
+    if (d.type === 'fvwr_host' && d.ids){ fvwrHostSave(d.ids); return; }   // 本机身份号
+    fvwrPickApply(d);
+  };
   _fvwrInsWs.onclose = () => { _fvwrInsWs = null; setTimeout(fvwrPickChanListen, 4000); };
 }
 fvwrPickChanListen();                                        // 开页即听
