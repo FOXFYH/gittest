@@ -1084,6 +1084,14 @@ function _frameTrimN(msgs, sk, quiet){
 }
 function _frameCommit(sk, frame, meta, onOk, memNow, force){
   const _mk = String(meta.title || '').trim();
+  /* 2.502 墓碑闸（R3）：已删会话的帧不再重建落盘记录 snap_conv／内存存帧——
+     终身号取帧内权威（lbFrameUid），meta.uid 只作兜底；命中即整帧拒收 */
+  try {
+    let _tu = '';
+    try { _tu = String((typeof lbFrameUid === 'function' && frame) ? (lbFrameUid(frame) || '') : ''); } catch(e){}
+    if (!_tu) _tu = String((meta && meta.uid) || '');
+    if (_lbTombHit(_tu, _mk)) return false;
+  } catch(e){}
   /* 2.286：记住落笔前的旧帧，供 _put 把「片段帧之前的历史」补回（防越切越少）。 */
   const _prevMem = _frameMem[sk] || null;
   /* 3.01：给存帧盖「当前服务器」归属，供小账本短路按 srv+sid 校验（切服不串显）。 */
