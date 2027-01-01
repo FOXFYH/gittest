@@ -588,7 +588,9 @@ function onEv(kind, v){
       S.alive = new Set(v || []);
       break;
     case 'cmderr':
-      flash('命令失败：' + v);
+      /* 2.504：失败提示红色＋6 秒——route_ctx 定位失败的新文案较长
+         （点破「挂在别的项目/窗口」），默认时长看不清就没了 */
+      flash('命令失败：' + v, 'var(--red)', 6000);
       if (window.renameFail) renameFail(v);
       if (S.task_open){ taskDlgClose(); }
       if (S.pending.some(p => p.state === 'sending' || p.state === 'typed')){
