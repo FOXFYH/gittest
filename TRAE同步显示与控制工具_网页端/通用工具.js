@@ -200,7 +200,10 @@ function uiConfirm(head, bodyHtml, okText, onOk){
   if (old) old.remove();
   const ov = document.createElement('div');
   ov.id = 'uimask';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.45);'
+  /* 2.504（老板 22:05 令「小账本删除点了以后看不到，要退出小账本才看得到」）：
+     根因＝本层 z-index 10000 低于缓存查看器 #cv_page 99999——在小账本页点
+     删除时确认弹窗被整页盖住，退出才看得见。抬到 100000 盖过一切浮层。 */
+  ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);'
     + 'display:flex;align-items:center;justify-content:center;';
   ov.innerHTML = '<div style="background:#fff;border-radius:12px;padding:16px;'
     + 'width:86%;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.3);">'
