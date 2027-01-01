@@ -661,7 +661,9 @@ el.dclose.onclick = drawerClose;
    两钮都走服务端 CDP 点官方界面（抓取轮询 1.20 view_toggle／collapse_all）。 —— */
 /* 当前官方视图：优先读快照 view（TRAE界面JS 0.22 下发），
    取不到就按会话列表里有没有文件夹组头行（'f'）判断——与官方同一判据。 */
-function curViewMode(){
+/* 真实态：服务端快照 view 优先；取不到就按会话列表有没有文件夹组头行（f）
+   判断——与官方同一判据（官方分组视图有组头，列表视图 0 个）。 */
+function curViewReal(){
   try {
     const v = String((S.snap && S.snap.view) || '');
     if (v === 'group' || v === 'list') return v;
@@ -674,6 +676,21 @@ function curViewMode(){
     if (cs.length) return 'list';
   } catch(e){}
   return 'group';
+}
+/* 2.492：乐观态。点了立刻翻按钮，不等服务端 3~5 秒的会话列表推送；
+   真实快照追上目标态就落地（清乐观值），8 秒没追上＝命令没成，自动回滚。 */
+const VIEW_OPT_MS = 8000;
+function curViewMode(){
+  const real = curViewReal();
+  try {
+    const opt = String(S._viewOpt || '');
+    if (opt === 'group' || opt === 'list'){
+      if (real === opt){ S._viewOpt = ''; return real; }
+      if (Date.now() - (S._viewOptAt || 0) < VIEW_OPT_MS) return opt;
+      S._viewOpt = '';
+    }
+  } catch(e){}
+  return real;
 }
 /* 按官方视图态刷新两钮：主按钮文案＝当前模式名；收展钮只在分组视图出现。 */
 function syncViewBtns(){
@@ -692,6 +709,9 @@ try { window.syncViewBtns = syncViewBtns; } catch(e){}
 if (el.view){
   el.view.onclick = () => {
     const want = (curViewMode() === 'list') ? 'group' : 'list';
+    /* 2.492：先乐观翻面（点了就有反应），命令在途时按钮已是目标态 */
+    try { S._viewOpt = want; S._viewOptAt = Date.now(); } catch(e){}
+    syncViewBtns();
     srvOpSend('view_toggle', {view: want},
               '官方视图切换', (want === 'list' ? '切合并' : '切分组'));
   };
