@@ -392,9 +392,16 @@ html.qv .qsub button{width:100%; flex:0 0 auto;}
 #btn_fold{min-width:48px; min-height:32px; padding:2px 8px; margin-left:auto;
   margin-right:8px; font-size:12px; color:#37474f; background:#eef1f4;
   border:1px solid #c5cbd3; border-radius:5px;}
+/* 2.501（老板令「带文件夹的这种模式，行距能调整一下吗？行距再不缩短的话，
+   列表里根本就展示不了多少条」）：对话行与文件夹组头行共用 .convo 基础样式，
+   一起压缩——上下 padding 8→3、文字行高收紧 1.25，min-height:32px 兜底
+   （flex 已垂直居中，行高恒 32px＝触屏可点红线，别挤到点不着）；
+   行高约 35.6px→32px（每行省约 3.6px），一屏约多显 10% 条数；
+   容器 #convs 上下 padding 4→2 再省一点。合并/分组两视图都生效。 */
 #convs{flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;
-  padding:4px 0;}
-.convo{padding:8px 14px; cursor:pointer; white-space:nowrap;
+  padding:2px 0;}
+.convo{padding:3px 14px; min-height:32px; line-height:1.25;
+  cursor:pointer; white-space:nowrap;
   display:flex; align-items:center; gap:6px;}
 .stdot{flex:none; width:8px; height:8px; border-radius:50%;
   display:inline-block; vertical-align:middle;}
