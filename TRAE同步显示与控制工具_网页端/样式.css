@@ -380,9 +380,10 @@ html.qv .qsub button{width:100%; flex:0 0 auto;}
 #btn_view{min-width:48px; min-height:32px; padding:2px 8px; margin-left:auto;
   margin-right:4px; font-size:12px; color:#37474f; background:#eef1f4;
   border:1px solid #c5cbd3; border-radius:5px;}
-/* 2.491：主按钮处在「合并」态时点亮（合并＝全部并成一列） */
-#btn_view.on{color:#fff; background:var(--blue,#1565c0);
-  border-color:var(--blue,#1565c0); font-weight:bold;}
+/* 2.498：撤蓝色高亮。老板实测把「蓝底白字」误认成 2.489 那颗旧的蓝色合并按钮，
+   要求别搞花哨——两态一律朴素同款，只靠按钮文字（分组／合并）区分。 */
+#btn_view.on{color:#37474f; background:#eef1f4;
+  border-color:#c5cbd3; font-weight:normal;}
 /* 2.491：收展钮官方只在分组视图给，合并视图下由 JS 置 display:none */
 #btn_fold{min-width:48px; min-height:32px; padding:2px 8px;
   margin-right:8px; font-size:12px; color:#37474f; background:#eef1f4;
