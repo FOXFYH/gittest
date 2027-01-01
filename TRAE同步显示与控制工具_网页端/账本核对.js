@@ -20,6 +20,106 @@ function _lbRowsKey(uid, title){
   try { if (typeof lbSrvTag === 'function') _tag = String(lbSrvTag() || '默认') || '默认'; } catch(e){}
   return _tag + '|' + (String(uid || '').trim() || String(title || '').trim());
 }
+/* ============ 2.502（老板令「点了删除过一会又冒出来，跟打地鼠似的」）＝ 墓碑闸 ============
+   根因（测查结论，证据行号见部署必看 v2.502 条）：
+   R1 删除按钮（手机缓存查看器.js 原实现）只删落盘记录＋内存存帧，从不清 LB.rows
+      与大池子——而小账本页显示源就是 lbPoolListView()（LB.rows 现算）＋池子补卡，
+      卡片当场复活；
+   R2 服务端帧持续喂入：事件总线 pane/live → lbRowsIngestFrame → lbRowsPut 重建桶，
+      随后 lbPoolSave 的「这次没见到的会话保留」把复活桶再写回池子；
+   R3 缓存.js _frameCommit 按服务端帧重建已删的落盘记录（snap_conv），预备画面再列出；
+   R4 lbForceReload（切会话恢复/读取）直接并集重建 LB.rows；
+   R5 别名键不净：_lbRowsKey(终身号)与(名称)两把键，原删除只清单侧。
+   修法＝本地墓碑（uid＋名，localStorage 键 trae_webm_lb_tomb）：删除时登记，五路
+   写入/恢复（lbRowsPut／lbPoolRestore／lbPoolSave／_frameCommit／lbForceReload）
+   一律跳过墓碑会话；「⛑ 解除墓碑」可视出口恢复记账（小账本页顶按钮行）。
+   取舍：同终身号＝同一会话（终身号终身唯一），命中不问名（改名同会话仍删）；
+   不同终身号同名＝不同会话，不误杀（新会话只要号不同就安全）；无号按名匹配仅
+   兜底未登记会话（同名新会话有极小误杀面，解除墓碑可恢复）。 */
+const LS_TOMB = 'trae_webm_lb_tomb';
+let _lbTomb = null;
+function _lbTombLoad(){
+  if (_lbTomb) return _lbTomb;
+  try { _lbTomb = JSON.parse(localStorage.getItem(LS_TOMB) || '[]'); } catch(e){ _lbTomb = []; }
+  if (!Array.isArray(_lbTomb)) _lbTomb = [];
+  return _lbTomb;
+}
+function _lbTombSave(){
+  try {
+    const L = _lbTombLoad().slice(-500);      /* 上限 500 条，防无限膨胀 */
+    _lbTomb = L;
+    localStorage.setItem(LS_TOMB, JSON.stringify(L));
+  } catch(e){}
+}
+function _lbTombHit(u, t){
+  const U = String(u || '').trim(), T = String(t || '').trim();
+  if (!U && !T) return false;
+  const L = _lbTombLoad();
+  for (let i = 0; i < L.length; i++){
+    const e = L[i] || {};
+    const eu = String(e.u || '').trim(), et = String(e.t || '').trim();
+    if (U && eu && eu === U) return true;                       /* 同终身号＝同一会话 */
+    if (T && et && et === T && (!eu || !U || eu === U)) return true;  /* 名匹配：不同号同名不误杀 */
+  }
+  return false;
+}
+function lbTombAdd(u, t, sid){
+  const L = _lbTombLoad();
+  const U = String(u || '').trim(), T = String(t || '').trim();
+  if (!U && !T) return;
+  const key = U + '||' + T;
+  for (let i = 0; i < L.length; i++){
+    const e = L[i] || {};
+    if (String(e.u || '').trim() + '||' + String(e.t || '').trim() === key){
+      if (sid){ e.sids = e.sids || {}; e.sids[String(sid)] = 1; }
+      e.at = Date.now(); _lbTombSave(); return;
+    }
+  }
+  const e = {u: U, t: T, at: Date.now()};
+  if (sid){ e.sids = {}; e.sids[String(sid)] = 1; }
+  L.push(e); _lbTombSave();
+}
+function lbTombCount(){ return _lbTombLoad().length; }
+function lbTombClearAll(){
+  const n = _lbTombLoad().length;
+  _lbTomb = []; _lbTombSave();
+  return n;
+}
+/* 墓碑会话的 LB.rows 别名键（终身号键＋名称键）全清——修 R5 单侧残留 */
+function _lbTombSweepKeys(u, t){
+  const U = String(u || '').trim(), T = String(t || '').trim();
+  const rows = LB.rows || {};
+  Object.keys(rows).forEach(k => {
+    const cut = k.indexOf('|');
+    const tail = cut >= 0 ? k.slice(cut + 1) : k;
+    if ((U && tail === U) || (T && tail === T)) delete rows[k];
+  });
+}
+/* 一键清空用：把 LB.rows＋大池子里全部会话登记成墓碑，返回本轮登记组数 */
+function lbTombMarkAll(){
+  const seen = {};
+  const mark = (u, t) => {
+    const U = String(u || '').trim(), T = String(t || '').trim();
+    if (!U && !T) return;
+    const k = U + '||' + T;
+    if (seen[k]) return;
+    seen[k] = 1;
+    try { lbTombAdd(U, T, ''); } catch(e){}
+  };
+  try { Object.keys(LB.rows || {}).forEach(k => {
+    const cut = k.indexOf('|');
+    const tail = cut >= 0 ? k.slice(cut + 1) : k;
+    if (/^\d{4}$/.test(tail)) mark(tail, ''); else if (tail) mark('', tail);
+  }); } catch(e){}
+  try {
+    const all = _poolAllRead();
+    Object.keys(all).forEach(tag => {
+      const g = all[tag];
+      (g && Array.isArray(g.convs) ? g.convs : []).forEach(c => { if (c) mark(c.u, c.t); });
+    });
+  } catch(e){}
+  return Object.keys(seen).length;
+}
 let _lbRepaintT = null, _lbRepaintAt = 0;
 function lbRepaint(delay){
   try{
@@ -254,7 +354,8 @@ function lbPoolSave(force){
         for (const id in x.mids){ if (uids[i].mids[id]) return false; }
       }
       return true;
-    }).map(x => ({u: x.u, t: x.t, rows: x.rows}));
+    }).map(x => ({u: x.u, t: x.t, rows: x.rows}))
+      .filter(c => { try { return !_lbTombHit(c.u, c.t); } catch(e){ return true; } });  /* 2.502 墓碑闸：不落池 */
     if (!convs.length) return;
     const all = _poolAllRead();
     /* 与上次落盘合并：这次没见到的会话保留，绝不因一次刷新没收到就丢 */
@@ -263,6 +364,7 @@ function lbPoolSave(force){
     convs.forEach(c => { have[c.u || ('t:' + c.t)] = 1; });
     prev.forEach(c => {
       if (!c || !Array.isArray(c.rows) || !c.rows.length) return;
+      try { if (_lbTombHit(c.u, c.t)) return; } catch(e){}   /* 2.502 墓碑闸：prev 保留也不复活 */
       const id = c.u || ('t:' + c.t);
       if (!id || have[id]) return;
       have[id] = 1; convs.push(c);
@@ -293,6 +395,7 @@ function lbPoolRestore(){
     if (!pack || !Array.isArray(pack.convs)) return;
     pack.convs.forEach(c => {
       if (!c || !Array.isArray(c.rows)) return;
+      try { if (_lbTombHit(c.u, c.t)) return; } catch(e){}   /* 2.502 墓碑闸：不从池子还原 */
       const arr = _lbPoolTrimRows(c.rows);
       if (!arr.length) return;
       const ku = c.u ? _lbRowsKey(c.u, '') : '';
@@ -451,6 +554,9 @@ function lbRowsPut(uid, title, rounds, full){
     lbPoolRestore();                 /* 启动/切服先还原上次落盘的大池子 */
     try { _lbPoolPurgeDirty(); } catch(e){}      /* 0.149：清 seq 撞位脏桶 */
     try { _lbPoolMergeNameBuckets(); } catch(e){} /* 0.149：名称桶并回 4 位号桶 */
+    /* 2.502 墓碑闸（R2）：已删会话的帧一律不再进桶，并顺手把残留别名键扫掉，
+       防 0.149 名称桶并回这类旁路把桶又拼回来 */
+    try { if (_lbTombHit(uid, title)) { _lbTombSweepKeys(uid, title); return; } } catch(e){}
     if (!Array.isArray(rounds) || !rounds.length) return;
     /* 2026-12-12（老板令）：思维流不进正文池——th/think/snap 行全部剔除。 */
     rounds = rounds.map(r => (Array.isArray(r) ? r : []).filter(m =>
@@ -835,6 +941,8 @@ function lbForceReload(sid, title){
   if (!curTag) return Promise.resolve({ok: true, n: 0, rounds: 0, recs: 0});
   const u = (typeof lbUidPick === 'function')
     ? String(lbUidPick(null, s, t) || '') : '';
+  /* 2.502 墓碑闸（R4）：已删会话不再经「切会话恢复/读取」重建 */
+  try { if (_lbTombHit(u, t)) return Promise.resolve({ok: true, n: 0, rounds: 0, recs: 0, tomb: 1}); } catch(e){}
   const scrKeys = [];
   if (u) scrKeys.push(_lbRowsKey(u, ''));
   if (t) scrKeys.push(_lbRowsKey('', t));
