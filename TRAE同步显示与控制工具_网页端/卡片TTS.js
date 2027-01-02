@@ -99,11 +99,21 @@ function foxAskCards(txt, out){
    小标签（系统 ▸ / 用户 ▸ / 公司 ▸），点一个标签就展开该段内容、再点收起。
    2.107：三段各自按与语音卡/提问卡相同的收尾判定摘取（标记名不同，互不干扰）。 */
 const FH_HEADS = ['(@fox-sys1', '(@fox-usr1', '(@fox-co1', '(@fox-ai1', '(@fox-lib1'];
-/* 卡片开合状态 + 内容登记：快照每秒重画，开合要撑过重画 → 记在模块级表里（键＝三段内容指纹） */
+/* 卡片开合状态 + 内容登记：快照每秒重画，开合要撑过重画 → 记在模块级表里（2.506 起键＝消息 id + 四段内容指纹） */
 const _fh_state = {};      /* key -> {open:bool, which:'sys'|'usr'|'co'|''} */
-const _fh_data = {};       /* key -> {sys,usr,co,ai} */
-function foxHintKey(hz){
-  return (hz.sys || '') + '\u0001' + (hz.usr || '') + '\u0001' + (hz.co || '') + '\u0001' + (hz.ai || '');
+const _fh_data = {};       /* key -> {hz:{sys,usr,co,ai}, mid}（2.506 起连带 mid 登记） */
+/* 2.506（老板令 2027-01-02）：开合状态的钥匙必须「一条消息一把」。
+   旧键只有四段内容指纹——同一会话每条消息插的专属词完全相同 ⇒ 全页卡片共用同一条
+   状态：点开 A 卡后再点 B 卡的同一标签，会被判「已开→收起」，观感＝「点了不展开」。
+   现改为「消息唯一标识 mid ＋ 四段内容」：mid 由渲染层传入（该消息自己的 id，重画之间
+   恒定，绝不自增），拿不到 mid 时（排队条预演卡等单卡场景）退回纯内容指纹＝旧行为。
+   分隔符用可见的 '|#|'，不用 U+0001/U+0002 这类控制字符（data-fhkey 要经 HTML 属性
+   往返原样读回，控制字符有差异风险）。 */
+function foxHintKey(hz, mid){
+  const sep = '|#|';
+  const m = String(mid == null ? '' : mid);
+  return (m ? m + sep : '') + (hz.sys || '') + sep + (hz.usr || '') + sep
+       + (hz.co || '') + sep + (hz.ai || '');
 }
 function foxHintCards(txt, out){
   const s0 = String(txt || '');
@@ -152,9 +162,10 @@ function foxHintCards(txt, out){
   const h = head.replace(/\s+$/, '');
   return (h ? h + '\n' : '') + '@@FHC' + (out.length - 1) + '@@';
 }
-function foxHintHtml(hz){
-  const key = foxHintKey(hz);
-  _fh_data[key] = hz;
+function foxHintHtml(hz, mid){
+  const key = foxHintKey(hz, mid);
+  /* 2.506：连带 mid 一起登记——点击后就地重画时必须用同一把钥匙，否则状态对不上别的卡 */
+  _fh_data[key] = {hz: hz, mid: mid};
   const st = _fh_state[key] || (_fh_state[key] = {open: false, which: ''});
   const defs = [['系统', 'sys'], ['自定', 'usr'], ['人定', 'co'], ['岗位', 'ai']];
   let tabs = '';
@@ -186,10 +197,10 @@ function foxHintBind(root){
       const st = _fh_state[key] || (_fh_state[key] = {open: false, which: ''});
       if (st.open && st.which === k){ st.open = false; st.which = ''; }  /* 再点收起 */
       else { st.open = true; st.which = k; }                            /* 点开该段 */
-      const hz = _fh_data[key];
-      if (hz){
+      const rec = _fh_data[key];
+      if (rec && rec.hz){
         const tmp = document.createElement('div');
-        tmp.innerHTML = foxHintHtml(hz);           /* setter 不执行脚本（esc 已转义） */
+        tmp.innerHTML = foxHintHtml(rec.hz, rec.mid);  /* setter 不执行脚本（esc 已转义） */
         const nc = tmp.firstElementChild;
         if (nc){
           card.replaceWith(nc);
