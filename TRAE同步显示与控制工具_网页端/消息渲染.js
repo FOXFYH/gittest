@@ -73,13 +73,15 @@ function thinkBlocks(text){
   return out;
 }
 
-/* 单段正文 → HTML（语音卡/提问卡/专属提示词卡三套占位符管线，与原逻辑一字一致）。 */
-function _mdBody(t){
+/* 单段正文 → HTML（语音卡/提问卡/专属提示词卡三套占位符管线，与原逻辑一字一致）。
+   2.506（老板令 2027-01-02）：第二参 mid＝这条消息的唯一标识，透传给专属提示词折叠卡，
+   让每张卡的开合状态各归各的；不传时退回旧口径（纯内容指纹，排队条等单卡场景）。 */
+function _mdBody(t, mid){
   const fsegs = [], asegs = [], hsegs = [];
   let h = mdHtml(foxHintCards(foxAskCards(foxPlayCards(t, fsegs), asegs), hsegs));
   fsegs.forEach((ft, n) => { h = h.replace('@@FPC' + n + '@@', foxCardHtml(ft)); });
   asegs.forEach((at, n) => { h = h.replace('@@FAC' + n + '@@', foxCardHtml(at, true)); });
-  hsegs.forEach((hz, n) => { h = h.replace('@@FHC' + n + '@@', foxHintHtml(hz)); });
+  hsegs.forEach((hz, n) => { h = h.replace('@@FHC' + n + '@@', foxHintHtml(hz, mid)); });
   return h;
 }
 
@@ -298,19 +300,18 @@ function renderMsgs(msgs, finish, opts, ask, pend){
          提醒等尾巴，再剥首行 DID；否则落进对话流后尾巴会重新露出来，
          与排队条表现不一致（时有时无「闪烁」）。 */
       const _src = user ? stripHeadDid(stripPendTail(m[1])) : m[1];
+      /* 2.506（老板令 2027-01-02）：折叠卡按「这条消息」独立开合——mid 取本消息自己的
+         消息 id（快照 m[6]），重画之间恒定；万一没有 id 则退首行 14 位 DID（同样是恒定
+         值），绝不用每次渲染自增的序号，否则每秒重画就会丢掉展开态。 */
+      const _mid0 = String(m[6] || '').trim()
+                 || (String(m[1] || '').match(/^\s*(\d{14})(?!\d)/) || [])[1] || '';
       if (user){
-        bodyHtml = '<div class="body">' + _mdBody(_src) + '</div>';
-        try{
-          const _raw0 = String(m[1] || '');
-          const _mine0 = /^\s*\d{14}/.test(_raw0);
-          const _inline0 = /\(@fox-sys1|\(@fox-usr1|\(@fox-co1|\(@fox-ai1|\(@fox-lib1/.test(_raw0);
-          if (_mine0 && !_inline0 && typeof window.plibHintSegs === 'function'){
-            const _hz0 = window.plibHintSegs(
-              (typeof curSid === 'function' ? curSid() : ''),
-              (typeof curTitle === 'function' ? curTitle() : ''));
-            if (_hz0) bodyHtml += foxHintHtml(_hz0);
-          }
-        }catch(e){}
+        bodyHtml = '<div class="body">' + _mdBody(_src, _mid0) + '</div>';
+        /* 2.506（老板令 2027-01-02）：原实现在「本消息没带提示词标记」时，拿【当前会话】
+           的提示词兜底补一张折叠卡——切到别的会话后，历史消息的卡片内容会跟着变（张冠
+           李戴）。现改为：本消息自身带内联四段/代码标记的，_mdBody 里已用它自己的段渲
+           染（代码标记由 plibHintByCodes 按码取全文）；自身确实没有就【不渲染卡片】——
+           宁可不显示，也不拿别人的词顶替。 */
       } else {
         const _blks = thinkBlocks(_src);
         bodyHtml = _blks.map(b => b.t === 'text'
